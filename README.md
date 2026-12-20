@@ -10,6 +10,7 @@ Konzept: siehe Projektdokument „Kartenspiel KoM – Erstes App-Konzept“.
 | Ordner | Inhalt |
 | --- | --- |
 | `packages/praesident_core` | Spielkern in reinem Dart: Karten, Regeln, Rundenablauf, Kartentausch, Wertung, KI. Läuft in App und später auf dem Server. |
+| `apps/kom_app` | Flutter-App (Android, iOS, Web). Derzeit eine einfache Test-Oberfläche: du gegen 2 bis 7 KI-Gegner. |
 
 ## Spielkern testen
 
@@ -20,6 +21,18 @@ cd packages/praesident_core
 dart pub get
 dart test                         # alle Tests
 dart run bin/simulate.dart 200    # 200 Partien KI „Mittel“ gegen „Leicht“
+```
+
+## Test-Oberfläche starten
+
+Voraussetzung: [Flutter](https://docs.flutter.dev/get-started/install).
+
+```sh
+cd apps/kom_app
+flutter pub get
+flutter run              # auf angeschlossenem Handy oder Emulator
+flutter run -d chrome    # im Browser
+flutter test
 ```
 
 ## Regeln (Stand 20.12.2026)
