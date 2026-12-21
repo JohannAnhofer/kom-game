@@ -35,6 +35,22 @@ flutter run -d chrome    # im Browser
 flutter test
 ```
 
+## Web-Version
+
+Bei jedem Push auf `main` baut der Workflow `.github/workflows/web.yml` die App als Web-App und stellt sie auf GitHub Pages bereit:
+https://johannanhofer.github.io/kom-game/
+
+Einmalig nötig: unter *Settings → Pages → Build and deployment → Source* „GitHub Actions“ wählen.
+GitHub Pages für private Repositories braucht ein kostenpflichtiges GitHub-Konto (Pro); bei öffentlichen ist es kostenlos.
+Bluetooth gibt es im Browser nicht, dort ist später nur das Online-Spiel möglich.
+
+Lokal bauen:
+
+```sh
+cd apps/kom_app
+flutter build web --release --no-web-resources-cdn --base-href /kom-game/
+```
+
 ## Regeln (Stand 20.12.2026)
 
 - Rangfolge: 3, 4, …, K, A, 2, Joker.
