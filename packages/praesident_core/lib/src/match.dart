@@ -1,0 +1,214 @@
+import 'dart:math';
+
+import 'cards.dart';
+import 'round.dart';
+import 'settings.dart';
+
+/// Titel nach einer Runde.
+enum Title {
+  president('Präsident', 3),
+  vicePresident('Vizepräsident', 2),
+  citizen('Volk', 1),
+  viceScum('Vize-Arschloch', 0),
+  scum('Arschloch', 0);
+
+  const Title(this.label, this.points);
+  final String label;
+  final int points;
+}
+
+/// Titel für jeden Platz (Platz 1 zuerst) bei [players] Spielern.
+List<Title> titlesForPlayerCount(int players) {
+  if (players < 3) {
+    return [Title.president, Title.scum].take(players).toList();
+  }
+  if (players == 3) return [Title.president, Title.citizen, Title.scum];
+  return [
+    Title.president,
+    Title.vicePresident,
+    for (var i = 0; i < players - 4; i++) Title.citizen,
+    Title.viceScum,
+    Title.scum,
+  ];
+}
+
+/// Ein Kartentausch vor der Runde: [from] gibt automatisch seine
+/// [count] besten Karten an [to]; [to] gibt danach [count] Karten
+/// eigener Wahl zurück.
+class Exchange {
+  Exchange(this.from, this.to, this.count);
+  final int from;
+  final int to;
+  final int count;
+
+  /// Die erzwungen abgegebenen Karten (stehen nach dem Austeilen fest).
+  List<Card> forcedCards = const [];
+
+  /// Die zurückgegebenen Karten; `null`, solange [to] nicht gewählt hat.
+  List<Card>? returnedCards;
+
+  bool get isDone => returnedCards != null;
+}
+
+enum MatchPhase { exchange, playing, roundOver, matchOver }
+
+/// Eine Partie über mehrere Runden mit Austeilen, Kartentausch und Wertung.
+class Match {
+  Match({
+    required this.playerCount,
+    this.settings = const RuleSettings(),
+    int firstDealer = 0,
+    Random? random,
+  })  : _random = random ?? Random(),
+        _dealer = firstDealer,
+        scores = List.filled(playerCount, 0) {
+    if (playerCount < 3) {
+      throw ArgumentError.value(playerCount, 'playerCount', 'mindestens 3');
+    }
+    if (settings.packs * cardsPerPack < playerCount) {
+      throw ArgumentError('zu wenige Karten für $playerCount Spieler');
+    }
+  }
+
+  final int playerCount;
+  final RuleSettings settings;
+  final Random _random;
+  final int _dealer;
+
+  /// Punktestand je Spieler.
+  final List<int> scores;
+
+  int roundNumber = 0;
+  MatchPhase phase = MatchPhase.roundOver;
+
+  /// Platzierung der letzten abgeschlossenen Runde (Platz 1 zuerst).
+  List<int>? lastFinishOrder;
+
+  List<Exchange> exchanges = const [];
+  late List<List<Card>> _hands;
+  RoundState? round;
+
+  /// Titel jedes Spielers aus der letzten Runde (`null` in Runde 1).
+  List<Title>? get titles {
+    final order = lastFinishOrder;
+    if (order == null) return null;
+    final byPlace = titlesForPlayerCount(playerCount);
+    final result = List<Title>.filled(playerCount, Title.citizen);
+    for (var place = 0; place < order.length; place++) {
+      result[order[place]] = byPlace[place];
+    }
+    return result;
+  }
+
+  /// Aktuelle Hand eines Spielers (auch während des Tauschs).
+  List<Card> hand(int player) =>
+      round?.hand(player) ?? List.unmodifiable(_hands[player]);
+
+  /// Teilt aus und startet die nächste Runde. Ab Runde 2 folgt zuerst
+  /// der Kartentausch ([phase] == [MatchPhase.exchange]).
+  void startNextRound() {
+    if (phase != MatchPhase.roundOver) {
+      throw StateError('Runde läuft noch');
+    }
+    roundNumber++;
+    final deck = shuffled(buildPacks(settings.packs), _random);
+    _hands = List.generate(playerCount, (_) => <Card>[]);
+    final order = _dealOrder();
+    for (var i = 0; i < deck.length; i++) {
+      _hands[order[i % playerCount]].add(deck[i]);
+    }
+    round = null;
+
+    final previous = lastFinishOrder;
+    if (previous == null) {
+      exchanges = const [];
+      _beginPlay(leader: (_dealer + 1) % playerCount);
+      return;
+    }
+    exchanges = _plannedExchanges(previous);
+    for (final ex in exchanges) {
+      final given = bestCards(_hands[ex.from], ex.count);
+      _hands[ex.from].removeWhere(given.contains);
+      _hands[ex.to].addAll(given);
+      ex.forcedCards = given;
+    }
+    phase = MatchPhase.exchange;
+  }
+
+  /// Reihenfolge beim Austeilen: in Runde 1 links vom Geber beginnend,
+  /// danach vom Präsidenten abwärts nach Platzierung.
+  List<int> _dealOrder() {
+    final previous = lastFinishOrder;
+    if (previous != null) return previous;
+    return [for (var i = 1; i <= playerCount; i++) (_dealer + i) % playerCount];
+  }
+
+  List<Exchange> _plannedExchanges(List<int> order) {
+    final president = order.first;
+    final scum = order.last;
+    final result = [Exchange(scum, president, 2)];
+    if (playerCount >= 4) {
+      result.add(Exchange(order[order.length - 2], order[1], 1));
+    }
+    return result;
+  }
+
+  /// Offene Rückgaben: wer muss noch wie viele Karten zurückgeben?
+  List<Exchange> get pendingReturns =>
+      exchanges.where((e) => !e.isDone).toList();
+
+  /// [player] gibt [cards] an seinen Tauschpartner zurück.
+  void returnCards(int player, List<Card> cards) {
+    if (phase != MatchPhase.exchange) {
+      throw StateError('kein Kartentausch aktiv');
+    }
+    final ex = exchanges.firstWhere(
+      (e) => e.to == player && !e.isDone,
+      orElse: () =>
+          throw ArgumentError('Spieler $player muss nichts zurückgeben'),
+    );
+    if (cards.length != ex.count || cards.toSet().length != cards.length) {
+      throw ArgumentError('genau ${ex.count} verschiedene Karten nötig');
+    }
+    final hand = _hands[player];
+    if (!cards.every(hand.contains)) {
+      throw ArgumentError('Karten nicht auf der Hand');
+    }
+    hand.removeWhere(cards.contains);
+    _hands[ex.from].addAll(cards);
+    ex.returnedCards = List.unmodifiable(cards);
+    if (pendingReturns.isEmpty) {
+      _beginPlay(leader: lastFinishOrder!.first);
+    }
+  }
+
+  void _beginPlay({required int leader}) {
+    round = RoundState(hands: _hands, leader: leader, settings: settings);
+    phase = MatchPhase.playing;
+  }
+
+  /// Nach jedem Zug aufrufen: wertet eine beendete Runde aus.
+  /// Liefert `true`, wenn die Runde gerade beendet wurde.
+  bool checkRoundEnd() {
+    final r = round;
+    if (phase != MatchPhase.playing || r == null || !r.isOver) return false;
+    lastFinishOrder = r.finishOrder;
+    final t = titles!;
+    for (var p = 0; p < playerCount; p++) {
+      scores[p] += t[p].points;
+    }
+    phase = roundNumber >= settings.rounds
+        ? MatchPhase.matchOver
+        : MatchPhase.roundOver;
+    return true;
+  }
+
+  /// Spieler mit dem höchsten Punktestand (bei Gleichstand mehrere).
+  List<int> get leaders {
+    final best = scores.reduce(max);
+    return [
+      for (var p = 0; p < playerCount; p++)
+        if (scores[p] == best) p
+    ];
+  }
+}

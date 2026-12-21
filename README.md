@@ -1,2 +1,46 @@
 # kom-game
-Card game
+
+Kartenspiel „KoM“ (Arbeitstitel): Präsident mit Rommé-Karten (je Päckchen 52 Karten + 3 Joker) für Android und iOS.
+Gespielt wird gegen KI-Gegner, lokal am Tisch (WLAN, später Bluetooth) oder online.
+
+Konzept: siehe Projektdokument „Kartenspiel KoM – Erstes App-Konzept“.
+
+## Aufbau
+
+| Ordner | Inhalt |
+| --- | --- |
+| `packages/praesident_core` | Spielkern in reinem Dart: Karten, Regeln, Rundenablauf, Kartentausch, Wertung, KI. Läuft in App und später auf dem Server. |
+| `apps/kom_app` | Flutter-App (Android, iOS, Web). Derzeit eine einfache Test-Oberfläche: du gegen 2 bis 7 KI-Gegner. |
+
+## Spielkern testen
+
+Voraussetzung: [Dart SDK](https://dart.dev/get-dart) 3.6 oder neuer (oder Flutter, das Dart mitbringt).
+
+```sh
+cd packages/praesident_core
+dart pub get
+dart test                         # alle Tests
+dart run bin/simulate.dart 200    # 200 Partien KI „Mittel“ gegen „Leicht“
+```
+
+## Test-Oberfläche starten
+
+Voraussetzung: [Flutter](https://docs.flutter.dev/get-started/install).
+
+```sh
+cd apps/kom_app
+flutter pub get
+flutter run              # auf angeschlossenem Handy oder Emulator
+flutter run -d chrome    # im Browser
+flutter test
+```
+
+## Regeln (Stand 20.12.2026)
+
+- Rangfolge: 3, 4, …, K, A, 2, Joker.
+- Joker sind die höchste Einzelkarte; als Platzhalter in Kombinationen nur per Option (`jokersAreWild`).
+- Standard: 4 Spieler mit 2 Päckchen.
+- Erste Runde: links vom Geber wird ausgeteilt und angespielt. Danach teilt man vom Präsidenten abwärts aus, und der Präsident spielt an.
+- Wer passt, ist bis zum Ende des Stichs draußen (Option `passIsFinal: false` erlaubt Wiedereinsteigen).
+- Kartentausch: Arschloch gibt 2 beste Karten an den Präsidenten, Vize-Arschloch 1 an den Vize; diese geben gleich viele Karten ihrer Wahl zurück. Joker zählen als beste Karten.
+- Wertung je Runde: Präsident 3, Vize 2, Volk 1, sonst 0; Standard 10 Runden.
