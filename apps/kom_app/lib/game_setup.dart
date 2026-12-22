@@ -34,6 +34,8 @@ class GameSetup {
       rounds: (json['rounds']! as int).clamp(1, maxRounds),
       jokersAreWild: json['jokersAreWild']! as bool,
       passIsFinal: json['passIsFinal']! as bool,
+      // Fehlt in Spielständen vor Version 0.3.
+      oneTurnPerTrick: json['oneTurnPerTrick'] as bool? ?? false,
     ),
   );
 
@@ -60,6 +62,7 @@ class GameSetup {
     'rounds': settings.rounds,
     'jokersAreWild': settings.jokersAreWild,
     'passIsFinal': settings.passIsFinal,
+    'oneTurnPerTrick': settings.oneTurnPerTrick,
   };
 }
 

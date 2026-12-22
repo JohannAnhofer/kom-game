@@ -29,6 +29,10 @@ class Combination {
 
   int get size => cards.length;
 
+  /// Nur Joker: höher geht es nicht, der Stich endet sofort. Als Platzhalter
+  /// zählt ein Joker dagegen wie der Rang, den er ersetzt.
+  bool get endsTrick => rank == Rank.joker;
+
   int get jokerCount => cards.where((c) => c.isJoker).length;
 
   /// Ob diese Kombination [other] schlägt: gleiche Anzahl, höherer Rang.

@@ -65,6 +65,7 @@ class RoundState {
   Combination? _current;
   int? _lastPlayer;
   final Set<int> _passed = {};
+  final Set<int> _acted = {};
   int _consecutivePasses = 0;
   final List<int> _finishOrder = [];
   final List<RoundEvent> _events = [];
@@ -90,6 +91,9 @@ class RoundState {
   bool hasFinished(int player) => _finishOrder.contains(player);
 
   bool hasPassed(int player) => _passed.contains(player);
+
+  /// Ob [player] im laufenden Stich schon gelegt oder gepasst hat.
+  bool hasActed(int player) => _acted.contains(player);
 
   /// Reihenfolge, in der die Spieler fertig wurden (Platz 1 zuerst).
   /// Vollständig, sobald [isOver].
@@ -134,6 +138,7 @@ class RoundState {
     _playedCards.addAll(cards);
     _current = combo;
     _lastPlayer = player;
+    _acted.add(player);
     _consecutivePasses = 0;
     _events.add(PlayedEvent(player, combo));
 
@@ -156,6 +161,7 @@ class RoundState {
       throw IllegalMoveException('Beim Anspielen kann nicht gepasst werden');
     }
     _passed.add(player);
+    _acted.add(player);
     _consecutivePasses++;
     _events.add(PassedEvent(player, automatic: automatic));
     _advanceAfterAction(player);
@@ -183,6 +189,13 @@ class RoundState {
   }
 
   bool _trickIsOver() {
+    if (_current!.endsTrick) return true;
+    if (settings.oneTurnPerTrick) {
+      return [
+        for (var p = 0; p < playerCount; p++)
+          if (!hasFinished(p)) p
+      ].every(_acted.contains);
+    }
     final last = _lastPlayer!;
     final lastStillIn = !hasFinished(last);
     if (settings.passIsFinal) {
@@ -202,6 +215,7 @@ class RoundState {
     _current = null;
     _lastPlayer = null;
     _passed.clear();
+    _acted.clear();
     _consecutivePasses = 0;
     // Ist der Stichgewinner schon fertig, spielt sein linker Nachbar an.
     _toMove = hasFinished(winner) ? _nextActive(winner) : winner;

@@ -213,6 +213,8 @@ class _Playout {
       : _hands = [for (final h in hands) List.of(h)],
         _sizes = List.of(view.handSizes),
         _passed = List.of(view.passed),
+        _acted = List.of(view.acted),
+        _oneTurn = view.settings.oneTurnPerTrick,
         _passIsFinal = view.settings.passIsFinal,
         _wild = view.settings.jokersAreWild,
         _toMove = view.seat,
@@ -231,6 +233,8 @@ class _Playout {
   final List<List<int>> _hands;
   final List<int> _sizes;
   final List<bool> _passed;
+  final List<bool> _acted;
+  final bool _oneTurn;
   final bool _passIsFinal;
   final bool _wild;
   int _toMove;
@@ -340,6 +344,7 @@ class _Playout {
     _rank = rank;
     _size = size;
     _last = p;
+    _acted[p] = true;
     _passes = 0;
     if (_sizes[p] == 0) {
       _places[p] = _finished++;
@@ -351,6 +356,7 @@ class _Playout {
 
   void _pass() {
     _passed[_toMove] = true;
+    _acted[_toMove] = true;
     _passes++;
     _advance();
   }
@@ -361,6 +367,7 @@ class _Playout {
       _size = 0;
       _passes = 0;
       _passed.fillRange(0, _passed.length, false);
+      _acted.fillRange(0, _acted.length, false);
       _toMove = _last;
       if (_sizes[_last] > 0) return;
     }
@@ -370,6 +377,13 @@ class _Playout {
   }
 
   bool _trickIsOver() {
+    if (_rank == _joker) return true;
+    if (_oneTurn) {
+      for (var p = 0; p < _sizes.length; p++) {
+        if (_sizes[p] > 0 && !_acted[p]) return false;
+      }
+      return true;
+    }
     if (!_passIsFinal) {
       return _passes >= _active - (_sizes[_last] > 0 ? 1 : 0);
     }

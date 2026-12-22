@@ -281,12 +281,22 @@ class _SetupForm extends StatelessWidget {
                         changeRules(rules.copyWith(jokersAreWild: v)),
                   ),
                   SwitchRow(
-                    label: 'Wiedereinsteigen',
-                    hint: 'Wer gepasst hat, darf im selben Stich wieder legen',
-                    value: !rules.passIsFinal,
+                    label: 'Jeder nur einmal',
+                    hint: 'Der Stich endet, wenn jeder gelegt oder gepasst hat',
+                    value: rules.oneTurnPerTrick,
                     onChanged: (v) =>
-                        changeRules(rules.copyWith(passIsFinal: !v)),
+                        changeRules(rules.copyWith(oneTurnPerTrick: v)),
                   ),
+                  // Kommt jeder nur einmal dran, gibt es kein Wiedereinsteigen.
+                  if (!rules.oneTurnPerTrick)
+                    SwitchRow(
+                      label: 'Wiedereinsteigen',
+                      hint:
+                          'Wer gepasst hat, darf im selben Stich wieder legen',
+                      value: !rules.passIsFinal,
+                      onChanged: (v) =>
+                          changeRules(rules.copyWith(passIsFinal: !v)),
+                    ),
                 ],
               ),
             ),

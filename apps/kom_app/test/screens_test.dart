@@ -116,6 +116,25 @@ void main() {
     expect(find.text('Zurückgeben'), findsOneWidget);
   });
 
+  testWidgets('„Jeder nur einmal“ wird gespeichert und ersetzt '
+      '„Wiedereinsteigen“', (tester) async {
+    _setSize(tester, const Size(390, 844));
+    await tester.pumpWidget(KomApp(settings: await testSettings()));
+    await _tapText(tester, 'Regeln der Partie');
+    expect(find.text('Wiedereinsteigen'), findsOneWidget);
+    await _tapText(tester, 'Jeder nur einmal');
+    expect(find.text('Wiedereinsteigen'), findsNothing);
+    final reloaded = await AppSettings.load();
+    expect(reloaded.setup.settings.oneTurnPerTrick, isTrue);
+  });
+
+  test('Einstellungen aus älteren Versionen bleiben lesbar', () {
+    final old = const GameSetup(players: 5).toJson()..remove('oneTurnPerTrick');
+    final setup = GameSetup.fromJson(old);
+    expect(setup.players, 5);
+    expect(setup.settings.oneTurnPerTrick, isFalse);
+  });
+
   test('unlesbarer Spielstand wird ignoriert', () async {
     final settings = await testSettings({
       'savedGame': '{"setup":{}}',

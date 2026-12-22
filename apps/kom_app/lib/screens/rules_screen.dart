@@ -33,6 +33,20 @@ class RulesScreen extends StatelessWidget {
             'Höheres legen, passt das Spiel automatisch für dich.',
       ),
       (
+        'Joker',
+        'Joker sind nicht zu schlagen. Legt jemand einen oder mehrere Joker, '
+            'endet der Stich sofort, und er spielt neu an. Ist „Joker als '
+            'Platzhalter“ eingeschaltet, zählt ein Joker neben anderen Karten '
+            'wie deren Rang, und der Stich läuft weiter.',
+      ),
+      (
+        'Varianten',
+        'Mit „Jeder nur einmal“ endet der Stich, sobald jeder einmal gelegt '
+            'oder gepasst hat. Mit „Wiedereinsteigen“ darf man nach dem Passen '
+            'im selben Stich wieder legen. Beides stellst du vor der Partie '
+            'unter „Regeln der Partie“ ein.',
+      ),
+      (
         'Kartentausch',
         'Ab der zweiten Runde gibt $scum seine 2 besten Karten an den '
             'Präsidenten und bekommt 2 beliebige zurück. $viceScum und '
