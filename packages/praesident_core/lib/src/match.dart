@@ -32,6 +32,25 @@ List<Title> titlesForPlayerCount(int players) {
   ];
 }
 
+/// Titel jedes Spielers nach der Platzierung [order] (Platz 1 zuerst).
+List<Title> titlesForFinishOrder(List<int> order) {
+  final byPlace = titlesForPlayerCount(order.length);
+  final result = List<Title>.filled(order.length, Title.citizen);
+  for (var place = 0; place < order.length; place++) {
+    result[order[place]] = byPlace[place];
+  }
+  return result;
+}
+
+/// Spieler mit dem höchsten Punktestand (bei Gleichstand mehrere).
+List<int> leadersByScore(List<int> scores) {
+  final best = scores.reduce(max);
+  return [
+    for (var p = 0; p < scores.length; p++)
+      if (scores[p] == best) p
+  ];
+}
+
 /// Ein Kartentausch vor der Runde: [from] gibt automatisch seine
 /// [count] besten Karten an [to]; [to] gibt danach [count] Karten
 /// eigener Wahl zurück.
@@ -116,13 +135,7 @@ class Match {
   /// Titel jedes Spielers aus der letzten Runde (`null` in Runde 1).
   List<Title>? get titles {
     final order = lastFinishOrder;
-    if (order == null) return null;
-    final byPlace = titlesForPlayerCount(playerCount);
-    final result = List<Title>.filled(playerCount, Title.citizen);
-    for (var place = 0; place < order.length; place++) {
-      result[order[place]] = byPlace[place];
-    }
-    return result;
+    return order == null ? null : titlesForFinishOrder(order);
   }
 
   /// Aktuelle Hand eines Spielers (auch während des Tauschs).
@@ -229,11 +242,5 @@ class Match {
   }
 
   /// Spieler mit dem höchsten Punktestand (bei Gleichstand mehrere).
-  List<int> get leaders {
-    final best = scores.reduce(max);
-    return [
-      for (var p = 0; p < playerCount; p++)
-        if (scores[p] == best) p
-    ];
-  }
+  List<int> get leaders => leadersByScore(scores);
 }

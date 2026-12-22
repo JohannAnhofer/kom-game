@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kom_app/game_controller.dart';
 import 'package:kom_app/game_setup.dart';
+import 'package:kom_app/table_controller.dart';
 import 'package:praesident_core/praesident_core.dart';
 
 Future<BotMove> _thinkNow(Bot bot, PlayerView view) async =>
@@ -68,7 +69,7 @@ Future<void> _playUntil(
         game.confirmExchange();
       case TableStage.roundOver:
         game.nextRound();
-      case TableStage.watching || TableStage.matchOver:
+      case TableStage.watching || TableStage.exchanging || TableStage.matchOver:
         fail('unerwarteter Zustand ${game.stage}');
     }
   }

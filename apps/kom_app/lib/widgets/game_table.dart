@@ -1,0 +1,530 @@
+import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:praesident_core/praesident_core.dart' as core;
+
+import '../app_settings.dart';
+import '../screens/settings_screen.dart';
+import '../table_controller.dart';
+import '../theme.dart';
+import 'hand_view.dart';
+import 'playing_card.dart';
+import 'table_view.dart';
+
+/// Die Spielfläche einer Partie: Tisch mit Mitspielern, eigene Hand und
+/// Tasten.
+class GameTable extends StatefulWidget {
+  const GameTable({
+    super.key,
+    required this.game,
+    required this.matchOverActions,
+    this.nextRoundHint,
+    this.banner,
+  });
+
+  final TableController game;
+
+  /// Tasten unter dem Endstand.
+  final List<Widget> matchOverActions;
+
+  /// Steht statt der Taste „Nächste Runde“, wenn jemand anderes sie startet.
+  final String? nextRoundHint;
+
+  /// Hinweis über dem Tisch, z. B. wenn die Verbindung weg ist.
+  final Widget? banner;
+
+  @override
+  State<GameTable> createState() => _GameTableState();
+}
+
+class _GameTableState extends State<GameTable> {
+  TableController get _game => widget.game;
+
+  void _tick() {
+    if (SettingsScope.of(context).haptics) HapticFeedback.selectionClick();
+  }
+
+  void _thump() {
+    if (SettingsScope.of(context).haptics) HapticFeedback.mediumImpact();
+  }
+
+  void _showScores() => showModalBottomSheet<void>(
+    context: context,
+    backgroundColor: KomColors.room,
+    builder: (context) => SafeArea(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const _Heading('Punktestand'),
+            const SizedBox(height: 8),
+            _ScoreTable(game: _game, byScore: true),
+          ],
+        ),
+      ),
+    ),
+  );
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: _game,
+    builder: (context, _) => Scaffold(
+      body: SafeArea(
+        child: LayoutBuilder(builder: (_, box) => _layout(box.biggest)),
+      ),
+    ),
+  );
+
+  Widget _layout(Size size) {
+    final hand = HandLayout.forScreen(size, size.width - 16);
+    // Der Platz für die Hand bleibt während der Runde gleich, damit der
+    // Tisch nicht springt.
+    final handHeight = hand.heightFor(_game.dealtHandSize);
+    final panel = _panel();
+    return Column(
+      children: [
+        _TopBar(
+          game: _game,
+          onBack: () => Navigator.of(context).maybePop(),
+          onScores: _showScores,
+          onSettings: () => Navigator.of(context).push(
+            MaterialPageRoute<void>(builder: (_) => const SettingsScreen()),
+          ),
+        ),
+        ?widget.banner,
+        Expanded(
+          child: Stack(
+            clipBehavior: Clip.none,
+            children: [
+              Positioned.fill(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 6),
+                  child: TableView(
+                    // Neue Partie, neuer Tisch.
+                    key: ObjectKey(_game),
+                    game: _game,
+                  ),
+                ),
+              ),
+              if (panel != null) Positioned.fill(child: panel),
+            ],
+          ),
+        ),
+        _ActionBar(
+          game: _game,
+          onPlay: () {
+            _thump();
+            _game.playSelected();
+          },
+          onPass: () {
+            _tick();
+            _game.pass();
+          },
+        ),
+        HandView(
+          game: _game,
+          layout: hand,
+          height: handHeight,
+          onTap: (c) {
+            _tick();
+            _game.toggle(c);
+          },
+        ),
+        const SizedBox(height: 8),
+      ],
+    );
+  }
+
+  /// Tafel über dem Tisch für Tausch und Wertung.
+  Widget? _panel() => switch (_game.stage) {
+    TableStage.returnCards ||
+    TableStage.exchangeResult => _Panel(child: _ExchangePanel(game: _game)),
+    // Wer abgeben musste, sieht das schon, während der andere noch aussucht.
+    TableStage.exchanging when _game.exchange?.returned == null =>
+      _game.exchange == null
+          ? null
+          : _Panel(child: _ExchangePanel(game: _game)),
+    TableStage.roundOver || TableStage.matchOver => _Panel(
+      child: _ResultPanel(
+        game: _game,
+        matchOverActions: widget.matchOverActions,
+        nextRoundHint: widget.nextRoundHint,
+      ),
+    ),
+    _ => null,
+  };
+}
+
+class _TopBar extends StatelessWidget {
+  const _TopBar({
+    required this.game,
+    required this.onBack,
+    required this.onScores,
+    required this.onSettings,
+  });
+
+  final TableController game;
+  final VoidCallback onBack;
+  final VoidCallback onScores;
+  final VoidCallback onSettings;
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    height: 44,
+    child: Row(
+      children: [
+        IconButton(
+          tooltip: 'Partie verlassen',
+          onPressed: onBack,
+          icon: const Icon(Icons.arrow_back),
+        ),
+        Expanded(
+          child: Text(
+            'Runde ${game.roundNumber} von ${game.rules.rounds}',
+            textAlign: TextAlign.center,
+            maxLines: 1,
+            style: const TextStyle(
+              fontFamily: displayFont,
+              fontWeight: FontWeight.w600,
+              fontSize: 20,
+            ),
+          ),
+        ),
+        IconButton(
+          tooltip: 'Punktestand',
+          onPressed: onScores,
+          icon: const Icon(Icons.leaderboard_outlined),
+        ),
+        IconButton(
+          tooltip: 'Einstellungen',
+          onPressed: onSettings,
+          icon: const Icon(Icons.tune),
+        ),
+      ],
+    ),
+  );
+}
+
+/// Eine Zeile zwischen Tisch und Hand: was zu tun ist und die Tasten dazu.
+class _ActionBar extends StatelessWidget {
+  const _ActionBar({
+    required this.game,
+    required this.onPlay,
+    required this.onPass,
+  });
+
+  final TableController game;
+  final VoidCallback onPlay;
+  final VoidCallback onPass;
+
+  String get _prompt {
+    final message = game.message;
+    if (message != null) return message;
+    switch (game.stage) {
+      case TableStage.returnCards:
+        final n = game.returnCount;
+        return n == 1 ? 'Wähle eine Karte' : 'Wähle $n Karten';
+      case TableStage.yourTurn:
+        final current = game.currentCombination;
+        if (current == null) return 'Du spielst an';
+        final n = current.size;
+        final over = rankName(current.rank);
+        return n == 1 ? 'Eine Karte über $over' : '$n gleiche über $over';
+      default:
+        final p = game.active;
+        if (p == null || p == TableController.human) return '';
+        return '${game.nameOf(p)} ist dran';
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final yourTurn = game.stage == TableStage.yourTurn;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(14, 6, 14, 2),
+      child: SizedBox(
+        height: 48,
+        child: Row(
+          children: [
+            Expanded(
+              child: Semantics(
+                liveRegion: true,
+                child: Text(
+                  _prompt,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 17,
+                    height: 1.15,
+                    fontWeight: yourTurn ? FontWeight.w700 : FontWeight.w400,
+                    color: yourTurn ? KomColors.brass : KomColors.paper,
+                  ),
+                ),
+              ),
+            ),
+            if (game.stage == TableStage.returnCards)
+              FilledButton(
+                onPressed: game.selected.length == game.returnCount
+                    ? game.returnSelected
+                    : null,
+                child: const Text('Zurückgeben'),
+              )
+            else if (game.stage == TableStage.exchangeResult)
+              FilledButton(
+                onPressed: game.confirmExchange,
+                child: const Text('Weiter'),
+              )
+            else ...[
+              OutlinedButton(
+                onPressed: game.canPass ? onPass : null,
+                child: const Text('Passen'),
+              ),
+              const SizedBox(width: 10),
+              FilledButton(
+                onPressed: game.selectedPlay != null ? onPlay : null,
+                child: const Text('Legen'),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _Panel extends StatelessWidget {
+  const _Panel({required this.child});
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Center(
+    child: Container(
+      constraints: const BoxConstraints(maxWidth: 380),
+      margin: const EdgeInsets.symmetric(horizontal: 20, vertical: 6),
+      decoration: BoxDecoration(
+        color: KomColors.room.withValues(alpha: 0.96),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: KomColors.brass, width: 1.5),
+      ),
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(18),
+        child: child,
+      ),
+    ),
+  );
+}
+
+class _Heading extends StatelessWidget {
+  const _Heading(this.text);
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Text(
+    text,
+    textAlign: TextAlign.center,
+    style: const TextStyle(
+      fontFamily: displayFont,
+      fontWeight: FontWeight.w800,
+      fontSize: 28,
+      height: 1.1,
+    ),
+  );
+}
+
+class _ExchangePanel extends StatelessWidget {
+  const _ExchangePanel({required this.game});
+  final TableController game;
+
+  @override
+  Widget build(BuildContext context) {
+    final settings = SettingsScope.of(context);
+    final ex = game.exchange!;
+    final titles = game.titles!;
+    final you = settings.titleLabel(titles[TableController.human]);
+    final receives = ex.to == TableController.human;
+    final partner = receives ? ex.from : ex.to;
+    final who =
+        '${game.nameOf(partner)} (${settings.titleLabel(titles[partner])})';
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        _Heading('Du bist $you'),
+        const SizedBox(height: 12),
+        if (receives) ...[
+          _row('$who gibt dir:', ex.forced),
+          const SizedBox(height: 12),
+          Text(
+            ex.count == 1
+                ? 'Gib eine beliebige Karte zurück.'
+                : 'Gib ${ex.count} beliebige Karten zurück.',
+            textAlign: TextAlign.center,
+            style: const TextStyle(fontSize: 16),
+          ),
+        ] else ...[
+          _row('Du gibst ab an $who:', ex.forced),
+          const SizedBox(height: 12),
+          if (ex.returned case final returned?)
+            _row('Dafür bekommst du:', returned)
+          else
+            Text(
+              '${game.nameOf(partner)} sucht gerade aus, was du dafür bekommst.',
+              textAlign: TextAlign.center,
+              style: const TextStyle(fontSize: 16),
+            ),
+        ],
+      ],
+    );
+  }
+
+  Widget _row(String text, List<core.Card> cards) => Column(
+    children: [
+      Text(
+        text,
+        textAlign: TextAlign.center,
+        style: const TextStyle(fontSize: 16),
+      ),
+      const SizedBox(height: 8),
+      Wrap(
+        spacing: 8,
+        children: [for (final c in cards) PlayingCard(card: c, width: 52)],
+      ),
+    ],
+  );
+}
+
+class _ResultPanel extends StatelessWidget {
+  const _ResultPanel({
+    required this.game,
+    required this.matchOverActions,
+    required this.nextRoundHint,
+  });
+
+  final TableController game;
+  final List<Widget> matchOverActions;
+  final String? nextRoundHint;
+
+  @override
+  Widget build(BuildContext context) {
+    final match = game;
+    final over = game.stage == TableStage.matchOver;
+    final you = match.titles![TableController.human];
+    final String heading;
+    if (!over) {
+      heading = 'Du bist ${SettingsScope.of(context).titleLabel(you)}';
+    } else if (match.leaders.length > 1) {
+      heading = 'Unentschieden';
+    } else if (match.leaders.single == TableController.human) {
+      heading = 'Du gewinnst die Partie';
+    } else {
+      heading = '${game.nameOf(match.leaders.single)} gewinnt die Partie';
+    }
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        _Heading(heading),
+        const SizedBox(height: 10),
+        _ScoreTable(game: game, byScore: over),
+        const SizedBox(height: 16),
+        if (over)
+          Wrap(
+            alignment: WrapAlignment.center,
+            spacing: 10,
+            runSpacing: 8,
+            children: matchOverActions,
+          )
+        else if (nextRoundHint case final hint?)
+          Text(
+            hint,
+            textAlign: TextAlign.center,
+            style: const TextStyle(fontSize: 16),
+          )
+        else
+          FilledButton(
+            onPressed: game.nextRound,
+            child: const Text('Nächste Runde'),
+          ),
+      ],
+    );
+  }
+}
+
+/// Alle Spieler mit Titel und Punkten.
+class _ScoreTable extends StatelessWidget {
+  const _ScoreTable({required this.game, required this.byScore});
+
+  final TableController game;
+
+  /// Nach Punkten statt nach der letzten Platzierung sortieren.
+  final bool byScore;
+
+  @override
+  Widget build(BuildContext context) {
+    final settings = SettingsScope.of(context);
+    final match = game;
+    final titles = match.titles;
+    final order = [
+      ...match.lastFinishOrder ??
+          [for (var p = 0; p < match.playerCount; p++) p],
+    ];
+    if (byScore) {
+      final place = {for (final (i, p) in order.indexed) p: i};
+      order.sort((a, b) {
+        final byPoints = match.scores[b].compareTo(match.scores[a]);
+        return byPoints != 0 ? byPoints : place[a]!.compareTo(place[b]!);
+      });
+    }
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        for (final p in order)
+          Container(
+            decoration: BoxDecoration(
+              color: p == TableController.human
+                  ? KomColors.brass.withValues(alpha: 0.18)
+                  : null,
+              borderRadius: BorderRadius.circular(6),
+            ),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+            child: Row(
+              children: [
+                SizedBox(
+                  width: 96,
+                  child: Text(
+                    game.nameOf(p),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+                Expanded(
+                  child: Text(
+                    titles == null ? '' : settings.titleLabel(titles[p]),
+                    style: const TextStyle(fontSize: 16),
+                  ),
+                ),
+                if (!byScore && titles![p].points > 0)
+                  Text(
+                    '+${titles[p].points}',
+                    style: const TextStyle(
+                      fontSize: 16,
+                      color: KomColors.brass,
+                    ),
+                  ),
+                SizedBox(
+                  width: 58,
+                  child: Text(
+                    match.scores[p] == 1 ? '1 Pkt.' : '${match.scores[p]} Pkt.',
+                    textAlign: TextAlign.right,
+                    style: const TextStyle(fontSize: 16),
+                  ),
+                ),
+              ],
+            ),
+          ),
+      ],
+    );
+  }
+}

@@ -2,7 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:praesident_core/praesident_core.dart' as core;
 
 import '../app_settings.dart';
-import '../game_controller.dart';
+import '../table_controller.dart';
 import '../theme.dart';
 import 'card_symbols.dart';
 import 'motion.dart';
@@ -16,25 +16,27 @@ class SeatView extends StatelessWidget {
   static const height = 80.0;
   static const _disc = 46.0;
 
-  final GameController game;
+  final TableController game;
   final int player;
 
   @override
   Widget build(BuildContext context) {
     final settings = SettingsScope.of(context);
-    final title = game.match.titles?[player];
+    final title = game.titles?[player];
     final active = game.active == player;
     final passed = game.passed.contains(player);
     final place = game.places[player];
     final cards = game.handSizes[player];
     final name = game.nameOf(player);
-    final score = game.match.scores[player];
+    final score = game.scores[player];
     final titleText = title == null ? '' : settings.titleLabel(title);
+    final note = game.noteOf(player);
 
     return Semantics(
       label: [
         name,
         if (titleText.isNotEmpty) titleText,
+        ?note,
         '$score Punkte',
         if (place != null) 'fertig auf Platz ${place + 1}' else '$cards Karten',
         if (passed) 'passt',
@@ -93,7 +95,8 @@ class SeatView extends StatelessWidget {
                       children: [
                         _line(name, 13, active, bold: true),
                         _line(
-                          titleText.isEmpty ? '$score Pkt.' : titleText,
+                          note ??
+                              (titleText.isEmpty ? '$score Pkt.' : titleText),
                           10.5,
                           active,
                         ),

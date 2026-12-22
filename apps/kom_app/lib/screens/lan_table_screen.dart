@@ -1,0 +1,452 @@
+import 'dart:async';
+
+import 'package:material_ui/material_ui.dart';
+import 'package:praesident_core/praesident_core.dart' as core;
+import 'package:wakelock_plus/wakelock_plus.dart';
+
+import '../lan/lan_controller.dart';
+import '../lan/lan_session.dart';
+import '../theme.dart';
+import '../widgets/game_table.dart';
+import '../widgets/option_row.dart';
+
+/// Am gemeinsamen Tisch: Warteraum, Partie und Verbindungsprobleme.
+/// Übernimmt die [session] und beendet sie beim Verlassen.
+class LanTableScreen extends StatefulWidget {
+  const LanTableScreen({super.key, required this.session});
+
+  final LanSession session;
+
+  @override
+  State<LanTableScreen> createState() => _LanTableScreenState();
+}
+
+class _LanTableScreenState extends State<LanTableScreen>
+    with WidgetsBindingObserver {
+  LanSession get _session => widget.session;
+  bool _wasPaused = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    // Schläft das Handy ein, reißt die Verbindung ab.
+    unawaited(_keepAwake(true));
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    unawaited(_keepAwake(false));
+    _session.dispose();
+    super.dispose();
+  }
+
+  static Future<void> _keepAwake(bool on) async {
+    try {
+      await WakelockPlus.toggle(enable: on);
+    } catch (e) {
+      debugPrint('Bildschirm lässt sich nicht wach halten: $e');
+    }
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.paused) _wasPaused = true;
+    if (state == AppLifecycleState.resumed && _wasPaused) {
+      _wasPaused = false;
+      unawaited(_session.resumed());
+    }
+  }
+
+  Future<void> _confirmLeave() async {
+    final String title;
+    final String text;
+    if (_session.isHost) {
+      title = 'Tisch schließen?';
+      text = 'Dann ist die Partie für alle zu Ende.';
+    } else {
+      title = 'Tisch verlassen?';
+      text = 'Die KI spielt dann für dich weiter.';
+    }
+    final leave = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(title),
+        content: Text(text),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Weiterspielen'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: Text(_session.isHost ? 'Schließen' : 'Verlassen'),
+          ),
+        ],
+      ),
+    );
+    if (leave == true && mounted) Navigator.of(context).pop();
+  }
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: _session,
+    builder: (context, _) {
+      final game = _session.game;
+      final problem = _session.problem;
+      final lobby = _session.lobby;
+      final guests = (lobby?.people.length ?? 1) > 1;
+      // Ohne Nachfrage nur weg, wenn dadurch niemand etwas verliert.
+      final free =
+          problem != null || game == null && !(_session.isHost && guests);
+      return PopScope(
+        canPop: free,
+        onPopInvokedWithResult: (popped, _) {
+          if (!popped) _confirmLeave();
+        },
+        child: switch ((problem, game, lobby)) {
+          (final LanProblem p, _, _) => _ProblemView(problem: p),
+          (_, final LanController g, _) => _table(g),
+          (_, _, final core.LobbyView l) => _LobbyBody(
+            session: _session,
+            lobby: l,
+          ),
+          _ => const _Connecting(),
+        },
+      );
+    },
+  );
+
+  Widget _table(LanController game) {
+    final host = _session.host;
+    return GameTable(
+      game: game,
+      banner: _session.reconnecting ? const _ReconnectBanner() : null,
+      nextRoundHint: host == null ? 'Gleich geht es weiter' : null,
+      matchOverActions: [
+        if (host != null)
+          FilledButton(
+            onPressed: host.backToLobby,
+            child: const Text('Noch eine Partie'),
+          )
+        else
+          const Text(
+            'Der Gastgeber kann noch eine Partie starten.',
+            textAlign: TextAlign.center,
+            style: TextStyle(fontSize: 16),
+          ),
+      ],
+    );
+  }
+}
+
+class _ReconnectBanner extends StatelessWidget {
+  const _ReconnectBanner();
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: double.infinity,
+    color: KomColors.red,
+    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+    child: Semantics(
+      liveRegion: true,
+      child: const Text(
+        'Verbindung zum Tisch ist weg, neuer Versuch läuft',
+        textAlign: TextAlign.center,
+        style: TextStyle(fontSize: 15),
+      ),
+    ),
+  );
+}
+
+class _Connecting extends StatelessWidget {
+  const _Connecting();
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const Text('Gemeinsam im WLAN')),
+    body: const Center(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          CircularProgressIndicator(),
+          SizedBox(height: 20),
+          Text('Verbinde mit dem Tisch', style: TextStyle(fontSize: 17)),
+        ],
+      ),
+    ),
+  );
+}
+
+class _ProblemView extends StatelessWidget {
+  const _ProblemView({required this.problem});
+  final LanProblem problem;
+
+  @override
+  Widget build(BuildContext context) {
+    final (title, text) = switch (problem) {
+      LanProblem.unreachable => (
+        'Tisch nicht erreichbar',
+        'Prüfe, ob beide Handys im selben WLAN sind und KoM in den '
+            'Einstellungen auf das lokale Netzwerk zugreifen darf. In '
+            'Gäste-WLANs sind Geräte oft voneinander getrennt.',
+      ),
+      LanProblem.portBusy => (
+        'Tisch lässt sich nicht eröffnen',
+        'Auf diesem Gerät ist vermutlich schon ein Tisch offen. Schließe '
+            'KoM ganz und versuche es noch einmal.',
+      ),
+      LanProblem.closed => (
+        'Der Tisch ist geschlossen',
+        'Der Gastgeber hat die Partie beendet.',
+      ),
+      LanProblem.version => (
+        'Verschiedene Versionen',
+        'Dieser Tisch läuft mit einer anderen Version von KoM. Bringt die '
+            'App auf allen Handys auf denselben Stand.',
+      ),
+      LanProblem.full => (
+        'Der Tisch ist voll',
+        'Der Gastgeber kann im Warteraum mehr Plätze einstellen.',
+      ),
+      LanProblem.running => (
+        'Die Partie läuft schon',
+        'Du kannst mitspielen, sobald der Gastgeber eine neue beginnt.',
+      ),
+      LanProblem.elsewhere => (
+        'Anderswo geöffnet',
+        'Du sitzt an diesem Tisch jetzt in einem anderen Fenster.',
+      ),
+    };
+    return Scaffold(
+      appBar: AppBar(title: const Text('Gemeinsam im WLAN')),
+      body: Center(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(28),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 420),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  title,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    fontFamily: displayFont,
+                    fontWeight: FontWeight.w800,
+                    fontSize: 28,
+                    height: 1.1,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Text(
+                  text,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(fontSize: 17),
+                ),
+                const SizedBox(height: 20),
+                FilledButton(
+                  onPressed: () => Navigator.of(context).pop(),
+                  child: const Text('Zurück'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Warteraum: Wer ist da, und wann geht es los?
+class _LobbyBody extends StatelessWidget {
+  const _LobbyBody({required this.session, required this.lobby});
+
+  final LanSession session;
+  final core.LobbyView lobby;
+
+  @override
+  Widget build(BuildContext context) {
+    final host = session.host;
+    final rules = lobby.rules;
+    final free = lobby.size - lobby.people.length;
+    final extras = [
+      if (rules.jokersAreWild) 'Joker als Platzhalter',
+      if (rules.oneTurnPerTrick) 'jeder nur einmal',
+      if (!rules.oneTurnPerTrick && !rules.passIsFinal) 'Wiedereinsteigen',
+    ];
+    return Scaffold(
+      appBar: AppBar(title: Text('Tisch von ${lobby.people.first.name}')),
+      body: SafeArea(
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 520),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (session.reconnecting) const _ReconnectBanner(),
+                Expanded(
+                  child: ListView(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 20,
+                      vertical: 12,
+                    ),
+                    children: [
+                      if (host != null) _Invitation(session: session),
+                      for (final (i, p) in lobby.people.indexed)
+                        _SeatRow(
+                          icon: Icons.person,
+                          name: p.name,
+                          note: i == lobby.you
+                              ? 'du'
+                              : i == 0
+                              ? 'Gastgeber'
+                              : null,
+                        ),
+                      for (var i = 0; i < free; i++)
+                        const _SeatRow(
+                          icon: Icons.smart_toy_outlined,
+                          name: 'Frei',
+                          note: 'sonst KI',
+                        ),
+                      const SizedBox(height: 12),
+                      if (host != null)
+                        ChoiceRow<int>(
+                          label: 'Plätze am Tisch',
+                          values: [
+                            for (
+                              var n = core.TableHost.minSize;
+                              n <= core.TableHost.maxSize;
+                              n++
+                            )
+                              n,
+                          ],
+                          text: (n) => '$n',
+                          selected: lobby.size,
+                          onChanged: host.resize,
+                        ),
+                      const SizedBox(height: 4),
+                      Text(
+                        [
+                          rules.rounds == 1
+                              ? '1 Runde mit ${rules.packs} Päckchen'
+                              : '${rules.rounds} Runden mit '
+                                    '${rules.packs} Päckchen',
+                          ...extras,
+                        ].join(', '),
+                        style: const TextStyle(fontSize: 16),
+                      ),
+                    ],
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
+                  child: host == null
+                      ? Text(
+                          'Warte, bis ${lobby.people.first.name} die Partie '
+                          'startet',
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(fontSize: 17),
+                        )
+                      : FilledButton(
+                          onPressed: lobby.people.length > 1
+                              ? host.start
+                              : null,
+                          child: Text(
+                            lobby.people.length > 1
+                                ? 'Partie starten'
+                                : 'Warte auf Mitspieler',
+                          ),
+                        ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Zeigt dem Gastgeber, wie andere an seinen Tisch kommen.
+class _Invitation extends StatelessWidget {
+  const _Invitation({required this.session});
+  final LanSession session;
+
+  @override
+  Widget build(BuildContext context) {
+    final code = session.code;
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: KomColors.brass, width: 1.5),
+      ),
+      child: Column(
+        children: [
+          if (session.noNetwork) ...[
+            const Text(
+              'Dieses Handy ist in keinem WLAN. Verbinde dich mit eurem WLAN '
+              'oder schalte den persönlichen Hotspot ein.',
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 16),
+            ),
+            const SizedBox(height: 10),
+            OutlinedButton(
+              onPressed: session.refreshAddress,
+              child: const Text('Noch einmal prüfen'),
+            ),
+          ] else ...[
+            const Text(
+              'Andere öffnen im selben WLAN „Gemeinsam im WLAN“ und tippen '
+              'auf deinen Tisch oder geben den Code ein:',
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 16),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              code ?? '…',
+              semanticsLabel: code?.split('').join(' '),
+              style: const TextStyle(
+                fontFamily: displayFont,
+                fontWeight: FontWeight.w800,
+                fontSize: 44,
+                letterSpacing: 6,
+                height: 1.1,
+                color: KomColors.brass,
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _SeatRow extends StatelessWidget {
+  const _SeatRow({required this.icon, required this.name, this.note});
+
+  final IconData icon;
+  final String name;
+  final String? note;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 7),
+    child: Row(
+      children: [
+        Icon(icon, size: 22),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Text(
+            name,
+            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+          ),
+        ),
+        if (note != null) Text(note!, style: const TextStyle(fontSize: 16)),
+      ],
+    ),
+  );
+}

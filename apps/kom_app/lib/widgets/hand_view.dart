@@ -3,7 +3,7 @@ import 'dart:math';
 import 'package:material_ui/material_ui.dart';
 import 'package:praesident_core/praesident_core.dart' as core;
 
-import '../game_controller.dart';
+import '../table_controller.dart';
 import 'motion.dart';
 import 'playing_card.dart';
 
@@ -90,7 +90,7 @@ class HandView extends StatelessWidget {
     required this.onTap,
   });
 
-  final GameController game;
+  final TableController game;
   final HandLayout layout;
   final double height;
   final void Function(core.Card) onTap;
@@ -103,7 +103,7 @@ class HandView extends StatelessWidget {
         game.stage == TableStage.yourTurn ||
         game.stage == TableStage.returnCards;
     final playable = game.playableRanks;
-    final round = game.match.roundNumber;
+    final round = game.roundNumber;
     return SizedBox(
       width: layout.width,
       height: height,

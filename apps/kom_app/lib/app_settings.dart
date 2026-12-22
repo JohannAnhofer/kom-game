@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math';
 
 import 'package:flutter/widgets.dart';
 import 'package:praesident_core/praesident_core.dart' as core;
@@ -27,6 +28,10 @@ class AppSettings extends ChangeNotifier {
     _politeTitles = _bool('politeTitles', false);
     _quickSelect = _bool('quickSelect', true);
     _haptics = _bool('haptics', true);
+    _playerName = switch (_prefs.get('playerName')) {
+      final String name => core.cleanName(name),
+      _ => '',
+    };
     _setup = _json('setup', GameSetup.fromJson) ?? const GameSetup();
     _savedGame = _json('savedGame', SavedGame.fromJson);
   }
@@ -57,6 +62,30 @@ class AppSettings extends ChangeNotifier {
   late bool _haptics;
   bool get haptics => _haptics;
   set haptics(bool v) => _store('haptics', _haptics = v);
+
+  /// Name am gemeinsamen Tisch; leer, solange keiner eingegeben wurde.
+  late String _playerName;
+  String get playerName => _playerName;
+  set playerName(String v) =>
+      _store('playerName', _playerName = core.cleanName(v));
+
+  /// Zufällige Kennung dieses Geräts für den gemeinsamen Tisch. Nur der
+  /// Gastgeber bekommt sie, damit man nach einem Abbruch seinen Platz
+  /// zurückbekommt.
+  late final String deviceToken = switch (_prefs.get('deviceToken')) {
+    final String token => token,
+    _ => _newDeviceToken(),
+  };
+
+  String _newDeviceToken() {
+    final random = Random.secure();
+    final token = [
+      for (var i = 0; i < 16; i++)
+        random.nextInt(256).toRadixString(16).padLeft(2, '0'),
+    ].join();
+    _prefs.setString('deviceToken', token);
+    return token;
+  }
 
   late GameSetup _setup;
   GameSetup get setup => _setup;

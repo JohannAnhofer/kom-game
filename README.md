@@ -9,8 +9,8 @@ Konzept: siehe Projektdokument „Kartenspiel KoM – Erstes App-Konzept“.
 
 | Ordner | Inhalt |
 | --- | --- |
-| `packages/praesident_core` | Spielkern in reinem Dart: Karten, Regeln, Rundenablauf, Kartentausch, Wertung, KI. Läuft in App und später auf dem Server. |
-| `apps/kom_app` | Flutter-App (Android, iOS, Web): Kartentisch mit Animationen, du gegen 2 bis 7 KI-Gegner in den Stufen Leicht, Mittel und Schwer. Einstellungen und Spielstand (nach jeder Runde) bleiben auf dem Gerät. |
+| `packages/praesident_core` | Spielkern in reinem Dart: Karten, Regeln, Rundenablauf, Kartentausch, Wertung, KI und Tischleitung für mehrere Geräte. Läuft in App und später auf dem Server. |
+| `apps/kom_app` | Flutter-App (Android, iOS, Web): Kartentisch mit Animationen, du gegen 2 bis 7 KI-Gegner in den Stufen Leicht, Mittel und Schwer, oder gemeinsam im WLAN. Einstellungen und Spielstand (nach jeder Runde) bleiben auf dem Gerät. |
 
 ## Spielkern testen
 
@@ -35,6 +35,19 @@ flutter run              # auf angeschlossenem Handy oder Emulator
 flutter run -d chrome    # im Browser
 flutter test
 ```
+
+## Gemeinsam im WLAN
+
+Ein Handy eröffnet den Tisch und leitet die Partie (`TableHost`), die anderen verbinden sich per WebSocket (Port 47155).
+Nur der Gastgeber kennt alle Karten und prüft jeden Zug; jedes Gerät bekommt nur, was sein Spieler sehen darf.
+
+- **Finden:** über Bonjour (`_kom-game._tcp`) oder mit dem Tischcode, der die Adresse des Gastgebers enthält.
+- **Freie Plätze** übernimmt die KI in der gewählten Spielstärke.
+- **Verbindung weg:** Der Platz bleibt reserviert. Ist die Person dran, wartet der Tisch 20 Sekunden, dann spielt die KI für sie, bis sie zurück ist. Verlässt sie den Tisch, übernimmt die KI sofort.
+- **Gastgeber weg:** Beendet er die App, ist die Partie für alle vorbei. Partien im WLAN werden nicht gespeichert.
+- **Browser:** Dort kann man keinen Tisch eröffnen. Beitreten geht nur mit einer lokal gestarteten Version (`flutter run -d chrome`), weil Seiten über https keine Verbindung ins WLAN aufbauen dürfen.
+
+Bei Änderungen an den Nachrichten in `protocol.dart` die `tableProtocolVersion` erhöhen.
 
 ## Web-Version
 

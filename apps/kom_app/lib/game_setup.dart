@@ -16,6 +16,8 @@ enum BotLevel {
     BotLevel.medium => MediumBot(),
     BotLevel.hard => HardBot(random: random),
   };
+
+  Bot createDefault() => create(Random());
 }
 
 /// Was vor einer Partie gewählt wird.
