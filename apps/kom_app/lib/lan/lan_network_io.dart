@@ -52,7 +52,8 @@ class LanServer {
   static Future<void> _serve(HttpRequest request, WebBundle? web) async {
     final response = request.response;
     final path = request.uri.path;
-    final file = request.method == 'GET' && path.startsWith('/')
+    final head = request.method == 'HEAD';
+    final file = (head || request.method == 'GET') && path.startsWith('/')
         ? (web?[path])
         : null;
     if (file == null) {
@@ -64,7 +65,7 @@ class LanServer {
         // Nach einem Update des Gastgebers darf nichts Altes übrig bleiben.
         ..set(HttpHeaders.cacheControlHeader, 'no-store')
         ..contentLength = file.length;
-      response.add(file);
+      if (!head) response.add(file);
     }
     await response.close();
   }

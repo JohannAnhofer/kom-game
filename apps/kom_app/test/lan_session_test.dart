@@ -264,6 +264,9 @@ void main() {
       expect(missing.statusCode, HttpStatus.notFound, reason: path);
       await missing.drain<void>();
     }
+    final head = await get('/', 'HEAD');
+    expect(head.statusCode, HttpStatus.ok);
+    expect(await head.isEmpty, isTrue);
     final post = await get('/', 'POST');
     expect(post.statusCode, HttpStatus.notFound);
     await post.drain<void>();
