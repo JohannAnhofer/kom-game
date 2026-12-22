@@ -7,6 +7,7 @@ import 'lan/browser_guest.dart';
 import 'screens/browser_guest_screen.dart';
 import 'screens/home_screen.dart';
 import 'theme.dart';
+import 'widgets/playing_card.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -17,6 +18,11 @@ Future<void> main() async {
     }
   });
   runApp(KomApp(settings: await AppSettings.load()));
+  // Erst wenn die Startseite steht, dann merkt man davon nichts.
+  WidgetsBinding.instance.addPostFrameCallback((_) {
+    final view = WidgetsBinding.instance.platformDispatcher.implicitView;
+    prepareCards(view?.devicePixelRatio ?? 1);
+  });
 }
 
 class KomApp extends StatelessWidget {

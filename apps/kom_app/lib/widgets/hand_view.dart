@@ -125,8 +125,12 @@ class HandView extends StatelessWidget {
                   button: canSelect,
                   selected: game.selected.contains(c),
                   label: cardName(c),
+                  onTap: canSelect ? () => onTap(c) : null,
                   child: GestureDetector(
-                    onTap: canSelect ? () => onTap(c) : null,
+                    // Schon beim Berühren, nicht erst beim Loslassen: Das
+                    // fühlt sich deutlich direkter an.
+                    onTapDown: canSelect ? (_) => onTap(c) : null,
+                    excludeFromSemantics: true,
                     child: PlayingCard(
                       card: c,
                       width: layout.cardWidth,
