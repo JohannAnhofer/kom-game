@@ -52,12 +52,14 @@ cd apps/kom_app
 flutter build web --release --no-web-resources-cdn --base-href /kom-game/
 ```
 
-## Regeln (Stand 20.12.2026)
+## Regeln (Stand 22.12.2026)
 
 - Rangfolge: 3, 4, …, K, A, 2, Joker.
 - Joker sind die höchste Einzelkarte; als Platzhalter in Kombinationen nur per Option (`jokersAreWild`).
 - Standard: 4 Spieler mit 2 Päckchen.
 - Erste Runde: links vom Geber wird ausgeteilt und angespielt. Danach teilt man vom Präsidenten abwärts aus, und der Präsident spielt an.
+- Joker beenden den Stich sofort, wer sie gelegt hat, spielt neu an. Als Platzhalter neben anderen Karten nicht.
+- Option `oneTurnPerTrick` (standardmäßig aus): Der Stich endet, sobald jeder einmal gelegt oder gepasst hat.
 - Wer passt, ist bis zum Ende des Stichs draußen (Option `passIsFinal: false` erlaubt Wiedereinsteigen).
 - Kartentausch: Arschloch gibt 2 beste Karten an den Präsidenten, Vize-Arschloch 1 an den Vize; diese geben gleich viele Karten ihrer Wahl zurück. Joker zählen als beste Karten.
 - Wertung je Runde: Präsident 3, Vize 2, Volk 1, sonst 0; Standard 10 Runden.

@@ -48,6 +48,19 @@ void main() {
     }
   }
 
+  test('spielt mit „Jeder nur einmal“ gültig zu Ende', () {
+    final random = Random(8);
+    final match = playBotMatch(
+      Match(
+        playerCount: 4,
+        settings: const RuleSettings(rounds: 2, oneTurnPerTrick: true),
+        random: random,
+      ),
+      [for (var p = 0; p < 4; p++) HardBot(random: random, deals: 20)],
+    );
+    expect(match.phase, MatchPhase.matchOver);
+  });
+
   test('ist im Schnitt stärker als „Mittel“', () {
     final random = Random(3);
     var hard = 0;

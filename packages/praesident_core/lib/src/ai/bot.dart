@@ -19,6 +19,7 @@ class PlayerView {
         passed = [
           for (var p = 0; p < round.playerCount; p++) round.hasPassed(p)
         ],
+        acted = [for (var p = 0; p < round.playerCount; p++) round.hasActed(p)],
         lastPlayer = round.lastPlayer,
         consecutivePasses = round.consecutivePasses,
         settings = round.settings;
@@ -33,6 +34,9 @@ class PlayerView {
 
   /// Wer im laufenden Stich schon gepasst hat.
   final List<bool> passed;
+
+  /// Wer im laufenden Stich schon gelegt oder gepasst hat.
+  final List<bool> acted;
 
   /// Wer zuletzt gelegt hat; `null`, wenn neu angespielt wird.
   final int? lastPlayer;

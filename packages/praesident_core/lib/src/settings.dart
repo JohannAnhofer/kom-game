@@ -7,6 +7,7 @@ class RuleSettings {
     this.packs = 2,
     this.jokersAreWild = false,
     this.passIsFinal = true,
+    this.oneTurnPerTrick = false,
     this.rounds = 10,
     this.autoPassWhenUnable = true,
   });
@@ -22,6 +23,10 @@ class RuleSettings {
   /// Wer passt, ist bis zum Ende des Stichs draußen (Standard).
   /// Mit `false` darf man später im selben Stich wieder einsteigen.
   final bool passIsFinal;
+
+  /// Option (standardmäßig aus): Der Stich endet, sobald jeder einmal gelegt
+  /// oder gepasst hat. [passIsFinal] spielt dann keine Rolle.
+  final bool oneTurnPerTrick;
 
   /// Anzahl Runden einer Partie.
   final int rounds;
@@ -40,6 +45,7 @@ class RuleSettings {
     int? packs,
     bool? jokersAreWild,
     bool? passIsFinal,
+    bool? oneTurnPerTrick,
     int? rounds,
     bool? autoPassWhenUnable,
   }) =>
@@ -47,6 +53,7 @@ class RuleSettings {
         packs: packs ?? this.packs,
         jokersAreWild: jokersAreWild ?? this.jokersAreWild,
         passIsFinal: passIsFinal ?? this.passIsFinal,
+        oneTurnPerTrick: oneTurnPerTrick ?? this.oneTurnPerTrick,
         rounds: rounds ?? this.rounds,
         autoPassWhenUnable: autoPassWhenUnable ?? this.autoPassWhenUnable,
       );
