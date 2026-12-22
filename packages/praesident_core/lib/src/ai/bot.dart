@@ -16,6 +16,11 @@ class PlayerView {
         playedCards = round.playedCards,
         legalPlays = round.legalPlays(),
         canPass = round.canPass,
+        passed = [
+          for (var p = 0; p < round.playerCount; p++) round.hasPassed(p)
+        ],
+        lastPlayer = round.lastPlayer,
+        consecutivePasses = round.consecutivePasses,
         settings = round.settings;
 
   final int seat;
@@ -25,6 +30,15 @@ class PlayerView {
   final List<Card> playedCards;
   final List<Combination> legalPlays;
   final bool canPass;
+
+  /// Wer im laufenden Stich schon gepasst hat.
+  final List<bool> passed;
+
+  /// Wer zuletzt gelegt hat; `null`, wenn neu angespielt wird.
+  final int? lastPlayer;
+
+  /// Wie oft seit der letzten gelegten Kombination gepasst wurde.
+  final int consecutivePasses;
   final RuleSettings settings;
 
   /// Kleinste Kartenzahl eines noch spielenden Gegners.

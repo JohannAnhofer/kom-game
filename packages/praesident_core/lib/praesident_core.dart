@@ -6,6 +6,7 @@ library;
 
 export 'src/ai/bot.dart';
 export 'src/ai/easy_bot.dart';
+export 'src/ai/hard_bot.dart';
 export 'src/ai/medium_bot.dart';
 export 'src/cards.dart';
 export 'src/combination.dart';
