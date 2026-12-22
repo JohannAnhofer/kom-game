@@ -1,79 +1,201 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:praesident_core/praesident_core.dart' as core;
 
-/// Eine einfache Spielkarte für die Test-Oberfläche.
+import '../theme.dart';
+import 'card_symbols.dart';
+
+const cardAspect = 1.45;
+
+String cardName(core.Card card) {
+  if (card.isJoker) return 'Joker';
+  final suit = switch (card.suit) {
+    core.Suit.clubs => 'Kreuz',
+    core.Suit.spades => 'Pik',
+    core.Suit.hearts => 'Herz',
+    core.Suit.diamonds => 'Karo',
+    core.Suit.none => '',
+  };
+  return '$suit ${rankName(card.rank)}';
+}
+
+String rankName(core.Rank rank) => switch (rank) {
+  core.Rank.jack => 'Bube',
+  core.Rank.queen => 'Dame',
+  core.Rank.king => 'König',
+  core.Rank.ace => 'Ass',
+  _ => rank.label,
+};
+
+/// Vorderseite einer Karte. Rang und Farbe stehen oben links, damit sie auch
+/// in der gefächerten Hand lesbar bleiben.
 class PlayingCard extends StatelessWidget {
   const PlayingCard({
     super.key,
     required this.card,
+    required this.width,
     this.selected = false,
-    this.onTap,
-    this.width = 44,
+    this.dimmed = false,
+    this.fresh = false,
   });
 
   final core.Card card;
-  final bool selected;
-  final VoidCallback? onTap;
   final double width;
+  final bool selected;
 
-  Color get _ink {
-    if (card.isJoker) return const Color(0xFF6A1B9A);
-    return switch (card.suit) {
-      core.Suit.hearts || core.Suit.diamonds => const Color(0xFFC62828),
-      _ => const Color(0xFF212121),
-    };
-  }
+  /// Gerade nicht spielbar.
+  final bool dimmed;
+
+  /// Beim Tausch neu bekommen.
+  final bool fresh;
 
   @override
   Widget build(BuildContext context) {
-    final height = width * 1.45;
-    return Semantics(
-      button: onTap != null,
-      selected: selected,
-      label: card.toString(),
-      child: GestureDetector(
-        onTap: onTap,
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 120),
-          width: width,
-          height: height,
-          margin: EdgeInsets.only(
-            bottom: selected ? 12 : 0,
-            top: selected ? 0 : 12,
-          ),
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(6),
-            border: Border.all(
-              color: selected ? Colors.amber.shade700 : Colors.black26,
-              width: selected ? 2.5 : 1,
-            ),
-          ),
-          alignment: Alignment.center,
-          child: card.isJoker
-              ? Text(
-                  '★',
-                  style: TextStyle(color: _ink, fontSize: width * 0.5),
-                )
-              : Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Text(
-                      card.rank.label,
-                      style: TextStyle(
-                        color: _ink,
-                        fontWeight: FontWeight.bold,
-                        fontSize: width * 0.36,
-                      ),
-                    ),
-                    Text(
-                      card.suit.symbol,
-                      style: TextStyle(color: _ink, fontSize: width * 0.34),
-                    ),
-                  ],
-                ),
-        ),
-      ),
+    return CustomPaint(
+      size: Size(width, width * cardAspect),
+      painter: _CardPainter(card, selected, dimmed, fresh),
     );
   }
+}
+
+class _CardPainter extends CustomPainter {
+  _CardPainter(this.card, this.selected, this.dimmed, this.fresh);
+
+  final core.Card card;
+  final bool selected;
+  final bool dimmed;
+  final bool fresh;
+
+  Color get _ink => switch (card.suit) {
+    core.Suit.hearts || core.Suit.diamonds => KomColors.red,
+    core.Suit.none => KomColors.plum,
+    _ => KomColors.ink,
+  };
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width;
+    final shape = RRect.fromRectAndRadius(
+      Offset.zero & size,
+      Radius.circular(w * 0.11),
+    );
+    canvas.drawRRect(
+      shape.shift(const Offset(-0.5, 1.5)),
+      Paint()
+        ..color = const Color(0x55000000)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 2),
+    );
+    canvas.drawRRect(shape, Paint()..color = KomColors.paper);
+    _face(canvas, size);
+    if (dimmed) {
+      canvas.drawRRect(shape, Paint()..color = const Color(0x70201A1A));
+    }
+    final marked = selected || fresh;
+    canvas.drawRRect(
+      shape.deflate(marked ? 1.25 : 0.4),
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = marked ? 2.5 : 0.8
+        ..color = marked ? KomColors.brass : const Color(0x73201A1A),
+    );
+  }
+
+  void _face(Canvas canvas, Size size) {
+    final w = size.width;
+    final h = size.height;
+    final ink = Paint()..color = _ink;
+
+    if (card.isJoker) {
+      canvas.drawPath(starPath(Offset(w * 0.2, w * 0.24), w * 0.15), ink);
+      paintJesterCap(
+        canvas,
+        Rect.fromCenter(
+          center: Offset(w * 0.52, h * 0.6),
+          width: w * 0.78,
+          height: w * 0.72,
+        ),
+      );
+      return;
+    }
+
+    final label = card.rank.label;
+    final index = _text(label, w * (label.length > 1 ? 0.36 : 0.42), _ink);
+    index.paint(canvas, Offset(w * 0.2 - index.width / 2, w * 0.02));
+    canvas.drawPath(
+      suitPath(
+        card.suit,
+        Rect.fromCenter(
+          center: Offset(w * 0.2, w * 0.54),
+          width: w * 0.24,
+          height: w * 0.24,
+        ),
+      ),
+      ink,
+    );
+
+    final isCourt =
+        card.rank.index >= core.Rank.jack.index &&
+        card.rank.index <= core.Rank.king.index;
+    if (!isCourt) {
+      canvas.drawPath(
+        suitPath(
+          card.suit,
+          Rect.fromCenter(
+            center: Offset(w * 0.62, h * 0.67),
+            width: w * 0.56,
+            height: w * 0.56,
+          ),
+        ),
+        ink,
+      );
+      return;
+    }
+    // Bildkarten: großer Buchstabe auf farbigem Feld, Krone für Dame/König.
+    final panel = RRect.fromRectAndRadius(
+      Rect.fromLTRB(w * 0.39, h * 0.32, w * 0.92, h * 0.94),
+      Radius.circular(w * 0.05),
+    );
+    canvas.drawRRect(panel, ink);
+    final letter = _text(label, w * 0.58, KomColors.paper);
+    final centre = panel.center;
+    final crowned = card.rank != core.Rank.jack;
+    letter.paint(
+      canvas,
+      centre -
+          Offset(letter.width / 2, letter.height / 2 - (crowned ? w * .1 : 0)),
+    );
+    if (crowned) {
+      canvas.drawPath(
+        crownPath(
+          Rect.fromCenter(
+            center: Offset(centre.dx, panel.top + w * 0.16),
+            width: w * 0.32,
+            height: w * 0.17,
+          ),
+        ),
+        Paint()..color = KomColors.brass,
+      );
+    }
+  }
+
+  TextPainter _text(String text, double size, Color color) => TextPainter(
+    text: TextSpan(
+      text: text,
+      style: TextStyle(
+        fontFamily: displayFont,
+        fontWeight: FontWeight.w800,
+        fontSize: size,
+        height: 1,
+        letterSpacing: text.length > 1 ? -size * 0.08 : 0,
+        color: color,
+      ),
+    ),
+    textDirection: TextDirection.ltr,
+  )..layout();
+
+  @override
+  bool shouldRepaint(_CardPainter old) =>
+      old.card != card ||
+      old.selected != selected ||
+      old.dimmed != dimmed ||
+      old.fresh != fresh;
 }

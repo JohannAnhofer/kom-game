@@ -1,7 +1,7 @@
 name: kom_app
-description: "Kartenspiel KoM: Test-Oberfläche für den Präsident-Spielkern."
+description: "Kartenspiel KoM: Präsident mit Rommé-Karten gegen die KI."
 publish_to: 'none'
-version: 0.1.0+1
+version: 0.2.0+2
 
 environment:
   sdk: ^3.14.3
@@ -12,6 +12,7 @@ dependencies:
   material_ui: ^1.1.0
   praesident_core:
     path: ../../packages/praesident_core
+  shared_preferences: ^2.5.6
 
 dev_dependencies:
   flutter_test:
@@ -20,3 +21,18 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+  fonts:
+    - family: Rokkitt
+      fonts:
+        - asset: fonts/Rokkitt-600.ttf
+          weight: 600
+        - asset: fonts/Rokkitt-800.ttf
+          weight: 800
+    - family: Cabin
+      fonts:
+        - asset: fonts/Cabin-400.ttf
+        - asset: fonts/Cabin-700.ttf
+          weight: 700
+  assets:
+    - fonts/Rokkitt-OFL.txt
+    - fonts/Cabin-OFL.txt

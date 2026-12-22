@@ -2,64 +2,190 @@ import 'dart:math';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kom_app/game_controller.dart';
+import 'package:kom_app/game_setup.dart';
 import 'package:praesident_core/praesident_core.dart';
 
-void main() {
-  test('Mensch beginnt in Runde 1 nicht automatisch (Geber ist Platz 0)', () {
-    final game = GameController(const GameSetup(), random: Random(3));
-    // Links vom Geber (Platz 0) sitzt Platz 1: die KI spielt zuerst.
-    expect(game.match.round!.toMove, 1);
-    // 110 Karten: Platz 1 und 2 bekommen 28, der Geber 27.
-    expect(game.hand, hasLength(27));
-    game.dispose();
-  });
+Future<BotMove> _thinkNow(Bot bot, PlayerView view) async =>
+    bot.chooseMove(view);
 
-  testWidgets('KI-Züge laufen, bis der Mensch dran ist', (tester) async {
-    final game = GameController(
-      const GameSetup(),
-      random: Random(5),
-      botDelay: const Duration(milliseconds: 10),
-    );
-    for (var i = 0; i < 20 && !game.isHumanTurn; i++) {
-      await tester.pump(const Duration(milliseconds: 20));
+GameController _game({
+  GameSetup setup = const GameSetup(),
+  int seed = 5,
+  bool quickSelect = true,
+  SavedGame? resumeFrom,
+  void Function(SavedGame?)? onRoundSaved,
+}) => GameController(
+  setup,
+  random: Random(seed),
+  pace: () => 0,
+  quickSelect: () => quickSelect,
+  think: _thinkNow,
+  resumeFrom: resumeFrom,
+  onRoundSaved: onRoundSaved,
+);
+
+/// Lässt Animationen und KI laufen, bis der Mensch etwas tun kann.
+Future<void> _settle(WidgetTester tester, GameController game) async {
+  for (var i = 0; i < 2000 && game.stage == TableStage.watching; i++) {
+    await tester.pump(const Duration(milliseconds: 1));
+  }
+  expect(game.stage, isNot(TableStage.watching));
+}
+
+/// Spielt für den Menschen, bis [until] eintritt.
+Future<void> _playUntil(
+  WidgetTester tester,
+  GameController game,
+  bool Function() until,
+) async {
+  final helper = MediumBot();
+  void select(List<Card> cards) {
+    for (final c in cards) {
+      if (!game.selected.contains(c)) game.toggle(c);
     }
-    expect(game.isHumanTurn || game.match.phase != MatchPhase.playing, isTrue);
-    game.dispose();
-  });
+    for (final c in game.selected.difference(cards.toSet())) {
+      game.toggle(c);
+    }
+  }
 
-  testWidgets('eine ganze Runde lässt sich mit einfachen Zügen spielen', (
-    tester,
-  ) async {
-    final game = GameController(
-      const GameSetup(settings: RuleSettings(rounds: 2)),
-      random: Random(11),
-      botDelay: Duration.zero,
-    );
-    final helper = MediumBot();
-    for (var step = 0; step < 2000; step++) {
-      if (game.match.phase == MatchPhase.matchOver) break;
-      if (game.match.phase == MatchPhase.roundOver) {
-        game.nextRound();
-      } else if (game.humanReturnCount > 0) {
-        final cards = helper.chooseReturnCards(
-          game.hand,
-          game.humanReturnCount,
-        );
-        cards.forEach(game.toggle);
-        game.returnSelected();
-      } else if (game.isHumanTurn) {
-        final view = PlayerView.fromRound(game.round!, GameController.human);
-        final move = helper.chooseMove(view);
+  for (var i = 0; i < 1000; i++) {
+    await _settle(tester, game);
+    if (until()) return;
+    switch (game.stage) {
+      case TableStage.yourTurn:
+        final move = helper.chooseMove(PlayerView.fromRound(game.round!, 0));
         if (move.isPass) {
           game.pass();
         } else {
-          move.cards!.forEach(game.toggle);
+          select(move.cards!);
+          expect(game.selectedPlay, isNotNull);
           game.playSelected();
         }
-      }
-      await tester.pump(const Duration(milliseconds: 1));
+      case TableStage.returnCards:
+        select(helper.chooseReturnCards(game.hand, game.returnCount));
+        game.returnSelected();
+      case TableStage.exchangeResult:
+        game.confirmExchange();
+      case TableStage.roundOver:
+        game.nextRound();
+      case TableStage.watching || TableStage.matchOver:
+        fail('unerwarteter Zustand ${game.stage}');
     }
-    expect(game.match.phase, MatchPhase.matchOver);
+  }
+  fail('Partie endet nicht');
+}
+
+void main() {
+  testWidgets('spielt eine Partie zu Ende und speichert nach jeder Runde', (
+    tester,
+  ) async {
+    final saves = <SavedGame?>[];
+    final game = _game(
+      setup: const GameSetup(settings: RuleSettings(rounds: 3)),
+      quickSelect: false,
+      onRoundSaved: saves.add,
+    );
+    await _playUntil(tester, game, () => game.stage == TableStage.matchOver);
+    expect(saves.map((s) => s?.completedRounds), [1, 2, null]);
+    // Der abgespielte Stand stimmt am Ende mit dem Spielkern überein.
+    for (var p = 0; p < 4; p++) {
+      expect(game.places[p], game.match.lastFinishOrder!.indexOf(p));
+      expect(game.handSizes[p], game.round!.handSize(p));
+    }
+    game.dispose();
+  });
+
+  testWidgets('spielt auch gegen „Schwer“ mit allen Regel-Optionen', (
+    tester,
+  ) async {
+    final game = _game(
+      setup: const GameSetup(
+        players: 3,
+        level: BotLevel.hard,
+        settings: RuleSettings(
+          packs: 1,
+          rounds: 2,
+          jokersAreWild: true,
+          passIsFinal: false,
+        ),
+      ),
+      quickSelect: false,
+    );
+    await _playUntil(tester, game, () => game.stage == TableStage.matchOver);
+    game.dispose();
+  });
+
+  testWidgets('gespeicherte Partie geht mit der nächsten Runde weiter', (
+    tester,
+  ) async {
+    SavedGame? saved;
+    final first = _game(quickSelect: false, onRoundSaved: (s) => saved = s);
+    await _playUntil(tester, first, () => saved != null);
+    first.dispose();
+
+    final restored = SavedGame.fromJson(saved!.toJson());
+    final second = _game(resumeFrom: restored);
+    expect(second.match.roundNumber, 2);
+    expect(second.match.scores, saved!.scores);
+    second.dispose();
+  });
+
+  testWidgets('ein Tipp wählt beim Anspielen die ganze Gruppe', (tester) async {
+    final game = _game(quickSelect: false);
+    await _playUntil(
+      tester,
+      game,
+      () => game.stage == TableStage.yourTurn && !game.canPass,
+    );
+    final single = game.hand.first;
+    game.toggle(single);
+    expect(game.selected, {single});
+    game.dispose();
+
+    final quick = _game();
+    await _playUntil(tester, quick, () {
+      if (quick.stage != TableStage.yourTurn || quick.canPass) return false;
+      return quick.hand.any(
+        (c) => quick.hand.where((o) => o.rank == c.rank).length > 1,
+      );
+    });
+    final card = quick.hand.firstWhere(
+      (c) => quick.hand.where((o) => o.rank == c.rank).length > 1,
+    );
+    final group = quick.hand.where((c) => c.rank == card.rank).toSet();
+    quick.toggle(card);
+    expect(quick.selected, group);
+    // Ein zweiter Tipp nimmt nur diese Karte wieder heraus.
+    quick.toggle(card);
+    expect(quick.selected, group.difference({card}));
+    quick.dispose();
+  });
+
+  testWidgets('ein Tipp wählt beim Bedienen genau die nötige Anzahl', (
+    tester,
+  ) async {
+    final game = _game();
+    int needed() => game.round!.currentCombination?.size ?? 0;
+    Iterable<Card> candidates() => game.hand.where(
+      (c) =>
+          game.playableRanks.contains(c.rank) &&
+          game.hand.where((o) => o.rank == c.rank).length > needed(),
+    );
+    await _playUntil(
+      tester,
+      game,
+      () =>
+          game.stage == TableStage.yourTurn &&
+          game.canPass &&
+          candidates().isNotEmpty,
+    );
+    final card = candidates().first;
+    game.toggle(card);
+    expect(game.selected, hasLength(needed()));
+    expect(game.selected, contains(card));
+    expect(game.selectedPlay, isNotNull);
+    game.toggle(card);
+    expect(game.selected, isEmpty);
     game.dispose();
   });
 }

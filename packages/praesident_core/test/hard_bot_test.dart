@@ -11,9 +11,9 @@ void main() {
   test('legt die letzten Karten, statt zu passen', () {
     final round = RoundState(
       hands: [
-        [c(Rank.five), c(Rank.six), c(Rank.seven)],
-        [c(Rank.king), c(Rank.king)],
-        [c(Rank.four), c(Rank.eight), c(Rank.nine)],
+        cards([Rank.five, Rank.six, Rank.seven]),
+        cards([Rank.king, Rank.king]),
+        cards([Rank.four, Rank.eight, Rank.nine]),
       ],
       leader: 0,
       settings: const RuleSettings(),
