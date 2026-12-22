@@ -63,7 +63,7 @@ class HomeScreen extends StatelessWidget {
           child: LayoutBuilder(
             builder: (context, box) {
               final sideBySide = box.maxWidth > 700;
-              final intro = _Intro(compact: box.maxHeight < 700);
+              final intro = KomIntro(compact: box.maxHeight < 700);
               final form = Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -152,8 +152,8 @@ class HomeScreen extends StatelessWidget {
 }
 
 /// Spielname unter einem Fächer der höchsten Karten.
-class _Intro extends StatelessWidget {
-  const _Intro({required this.compact});
+class KomIntro extends StatelessWidget {
+  const KomIntro({super.key, required this.compact});
   final bool compact;
 
   static const _fan = [

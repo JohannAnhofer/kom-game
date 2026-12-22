@@ -3,6 +3,8 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'app_settings.dart';
+import 'lan/browser_guest.dart';
+import 'screens/browser_guest_screen.dart';
 import 'screens/home_screen.dart';
 import 'theme.dart';
 
@@ -31,7 +33,9 @@ class KomApp extends StatelessWidget {
           title: 'KoM',
           debugShowCheckedModeBanner: false,
           theme: komTheme(SettingsScope.of(context).cloth),
-          home: const HomeScreen(),
+          home: isBrowserGuest
+              ? const BrowserGuestScreen()
+              : const HomeScreen(),
         ),
       ),
     );

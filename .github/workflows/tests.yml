@@ -30,7 +30,7 @@ jobs:
         with:
           channel: stable
       - run: flutter pub get
-      - run: dart format --output=none --set-exit-if-changed lib test
+      - run: dart format --output=none --set-exit-if-changed lib test tool
       - run: flutter analyze
       - run: flutter test
 
@@ -52,6 +52,7 @@ jobs:
         with:
           channel: stable
       - run: flutter pub get
+      - run: dart run tool/build_browser_guest.dart
       - run: flutter build apk --debug
       - uses: actions/upload-artifact@v4
         with:

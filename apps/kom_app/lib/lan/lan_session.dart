@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:praesident_core/praesident_core.dart';
 
 import '../bot_thinking.dart';
@@ -9,6 +10,19 @@ import 'lan_controller.dart';
 import 'lan_discovery.dart';
 import 'lan_network.dart';
 import 'table_code.dart';
+import 'web_bundle.dart';
+
+/// Lädt die mitgelieferte Web-Version; `null`, wenn die App ohne sie gebaut
+/// wurde.
+Future<WebBundle?> _loadWebBundle() async {
+  try {
+    final data = await rootBundle.load('assets/browser/guest.bundle');
+    return WebBundle.parse(Uint8List.sublistView(data));
+  } catch (e) {
+    debugPrint('Keine Web-Version für Mitspieler dabei: $e');
+    return null;
+  }
+}
 
 /// Warum es am gemeinsamen Tisch nicht weitergeht.
 enum LanProblem {
@@ -34,6 +48,7 @@ class LanSession extends ChangeNotifier {
     this._port = lanPort,
     Duration grace = const Duration(seconds: 20),
     double hostPace = 1,
+    this.loadWeb = _loadWebBundle,
   }) : _address = null,
        joinTimeout = Duration.zero,
        host = TableHost(
@@ -59,7 +74,8 @@ class LanSession extends ChangeNotifier {
     required this.quickSelect,
     this._port = lanPort,
     this.joinTimeout = const Duration(seconds: 12),
-  }) : host = null {
+  }) : loadWeb = _loadWebBundle,
+       host = null {
     unawaited(_connect());
   }
 
@@ -93,8 +109,14 @@ class LanSession extends ChangeNotifier {
   /// Code zum Beitreten, sobald der Tisch im WLAN erreichbar ist.
   String? code;
 
+  /// Adresse, unter der man im Browser mitspielen kann.
+  String? browserUrl;
+
   /// Der Gastgeber ist in keinem WLAN.
   bool noNetwork = false;
+
+  final Future<WebBundle?> Function() loadWeb;
+  WebBundle? _web;
 
   TableLink? _link;
   LanServer? _server;
@@ -114,7 +136,8 @@ class LanSession extends ChangeNotifier {
     if (_opening || _done) return;
     _opening = true;
     try {
-      _server = await LanServer.open(host!.connect, port: _port);
+      _web ??= await loadWeb();
+      _server = await LanServer.open(host!.connect, port: _port, web: _web);
     } on Exception catch (e) {
       debugPrint('Tisch lässt sich nicht öffnen: $e');
       _fail(LanProblem.portBusy);
@@ -136,6 +159,9 @@ class LanSession extends ChangeNotifier {
     final address = await localAddress();
     if (_done || server != _server) return;
     code = address == null ? null : encodeTableCode(address);
+    browserUrl = address == null || _web == null
+        ? null
+        : 'http://$address:${server.port}';
     noNetwork = address == null;
     notifyListeners();
     await _announcement.stop();

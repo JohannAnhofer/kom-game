@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:praesident_core/praesident_core.dart';
 import 'package:web_socket_channel/io.dart';
 
+import 'web_bundle.dart';
 import 'web_socket_link.dart';
 
 const bool canHost = true;
@@ -25,16 +26,17 @@ Future<TableLink> connectTo(String host, int port) async {
 class LanServer {
   LanServer._(this._server);
 
+  /// Liefert Browsern die Web-Version aus [web], falls vorhanden.
   static Future<LanServer> open(
     void Function(TableLink) onConnect, {
     required int port,
+    WebBundle? web,
   }) async {
     final server = await HttpServer.bind(InternetAddress.anyIPv4, port);
     server.listen((request) async {
       try {
         if (!WebSocketTransformer.isUpgradeRequest(request)) {
-          request.response.statusCode = HttpStatus.notFound;
-          await request.response.close();
+          await _serve(request, web);
           return;
         }
         final socket = await WebSocketTransformer.upgrade(request);
@@ -45,6 +47,27 @@ class LanServer {
       }
     }, onError: (Object _) {});
     return LanServer._(server);
+  }
+
+  static Future<void> _serve(HttpRequest request, WebBundle? web) async {
+    final response = request.response;
+    final path = request.uri.path;
+    final head = request.method == 'HEAD';
+    final file = (head || request.method == 'GET') && path.startsWith('/')
+        ? (web?[path])
+        : null;
+    if (file == null) {
+      response.statusCode = HttpStatus.notFound;
+    } else {
+      response.headers
+        ..set(HttpHeaders.contentTypeHeader, contentTypeOf(path))
+        ..set(HttpHeaders.contentEncodingHeader, 'gzip')
+        // Nach einem Update des Gastgebers darf nichts Altes übrig bleiben.
+        ..set(HttpHeaders.cacheControlHeader, 'no-store')
+        ..contentLength = file.length;
+      if (!head) response.add(file);
+    }
+    await response.close();
   }
 
   final HttpServer _server;

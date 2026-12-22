@@ -46,3 +46,6 @@ app.*.map.json
 
 # Widget Preview related
 .widget_preview/
+
+# Von tool/build_browser_guest.dart erzeugt
+/assets/browser/guest.bundle

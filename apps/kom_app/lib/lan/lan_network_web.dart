@@ -1,6 +1,7 @@
 import 'package:praesident_core/praesident_core.dart';
 import 'package:web_socket_channel/web_socket_channel.dart';
 
+import 'web_bundle.dart';
 import 'web_socket_link.dart';
 
 const bool canHost = false;
@@ -21,6 +22,7 @@ class LanServer {
   static Future<LanServer> open(
     void Function(TableLink) onConnect, {
     required int port,
+    WebBundle? web,
   }) => throw UnsupportedError('Im Browser kann man keinen Tisch eröffnen');
 
   int get port => throw UnsupportedError('');

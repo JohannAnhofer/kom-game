@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -7,6 +8,7 @@ import 'package:kom_app/lan/lan_controller.dart';
 import 'package:kom_app/lan/lan_network_io.dart';
 import 'package:kom_app/lan/lan_session.dart';
 import 'package:kom_app/lan/table_code.dart';
+import 'package:kom_app/lan/web_bundle.dart';
 import 'package:kom_app/table_controller.dart';
 import 'package:praesident_core/praesident_core.dart';
 
@@ -233,6 +235,41 @@ void main() {
     final lost = _join(unused, 'Verirrt');
     await _until(() => lost.problem != null, 'Fehlermeldung');
     expect(lost.problem, LanProblem.unreachable);
+  });
+
+  test('der Gastgeber liefert Browsern die Web-Version', () async {
+    final web = WebBundle.parse(
+      WebBundle.pack({
+        'index.html': gzip.encode(utf8.encode('<p>Präsident</p>')),
+        'canvaskit/canvaskit.wasm': gzip.encode([0, 97, 115, 109]),
+      }),
+    );
+    final server = await LanServer.open((_) {}, port: 0, web: web);
+    addTearDown(server.close);
+    final client = HttpClient();
+    addTearDown(client.close);
+    Future<HttpClientResponse> get(String path, [String method = 'GET']) async {
+      final request = await client.open(method, '127.0.0.1', server.port, path);
+      return request.close();
+    }
+
+    final page = await get('/');
+    expect(page.headers.contentType?.mimeType, 'text/html');
+    expect(await utf8.decodeStream(page), '<p>Präsident</p>');
+    final wasm = await get('/canvaskit/canvaskit.wasm');
+    expect(wasm.headers.contentType?.mimeType, 'application/wasm');
+    expect(await wasm.expand((b) => b).toList(), [0, 97, 115, 109]);
+    for (final path in ['/gibtsnicht', '/..%2Findex.html', '//']) {
+      final missing = await get(path);
+      expect(missing.statusCode, HttpStatus.notFound, reason: path);
+      await missing.drain<void>();
+    }
+    final head = await get('/', 'HEAD');
+    expect(head.statusCode, HttpStatus.ok);
+    expect(await head.isEmpty, isTrue);
+    final post = await get('/', 'POST');
+    expect(post.statusCode, HttpStatus.notFound);
+    await post.drain<void>();
   });
 
   test('Tischcodes', () {
