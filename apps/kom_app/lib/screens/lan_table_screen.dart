@@ -9,6 +9,7 @@ import '../lan/lan_session.dart';
 import '../theme.dart';
 import '../widgets/game_table.dart';
 import '../widgets/option_row.dart';
+import '../widgets/qr_view.dart';
 
 /// Am gemeinsamen Tisch: Warteraum, Partie und Verbindungsprobleme.
 /// Übernimmt die [session] und beendet sie beim Verlassen.
@@ -400,8 +401,8 @@ class _Invitation extends StatelessWidget {
             ),
           ] else ...[
             const Text(
-              'Andere öffnen im selben WLAN „Gemeinsam im WLAN“ und tippen '
-              'auf deinen Tisch oder geben den Code ein:',
+              'Mit App: Im selben WLAN „Gemeinsam im WLAN“ öffnen und '
+              'deinen Tisch antippen oder den Code eingeben',
               textAlign: TextAlign.center,
               style: TextStyle(fontSize: 16),
             ),
@@ -418,6 +419,26 @@ class _Invitation extends StatelessWidget {
                 color: KomColors.brass,
               ),
             ),
+            if (session.browserUrl case final url?) ...[
+              const SizedBox(height: 14),
+              const Text(
+                'Ohne App: Im selben WLAN den QR-Code scannen oder die '
+                'Adresse im Browser öffnen',
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 16),
+              ),
+              const SizedBox(height: 10),
+              QrView(url, size: 148),
+              const SizedBox(height: 8),
+              SelectableText(
+                url,
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  fontSize: 17,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ],
           ],
         ],
       ),

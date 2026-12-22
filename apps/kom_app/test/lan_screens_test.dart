@@ -3,9 +3,11 @@ import 'package:kom_app/app_settings.dart';
 import 'package:kom_app/game_setup.dart';
 import 'package:kom_app/lan/lan_session.dart';
 import 'package:kom_app/main.dart';
+import 'package:kom_app/screens/browser_guest_screen.dart';
 import 'package:kom_app/screens/lan_table_screen.dart';
 import 'package:kom_app/theme.dart';
 import 'package:kom_app/widgets/playing_card.dart';
+import 'package:kom_app/widgets/qr_view.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:praesident_core/praesident_core.dart' as core;
 
@@ -66,10 +68,16 @@ void main() {
         _setSize(tester, size);
         final session = await _openTable(tester, players: players);
         expect(find.text('Warte auf Mitspieler'), findsOneWidget);
+        expect(find.byType(QrView), findsNothing);
+        session
+          ..code = '07H3'
+          ..browserUrl = 'http://192.168.100.123:47155'
+          ..noNetwork = false;
         _seat(session, 'Maximiliane W');
         _seat(session, 'Wwwwwwwwwwww');
         await tester.pump();
         await tester.pump();
+        expect(find.byType(QrView), findsOneWidget);
         expect(tester.takeException(), isNull);
 
         await tester.tap(find.text('Partie starten'));
@@ -124,6 +132,31 @@ void main() {
     expect(reloaded.playerName, 'Johny');
     expect(reloaded.deviceToken, hasLength(32));
     await _close(tester);
+  });
+
+  testWidgets('Startseite für Mitspieler ohne App', (tester) async {
+    _setSize(tester, const Size(320, 568));
+    await tester.pumpWidget(
+      SettingsScope(
+        settings: await testSettings(),
+        child: MaterialApp(
+          theme: komTheme(Cloth.petrol),
+          home: BrowserGuestScreen(host: Uri.parse('http://127.0.0.1:9')),
+        ),
+      ),
+    );
+    await tester.tap(find.text('An den Tisch setzen'));
+    await tester.pump();
+    expect(find.text('Gib zuerst deinen Namen ein'), findsOneWidget);
+    await tester.enterText(find.byType(TextField), 'Ben');
+    await tester.tap(find.text('An den Tisch setzen'));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('Verbinde mit dem Tisch'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await _close(tester);
+    // Der Verbindungsversuch gibt erst nach seiner Wartezeit auf.
+    await tester.pump(const Duration(seconds: 5));
   });
 
   testWidgets('der Gastgeber wird vor dem Schließen gefragt', (tester) async {

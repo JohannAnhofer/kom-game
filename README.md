@@ -31,6 +31,7 @@ Voraussetzung: [Flutter](https://docs.flutter.dev/get-started/install).
 ```sh
 cd apps/kom_app
 flutter pub get
+dart run tool/build_browser_guest.dart   # Web-Version für Mitspieler ohne App, vor jedem Android- oder iOS-Build
 flutter run              # auf angeschlossenem Handy oder Emulator
 flutter run -d chrome    # im Browser
 flutter test
@@ -45,7 +46,8 @@ Nur der Gastgeber kennt alle Karten und prüft jeden Zug; jedes Gerät bekommt n
 - **Freie Plätze** übernimmt die KI in der gewählten Spielstärke.
 - **Verbindung weg:** Der Platz bleibt reserviert. Ist die Person dran, wartet der Tisch 20 Sekunden, dann spielt die KI für sie, bis sie zurück ist. Verlässt sie den Tisch, übernimmt die KI sofort.
 - **Gastgeber weg:** Beendet er die App, ist die Partie für alle vorbei. Partien im WLAN werden nicht gespeichert.
-- **Browser:** Dort kann man keinen Tisch eröffnen. Beitreten geht nur mit einer lokal gestarteten Version (`flutter run -d chrome`), weil Seiten über https keine Verbindung ins WLAN aufbauen dürfen.
+- **Ohne App mitspielen:** Das Handy des Gastgebers liefert Browsern im selben WLAN eine eigene Web-Version aus. Der Warteraum zeigt dafür QR-Code und Adresse. Internet braucht es nicht.
+- **Öffentliche Web-Version:** Sie kann keinem WLAN-Tisch beitreten, weil Seiten über https keine Verbindung ins WLAN aufbauen dürfen.
 
 Bei Änderungen an den Nachrichten in `protocol.dart` die `tableProtocolVersion` erhöhen.
 
