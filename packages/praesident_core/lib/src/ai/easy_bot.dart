@@ -17,11 +17,11 @@ class EasyBot extends Bot {
 
   @override
   BotMove chooseMove(PlayerView view) {
-    if (view.legalPlays.isEmpty ||
-        (view.canPass && _random.nextDouble() < passChance)) {
+    final plays = view.sensiblePlays;
+    if (plays.isEmpty || (view.canPass && _random.nextDouble() < passChance)) {
       return const BotMove.pass();
     }
-    final pick = view.legalPlays[_random.nextInt(view.legalPlays.length)];
+    final pick = plays[_random.nextInt(plays.length)];
     return BotMove.play(pick.cards);
   }
 

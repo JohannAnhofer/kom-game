@@ -45,6 +45,35 @@ class PlayerView {
   final int consecutivePasses;
   final RuleSettings settings;
 
+  /// Die erlaubten Züge ohne solche, die nie sinnvoll sind.
+  ///
+  /// Mit reinen Jokern anzuspielen beendet den Stich sofort: Man spielt danach
+  /// wieder an und hat nur Joker verloren, mit denen man später einen Stich
+  /// übernehmen könnte. Bleibt danach aber höchstens eine Gruppe übrig, ist es
+  /// der sichere Weg zum Ausmachen.
+  List<Combination> get sensiblePlays {
+    if (current != null) return legalPlays;
+    for (final play in legalPlays) {
+      if (play.size == hand.length) return [play];
+    }
+    final jokers = hand.where((c) => c.isJoker).length;
+    final otherRanks = {
+      for (final c in hand)
+        if (!c.isJoker) c.rank
+    };
+    if (jokers > 0 && otherRanks.length == 1) {
+      return [
+        for (final play in legalPlays)
+          if (play.endsTrick && play.size == jokers) play
+      ];
+    }
+    final others = [
+      for (final play in legalPlays)
+        if (!play.endsTrick) play
+    ];
+    return others.isEmpty ? legalPlays : others;
+  }
+
   /// Kleinste Kartenzahl eines noch spielenden Gegners.
   int get smallestOpponentHand {
     var smallest = 1 << 30;

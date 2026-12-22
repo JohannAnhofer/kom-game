@@ -20,7 +20,7 @@ class MediumBot extends Bot {
 
   @override
   BotMove chooseMove(PlayerView view) {
-    final plays = view.legalPlays;
+    final plays = view.sensiblePlays;
     if (plays.isEmpty) return const BotMove.pass();
 
     final groupSize = <Rank, int>{};

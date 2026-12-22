@@ -25,6 +25,51 @@ void main() {
     expect(round.handSize(1), 1);
   });
 
+  group('Anspielen mit Jokern', () {
+    final bots = [EasyBot(random: Random(4)), MediumBot(), bot()];
+
+    BotMove lead(Bot bot, List<Rank> hand) {
+      final round = RoundState(
+        hands: [
+          cards(hand),
+          n(Rank.ten, 6),
+          n(Rank.queen, 6),
+        ],
+        leader: 0,
+        settings: const RuleSettings(),
+      );
+      return bot.chooseMove(PlayerView.fromRound(round, 0));
+    }
+
+    test('verschenkt keinen Joker', () {
+      for (final b in bots) {
+        for (var i = 0; i < 20; i++) {
+          final move = lead(b, [
+            Rank.three,
+            Rank.four,
+            Rank.four,
+            Rank.joker,
+            Rank.joker,
+          ]);
+          expect(move.cards!.any((c) => c.isJoker), isFalse, reason: b.name);
+        }
+      }
+    });
+
+    test('macht mit Jokern und einer letzten Gruppe sicher aus', () {
+      for (final b in bots) {
+        final move = lead(b, [
+          Rank.three,
+          Rank.three,
+          Rank.joker,
+          Rank.joker,
+        ]);
+        expect(move.cards!.map((c) => c.rank), [Rank.joker, Rank.joker],
+            reason: b.name);
+      }
+    });
+  });
+
   for (final passIsFinal in [true, false]) {
     for (final wild in [true, false]) {
       test('spielt gültig zu Ende (passIsFinal: $passIsFinal, wild: $wild)',
