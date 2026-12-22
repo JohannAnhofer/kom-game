@@ -47,7 +47,7 @@ class MonteCarloSearch {
   MonteCarloSearch(this.view, {Random? random, this.deals = defaultDeals})
       : _random = random ?? Random() {
     _candidates = [
-      for (final play in view.legalPlays) _Candidate(play),
+      for (final play in view.sensiblePlays) _Candidate(play),
       if (view.canPass || view.legalPlays.isEmpty) _Candidate(null),
     ];
     final own = _countRanks(view.hand);
@@ -285,6 +285,11 @@ class _Playout {
       final jokers = top == _joker ? 0 : hand[_joker];
       if (hand[top] + jokers == left && top > _rank && (jokers == 0 || _wild)) {
         _play(top, left, jokers);
+        return;
+      }
+      // Erst die Joker, dann als neuer Anspieler die letzte Gruppe.
+      if (_size == 0 && jokers > 0 && hand[top] + jokers == left) {
+        _play(_joker, jokers, 0);
         return;
       }
     }
