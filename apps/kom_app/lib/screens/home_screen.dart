@@ -3,10 +3,12 @@ import 'package:praesident_core/praesident_core.dart' as core;
 
 import '../app_settings.dart';
 import '../game_setup.dart';
+import '../lan/lan_network.dart';
 import '../theme.dart';
 import '../widgets/option_row.dart';
 import '../widgets/playing_card.dart';
 import 'game_screen.dart';
+import 'lan_screen.dart';
 import 'rules_screen.dart';
 import 'settings_screen.dart';
 
@@ -90,6 +92,14 @@ class HomeScreen extends StatelessWidget {
                       onPressed: () => _newGame(context, settings),
                       child: const Text('Neue Partie'),
                     ),
+                  if (canHost || canJoin) ...[
+                    const SizedBox(height: 10),
+                    OutlinedButton.icon(
+                      onPressed: () => _open(context, const LanScreen()),
+                      icon: const Icon(Icons.wifi),
+                      label: const Text('Gemeinsam im WLAN'),
+                    ),
+                  ],
                   const SizedBox(height: 8),
                   Wrap(
                     alignment: WrapAlignment.spaceEvenly,

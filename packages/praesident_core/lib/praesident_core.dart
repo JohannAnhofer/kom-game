@@ -15,3 +15,6 @@ export 'src/moves.dart';
 export 'src/round.dart';
 export 'src/settings.dart';
 export 'src/simulation.dart';
+export 'src/table/link.dart';
+export 'src/table/protocol.dart';
+export 'src/table/table_host.dart';

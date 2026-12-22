@@ -1,0 +1,273 @@
+import 'dart:async';
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:kom_app/game_setup.dart';
+import 'package:kom_app/lan/lan_controller.dart';
+import 'package:kom_app/lan/lan_network_io.dart';
+import 'package:kom_app/lan/lan_session.dart';
+import 'package:kom_app/lan/table_code.dart';
+import 'package:kom_app/table_controller.dart';
+import 'package:praesident_core/praesident_core.dart';
+
+const _setup = GameSetup(settings: RuleSettings(rounds: 2));
+
+LanSession _open({GameSetup setup = _setup}) {
+  final session = LanSession.host(
+    name: 'Johny',
+    token: 'gastgeber',
+    setup: setup,
+    pace: () => 0,
+    quickSelect: () => false,
+    port: 0,
+    hostPace: 0,
+  );
+  addTearDown(session.dispose);
+  return session;
+}
+
+LanSession _join(int port, String name) {
+  final session = LanSession.join(
+    name: name,
+    token: 'token-$name',
+    address: '127.0.0.1',
+    port: port,
+    pace: () => 0,
+    quickSelect: () => false,
+    joinTimeout: const Duration(milliseconds: 1500),
+  );
+  addTearDown(session.dispose);
+  return session;
+}
+
+Future<void> _until(bool Function() condition, String what) async {
+  final time = Stopwatch()..start();
+  while (!condition()) {
+    if (time.elapsed > const Duration(seconds: 15)) fail('Warte auf: $what');
+    await Future<void>.delayed(const Duration(milliseconds: 2));
+  }
+}
+
+/// Bedient einen Tisch wie ein Mensch, der auf die Tasten tippt.
+void _autoPlay(LanSession session, {bool Function()? paused}) {
+  final helper = MediumBot();
+  LanController? game;
+  Timer? timer;
+  timer = Timer.periodic(const Duration(milliseconds: 1), (_) {
+    game = session.game;
+    final g = game;
+    if (g == null || (paused?.call() ?? false)) return;
+    void select(Iterable<Card> cards) {
+      for (final c in g.selected.toList()) {
+        g.toggle(c);
+      }
+      cards.forEach(g.toggle);
+    }
+
+    switch (g.stage) {
+      case TableStage.yourTurn:
+        final plays = g.legalPlays;
+        if (plays.isEmpty) {
+          g.pass();
+        } else {
+          select(plays.first.cards);
+          expect(g.selectedPlay, isNotNull);
+          g.playSelected();
+        }
+      case TableStage.returnCards:
+        select(helper.chooseReturnCards(g.hand, g.returnCount));
+        g.returnSelected();
+      case TableStage.exchangeResult:
+        g.confirmExchange();
+      default:
+        break;
+    }
+  });
+  addTearDown(timer.cancel);
+}
+
+/// Leitet Verbindungen weiter und kann sie wie ein WLAN-Ausfall kappen.
+class _Relay {
+  _Relay(this._server, this._target) {
+    _server.listen((client) async {
+      if (down) {
+        client.destroy();
+        return;
+      }
+      final host = await Socket.connect('127.0.0.1', _target);
+      _sockets.addAll([client, host]);
+      unawaited(client.cast<List<int>>().pipe(host).catchError((Object _) {}));
+      unawaited(host.cast<List<int>>().pipe(client).catchError((Object _) {}));
+    });
+  }
+
+  static Future<_Relay> to(int port) async =>
+      _Relay(await ServerSocket.bind('127.0.0.1', 0), port);
+
+  final ServerSocket _server;
+  final int _target;
+  final _sockets = <Socket>[];
+  bool down = false;
+  int get port => _server.port;
+
+  void cut() {
+    down = true;
+    for (final s in _sockets) {
+      s.destroy();
+    }
+    _sockets.clear();
+  }
+}
+
+void main() {
+  // Die Testumgebung ersetzt sonst alle HTTP-Verbindungen.
+  setUp(() => HttpOverrides.global = null);
+
+  test('drei Geräte spielen über echte Verbindungen eine Partie', () async {
+    final host = _open();
+    await _until(() => host.serverPort != null, 'offener Tisch');
+    final anna = _join(host.serverPort!, 'Anna');
+    await _until(() => host.lobby?.people.length == 2, 'Anna');
+    final ben = _join(host.serverPort!, 'Ben');
+    await _until(() => ben.lobby?.people.length == 3, 'Ben');
+
+    final all = [host, anna, ben];
+    all.forEach(_autoPlay);
+    host.host!.start();
+    await _until(
+      () => all.every((s) => s.game?.stage == TableStage.roundOver),
+      'Ende der ersten Runde',
+    );
+    expect(ben.game!.nameOf(0), 'Du');
+    expect(ben.game!.nameOf(2), 'Johny');
+    for (final s in all) {
+      final g = s.game!;
+      for (var p = 0; p < 4; p++) {
+        expect(g.places[p], g.lastFinishOrder!.indexOf(p));
+      }
+    }
+
+    host.game!.nextRound();
+    await _until(
+      () => all.every((s) => s.game?.stage == TableStage.matchOver),
+      'Ende der Partie',
+    );
+    expect(anna.game!.scores.first, host.game!.scores[1]);
+
+    host.host!.backToLobby();
+    await _until(() => ben.game == null, 'Warteraum');
+  });
+
+  test('nach einem WLAN-Ausfall geht die Partie weiter', () async {
+    final host = _open();
+    await _until(() => host.serverPort != null, 'offener Tisch');
+    final relay = await _Relay.to(host.serverPort!);
+    final anna = _join(relay.port, 'Anna');
+    await _until(() => anna.lobby != null, 'Anna');
+    var hold = true;
+    _autoPlay(host);
+    _autoPlay(anna, paused: () => hold);
+    host.host!.start();
+    await _until(
+      () => anna.game?.stage == TableStage.yourTurn,
+      'Annas ersten Zug',
+    );
+    final hand = anna.game!.hand;
+
+    relay.cut();
+    await _until(() => anna.reconnecting, 'Abbruch');
+    await _until(() => host.game!.noteOf(1) == 'offline', 'Anzeige');
+    relay.down = false;
+    await _until(() => !anna.reconnecting, 'neue Verbindung');
+    await _until(
+      () => anna.game!.stage == TableStage.yourTurn,
+      'Annas Zug nach dem Ausfall',
+    );
+    expect(anna.game!.hand, hand);
+    expect(host.game!.noteOf(1), isNull);
+
+    hold = false;
+    await _until(
+      () => anna.game!.stage == TableStage.roundOver,
+      'Ende der Runde',
+    );
+  });
+
+  test('der Tisch bleibt nach einer Pause der Gastgeber-App offen', () async {
+    final host = _open();
+    await _until(() => host.serverPort != null, 'offener Tisch');
+    final anna = _join(host.serverPort!, 'Anna');
+    await _until(() => host.lobby?.people.length == 2, 'Anna');
+    await host.resumed();
+    expect(anna.lobby, isNotNull);
+    expect(host.lobby!.people, hasLength(2));
+    final ben = _join(host.serverPort!, 'Ben');
+    await _until(() => ben.lobby?.people.length == 3, 'Ben');
+  });
+
+  test('Schließen, Verlassen und falsche Adressen', () async {
+    final host = _open();
+    await _until(() => host.serverPort != null, 'offener Tisch');
+    final port = host.serverPort!;
+    final anna = _join(port, 'Anna');
+    await _until(() => host.lobby?.people.length == 2, 'Anna');
+    final ben = LanSession.join(
+      name: 'Ben',
+      token: 'ben',
+      address: '127.0.0.1',
+      port: port,
+      pace: () => 0,
+      quickSelect: () => false,
+    );
+    await _until(() => host.lobby?.people.length == 3, 'Ben');
+    ben.dispose();
+    await _until(() => host.lobby?.people.length == 2, 'Ben ist weg');
+
+    host.host!.close();
+    await _until(() => anna.problem != null, 'Schließen');
+    expect(anna.problem, LanProblem.closed);
+
+    final free = await ServerSocket.bind('127.0.0.1', 0);
+    final unused = free.port;
+    await free.close();
+    final lost = _join(unused, 'Verirrt');
+    await _until(() => lost.problem != null, 'Fehlermeldung');
+    expect(lost.problem, LanProblem.unreachable);
+  });
+
+  test('Tischcodes', () {
+    expect(encodeTableCode('192.168.1.23'), hasLength(4));
+    for (final ip in [
+      '192.168.0.0',
+      '192.168.1.23',
+      '192.168.255.255',
+      '10.0.0.7',
+      '172.20.10.1',
+      '255.255.255.255',
+    ]) {
+      expect(decodeTableCode(encodeTableCode(ip)), ip);
+    }
+    expect(decodeTableCode(' 10.0.0.7 '), '10.0.0.7');
+    expect(decodeTableCode('o0-1l'), decodeTableCode('0011'));
+    for (final wrong in ['', 'ABC', 'ABCDE', 'UUUU', '300.1.1.1', 'ZZZZ']) {
+      expect(decodeTableCode(wrong), isNull, reason: wrong);
+    }
+  });
+
+  test('Adresse im WLAN statt VPN oder Mobilfunk', () {
+    expect(
+      pickLanAddress([
+        ('utun4', '10.8.0.2'),
+        ('pdp_ip0', '10.120.3.4'),
+        ('en0', '192.168.1.23'),
+      ]),
+      '192.168.1.23',
+    );
+    expect(
+      pickLanAddress([('rmnet0', '10.1.1.1'), ('swlan0', '192.168.43.1')]),
+      '192.168.43.1',
+    );
+    expect(pickLanAddress([('pdp_ip0', '10.120.3.4')]), isNull);
+    expect(pickLanAddress([('en2', '169.254.3.4')]), isNull);
+  });
+}

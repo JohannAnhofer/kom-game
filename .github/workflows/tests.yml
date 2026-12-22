@@ -33,3 +33,28 @@ jobs:
       - run: dart format --output=none --set-exit-if-changed lib test
       - run: flutter analyze
       - run: flutter test
+
+  # Prüft, dass sich die Android-App samt Plugins bauen lässt.
+  android:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/kom_app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+          # Maven Central drosselt die gemeinsamen Adressen der Runner (429).
+          cache: gradle
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+      - run: flutter pub get
+      - run: flutter build apk --debug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: kom-debug-apk
+          path: apps/kom_app/build/app/outputs/flutter-apk/app-debug.apk
+          retention-days: 14

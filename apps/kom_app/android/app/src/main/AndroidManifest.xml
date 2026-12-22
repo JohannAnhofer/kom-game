@@ -1,4 +1,6 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Gemeinsames Spiel im WLAN -->
+    <uses-permission android:name="android.permission.INTERNET"/>
     <application
         android:label="KoM"
         android:name="${applicationName}"

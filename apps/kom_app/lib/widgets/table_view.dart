@@ -3,7 +3,7 @@ import 'dart:math';
 import 'package:material_ui/material_ui.dart';
 
 import '../app_settings.dart';
-import '../game_controller.dart';
+import '../table_controller.dart';
 import '../theme.dart';
 import 'motion.dart';
 import 'playing_card.dart';
@@ -13,7 +13,7 @@ import 'seat_view.dart';
 class TableView extends StatelessWidget {
   const TableView({super.key, required this.game});
 
-  final GameController game;
+  final TableController game;
 
   @override
   Widget build(BuildContext context) {
@@ -21,7 +21,7 @@ class TableView extends StatelessWidget {
     return LayoutBuilder(
       builder: (context, constraints) {
         final size = constraints.biggest;
-        final seats = seatCentres(size, game.match.playerCount - 1);
+        final seats = seatCentres(size, game.playerCount - 1);
         // Spieler 0 sitzt unten vor dem Tisch.
         final places = [Offset(size.width / 2, size.height + 40), ...seats];
         final sideSeats = size.height > size.width * 0.7;
@@ -34,6 +34,11 @@ class TableView extends StatelessWidget {
           (size.shortestSide * 0.21).clamp(46.0, 88.0),
           size.height * 0.3,
         );
+        // Bis zu drei ältere Kombinationen schauen oben heraus. Auf niedrigen
+        // Tischen rücken sie zusammen, statt unter den oberen Platz zu geraten.
+        final above =
+            centre.dy - cardWidth * cardAspect / 2 - (SeatView.height + 6);
+        final stackStep = min(cardWidth * 0.42, max(0.0, above / 3));
         return Stack(
           clipBehavior: Clip.none,
           children: [
@@ -49,7 +54,7 @@ class TableView extends StatelessWidget {
                 cardWidth: cardWidth,
                 maxWidth: wide,
                 historyStep: sideSeats
-                    ? Offset(0, -cardWidth * 0.42)
+                    ? Offset(0, -stackStep)
                     : Offset(-cardWidth * 0.42, 0),
               ),
             for (final (i, seat) in seats.indexed)
