@@ -1,12 +1,12 @@
 {
-    "name": "kom_app",
-    "short_name": "kom_app",
+    "name": "KoM",
+    "short_name": "KoM",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
-    "orientation": "portrait-primary",
+    "background_color": "#2B1A17",
+    "theme_color": "#2B1A17",
+    "description": "Präsident mit Rommé-Karten gegen die KI",
+    "orientation": "any",
     "prefer_related_applications": false,
     "icons": [
         {
@@ -31,5 +31,6 @@
             "type": "image/png",
             "purpose": "maskable"
         }
-    ]
+    ],
+    "lang": "de"
 }

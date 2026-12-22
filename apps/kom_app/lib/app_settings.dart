@@ -1,0 +1,129 @@
+import 'dart:convert';
+
+import 'package:flutter/widgets.dart';
+import 'package:praesident_core/praesident_core.dart' as core;
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'game_setup.dart';
+import 'theme.dart';
+
+/// Tempo von Animationen und KI-Zügen.
+enum Pace {
+  relaxed('Gemütlich', 1.6),
+  normal('Normal', 1),
+  fast('Schnell', 0.5);
+
+  const Pace(this.label, this.factor);
+  final String label;
+  final double factor;
+}
+
+/// Alles, was die App auf dem Gerät behält: Anzeige-Einstellungen,
+/// die zuletzt gewählte Partie und ein angefangener Spielstand.
+class AppSettings extends ChangeNotifier {
+  AppSettings(this._prefs) {
+    _cloth = _enum('cloth', Cloth.values, Cloth.petrol);
+    _pace = _enum('pace', Pace.values, Pace.normal);
+    _politeTitles = _bool('politeTitles', false);
+    _quickSelect = _bool('quickSelect', true);
+    _haptics = _bool('haptics', true);
+    _setup = _json('setup', GameSetup.fromJson) ?? const GameSetup();
+    _savedGame = _json('savedGame', SavedGame.fromJson);
+  }
+
+  static Future<AppSettings> load() async =>
+      AppSettings(await SharedPreferences.getInstance());
+
+  final SharedPreferences _prefs;
+
+  late Cloth _cloth;
+  Cloth get cloth => _cloth;
+  set cloth(Cloth v) => _store('cloth', (_cloth = v).name);
+
+  late Pace _pace;
+  Pace get pace => _pace;
+  set pace(Pace v) => _store('pace', (_pace = v).name);
+
+  /// „Bettler“ statt „Arschloch“.
+  late bool _politeTitles;
+  bool get politeTitles => _politeTitles;
+  set politeTitles(bool v) => _store('politeTitles', _politeTitles = v);
+
+  /// Ein Tipp wählt gleich alle passenden Karten eines Rangs.
+  late bool _quickSelect;
+  bool get quickSelect => _quickSelect;
+  set quickSelect(bool v) => _store('quickSelect', _quickSelect = v);
+
+  late bool _haptics;
+  bool get haptics => _haptics;
+  set haptics(bool v) => _store('haptics', _haptics = v);
+
+  late GameSetup _setup;
+  GameSetup get setup => _setup;
+  set setup(GameSetup v) {
+    _setup = v;
+    _store('setup', jsonEncode(v.toJson()));
+  }
+
+  SavedGame? _savedGame;
+  SavedGame? get savedGame => _savedGame;
+  set savedGame(SavedGame? v) {
+    _savedGame = v;
+    _store('savedGame', v == null ? null : jsonEncode(v.toJson()));
+  }
+
+  String titleLabel(core.Title title) {
+    if (!_politeTitles) return title.label;
+    return switch (title) {
+      core.Title.scum => 'Bettler',
+      core.Title.viceScum => 'Vize-Bettler',
+      _ => title.label,
+    };
+  }
+
+  bool _bool(String key, bool fallback) {
+    final v = _prefs.get(key);
+    return v is bool ? v : fallback;
+  }
+
+  T _enum<T extends Enum>(String key, List<T> values, T fallback) {
+    final name = _prefs.get(key);
+    return values.where((v) => v.name == name).firstOrNull ?? fallback;
+  }
+
+  /// Unlesbare Daten (z. B. aus einer älteren Version) werden ignoriert.
+  T? _json<T>(String key, T Function(Map<String, Object?>) parse) {
+    final text = _prefs.get(key);
+    if (text is! String) return null;
+    try {
+      return parse(jsonDecode(text) as Map<String, Object?>);
+    } catch (e) {
+      debugPrint('Gespeicherter Wert „$key“ ist unlesbar: $e');
+      return null;
+    }
+  }
+
+  void _store(String key, Object? value) {
+    switch (value) {
+      case bool v:
+        _prefs.setBool(key, v);
+      case String v:
+        _prefs.setString(key, v);
+      default:
+        _prefs.remove(key);
+    }
+    notifyListeners();
+  }
+}
+
+/// Stellt die [AppSettings] allen Bildschirmen bereit.
+class SettingsScope extends InheritedNotifier<AppSettings> {
+  const SettingsScope({
+    super.key,
+    required AppSettings settings,
+    required super.child,
+  }) : super(notifier: settings);
+
+  static AppSettings of(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<SettingsScope>()!.notifier!;
+}

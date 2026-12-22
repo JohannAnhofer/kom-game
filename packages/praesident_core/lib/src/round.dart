@@ -80,6 +80,9 @@ class RoundState {
 
   int? get lastPlayer => _lastPlayer;
 
+  /// Wie oft seit der letzten gelegten Kombination gepasst wurde.
+  int get consecutivePasses => _consecutivePasses;
+
   List<Card> hand(int player) => List.unmodifiable(_hands[player]);
 
   int handSize(int player) => _hands[player].length;

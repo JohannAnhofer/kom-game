@@ -70,6 +70,31 @@ class Match {
     }
   }
 
+  /// Setzt eine Partie nach [completedRounds] gespielten Runden fort.
+  /// Danach geht es mit [startNextRound] weiter.
+  factory Match.resume({
+    required RuleSettings settings,
+    required int completedRounds,
+    required List<int> scores,
+    required List<int> lastFinishOrder,
+    Random? random,
+  }) {
+    final n = scores.length;
+    if (completedRounds < 1 || completedRounds >= settings.rounds) {
+      throw ArgumentError.value(completedRounds, 'completedRounds');
+    }
+    if (lastFinishOrder.length != n ||
+        lastFinishOrder.toSet().length != n ||
+        lastFinishOrder.any((p) => p < 0 || p >= n)) {
+      throw ArgumentError.value(lastFinishOrder, 'lastFinishOrder');
+    }
+    final match = Match(playerCount: n, settings: settings, random: random)
+      ..roundNumber = completedRounds
+      ..lastFinishOrder = List.unmodifiable(lastFinishOrder);
+    match.scores.setAll(0, scores);
+    return match;
+  }
+
   final int playerCount;
   final RuleSettings settings;
   final Random _random;
