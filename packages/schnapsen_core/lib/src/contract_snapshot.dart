@@ -1,0 +1,140 @@
+import 'package:card_core/card_core.dart';
+
+import 'contract.dart';
+import 'contract_board.dart';
+import 'contract_match.dart';
+import 'match.dart' show SchnapsenPhase;
+import 'rules.dart';
+
+/// Alles, was ein Spieler von der laufenden Partie zu dritt sehen darf. Der
+/// Empfänger ist immer Platz 0.
+class ContractSnapshot {
+  ContractSnapshot({
+    required this.seats,
+    required this.roundNumber,
+    required this.phase,
+    required this.scores,
+    required this.dealer,
+    required this.dealt,
+    required this.events,
+  });
+
+  /// Der Stand von [match] aus Sicht von Platz [seat].
+  factory ContractSnapshot.of(
+    ContractMatch match,
+    List<SeatInfo> seats,
+    int seat,
+  ) {
+    const n = ContractBoard.players;
+    int turned(int p) => (p - seat + n) % n;
+    return ContractSnapshot(
+      seats: [for (var p = 0; p < n; p++) seats[(p + seat) % n]],
+      roundNumber: match.roundNumber,
+      phase: match.phase,
+      scores: [for (var p = 0; p < n; p++) match.scores[(p + seat) % n]],
+      dealer: turned(match.dealer),
+      dealt: match.dealt(seat),
+      events: [
+        for (final e in match.eventsFor(seat))
+          switch (e) {
+            ContractTrumpNamed() => ContractTrumpNamed(
+                turned(e.player),
+                e.suit,
+                turned: e.turned,
+              ),
+            ContractBid() => ContractBid(turned(e.player), e.contract),
+            ContractTalonTaken() =>
+              ContractTalonTaken(turned(e.player), e.cards),
+            ContractDiscarded() => ContractDiscarded(turned(e.player), e.cards),
+            ContractPlayed() =>
+              ContractPlayed(turned(e.player), e.card, meld: e.meld),
+            ContractTrickWon() => ContractTrickWon(turned(e.player)),
+          },
+      ],
+    );
+  }
+
+  /// Wirft [FormatException], wenn [json] nicht verständlich ist.
+  factory ContractSnapshot.fromJson(Map<String, Object?> json) => parseMessage(
+        () => ContractSnapshot(
+          seats: [
+            for (final s in json['seats']! as List)
+              SeatInfo.fromJson((s as Map).cast()),
+          ],
+          roundNumber: json['round']! as int,
+          phase: SchnapsenPhase.values.byName(json['phase']! as String),
+          scores: (json['scores']! as List).cast<int>().toList(),
+          dealer: json['dealer']! as int,
+          dealt: _cards(json['dealt'])!,
+          events: [
+            for (final e in json['events']! as List)
+              switch (e as List) {
+                ['trump', final int p, final String suit, final int? id] =>
+                  ContractTrumpNamed(
+                    p,
+                    Suit.values.byName(suit),
+                    turned: id == null ? null : schnapsenDeck[id],
+                  ),
+                ['bid', final int p, final String? c] => ContractBid(
+                    p,
+                    c == null ? null : Contract.values.byName(c),
+                  ),
+                ['talon', final int p, final cards] =>
+                  ContractTalonTaken(p, _cards(cards)),
+                ['discard', final int p, final cards] =>
+                  ContractDiscarded(p, _cards(cards)),
+                ['play', final int p, final int id, final int meld] =>
+                  ContractPlayed(p, schnapsenDeck[id], meld: meld),
+                ['trick', final int p] => ContractTrickWon(p),
+                _ => throw FormatException('unbekanntes Ereignis: $e'),
+              },
+          ],
+        ),
+      );
+
+  final List<SeatInfo> seats;
+  final int roundNumber;
+  final SchnapsenPhase phase;
+  final List<int> scores;
+  final int dealer;
+
+  /// Die eigenen ausgeteilten Karten ohne Talon.
+  final List<Card> dealt;
+
+  /// Alle Ereignisse der laufenden Runde von Anfang an.
+  final List<ContractEvent> events;
+
+  int get caller => ContractBoard.next(dealer);
+
+  static List<Card>? _cards(Object? ids) => ids == null
+      ? null
+      : [for (final id in ids as List) schnapsenDeck[id as int]];
+
+  static List<int>? _ids(List<Card>? cards) =>
+      cards == null ? null : [for (final c in cards) c.id];
+
+  Map<String, Object?> toJson() => {
+        'seats': [for (final s in seats) s.toJson()],
+        'round': roundNumber,
+        'phase': phase.name,
+        'scores': scores,
+        'dealer': dealer,
+        'dealt': _ids(dealt),
+        'events': [
+          for (final e in events)
+            switch (e) {
+              ContractTrumpNamed() => [
+                  'trump',
+                  e.player,
+                  e.suit.name,
+                  e.turned?.id,
+                ],
+              ContractBid() => ['bid', e.player, e.contract?.name],
+              ContractTalonTaken() => ['talon', e.player, _ids(e.cards)],
+              ContractDiscarded() => ['discard', e.player, _ids(e.cards)],
+              ContractPlayed() => ['play', e.player, e.card.id, e.meld],
+              ContractTrickWon() => ['trick', e.player],
+            },
+        ],
+      };
+}

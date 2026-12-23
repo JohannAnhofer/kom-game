@@ -1,48 +1,28 @@
 import 'dart:math';
 
+import 'bits.dart';
 import 'board.dart';
 import 'bots.dart';
 import 'rules.dart';
-
-// Karten sind hier Zahlen (Card.id: Farbe mal 5 plus Stärke), Hände Bitmasken.
-
-const _eyes = [2, 3, 4, 10, 11];
-const _allCards = (1 << 20) - 1;
-
-int _suitMask(int suit) => 31 << suit * 5;
-
-/// König und Dame der Farbe.
-int _pairMask(int suit) => 6 << suit * 5;
-
-int _lowest(int mask) => (mask & -mask).bitLength - 1;
-int _highest(int mask) => mask.bitLength - 1;
-
-int _count(int mask) {
-  var n = 0;
-  for (var m = mask; m != 0; m &= m - 1) {
-    n++;
-  }
-  return n;
-}
 
 bool _beats(int code, int best, int trump) =>
     code ~/ 5 == best ~/ 5 ? code > best : code ~/ 5 == trump;
 
 /// Erlaubte Antworten auf [led] bei Farb- und Stichzwang.
 int _strictReplies(int hand, int led, int trump) {
-  final same = hand & _suitMask(led ~/ 5);
+  final same = hand & suitBits(led ~/ 5);
   if (same != 0) {
     final higher = same >> led + 1 << led + 1;
     return higher != 0 ? higher : same;
   }
-  final trumps = hand & _suitMask(trump);
+  final trumps = hand & suitBits(trump);
   return trumps != 0 ? trumps : hand;
 }
 
 int _meld(int hand, int code, int trump) {
   final rank = code % 5;
   if (rank != 1 && rank != 2) return 0;
-  final pair = _pairMask(code ~/ 5);
+  final pair = pairBits(code ~/ 5);
   if (hand & pair != pair) return 0;
   return code ~/ 5 == trump ? 40 : 20;
 }
@@ -170,7 +150,7 @@ class SchnapsenSearch {
   /// Spielt eine zufällige Kartenverteilung mit jedem Zug durch.
   void step() {
     if (isDone) return;
-    final missing = _opponentCards - _count(_known);
+    final missing = _opponentCards - countBits(_known);
     var hand = _known;
     for (var attempt = 0; attempt < 40; attempt++) {
       _unseen.shuffle(_random);
@@ -311,7 +291,7 @@ class _State {
     }
     _remove(p, code);
     final w = _beats(code, led, trump) ? p : 1 - p;
-    eyes[w] += _eyes[code % 5] + _eyes[led % 5];
+    eyes[w] += eyesByRank[code % 5] + eyesByRank[led % 5];
     tricks[w]++;
     led = -1;
     toMove = w;
@@ -385,7 +365,7 @@ class _State {
     var best = -4;
     var low = alpha;
     for (var m = mine; m != 0;) {
-      final code = _highest(m);
+      final code = highestBit(m);
       m ^= 1 << code;
       final eyes = myEyes + _meld(mine, code, trump);
       final int value;
@@ -408,9 +388,9 @@ class _State {
     var best = -4;
     var low = alpha;
     for (var m = _strictReplies(theirs, ledCode, trump); m != 0;) {
-      final code = _highest(m);
+      final code = highestBit(m);
       m ^= 1 << code;
-      final sum = _eyes[code % 5] + _eyes[ledCode % 5];
+      final sum = eyesByRank[code % 5] + eyesByRank[ledCode % 5];
       final rest = theirs ^ 1 << code;
       final int value;
       if (_beats(code, ledCode, trump)) {
@@ -438,19 +418,19 @@ class _State {
 
   /// Karten, die noch beim Gegner sein können.
   int get _outside {
-    final out = _allCards & ~gone & ~_mine;
+    final out = allCardBits & ~gone & ~_mine;
     return talonSize > 0 ? out & ~(1 << open) : out;
   }
 
   /// Niemand sonst hat in dieser Farbe eine höhere Karte.
   bool _isMaster(int code) =>
-      (_outside & _suitMask(code ~/ 5)) >> code + 1 << code + 1 == 0;
+      (_outside & suitBits(code ~/ 5)) >> code + 1 << code + 1 == 0;
 
   /// Was es kostet, die Karte herzugeben.
   int _cost(int code) {
     final suit = code ~/ 5;
     final rank = code % 5;
-    var cost = _eyes[rank] + (suit == trump ? 12 : 0);
+    var cost = eyesByRank[rank] + (suit == trump ? 12 : 0);
     if (rank == 1 || rank == 2) {
       final mate = 1 << suit * 5 + 3 - rank;
       if (_mine & mate != 0) {
@@ -466,7 +446,7 @@ class _State {
     var best = -1;
     var bestCost = 1 << 20;
     for (var m = cards; m != 0; m &= m - 1) {
-      final code = _lowest(m);
+      final code = lowestBit(m);
       final cost = _cost(code);
       if (cost < bestCost) {
         bestCost = cost;
@@ -478,20 +458,20 @@ class _State {
 
   /// Zudrehen, wenn die sicheren Stiche und Ansagen für 66 reichen.
   bool wantsToClose() {
-    final trumps = _count(_mine & _suitMask(trump));
+    final trumps = countBits(_mine & suitBits(trump));
     if (trumps < 2) return false;
-    final outTrumps = _count(_outside & _suitMask(trump));
+    final outTrumps = countBits(_outside & suitBits(trump));
     var sum = eyes[toMove];
     for (var s = 0; s < 4; s++) {
-      if (_mine & _pairMask(s) == _pairMask(s)) sum += s == trump ? 40 : 20;
+      if (_mine & pairBits(s) == pairBits(s)) sum += s == trump ? 40 : 20;
     }
     var sure = 0;
     for (var m = _mine; m != 0; m &= m - 1) {
-      final code = _lowest(m);
+      final code = lowestBit(m);
       if (!_isMaster(code)) continue;
       if (code ~/ 5 != trump && outTrumps > trumps) continue;
       sure++;
-      sum += _eyes[code % 5] + 3;
+      sum += eyesByRank[code % 5] + 3;
     }
     return sure >= 2 && sum >= schnapsenGoal;
   }
@@ -502,18 +482,18 @@ class _State {
     final mine = _mine;
     // Ansagen, die Trumpffarbe zuerst, und dabei die Dame opfern.
     for (final s in [trump, 0, 1, 2, 3]) {
-      if (mine & _pairMask(s) == _pairMask(s)) return s * 5 + 1;
+      if (mine & pairBits(s) == pairBits(s)) return s * 5 + 1;
     }
-    final outTrumps = _outside & _suitMask(trump);
+    final outTrumps = _outside & suitBits(trump);
     if (strict) {
       // Trümpfe ziehen, dann sichere Karten, sonst billig aussteigen.
-      final trumps = mine & _suitMask(trump);
-      if (trumps != 0 && outTrumps != 0 && _isMaster(_highest(trumps))) {
-        return _highest(trumps);
+      final trumps = mine & suitBits(trump);
+      if (trumps != 0 && outTrumps != 0 && _isMaster(highestBit(trumps))) {
+        return highestBit(trumps);
       }
       var best = -1;
       for (var m = mine; m != 0; m &= m - 1) {
-        final code = _lowest(m);
+        final code = lowestBit(m);
         if (!_isMaster(code) || code ~/ 5 == trump) continue;
         if (best < 0 || code % 5 > best % 5) best = code;
       }
@@ -521,9 +501,9 @@ class _State {
       return _cheapest(mine);
     }
     // Reicht ein sicherer Stich für 66?
-    for (var m = mine & _suitMask(trump); m != 0; m &= m - 1) {
-      final code = _lowest(m);
-      if (_isMaster(code) && eyes[toMove] + _eyes[code % 5] + 2 >= 66) {
+    for (var m = mine & suitBits(trump); m != 0; m &= m - 1) {
+      final code = lowestBit(m);
+      if (_isMaster(code) && eyes[toMove] + eyesByRank[code % 5] + 2 >= 66) {
         return code;
       }
     }
@@ -533,29 +513,29 @@ class _State {
   int _chooseReply() {
     final mine = _mine;
     final options = strict ? _strictReplies(mine, led, trump) : mine;
-    final ledEyes = _eyes[led % 5];
-    final suit = _suitMask(led ~/ 5);
+    final ledEyes = eyesByRank[led % 5];
+    final suit = suitBits(led ~/ 5);
     final higher = (options & suit) >> led + 1 << led + 1;
-    final trumps = led ~/ 5 == trump ? 0 : options & _suitMask(trump);
+    final trumps = led ~/ 5 == trump ? 0 : options & suitBits(trump);
     final winning = higher | trumps;
     if (winning != 0) {
       // 66 mitnehmen, wenn es sich ausgeht.
       for (var m = winning; m != 0; m &= m - 1) {
-        final code = _lowest(m);
-        if (eyes[toMove] + ledEyes + _eyes[code % 5] >= schnapsenGoal) {
+        final code = lowestBit(m);
+        if (eyes[toMove] + ledEyes + eyesByRank[code % 5] >= schnapsenGoal) {
           return code;
         }
       }
     }
     if (strict) {
-      if (higher != 0) return _highest(higher);
+      if (higher != 0) return highestBit(higher);
       return _cheapest(options);
     }
     final discard =
         _cheapest(options & ~winning == 0 ? options : options & ~winning);
     if (winning == 0) return discard;
     // Der Gegner wäre sonst fertig oder fast fertig.
-    final danger = eyes[1 - toMove] + ledEyes + _eyes[discard % 5] >= 60;
+    final danger = eyes[1 - toMove] + ledEyes + eyesByRank[discard % 5] >= 60;
     final ten = led ~/ 5 * 5 + 3;
     if (higher >> ten & 1 == 1 && led ~/ 5 != trump) return ten;
     if (ledEyes >= 10 || danger) {

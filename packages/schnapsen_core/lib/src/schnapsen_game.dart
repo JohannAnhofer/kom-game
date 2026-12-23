@@ -4,6 +4,7 @@ import 'package:card_core/card_core.dart';
 
 import 'board.dart';
 import 'bots.dart';
+import 'contract_board.dart';
 import 'match.dart';
 import 'rules.dart';
 import 'snapshot.dart';
@@ -26,6 +27,7 @@ class SchnapsenGame extends TableGame {
     required this.createBot,
     this.think = _thinkNow,
     this.resume,
+    this.other,
   });
 
   static const gameId = 'schnapsen';
@@ -42,6 +44,10 @@ class SchnapsenGame extends TableGame {
   /// Setzt eine gespeicherte Partie fort, statt eine neue zu beginnen.
   final SchnapsenMatch Function(Random random)? resume;
 
+  /// Das Spiel zu dritt mit denselben Einstellungen; ohne es bleibt der Tisch
+  /// bei zwei Plätzen.
+  final TableGame Function()? other;
+
   @override
   String get id => gameId;
 
@@ -49,7 +55,11 @@ class SchnapsenGame extends TableGame {
   int get minSize => schnapsenPlayers;
 
   @override
-  int get maxSize => schnapsenPlayers;
+  int get maxSize => other == null ? schnapsenPlayers : ContractBoard.players;
+
+  @override
+  TableGame resized(int size) =>
+      size == schnapsenPlayers || other == null ? this : other!();
 
   @override
   Map<String, Object?> get rules => const {};
