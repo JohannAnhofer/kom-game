@@ -38,8 +38,8 @@ class _Guest {
         case LobbyMessage(lobby: final l):
           lobby = l;
           table = null;
-        case SnapshotMessage(table: final t):
-          table = t;
+        case SnapshotMessage(:final body):
+          table = TableSnapshot.fromJson(body);
           if (plays) act();
         case RejectedMessage(:final reason):
           rejected = reason;
@@ -79,10 +79,9 @@ TableHost _host({
 }) {
   final host = TableHost(
     size: size,
-    rules: rules,
-    createBot: MediumBot.new,
+    game: PraesidentGame(settings: rules, createBot: MediumBot.new),
     grace: grace,
-    pace: 0,
+    pace: () => 0,
     random: Random(7),
   );
   addTearDown(host.close);
@@ -189,15 +188,29 @@ void main() {
       ..send(ReturnMessage(active.at, [card]));
     for (final broken in <Map<String, Object?>>[
       {},
-      {'type': 'play'},
-      {'type': 'play', 'round': 1, 'events': 0, 'cards': 'alle'},
+      {'type': 'move'},
       {
-        'type': 'play',
+        'type': 'move',
+        'action': 'play',
+        'round': 1,
+        'events': 0,
+        'cards': 'alle'
+      },
+      {
+        'type': 'move',
+        'action': 'play',
         'round': 1,
         'events': 0,
         'cards': ['x'],
       },
       {'type': 'gibtsnicht'},
+      {
+        'type': 'move',
+        'action': 'gibtsnicht',
+        'round': 1,
+        'events': 0,
+        'cards': <int>[],
+      },
     ]) {
       active.link.send(broken);
     }
@@ -290,7 +303,7 @@ void main() {
     await _until(() => a.lobby!.size == 3);
     host.resize(6);
     await _until(() => a.lobby!.size == 6);
-    expect(a.lobby!.rules.packs, 3);
+    expect(rulesFromJson(a.lobby!.rules).packs, 3);
 
     host.start();
     final later = _Guest(host, 'Später');

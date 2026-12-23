@@ -1,6 +1,6 @@
 # kom-game
 
-Kartenspiel „KoM“ (Arbeitstitel): Präsident mit Rommé-Karten (je Päckchen 52 Karten + 3 Joker) für Android und iOS.
+Kartenspiele „KoM“ (Arbeitstitel) für Android und iOS: Präsident mit Rommé-Karten (je Päckchen 52 Karten + 3 Joker) und klassisches Whist.
 Gespielt wird gegen KI-Gegner, lokal am Tisch (WLAN, später Bluetooth) oder online.
 
 Konzept: siehe Projektdokument „Kartenspiel KoM – Erstes App-Konzept“.
@@ -9,8 +9,16 @@ Konzept: siehe Projektdokument „Kartenspiel KoM – Erstes App-Konzept“.
 
 | Ordner | Inhalt |
 | --- | --- |
-| `packages/praesident_core` | Spielkern in reinem Dart: Karten, Regeln, Rundenablauf, Kartentausch, Wertung, KI und Tischleitung für mehrere Geräte. Läuft in App und später auf dem Server. |
-| `apps/kom_app` | Flutter-App (Android, iOS, Web): Kartentisch mit Animationen, du gegen 2 bis 7 KI-Gegner in den Stufen Leicht, Mittel und Schwer, oder gemeinsam im WLAN. Einstellungen und Spielstand (nach jeder Runde) bleiben auf dem Gerät. |
+| `packages/card_core` | Gemeinsamer Teil aller Spiele in reinem Dart: Karten, Tischleitung für mehrere Geräte, Nachrichten. Läuft in App und später auf dem Server. |
+| `packages/praesident_core` | Präsident: Regeln, Rundenablauf, Kartentausch, Wertung und KI. |
+| `packages/whist_core` | Whist: Regeln, Rundenablauf, Wertung und KI. |
+| `apps/kom_app` | Flutter-App (Android, iOS, Web): Spielauswahl, Kartentisch mit Animationen, gegen die KI in den Stufen Leicht, Mittel und Schwer oder gemeinsam im WLAN. Einstellungen und Spielstand (nach jeder Runde) bleiben auf dem Gerät. |
+
+### Ein weiteres Spiel einbauen
+
+1. Neues Paket neben `whist_core` mit Regeln, KI und Tests. Es bindet sich über `TableGame` und `TableMatch` aus `card_core` ein und läuft damit sofort im WLAN.
+2. In der App ein Controller (`CardTableController`) und ein Tisch auf Basis von `TableScaffold` und `TableView`.
+3. Eintrag in `GameKind` (`game_setup.dart`). Der Compiler zeigt danach jede Stelle, an der das neue Spiel noch fehlt.
 
 ## Spielkern testen
 
@@ -22,6 +30,10 @@ dart pub get
 dart test                         # alle Tests
 dart run bin/simulate.dart 200    # 200 Partien KI „Mittel“ gegen „Leicht“
 dart run bin/simulate.dart 14 1 schwer mittel    # Partien, Seed, Stufen
+
+cd ../whist_core
+dart test
+dart run bin/simulate.dart 100 1 schwer mittel   # Verteilungen, Seed, Stufen
 ```
 
 ## App starten
@@ -49,7 +61,9 @@ Nur der Gastgeber kennt alle Karten und prüft jeden Zug; jedes Gerät bekommt n
 - **Ohne App mitspielen:** Das Handy des Gastgebers liefert Browsern im selben WLAN eine eigene Web-Version aus. Der Warteraum zeigt dafür QR-Code und Adresse. Internet braucht es nicht.
 - **Öffentliche Web-Version:** Sie kann keinem WLAN-Tisch beitreten, weil Seiten über https keine Verbindung ins WLAN aufbauen dürfen.
 
-Bei Änderungen an den Nachrichten in `protocol.dart` die `tableProtocolVersion` erhöhen.
+- **Whist:** Der Gastgeber wählt im Warteraum, wer sein Partner ist.
+
+Bei Änderungen an den Nachrichten in den `protocol.dart`-Dateien oder `snapshot.dart` die `tableProtocolVersion` erhöhen.
 
 ## Web-Version
 
@@ -67,7 +81,7 @@ cd apps/kom_app
 flutter build web --release --no-web-resources-cdn --base-href /kom-game/
 ```
 
-## Regeln (Stand 22.12.2026)
+## Regeln Präsident (Stand 22.12.2026)
 
 - Rangfolge: 3, 4, …, K, A, 2, Joker.
 - Joker sind die höchste Einzelkarte; als Platzhalter in Kombinationen nur per Option (`jokersAreWild`).
@@ -78,3 +92,11 @@ flutter build web --release --no-web-resources-cdn --base-href /kom-game/
 - Wer passt, ist bis zum Ende des Stichs draußen (Option `passIsFinal: false` erlaubt Wiedereinsteigen).
 - Kartentausch: Arschloch gibt 2 beste Karten an den Präsidenten, Vize-Arschloch 1 an den Vize; diese geben gleich viele Karten ihrer Wahl zurück. Joker zählen als beste Karten.
 - Wertung je Runde: Präsident 3, Vize 2, Volk 1, sonst 0; Standard 10 Runden.
+
+## Regeln Whist (Stand 23.12.2026)
+
+- Vier Spieler in zwei festen Paaren, Partner gegenüber, 52 Karten ohne Joker.
+- Die letzte ausgeteilte Karte bestimmt den Trumpf und gehört dem Geber. Links vom Geber wird angespielt, der Geber wechselt reihum.
+- Farbe bedienen ist Pflicht, Trumpfen nicht.
+- Je Stich über sechs ein Punkt. Partie bis 5, 7 oder 10 Punkte (`WhistRules.target`, Standard 5).
+- Nicht enthalten: Honneurs, Robber und Varianten mit Ansagen.

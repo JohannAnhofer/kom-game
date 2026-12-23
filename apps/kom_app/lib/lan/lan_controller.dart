@@ -7,7 +7,7 @@ import '../table_controller.dart';
 
 /// Eine Partie, die ein Gastgeber leitet: Dieses Gerät zeigt die empfangenen
 /// Stände nacheinander an und schickt die eigenen Züge.
-class LanController extends TableController {
+class LanController extends TableController implements HostedTable {
   LanController({
     required TableSnapshot first,
     required this.send,
@@ -83,6 +83,10 @@ class LanController extends TableController {
     SeatStatus.replaced => 'KI spielt',
     SeatStatus.present || SeatStatus.bot => null,
   };
+
+  @override
+  void receive(Map<String, Object?> body) =>
+      update(parseMessage(() => TableSnapshot.fromJson(body)));
 
   /// Ein neuer Stand vom Gastgeber.
   void update(TableSnapshot table) {

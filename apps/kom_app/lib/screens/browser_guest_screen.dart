@@ -80,7 +80,10 @@ class _BrowserGuestScreenState extends State<BrowserGuestScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    const KomIntro(compact: true),
+                    const KomIntro(
+                      compact: true,
+                      subtitle: 'Mitspielen am Tisch im WLAN',
+                    ),
                     const SizedBox(height: 28),
                     TextField(
                       controller: _name,

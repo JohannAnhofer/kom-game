@@ -1,4 +1,5 @@
-import 'cards.dart';
+import 'package:card_core/card_core.dart';
+
 import 'settings.dart';
 
 /// Eine gelegte Kombination: 1 oder mehrere Karten gleichen Rangs.

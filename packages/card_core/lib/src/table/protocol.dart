@@ -1,0 +1,247 @@
+import '../cards.dart';
+import 'table_game.dart';
+
+/// Version der Nachrichten zwischen Tischleitung und Spielern. Bei jeder
+/// unverträglichen Änderung erhöhen.
+const int tableProtocolVersion = 2;
+
+/// Längster Name, der am Tisch angezeigt wird.
+const int maxNameLength = 12;
+
+/// Entfernt Steuerzeichen und überzählige Leerzeichen und kürzt [name].
+String cleanName(String name) {
+  final text = name.replaceAll(RegExp(r'[\s\p{C}]+', unicode: true), ' ');
+  return String.fromCharCodes(text.trim().runes.take(maxNameLength)).trim();
+}
+
+/// Warum jemand nicht an den Tisch darf.
+enum Rejection {
+  version,
+  full,
+  running,
+
+  /// Dasselbe Gerät hat sich mit einer neueren Verbindung hingesetzt.
+  elsewhere,
+}
+
+/// Wie ein Platz gerade besetzt ist.
+enum SeatStatus {
+  present,
+
+  /// Verbindung weg, der Platz bleibt reserviert.
+  away,
+
+  /// Hier spielt von Anfang an die KI.
+  bot,
+
+  /// Die KI spielt für jemanden, der gegangen oder zu lange weg ist.
+  replaced,
+}
+
+/// Ein Platz aus Sicht der Mitspieler.
+class SeatInfo {
+  const SeatInfo(this.name, this.status);
+
+  factory SeatInfo.fromJson(Map<String, Object?> json) => SeatInfo(
+        json['name']! as String,
+        SeatStatus.values.byName(json['status']! as String),
+      );
+
+  final String name;
+  final SeatStatus status;
+
+  Map<String, Object?> toJson() => {'name': name, 'status': status.name};
+}
+
+/// Der Tisch vor der Partie.
+class LobbyView {
+  const LobbyView({
+    required this.people,
+    required this.you,
+    required this.size,
+    required this.game,
+    required this.rules,
+    this.partner,
+  });
+
+  factory LobbyView.fromJson(Map<String, Object?> json) => LobbyView(
+        people: [
+          for (final s in json['people']! as List)
+            SeatInfo.fromJson((s as Map).cast()),
+        ],
+        you: json['you']! as int,
+        size: json['size']! as int,
+        game: json['game']! as String,
+        rules: (json['rules']! as Map).cast(),
+        partner: json['partner'] as int?,
+      );
+
+  /// Alle Menschen am Tisch, der Gastgeber zuerst.
+  final List<SeatInfo> people;
+
+  /// Eigener Index in [people].
+  final int you;
+
+  /// Plätze insgesamt; freie übernimmt die KI.
+  final int size;
+
+  /// [TableGame.id] des Spiels und seine Regeln.
+  final String game;
+  final Map<String, Object?> rules;
+
+  /// Index in [people] von dem, der mit dem Gastgeber zusammenspielt; `null`,
+  /// wenn das die KI ist oder das Spiel keine Partner hat.
+  final int? partner;
+
+  Map<String, Object?> toJson() => {
+        'people': [for (final s in people) s.toJson()],
+        'you': you,
+        'size': size,
+        'game': game,
+        'rules': rules,
+        'partner': partner,
+      };
+}
+
+/// Nachrichten der Tischleitung an einen Spieler.
+sealed class HostMessage {
+  const HostMessage();
+
+  /// Wirft [FormatException], wenn [json] nicht verständlich ist.
+  static HostMessage parse(Map<String, Object?> json) => parseMessage(() {
+        final body = (json['body'] as Map?)?.cast<String, Object?>();
+        return switch (json['type']) {
+          'rejected' => RejectedMessage(
+              Rejection.values.byName(json['reason']! as String),
+            ),
+          'lobby' => LobbyMessage(LobbyView.fromJson(body!)),
+          'table' => SnapshotMessage(json['game']! as String, body!),
+          'closed' => const ClosedMessage(),
+          final other => throw FormatException('unbekannte Nachricht: $other'),
+        };
+      });
+
+  Map<String, Object?> toJson() => switch (this) {
+        RejectedMessage(:final reason) => {
+            'type': 'rejected',
+            'reason': reason.name,
+          },
+        LobbyMessage(:final lobby) => {'type': 'lobby', 'body': lobby.toJson()},
+        SnapshotMessage(:final game, :final body) => {
+            'type': 'table',
+            'game': game,
+            'body': body,
+          },
+        ClosedMessage() => {'type': 'closed'},
+      };
+}
+
+class RejectedMessage extends HostMessage {
+  const RejectedMessage(this.reason);
+  final Rejection reason;
+}
+
+class LobbyMessage extends HostMessage {
+  const LobbyMessage(this.lobby);
+  final LobbyView lobby;
+}
+
+/// Der Stand der Partie. Wie [body] aufgebaut ist, weiß nur das Spiel mit
+/// der Kennung [game].
+class SnapshotMessage extends HostMessage {
+  const SnapshotMessage(this.game, this.body);
+  final String game;
+  final Map<String, Object?> body;
+}
+
+/// Der Gastgeber hat den Tisch geschlossen.
+class ClosedMessage extends HostMessage {
+  const ClosedMessage();
+}
+
+/// Nachrichten eines Spielers an die Tischleitung.
+///
+/// Spielzüge nennen Runde und Zahl der bekannten Ereignisse ([at]), damit ein
+/// verspäteter Zug nicht für eine spätere Lage gilt.
+sealed class PlayerMessage {
+  const PlayerMessage();
+
+  /// Wirft [FormatException], wenn [json] nicht verständlich ist.
+  static PlayerMessage parse(Map<String, Object?> json) => parseMessage(() {
+        return switch (json['type']) {
+          'hello' => HelloMessage(
+              version: json['version']! as int,
+              name: json['name']! as String,
+              token: json['token']! as String,
+            ),
+          'move' => MoveMessage(
+              (json['round']! as int, json['events']! as int),
+              json['action']! as String,
+              (json['cards']! as List).cast<int>().toList(),
+            ),
+          'leave' => const LeaveMessage(),
+          final other => throw FormatException('unbekannte Nachricht: $other'),
+        };
+      });
+
+  Map<String, Object?> toJson() => switch (this) {
+        HelloMessage(:final version, :final name, :final token) => {
+            'type': 'hello',
+            'version': version,
+            'name': name,
+            'token': token,
+          },
+        MoveMessage(:final at, :final action, :final cards) => {
+            'type': 'move',
+            'round': at.$1,
+            'events': at.$2,
+            'action': action,
+            'cards': cards,
+          },
+        LeaveMessage() => {'type': 'leave'},
+      };
+}
+
+/// Runde und Zahl der Ereignisse, auf die sich ein Zug bezieht.
+typedef MoveTime = (int round, int events);
+
+/// Erste Nachricht jeder Verbindung.
+class HelloMessage extends PlayerMessage {
+  const HelloMessage({
+    this.version = tableProtocolVersion,
+    required this.name,
+    required this.token,
+  });
+  final int version;
+  final String name;
+
+  /// Geheime Kennung des Geräts: Wer sie kennt, bekommt nach einem Abbruch
+  /// seinen Platz zurück. Andere Spieler sehen sie nie.
+  final String token;
+}
+
+/// Ein Zug. Welche [action] es gibt, bestimmt das Spiel.
+class MoveMessage extends PlayerMessage {
+  const MoveMessage(this.at, this.action, this.cards);
+  final MoveTime at;
+  final String action;
+
+  /// [Card.id] der betroffenen Karten.
+  final List<int> cards;
+}
+
+class LeaveMessage extends PlayerMessage {
+  const LeaveMessage();
+}
+
+/// Falsch aufgebaute Nachrichten aus dem Netz sollen immer als
+/// [FormatException] ankommen, egal an welcher Stelle sie scheitern.
+T parseMessage<T>(T Function() parse) {
+  try {
+    return parse();
+  } on FormatException {
+    rethrow;
+  } catch (e) {
+    throw FormatException('unlesbare Nachricht: $e');
+  }
+}

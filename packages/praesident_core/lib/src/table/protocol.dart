@@ -1,61 +1,10 @@
-import '../cards.dart';
+import 'package:card_core/card_core.dart';
+
 import '../combination.dart';
 import '../match.dart';
 import '../moves.dart';
 import '../round.dart';
 import '../settings.dart';
-
-/// Version der Nachrichten zwischen Tischleitung und Spielern. Bei jeder
-/// unverträglichen Änderung erhöhen.
-const int tableProtocolVersion = 1;
-
-/// Längster Name, der am Tisch angezeigt wird.
-const int maxNameLength = 12;
-
-/// Entfernt Steuerzeichen und überzählige Leerzeichen und kürzt [name].
-String cleanName(String name) {
-  final text = name.replaceAll(RegExp(r'[\s\p{C}]+', unicode: true), ' ');
-  return String.fromCharCodes(text.trim().runes.take(maxNameLength)).trim();
-}
-
-/// Warum jemand nicht an den Tisch darf.
-enum Rejection {
-  version,
-  full,
-  running,
-
-  /// Dasselbe Gerät hat sich mit einer neueren Verbindung hingesetzt.
-  elsewhere,
-}
-
-/// Wie ein Platz gerade besetzt ist.
-enum SeatStatus {
-  present,
-
-  /// Verbindung weg, der Platz bleibt reserviert.
-  away,
-
-  /// Hier spielt von Anfang an die KI.
-  bot,
-
-  /// Die KI spielt für jemanden, der gegangen oder zu lange weg ist.
-  replaced,
-}
-
-/// Ein Platz aus Sicht der Mitspieler.
-class SeatInfo {
-  const SeatInfo(this.name, this.status);
-
-  factory SeatInfo.fromJson(Map<String, Object?> json) => SeatInfo(
-        json['name']! as String,
-        SeatStatus.values.byName(json['status']! as String),
-      );
-
-  final String name;
-  final SeatStatus status;
-
-  Map<String, Object?> toJson() => {'name': name, 'status': status.name};
-}
 
 Map<String, Object?> rulesToJson(RuleSettings rules) => {
       'packs': rules.packs,
@@ -72,43 +21,6 @@ RuleSettings rulesFromJson(Map<String, Object?> json) => RuleSettings(
       passIsFinal: json['passIsFinal']! as bool,
       oneTurnPerTrick: json['oneTurnPerTrick']! as bool,
     );
-
-/// Der Tisch vor der Partie.
-class LobbyView {
-  const LobbyView({
-    required this.people,
-    required this.you,
-    required this.size,
-    required this.rules,
-  });
-
-  factory LobbyView.fromJson(Map<String, Object?> json) => LobbyView(
-        people: [
-          for (final s in json['people']! as List)
-            SeatInfo.fromJson((s as Map).cast()),
-        ],
-        you: json['you']! as int,
-        size: json['size']! as int,
-        rules: rulesFromJson((json['rules']! as Map).cast()),
-      );
-
-  /// Alle Menschen am Tisch, der Gastgeber zuerst.
-  final List<SeatInfo> people;
-
-  /// Eigener Index in [people].
-  final int you;
-
-  /// Plätze insgesamt; freie übernimmt die KI.
-  final int size;
-  final RuleSettings rules;
-
-  Map<String, Object?> toJson() => {
-        'people': [for (final s in people) s.toJson()],
-        'you': you,
-        'size': size,
-        'rules': rulesToJson(rules),
-      };
-}
 
 /// Der eigene Kartentausch, wie ihn ein Spieler sehen darf.
 class ExchangeView {
@@ -308,158 +220,19 @@ class TableSnapshot {
   }
 }
 
-/// Nachrichten der Tischleitung an einen Spieler.
-sealed class HostMessage {
-  const HostMessage();
-
-  /// Wirft [FormatException], wenn [json] nicht verständlich ist.
-  static HostMessage parse(Map<String, Object?> json) => _parsed(() {
-        final body = (json['body'] as Map?)?.cast<String, Object?>();
-        return switch (json['type']) {
-          'rejected' => RejectedMessage(
-              Rejection.values.byName(json['reason']! as String),
-            ),
-          'lobby' => LobbyMessage(LobbyView.fromJson(body!)),
-          'table' => SnapshotMessage(TableSnapshot.fromJson(body!)),
-          'closed' => const ClosedMessage(),
-          final other => throw FormatException('unbekannte Nachricht: $other'),
-        };
-      });
-
-  Map<String, Object?> toJson() => switch (this) {
-        RejectedMessage(:final reason) => {
-            'type': 'rejected',
-            'reason': reason.name,
-          },
-        LobbyMessage(:final lobby) => {'type': 'lobby', 'body': lobby.toJson()},
-        SnapshotMessage(:final table) => {
-            'type': 'table',
-            'body': table.toJson(),
-          },
-        ClosedMessage() => {'type': 'closed'},
-      };
+/// Karten legen.
+class PlayMessage extends MoveMessage {
+  const PlayMessage(MoveTime at, List<int> cards) : super(at, name, cards);
+  static const name = 'play';
 }
 
-class RejectedMessage extends HostMessage {
-  const RejectedMessage(this.reason);
-  final Rejection reason;
+class PassMessage extends MoveMessage {
+  const PassMessage(MoveTime at) : super(at, name, const []);
+  static const name = 'pass';
 }
 
-class LobbyMessage extends HostMessage {
-  const LobbyMessage(this.lobby);
-  final LobbyView lobby;
-}
-
-class SnapshotMessage extends HostMessage {
-  const SnapshotMessage(this.table);
-  final TableSnapshot table;
-}
-
-/// Der Gastgeber hat den Tisch geschlossen.
-class ClosedMessage extends HostMessage {
-  const ClosedMessage();
-}
-
-/// Nachrichten eines Spielers an die Tischleitung.
-///
-/// Spielzüge nennen Runde und Zahl der bekannten Ereignisse ([at]), damit ein
-/// verspäteter Zug nicht für eine spätere Lage gilt.
-sealed class PlayerMessage {
-  const PlayerMessage();
-
-  /// Wirft [FormatException], wenn [json] nicht verständlich ist.
-  static PlayerMessage parse(Map<String, Object?> json) => _parsed(() {
-        List<int> cards() => (json['cards']! as List).cast<int>().toList();
-        MoveTime at() => (json['round']! as int, json['events']! as int);
-        return switch (json['type']) {
-          'hello' => HelloMessage(
-              version: json['version']! as int,
-              name: json['name']! as String,
-              token: json['token']! as String,
-            ),
-          'play' => PlayMessage(at(), cards()),
-          'pass' => PassMessage(at()),
-          'return' => ReturnMessage(at(), cards()),
-          'leave' => const LeaveMessage(),
-          final other => throw FormatException('unbekannte Nachricht: $other'),
-        };
-      });
-
-  Map<String, Object?> toJson() => switch (this) {
-        HelloMessage(:final version, :final name, :final token) => {
-            'type': 'hello',
-            'version': version,
-            'name': name,
-            'token': token,
-          },
-        PlayMessage(:final at, :final cards) => {
-            'type': 'play',
-            'round': at.$1,
-            'events': at.$2,
-            'cards': cards,
-          },
-        PassMessage(:final at) => {
-            'type': 'pass',
-            'round': at.$1,
-            'events': at.$2,
-          },
-        ReturnMessage(:final at, :final cards) => {
-            'type': 'return',
-            'round': at.$1,
-            'events': at.$2,
-            'cards': cards,
-          },
-        LeaveMessage() => {'type': 'leave'},
-      };
-}
-
-/// Runde und Zahl der Ereignisse, auf die sich ein Zug bezieht.
-typedef MoveTime = (int round, int events);
-
-/// Erste Nachricht jeder Verbindung.
-class HelloMessage extends PlayerMessage {
-  const HelloMessage({
-    this.version = tableProtocolVersion,
-    required this.name,
-    required this.token,
-  });
-  final int version;
-  final String name;
-
-  /// Geheime Kennung des Geräts: Wer sie kennt, bekommt nach einem Abbruch
-  /// seinen Platz zurück. Andere Spieler sehen sie nie.
-  final String token;
-}
-
-class PlayMessage extends PlayerMessage {
-  const PlayMessage(this.at, this.cards);
-  final MoveTime at;
-  final List<int> cards;
-}
-
-class PassMessage extends PlayerMessage {
-  const PassMessage(this.at);
-  final MoveTime at;
-}
-
-class ReturnMessage extends PlayerMessage {
-  const ReturnMessage(this.at, this.cards);
-  final MoveTime at;
-  final List<int> cards;
-}
-
-class LeaveMessage extends PlayerMessage {
-  const LeaveMessage();
-}
-
-/// Falsch aufgebaute Nachrichten aus dem Netz sollen immer als
-/// [FormatException] ankommen, egal an welcher Stelle sie scheitern.
-T _parsed<T>(T Function() parse) {
-  try {
-    return parse();
-  } on FormatException {
-    rethrow;
-  } catch (e) {
-    throw FormatException('unlesbare Nachricht: $e');
-  }
+/// Karten beim Tausch zurückgeben.
+class ReturnMessage extends MoveMessage {
+  const ReturnMessage(MoveTime at, List<int> cards) : super(at, name, cards);
+  static const name = 'return';
 }

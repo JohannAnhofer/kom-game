@@ -1,0 +1,258 @@
+import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../app_settings.dart';
+import '../card_table_controller.dart';
+import '../screens/settings_screen.dart';
+import '../theme.dart';
+import 'hand_view.dart';
+
+/// Kurze Vibration beim Auswählen.
+void tickHaptic(BuildContext context) {
+  if (SettingsScope.of(context).haptics) HapticFeedback.selectionClick();
+}
+
+/// Kräftigere Vibration beim Legen.
+void thumpHaptic(BuildContext context) {
+  if (SettingsScope.of(context).haptics) HapticFeedback.mediumImpact();
+}
+
+/// Aufteilung des Bildschirms für jedes Spiel: Kopfzeile, Tisch, eine Zeile
+/// mit Hinweis und Tasten, eigene Hand.
+class TableScaffold extends StatelessWidget {
+  const TableScaffold({
+    super.key,
+    required this.game,
+    required this.title,
+    required this.table,
+    required this.scores,
+    required this.prompt,
+    required this.actions,
+    this.panel,
+    this.banner,
+  });
+
+  final CardTableController game;
+  final String title;
+  final Widget table;
+
+  /// Inhalt des Punktestands, den die Taste oben öffnet.
+  final Widget scores;
+
+  /// Was gerade zu tun ist.
+  final String prompt;
+  final List<Widget> actions;
+
+  /// Tafel über dem Tisch, z. B. nach der Runde.
+  final Widget? panel;
+
+  /// Hinweis über dem Tisch, z. B. wenn die Verbindung weg ist.
+  final Widget? banner;
+
+  void _showScores(BuildContext context) => showModalBottomSheet<void>(
+    context: context,
+    backgroundColor: KomColors.room,
+    builder: (context) => SafeArea(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const PanelHeading('Punktestand'),
+            const SizedBox(height: 8),
+            scores,
+          ],
+        ),
+      ),
+    ),
+  );
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    body: SafeArea(
+      child: LayoutBuilder(
+        builder: (context, box) => _layout(context, box.biggest),
+      ),
+    ),
+  );
+
+  Widget _layout(BuildContext context, Size size) {
+    final hand = HandLayout.forScreen(size, size.width - 16);
+    return Column(
+      children: [
+        _TopBar(
+          title: title,
+          onBack: () => Navigator.of(context).maybePop(),
+          onScores: () => _showScores(context),
+          onSettings: () => Navigator.of(context).push(
+            MaterialPageRoute<void>(builder: (_) => const SettingsScreen()),
+          ),
+        ),
+        ?banner,
+        Expanded(
+          child: Stack(
+            clipBehavior: Clip.none,
+            children: [
+              Positioned.fill(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 6),
+                  child: table,
+                ),
+              ),
+              if (panel case final panel?) Positioned.fill(child: panel),
+            ],
+          ),
+        ),
+        _ActionBar(
+          prompt: prompt,
+          highlighted: game.stage == TableStage.yourTurn,
+          actions: actions,
+        ),
+        HandView(
+          game: game,
+          layout: hand,
+          // Der Platz für die Hand bleibt während der Runde gleich, damit der
+          // Tisch nicht springt.
+          height: hand.heightFor(game.dealtHandSize),
+          onTap: (c) {
+            tickHaptic(context);
+            game.toggle(c);
+          },
+        ),
+        const SizedBox(height: 8),
+      ],
+    );
+  }
+}
+
+class _TopBar extends StatelessWidget {
+  const _TopBar({
+    required this.title,
+    required this.onBack,
+    required this.onScores,
+    required this.onSettings,
+  });
+
+  final String title;
+  final VoidCallback onBack;
+  final VoidCallback onScores;
+  final VoidCallback onSettings;
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    height: 44,
+    child: Row(
+      children: [
+        IconButton(
+          tooltip: 'Partie verlassen',
+          onPressed: onBack,
+          icon: const Icon(Icons.arrow_back),
+        ),
+        Expanded(
+          child: Text(
+            title,
+            textAlign: TextAlign.center,
+            maxLines: 1,
+            style: const TextStyle(
+              fontFamily: displayFont,
+              fontWeight: FontWeight.w600,
+              fontSize: 20,
+            ),
+          ),
+        ),
+        IconButton(
+          tooltip: 'Punktestand',
+          onPressed: onScores,
+          icon: const Icon(Icons.leaderboard_outlined),
+        ),
+        IconButton(
+          tooltip: 'Einstellungen',
+          onPressed: onSettings,
+          icon: const Icon(Icons.tune),
+        ),
+      ],
+    ),
+  );
+}
+
+/// Eine Zeile zwischen Tisch und Hand: was zu tun ist und die Tasten dazu.
+class _ActionBar extends StatelessWidget {
+  const _ActionBar({
+    required this.prompt,
+    required this.highlighted,
+    required this.actions,
+  });
+
+  final String prompt;
+  final bool highlighted;
+  final List<Widget> actions;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(14, 6, 14, 2),
+    child: SizedBox(
+      height: 48,
+      child: Row(
+        children: [
+          Expanded(
+            child: Semantics(
+              liveRegion: true,
+              child: Text(
+                prompt,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 17,
+                  height: 1.15,
+                  fontWeight: highlighted ? FontWeight.w700 : FontWeight.w400,
+                  color: highlighted ? KomColors.brass : KomColors.paper,
+                ),
+              ),
+            ),
+          ),
+          ...actions,
+        ],
+      ),
+    ),
+  );
+}
+
+/// Tafel über dem Tisch, z. B. für die Wertung.
+class TablePanel extends StatelessWidget {
+  const TablePanel({super.key, required this.child});
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Center(
+    child: Container(
+      constraints: const BoxConstraints(maxWidth: 380),
+      margin: const EdgeInsets.symmetric(horizontal: 20, vertical: 6),
+      decoration: BoxDecoration(
+        color: KomColors.room.withValues(alpha: 0.96),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: KomColors.brass, width: 1.5),
+      ),
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(18),
+        child: child,
+      ),
+    ),
+  );
+}
+
+class PanelHeading extends StatelessWidget {
+  const PanelHeading(this.text, {super.key});
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Text(
+    text,
+    textAlign: TextAlign.center,
+    style: const TextStyle(
+      fontFamily: displayFont,
+      fontWeight: FontWeight.w800,
+      fontSize: 28,
+      height: 1.1,
+    ),
+  );
+}

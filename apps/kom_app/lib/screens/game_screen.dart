@@ -6,6 +6,7 @@ import '../game_controller.dart';
 import '../game_setup.dart';
 import '../table_controller.dart';
 import '../widgets/game_table.dart';
+import '../widgets/leave_game_dialog.dart';
 
 /// Eine Partie gegen die KI auf diesem Gerät.
 class GameScreen extends StatefulWidget {
@@ -66,25 +67,7 @@ class _GameScreenState extends State<GameScreen> {
         : _game.match.roundNumber - 1;
     final leave = await showDialog<bool>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Partie verlassen?'),
-        content: Text(
-          done == 0
-              ? 'Gespeichert wird nach jeder Runde. Diese erste Runde geht '
-                    'verloren.'
-              : 'Du kannst später mit Runde ${done + 1} weiterspielen.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('Weiterspielen'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('Verlassen'),
-          ),
-        ],
-      ),
+      builder: (context) => LeaveGameDialog(completedRounds: done),
     );
     if (leave == true && mounted) Navigator.of(context).pop();
   }

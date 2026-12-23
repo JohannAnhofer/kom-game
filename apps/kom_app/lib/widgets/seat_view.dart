@@ -1,47 +1,61 @@
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:praesident_core/praesident_core.dart' as core;
 
-import '../app_settings.dart';
-import '../table_controller.dart';
 import '../theme.dart';
 import 'card_symbols.dart';
 import 'motion.dart';
 
-/// Ein Gegner am Tischrand: Spielmarke mit Schärpe des Amts, Kartenzahl,
-/// Name und Punkte.
+/// Was an einem Platz zu sehen ist. Das Spiel legt fest, was davon es nutzt.
+class SeatLook {
+  const SeatLook({
+    required this.name,
+    required this.line,
+    required this.spoken,
+    this.active = false,
+    this.cards,
+    this.passed = false,
+    this.place,
+    this.sash = const [],
+    this.crown = false,
+  });
+
+  final String name;
+
+  /// Zweite Zeile unter dem Namen.
+  final String line;
+
+  /// Beschreibung für Vorleseprogramme.
+  final String spoken;
+  final bool active;
+
+  /// Zahl der Handkarten; `null`, wenn sie nichts aussagt.
+  final int? cards;
+  final bool passed;
+
+  /// Schon fertig, 0 = erster Platz.
+  final int? place;
+
+  /// Farben der Schärpe über der Spielmarke.
+  final List<Color> sash;
+  final bool crown;
+}
+
+/// Ein Mitspieler am Tischrand: Spielmarke mit Schärpe, Kartenzahl und Name.
 class SeatView extends StatelessWidget {
-  const SeatView({super.key, required this.game, required this.player});
+  const SeatView(this.look, {super.key});
 
   static const width = 84.0;
   static const height = 80.0;
   static const _disc = 46.0;
 
-  final TableController game;
-  final int player;
+  final SeatLook look;
 
   @override
   Widget build(BuildContext context) {
-    final settings = SettingsScope.of(context);
-    final title = game.titles?[player];
-    final active = game.active == player;
-    final passed = game.passed.contains(player);
-    final place = game.places[player];
-    final cards = game.handSizes[player];
-    final name = game.nameOf(player);
-    final score = game.scores[player];
-    final titleText = title == null ? '' : settings.titleLabel(title);
-    final note = game.noteOf(player);
+    final SeatLook(:name, :active, :passed, :place) = look;
 
     return Semantics(
-      label: [
-        name,
-        if (titleText.isNotEmpty) titleText,
-        ?note,
-        '$score Punkte',
-        if (place != null) 'fertig auf Platz ${place + 1}' else '$cards Karten',
-        if (passed) 'passt',
-        if (active) 'ist dran',
-      ].join(', '),
+      label: look.spoken,
       excludeSemantics: true,
       child: SizedBox(
         width: width,
@@ -55,7 +69,7 @@ class SeatView extends StatelessWidget {
               opacity: passed || place != null ? 0.55 : 1,
               child: CustomPaint(
                 size: const Size.square(_disc),
-                painter: _DiscPainter(name[0], title, active),
+                painter: _DiscPainter(look),
               ),
             ),
             if (place != null)
@@ -64,7 +78,7 @@ class SeatView extends StatelessWidget {
                 top: 24,
                 child: _Badge(text: '${place + 1}.', medal: true),
               )
-            else
+            else if (look.cards case final cards?)
               Positioned(left: 57, top: 16, child: _CardCount(cards)),
             Positioned(
               top: -6,
@@ -94,12 +108,7 @@ class SeatView extends StatelessWidget {
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         _line(name, 13, active, bold: true),
-                        _line(
-                          note ??
-                              (titleText.isEmpty ? '$score Pkt.' : titleText),
-                          10.5,
-                          active,
-                        ),
+                        _line(look.line, 10.5, active),
                       ],
                     ),
                   ),
@@ -128,11 +137,9 @@ class SeatView extends StatelessWidget {
 }
 
 class _DiscPainter extends CustomPainter {
-  _DiscPainter(this.initial, this.title, this.active);
+  _DiscPainter(this.look);
 
-  final String initial;
-  final core.Title? title;
-  final bool active;
+  final SeatLook look;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -147,20 +154,8 @@ class _DiscPainter extends CustomPainter {
     );
     canvas.drawCircle(centre, radius, Paint()..color = const Color(0xFFE9DDC8));
 
-    // Schärpe des Amts quer über die Marke.
-    final stripes = switch (title) {
-      core.Title.president => const [
-        KomColors.red,
-        KomColors.paper,
-        KomColors.red,
-      ],
-      core.Title.vicePresident => const [
-        KomColors.blue,
-        KomColors.paper,
-        KomColors.blue,
-      ],
-      _ => const <Color>[],
-    };
+    // Schärpe quer über die Marke.
+    final stripes = look.sash;
     canvas
       ..save()
       ..clipPath(
@@ -179,7 +174,7 @@ class _DiscPainter extends CustomPainter {
 
     final text = TextPainter(
       text: TextSpan(
-        text: initial,
+        text: look.name[0],
         style: const TextStyle(
           fontFamily: displayFont,
           fontWeight: FontWeight.w800,
@@ -195,7 +190,7 @@ class _DiscPainter extends CustomPainter {
       canvas,
       centre + shift - Offset(text.width / 2, text.height / 2 - 1),
     );
-    if (title == core.Title.president) {
+    if (look.crown) {
       canvas.drawPath(
         crownPath(
           Rect.fromCenter(
@@ -212,14 +207,17 @@ class _DiscPainter extends CustomPainter {
       radius,
       Paint()
         ..style = PaintingStyle.stroke
-        ..strokeWidth = active ? 4 : 1.5
-        ..color = active ? KomColors.brass : KomColors.railDark,
+        ..strokeWidth = look.active ? 4 : 1.5
+        ..color = look.active ? KomColors.brass : KomColors.railDark,
     );
   }
 
   @override
   bool shouldRepaint(_DiscPainter old) =>
-      old.initial != initial || old.title != title || old.active != active;
+      old.look.name[0] != look.name[0] ||
+      !listEquals(old.look.sash, look.sash) ||
+      old.look.crown != look.crown ||
+      old.look.active != look.active;
 }
 
 /// Verdeckte Karte mit der Zahl der Handkarten.

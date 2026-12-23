@@ -10,15 +10,19 @@ import 'package:kom_app/lan/lan_session.dart';
 import 'package:kom_app/lan/table_code.dart';
 import 'package:kom_app/lan/web_bundle.dart';
 import 'package:kom_app/table_controller.dart';
+import 'package:kom_app/whist_controller.dart';
 import 'package:praesident_core/praesident_core.dart';
 
 const _setup = GameSetup(settings: RuleSettings(rounds: 2));
 
-LanSession _open({GameSetup setup = _setup}) {
+LanController _praesident(LanSession session) => session.game! as LanController;
+
+LanSession _open({TableGame? game}) {
   final session = LanSession.host(
     name: 'Johny',
     token: 'gastgeber',
-    setup: setup,
+    size: 4,
+    tableGame: game ?? _setup.tableGame,
     pace: () => 0,
     quickSelect: () => false,
     port: 0,
@@ -56,7 +60,7 @@ void _autoPlay(LanSession session, {bool Function()? paused}) {
   LanController? game;
   Timer? timer;
   timer = Timer.periodic(const Duration(milliseconds: 1), (_) {
-    game = session.game;
+    game = session.game as LanController?;
     final g = game;
     if (g == null || (paused?.call() ?? false)) return;
     void select(Iterable<Card> cards) {
@@ -143,7 +147,7 @@ void main() {
     expect(ben.game!.nameOf(0), 'Du');
     expect(ben.game!.nameOf(2), 'Johny');
     for (final s in all) {
-      final g = s.game!;
+      final g = _praesident(s);
       for (var p = 0; p < 4; p++) {
         expect(g.places[p], g.lastFinishOrder!.indexOf(p));
       }
@@ -154,10 +158,44 @@ void main() {
       () => all.every((s) => s.game?.stage == TableStage.matchOver),
       'Ende der Partie',
     );
-    expect(anna.game!.scores.first, host.game!.scores[1]);
+    expect(_praesident(anna).scores.first, _praesident(host).scores[1]);
 
     host.host!.backToLobby();
     await _until(() => ben.game == null, 'Warteraum');
+  });
+
+  test('zwei Geräte spielen Whist als Paar', () async {
+    final host = _open(game: const WhistSetup().tableGame());
+    await _until(() => host.serverPort != null, 'offener Tisch');
+    final anna = _join(host.serverPort!, 'Anna');
+    await _until(() => host.lobby?.partner == 1, 'Anna');
+    host.host!.start();
+    final all = [host, anna];
+    final timer = Timer.periodic(const Duration(milliseconds: 1), (_) {
+      for (final s in all) {
+        final g = s.game as WhistController?;
+        if (g == null) continue;
+        if (g.stage == TableStage.yourTurn) {
+          final card = g.playableCards.first;
+          g
+            ..toggle(card)
+            ..toggle(card);
+        }
+        g.nextRound();
+      }
+    });
+    addTearDown(timer.cancel);
+    await _until(
+      () => all.every((s) => s.game?.stage == TableStage.matchOver),
+      'Ende der Partie',
+    );
+    final a = host.game! as WhistController;
+    final b = anna.game! as WhistController;
+    expect(a.nameOf(2), 'Anna');
+    expect(b.nameOf(2), 'Johny');
+    expect(a.scores, b.scores);
+    expect(a.tricks, b.tricks);
+    expect(a.tricks.first + a.tricks.last, 13);
   });
 
   test('nach einem WLAN-Ausfall geht die Partie weiter', () async {

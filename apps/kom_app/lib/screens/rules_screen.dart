@@ -2,18 +2,52 @@ import 'package:material_ui/material_ui.dart';
 import 'package:praesident_core/praesident_core.dart' as core;
 
 import '../app_settings.dart';
+import '../game_setup.dart';
 import '../theme.dart';
 
-/// Kurzfassung der Spielregeln.
+/// Kurzfassung der Regeln von [game].
 class RulesScreen extends StatelessWidget {
-  const RulesScreen({super.key});
+  const RulesScreen({super.key, required this.game});
 
-  @override
-  Widget build(BuildContext context) {
-    final settings = SettingsScope.of(context);
+  final GameKind game;
+
+  static const _whist = [
+    (
+      'Ziel',
+      'Vier Spieler bilden zwei Paare, Partner sitzen einander gegenüber. '
+          'Gemeinsam wollt ihr mehr Stiche machen als die Gegner.',
+    ),
+    (
+      'Austeilen und Trumpf',
+      'Jeder bekommt 13 von 52 Karten, Joker gibt es nicht. Die letzte Karte '
+          'wird offen gezeigt und gehört dem Geber. Ihre Farbe ist Trumpf. '
+          'Nach jeder Runde gibt der linke Nachbar.',
+    ),
+    (
+      'Kartenwerte',
+      'Von niedrig nach hoch: 2, 3, 4, 5, 6, 7, 8, 9, 10, Bube, Dame, König, '
+          'Ass.',
+    ),
+    (
+      'Ein Stich',
+      'Links vom Geber wird angespielt. Reihum legt jeder eine Karte und muss '
+          'die angespielte Farbe bedienen. Wer sie nicht hat, darf trumpfen '
+          'oder eine beliebige Karte abwerfen. Der höchste Trumpf gewinnt, '
+          'sonst die höchste Karte der angespielten Farbe. Wer den Stich '
+          'macht, spielt den nächsten an.',
+    ),
+    (
+      'Punkte',
+      'Die Stiche der Partner zählen zusammen. Für jeden Stich über sechs '
+          'bekommt das Paar einen Punkt. Wer zuerst die eingestellten Punkte '
+          'erreicht (5, 7 oder 10), gewinnt die Partie.',
+    ),
+  ];
+
+  static List<(String, String)> _praesident(AppSettings settings) {
     final scum = settings.titleLabel(core.Title.scum);
     final viceScum = settings.titleLabel(core.Title.viceScum);
-    final sections = [
+    return [
       (
         'Ziel',
         'Werde deine Karten als Erster los. Wer als Erster fertig ist, wird '
@@ -60,8 +94,16 @@ class RulesScreen extends StatelessWidget {
             'letzten Runde gewinnt, wer die meisten Punkte hat.',
       ),
     ];
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final sections = switch (game) {
+      GameKind.praesident => _praesident(SettingsScope.of(context)),
+      GameKind.whist => _whist,
+    };
     return Scaffold(
-      appBar: AppBar(title: const Text('Spielregeln')),
+      appBar: AppBar(title: Text('Spielregeln: ${game.label}')),
       body: SafeArea(
         child: Center(
           child: ConstrainedBox(

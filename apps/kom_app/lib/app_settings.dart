@@ -34,6 +34,10 @@ class AppSettings extends ChangeNotifier {
     };
     _setup = _json('setup', GameSetup.fromJson) ?? const GameSetup();
     _savedGame = _json('savedGame', SavedGame.fromJson);
+    _game = _enum('game', GameKind.values, GameKind.praesident);
+    _whistSetup =
+        _json('whistSetup', WhistSetup.fromJson) ?? const WhistSetup();
+    _savedWhist = _json('savedWhist', SavedWhist.fromJson);
   }
 
   static Future<AppSettings> load() async =>
@@ -85,6 +89,37 @@ class AppSettings extends ChangeNotifier {
     ].join();
     _prefs.setString('deviceToken', token);
     return token;
+  }
+
+  /// Das zuletzt gewählte Spiel.
+  late GameKind _game;
+  GameKind get game => _game;
+  set game(GameKind v) => _store('game', (_game = v).name);
+
+  /// Das gewählte Spiel mit seinen Regeln, für einen gemeinsamen Tisch.
+  core.TableGame get tableGame => switch (game) {
+    GameKind.praesident => setup.tableGame,
+    GameKind.whist => whistSetup.tableGame(),
+  };
+
+  /// Plätze am gemeinsamen Tisch.
+  int get tableSize => switch (game) {
+    GameKind.praesident => setup.players,
+    GameKind.whist => tableGame.maxSize,
+  };
+
+  late WhistSetup _whistSetup;
+  WhistSetup get whistSetup => _whistSetup;
+  set whistSetup(WhistSetup v) {
+    _whistSetup = v;
+    _store('whistSetup', jsonEncode(v.toJson()));
+  }
+
+  SavedWhist? _savedWhist;
+  SavedWhist? get savedWhist => _savedWhist;
+  set savedWhist(SavedWhist? v) {
+    _savedWhist = v;
+    _store('savedWhist', v == null ? null : jsonEncode(v.toJson()));
   }
 
   late GameSetup _setup;

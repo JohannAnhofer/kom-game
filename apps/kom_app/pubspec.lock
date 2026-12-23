@@ -73,6 +73,13 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "2.1.2"
+  card_core:
+    dependency: "direct main"
+    description:
+      path: "../../packages/card_core"
+      relative: true
+    source: path
+    version: "0.1.0"
   characters:
     dependency: transitive
     description:
@@ -617,6 +624,13 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "3.0.3"
+  whist_core:
+    dependency: "direct main"
+    description:
+      path: "../../packages/whist_core"
+      relative: true
+    source: path
+    version: "0.1.0"
   win32:
     dependency: transitive
     description:
