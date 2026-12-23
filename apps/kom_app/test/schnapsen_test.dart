@@ -218,7 +218,8 @@ void main() {
       if (_game(tester).stage == TableStage.matchOver) break;
       await _tapText(tester, 'Nächste Runde');
     }
-    expect(find.textContaining('gewinn'), findsOneWidget);
+    // Auch ein Spruch kann vom Gewinnen handeln.
+    expect(find.textContaining(' die Partie'), findsOneWidget);
     expect(find.textContaining('Bummerl für'), findsOneWidget);
     expect((await AppSettings.load()).savedSchnapsen, isNull);
     await _tapText(tester, 'Neue Partie');

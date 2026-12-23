@@ -19,7 +19,7 @@ class ContractMove {
         call = null,
         said = false;
 
-  /// Sagt [call] an; ohne „weiter“.
+  /// Sagt [call] an oder erhöht nach dem Talon darauf; ohne „weiter“.
   const ContractMove.bid([this.call])
       : action = ContractAction.bid,
         cards = const [],
