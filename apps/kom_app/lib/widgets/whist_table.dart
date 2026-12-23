@@ -4,9 +4,9 @@ import 'package:whist_core/whist_core.dart' as core;
 import '../card_table_controller.dart';
 import '../theme.dart';
 import '../whist_controller.dart';
-import 'card_symbols.dart';
 import 'playing_card.dart';
 import 'seat_view.dart';
+import 'table_corner.dart';
 import 'table_scaffold.dart';
 import 'table_view.dart';
 
@@ -129,13 +129,10 @@ class _TrumpCorner extends StatelessWidget {
         ? 'Trumpf: ${suitName(game.trump)}'
         : 'Trumpfkarte: ${cardName(game.trumpCard)}',
     excludeSemantics: true,
-    child: _Corner(
+    child: TableCorner(
       label: 'Trumpf',
       child: game.trumpTaken
-          ? CustomPaint(
-              size: const Size.square(26),
-              painter: _SuitPainter(game.trump),
-            )
+          ? SuitIcon(game.trump)
           : PlayingCard(card: game.trumpCard, width: 34),
     ),
   );
@@ -149,69 +146,15 @@ class _TricksCorner extends StatelessWidget {
   Widget build(BuildContext context) => Semantics(
     label: 'Stiche: ihr ${game.tricks[0]}, Gegner ${game.tricks[1]}',
     excludeSemantics: true,
-    child: _Corner(
+    child: TableCorner(
       label: 'Stiche',
       child: Text(
         '${game.tricks[0]} : ${game.tricks[1]}',
         textScaler: TextScaler.noScaling,
-        style: const TextStyle(
-          fontFamily: displayFont,
-          fontWeight: FontWeight.w800,
-          fontSize: 22,
-          height: 1.18,
-          color: KomColors.ink,
-        ),
+        style: TableCorner.numbers,
       ),
     ),
   );
-}
-
-class _Corner extends StatelessWidget {
-  const _Corner({required this.label, required this.child});
-  final String label;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) => Container(
-    constraints: const BoxConstraints(minWidth: 58),
-    padding: const EdgeInsets.fromLTRB(6, 3, 6, 4),
-    decoration: BoxDecoration(
-      color: KomColors.paper.withValues(alpha: 0.92),
-      borderRadius: BorderRadius.circular(8),
-    ),
-    child: Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Text(
-          label,
-          textScaler: TextScaler.noScaling,
-          style: const TextStyle(
-            fontSize: 12,
-            height: 1.2,
-            color: KomColors.ink,
-          ),
-        ),
-        child,
-      ],
-    ),
-  );
-}
-
-class _SuitPainter extends CustomPainter {
-  _SuitPainter(this.suit);
-  final core.Suit suit;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final red = suit == core.Suit.hearts || suit == core.Suit.diamonds;
-    canvas.drawPath(
-      suitPath(suit, (Offset.zero & size).deflate(2)),
-      Paint()..color = red ? KomColors.red : KomColors.ink,
-    );
-  }
-
-  @override
-  bool shouldRepaint(_SuitPainter old) => old.suit != suit;
 }
 
 class _ResultPanel extends StatelessWidget {

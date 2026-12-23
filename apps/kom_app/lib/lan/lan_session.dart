@@ -4,10 +4,12 @@ import 'dart:math';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:praesident_core/praesident_core.dart';
+import 'package:schnapsen_core/schnapsen_core.dart';
 import 'package:whist_core/whist_core.dart';
 
 import '../card_table_controller.dart';
 import '../game_setup.dart';
+import '../schnapsen_controller.dart';
 import 'lan_controller.dart';
 import 'lan_discovery.dart';
 import 'lan_network.dart';
@@ -304,6 +306,12 @@ class LanSession extends ChangeNotifier {
         send: send,
         onNextRound: host?.nextRound,
         // Langsamer als der Gastgeber darf die Anzeige nicht laufen.
+        pace: () => min(1, pace()),
+      ),
+      GameKind.schnapsen => SchnapsenController(
+        first: SchnapsenSnapshot.fromJson(body),
+        send: send,
+        onNextRound: host?.nextRound,
         pace: () => min(1, pace()),
       ),
     };

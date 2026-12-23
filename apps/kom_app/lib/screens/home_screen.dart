@@ -11,6 +11,7 @@ import '../widgets/playing_card.dart';
 import 'game_screen.dart';
 import 'lan_screen.dart';
 import 'rules_screen.dart';
+import 'schnapsen_screen.dart';
 import 'settings_screen.dart';
 import 'whist_screen.dart';
 
@@ -27,6 +28,7 @@ class HomeScreen extends StatelessWidget {
     final hasSaved = switch (kind) {
       GameKind.praesident => settings.savedGame != null,
       GameKind.whist => settings.savedWhist != null,
+      GameKind.schnapsen => settings.savedSchnapsen != null,
     };
     if (hasSaved) {
       final sure = await showDialog<bool>(
@@ -55,6 +57,9 @@ class HomeScreen extends StatelessWidget {
       case GameKind.whist:
         settings.savedWhist = null;
         _open(context, WhistScreen(setup: settings.whistSetup));
+      case GameKind.schnapsen:
+        settings.savedSchnapsen = null;
+        _open(context, SchnapsenScreen(setup: settings.schnapsenSetup));
     }
   }
 
@@ -77,6 +82,14 @@ class HomeScreen extends StatelessWidget {
         return (
           'Fortsetzen: Runde ${saved.completedRounds + 1}, Stand $own : $other',
           WhistScreen(setup: saved.setup, resumeFrom: saved),
+        );
+      case GameKind.schnapsen:
+        final saved = settings.savedSchnapsen;
+        if (saved == null) return null;
+        final [own, other] = saved.scores;
+        return (
+          'Fortsetzen: Runde ${saved.completedRounds + 1}, Stand $own : $other',
+          SchnapsenScreen(setup: saved.setup, resumeFrom: saved),
         );
     }
   }
@@ -104,10 +117,12 @@ class HomeScreen extends StatelessWidget {
                 subtitle: switch (settings.game) {
                   GameKind.praesident => 'Präsident mit Rommé-Karten',
                   GameKind.whist => 'Klassisches Whist zu viert',
+                  GameKind.schnapsen => 'Schnapsen zu zweit',
                 },
                 fan: switch (settings.game) {
                   GameKind.praesident => KomIntro.praesidentFan,
                   GameKind.whist => KomIntro.whistFan,
+                  GameKind.schnapsen => KomIntro.schnapsenFan,
                 },
               );
               final form = Column(
@@ -220,6 +235,13 @@ class KomIntro extends StatelessWidget {
     core.Card(3, core.Rank.ace, core.Suit.diamonds),
   ];
 
+  static const schnapsenFan = [
+    core.Card(0, core.Rank.queen, core.Suit.spades),
+    core.Card(1, core.Rank.king, core.Suit.diamonds),
+    core.Card(2, core.Rank.ten, core.Suit.clubs),
+    core.Card(3, core.Rank.ace, core.Suit.hearts),
+  ];
+
   @override
   Widget build(BuildContext context) {
     final cardWidth = compact ? 64.0 : 88.0;
@@ -285,6 +307,7 @@ class _SetupForm extends StatelessWidget {
             switch (settings.game) {
               GameKind.praesident => _PraesidentForm(settings: settings),
               GameKind.whist => _WhistForm(settings: settings),
+              GameKind.schnapsen => _SchnapsenForm(settings: settings),
             },
           ],
         ),
@@ -322,6 +345,23 @@ class _WhistForm extends StatelessWidget {
       ],
     );
   }
+}
+
+class _SchnapsenForm extends StatelessWidget {
+  const _SchnapsenForm({required this.settings});
+  final AppSettings settings;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(bottom: 8),
+    child: ChoiceRow<BotLevel>(
+      label: 'Spielstärke',
+      values: BotLevel.values,
+      text: (l) => l.label,
+      selected: settings.schnapsenSetup.level,
+      onChanged: (l) => settings.schnapsenSetup = SchnapsenSetup(level: l),
+    ),
+  );
 }
 
 class _PraesidentForm extends StatelessWidget {

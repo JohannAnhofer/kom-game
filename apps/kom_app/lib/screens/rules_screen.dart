@@ -44,6 +44,70 @@ class RulesScreen extends StatelessWidget {
     ),
   ];
 
+  static const _schnapsen = [
+    (
+      'Ziel',
+      'Zu zweit: Sammle in einer Runde als Erster 66 Augen. Das Spiel zählt '
+          'mit und beendet die Runde von selbst. Eine Partie geht bis 7 '
+          'Punkte.',
+    ),
+    (
+      'Karten',
+      'Gespielt wird mit 20 Karten. Von niedrig nach hoch mit ihren Augen: '
+          'Bube 2, Dame 3, König 4, Zehner 10, Ass 11.',
+    ),
+    (
+      'Austeilen',
+      'Jeder bekommt 5 Karten. Eine Karte wird aufgedeckt und bestimmt den '
+          'Trumpf. Sie liegt unter dem Talon aus den übrigen Karten. Wer '
+          'nicht gibt, spielt an. Gegeben wird abwechselnd.',
+    ),
+    (
+      'Ein Stich',
+      'Solange der Talon offen ist, darfst du jede Karte legen. Der höhere '
+          'Trumpf gewinnt, sonst die höhere Karte der angespielten Farbe. Wer '
+          'den Stich macht, zieht zuerst nach und spielt den nächsten an.',
+    ),
+    (
+      'Farb- und Stichzwang',
+      'Ist der Talon leer oder zugedreht, musst du die angespielte Farbe '
+          'bedienen und dabei stechen, wenn du kannst. Hast du die Farbe '
+          'nicht, musst du trumpfen. Geht auch das nicht, wirfst du eine '
+          'beliebige Karte ab.',
+    ),
+    (
+      '20 und 40',
+      'Hast du beim Anspielen König und Dame einer Farbe, sagst du sie an, '
+          'indem du eine der beiden ausspielst: 20 Augen, in Trumpf 40. Sie '
+          'zählen, sobald du einen Stich hast.',
+    ),
+    (
+      'Trumpfbube tauschen',
+      'Mit dem Trumpfbuben kannst du dir vor dem Anspielen die offene '
+          'Trumpfkarte holen, solange der Talon offen ist.',
+    ),
+    (
+      'Zudrehen',
+      'Glaubst du, 66 Augen ohne Nachziehen zu schaffen, drehst du vor dem '
+          'Anspielen den Talon zu. Dann zieht niemand mehr, und es gilt Farb- '
+          'und Stichzwang. Schaffst du es nicht, bekommt der Gegner 2 Punkte, '
+          'oder 3, wenn er beim Zudrehen noch keinen Stich hatte. Liegt nur '
+          'noch eine verdeckte Karte im Talon, geht Zudrehen nicht mehr.',
+    ),
+    (
+      'Punkte',
+      'Wer 66 Augen hat, bekommt 1 Punkt. Hat der Gegner weniger als 33 '
+          'Augen, sind es 2, ohne Stich 3. Nach dem Zudrehen zählt, was der '
+          'Gegner in diesem Moment hatte. Schafft niemand 66, bringt der '
+          'letzte Stich 1 Punkt.',
+    ),
+    (
+      'Bummerl',
+      'Wer die Partie verliert, bekommt ein Bummerl, ohne einen einzigen '
+          'Punkt gleich zwei.',
+    ),
+  ];
+
   static List<(String, String)> _praesident(AppSettings settings) {
     final scum = settings.titleLabel(core.Title.scum);
     final viceScum = settings.titleLabel(core.Title.viceScum);
@@ -101,6 +165,7 @@ class RulesScreen extends StatelessWidget {
     final sections = switch (game) {
       GameKind.praesident => _praesident(SettingsScope.of(context)),
       GameKind.whist => _whist,
+      GameKind.schnapsen => _schnapsen,
     };
     return Scaffold(
       appBar: AppBar(title: Text('Spielregeln: ${game.label}')),

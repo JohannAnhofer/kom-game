@@ -1,0 +1,140 @@
+import 'package:card_core/card_core.dart';
+
+import 'board.dart';
+import 'match.dart';
+import 'rules.dart';
+
+/// Alles, was ein Spieler von der laufenden Partie sehen darf. Der Empfänger
+/// ist immer Platz 0. Die Karten des Gegners sind nie enthalten.
+class SchnapsenSnapshot {
+  SchnapsenSnapshot({
+    required this.seats,
+    required this.roundNumber,
+    required this.phase,
+    required this.scores,
+    required this.dealer,
+    required this.turnUp,
+    required this.hand,
+    required this.events,
+    required this.toMove,
+  });
+
+  /// Der Stand von [match] aus Sicht von Platz [seat].
+  factory SchnapsenSnapshot.of(
+    SchnapsenMatch match,
+    List<SeatInfo> seats,
+    int seat,
+  ) {
+    int turned(int p) => (p - seat) % schnapsenPlayers;
+    return SchnapsenSnapshot(
+      seats: [seats[seat], seats[1 - seat]],
+      roundNumber: match.roundNumber,
+      phase: match.phase,
+      scores: [match.scores[seat], match.scores[1 - seat]],
+      dealer: turned(match.dealer),
+      turnUp: match.turnUp,
+      hand: match.hand(seat),
+      events: [
+        for (final e in match.eventsFor(seat))
+          switch (e) {
+            SchnapsenPlayed() =>
+              SchnapsenPlayed(turned(e.player), e.card, meld: e.meld),
+            SchnapsenTrickWon() => SchnapsenTrickWon(turned(e.player)),
+            SchnapsenDrew() => SchnapsenDrew(turned(e.player), e.card),
+            SchnapsenSwapped() => SchnapsenSwapped(turned(e.player)),
+            SchnapsenClosed() => SchnapsenClosed(turned(e.player)),
+          },
+      ],
+      toMove: match.toMove == null ? null : turned(match.toMove!),
+    );
+  }
+
+  /// Wirft [FormatException], wenn [json] nicht verständlich ist.
+  factory SchnapsenSnapshot.fromJson(Map<String, Object?> json) => parseMessage(
+        () => SchnapsenSnapshot(
+          seats: [
+            for (final s in json['seats']! as List)
+              SeatInfo.fromJson((s as Map).cast()),
+          ],
+          roundNumber: json['round']! as int,
+          phase: SchnapsenPhase.values.byName(json['phase']! as String),
+          scores: (json['scores']! as List).cast<int>().toList(),
+          dealer: json['dealer']! as int,
+          turnUp: schnapsenDeck[json['turnUp']! as int],
+          hand: [
+            for (final id in json['hand']! as List) schnapsenDeck[id as int],
+          ],
+          events: [
+            for (final e in json['events']! as List)
+              switch (e as List) {
+                ['play', final int p, final int id, final int meld] =>
+                  SchnapsenPlayed(p, schnapsenDeck[id], meld: meld),
+                ['trick', final int p] => SchnapsenTrickWon(p),
+                ['draw', final int p, final int? id] =>
+                  SchnapsenDrew(p, id == null ? null : schnapsenDeck[id]),
+                ['swap', final int p] => SchnapsenSwapped(p),
+                ['close', final int p] => SchnapsenClosed(p),
+                _ => throw FormatException('unbekanntes Ereignis: $e'),
+              },
+          ],
+          toMove: json['toMove'] as int?,
+        ),
+      );
+
+  final List<SeatInfo> seats;
+  final int roundNumber;
+  final SchnapsenPhase phase;
+
+  /// Eigene Punkte und die des Gegners.
+  final List<int> scores;
+  final int dealer;
+
+  /// Die beim Austeilen aufgedeckte Trumpfkarte.
+  final Card turnUp;
+  final List<Card> hand;
+
+  /// Alle Ereignisse der laufenden Runde von Anfang an.
+  final List<SchnapsenEvent> events;
+  final int? toMove;
+
+  /// Die eigenen Karten gleich nach dem Austeilen.
+  List<Card> get dealtHand {
+    final cards = [...hand];
+    for (final e in events.reversed.where((e) => e.player == 0)) {
+      switch (e) {
+        case SchnapsenPlayed(:final card):
+          cards.add(card);
+        case SchnapsenDrew(:final card):
+          cards.remove(card);
+        case SchnapsenSwapped():
+          cards
+            ..remove(turnUp)
+            ..add(schnapsenCard(turnUp.suit, Rank.jack));
+        case SchnapsenTrickWon() || SchnapsenClosed():
+          break;
+      }
+    }
+    return cards;
+  }
+
+  Map<String, Object?> toJson() => {
+        'seats': [for (final s in seats) s.toJson()],
+        'round': roundNumber,
+        'phase': phase.name,
+        'scores': scores,
+        'dealer': dealer,
+        'turnUp': turnUp.id,
+        'hand': [for (final c in hand) c.id],
+        'events': [
+          for (final e in events)
+            switch (e) {
+              SchnapsenPlayed() => ['play', e.player, e.card.id, e.meld],
+              SchnapsenTrickWon() => ['trick', e.player],
+              SchnapsenDrew() => ['draw', e.player, e.card?.id],
+              SchnapsenSwapped() => ['swap', e.player],
+              SchnapsenClosed() => ['close', e.player],
+            },
+        ],
+        'toMove': toMove,
+      };
+}

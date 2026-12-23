@@ -9,15 +9,16 @@ const cardAspect = 1.45;
 
 String cardName(core.Card card) {
   if (card.isJoker) return 'Joker';
-  final suit = switch (card.suit) {
-    core.Suit.clubs => 'Kreuz',
-    core.Suit.spades => 'Pik',
-    core.Suit.hearts => 'Herz',
-    core.Suit.diamonds => 'Karo',
-    core.Suit.none => '',
-  };
-  return '$suit ${rankName(card.rank)}';
+  return '${suitName(card.suit)} ${rankName(card.rank)}';
 }
+
+String suitName(core.Suit suit) => switch (suit) {
+  core.Suit.clubs => 'Kreuz',
+  core.Suit.spades => 'Pik',
+  core.Suit.hearts => 'Herz',
+  core.Suit.diamonds => 'Karo',
+  core.Suit.none => '',
+};
 
 String rankName(core.Rank rank) => switch (rank) {
   core.Rank.jack => 'Bube',
@@ -63,6 +64,53 @@ class PlayingCard extends StatelessWidget {
       painter: _CardPainter(card, selected, dimmed, fresh),
     );
   }
+}
+
+/// Rückseite einer Karte.
+class CardBack extends StatelessWidget {
+  const CardBack({super.key, required this.width});
+  final double width;
+
+  @override
+  Widget build(BuildContext context) => CustomPaint(
+    size: Size(width, width * cardAspect),
+    painter: const _BackPainter(),
+  );
+}
+
+class _BackPainter extends CustomPainter {
+  const _BackPainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final shape = _shapeOf(size);
+    final field = shape.deflate(size.width * 0.08);
+    canvas
+      ..drawRRect(shape, Paint()..color = KomColors.paper)
+      ..drawRRect(
+        shape.deflate(0.4),
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 0.8
+          ..color = const Color(0x73201A1A),
+      )
+      ..drawRRect(field, Paint()..color = KomColors.blue)
+      ..save()
+      ..clipRRect(field);
+    final line = Paint()
+      ..color = KomColors.brass.withValues(alpha: 0.6)
+      ..strokeWidth = size.width * 0.025;
+    final step = size.width * 0.2;
+    for (var x = -size.height; x < size.width + size.height; x += step) {
+      canvas
+        ..drawLine(Offset(x, 0), Offset(x + size.height, size.height), line)
+        ..drawLine(Offset(x, 0), Offset(x - size.height, size.height), line);
+    }
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(_BackPainter old) => false;
 }
 
 RRect _shapeOf(Size size) => RRect.fromRectAndRadius(

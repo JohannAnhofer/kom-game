@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 import 'package:praesident_core/praesident_core.dart';
+import 'package:schnapsen_core/schnapsen_core.dart';
 import 'package:whist_core/whist_core.dart';
 
 /// Berechnet den Zug eines Bots, ohne die Oberfläche anzuhalten.
@@ -17,14 +18,7 @@ Future<BotMove> thinkInBackground(Bot bot, PlayerView view) async {
     return compute(_search, (view, bot.deals, Random().nextInt(1 << 31)));
   }
   final search = MonteCarloSearch(view, deals: bot.deals);
-  final total = Stopwatch()..start();
-  while (!search.isDone && total.elapsed < _timeLimit) {
-    final slice = Stopwatch()..start();
-    while (!search.isDone && slice.elapsedMilliseconds < 6) {
-      search.step();
-    }
-    await Future<void>.delayed(Duration.zero);
-  }
+  await _inSlices(() => search.isDone, search.step);
   return search.best;
 }
 
@@ -35,33 +29,63 @@ Future<Card> thinkWhistInBackground(WhistBot bot, WhistView view) async {
     return compute(_searchWhist, (view, bot.deals, Random().nextInt(1 << 31)));
   }
   final search = WhistSearch(view, deals: bot.deals);
+  await _inSlices(() => search.isDone, search.step);
+  return search.best;
+}
+
+/// Dasselbe für Schnapsen.
+Future<SchnapsenMove> thinkSchnapsenInBackground(
+  SchnapsenBot bot,
+  SchnapsenView view,
+) async {
+  if (bot is! SchnapsenHardBot) return bot.chooseMove(view);
+  if (!kIsWeb) {
+    return compute(_searchSchnapsen, (
+      view,
+      bot.deals,
+      Random().nextInt(1 << 31),
+    ));
+  }
+  final search = SchnapsenSearch(view, deals: bot.deals);
+  await _inSlices(() => search.isDone, search.step);
+  return search.best;
+}
+
+Future<void> _inSlices(bool Function() isDone, void Function() step) async {
   final total = Stopwatch()..start();
-  while (!search.isDone && total.elapsed < _timeLimit) {
+  while (!isDone() && total.elapsed < _timeLimit) {
     final slice = Stopwatch()..start();
-    while (!search.isDone && slice.elapsedMilliseconds < 6) {
-      search.step();
+    while (!isDone() && slice.elapsedMilliseconds < 6) {
+      step();
     }
     await Future<void>.delayed(Duration.zero);
   }
+}
+
+void _atOnce(bool Function() isDone, void Function() step) {
+  final total = Stopwatch()..start();
+  while (!isDone() && total.elapsed < _timeLimit) {
+    step();
+  }
+}
+
+BotMove _search((PlayerView, int, int) job) {
+  final (view, deals, seed) = job;
+  final search = MonteCarloSearch(view, deals: deals, random: Random(seed));
+  _atOnce(() => search.isDone, search.step);
   return search.best;
 }
 
 Card _searchWhist((WhistView, int, int) job) {
   final (view, deals, seed) = job;
   final search = WhistSearch(view, deals: deals, random: Random(seed));
-  final total = Stopwatch()..start();
-  while (!search.isDone && total.elapsed < _timeLimit) {
-    search.step();
-  }
+  _atOnce(() => search.isDone, search.step);
   return search.best;
 }
 
-BotMove _search((PlayerView, int, int) job) {
+SchnapsenMove _searchSchnapsen((SchnapsenView, int, int) job) {
   final (view, deals, seed) = job;
-  final search = MonteCarloSearch(view, deals: deals, random: Random(seed));
-  final total = Stopwatch()..start();
-  while (!search.isDone && total.elapsed < _timeLimit) {
-    search.step();
-  }
+  final search = SchnapsenSearch(view, deals: deals, random: Random(seed));
+  _atOnce(() => search.isDone, search.step);
   return search.best;
 }

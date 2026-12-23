@@ -1,0 +1,73 @@
+import 'package:card_core/card_core.dart' as core;
+import 'package:material_ui/material_ui.dart';
+
+import '../theme.dart';
+import 'card_symbols.dart';
+
+/// Kleine Tafel in einer unteren Ecke des Tisches.
+class TableCorner extends StatelessWidget {
+  const TableCorner({super.key, required this.label, required this.child});
+  final String label;
+  final Widget child;
+
+  /// Schrift für einen Zwischenstand.
+  static const numbers = TextStyle(
+    fontFamily: displayFont,
+    fontWeight: FontWeight.w800,
+    fontSize: 22,
+    height: 1.18,
+    color: KomColors.ink,
+  );
+
+  @override
+  Widget build(BuildContext context) => Container(
+    constraints: const BoxConstraints(minWidth: 58),
+    padding: const EdgeInsets.fromLTRB(6, 3, 6, 4),
+    decoration: BoxDecoration(
+      color: KomColors.paper.withValues(alpha: 0.92),
+      borderRadius: BorderRadius.circular(8),
+    ),
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          label,
+          textScaler: TextScaler.noScaling,
+          style: const TextStyle(
+            fontSize: 12,
+            height: 1.2,
+            color: KomColors.ink,
+          ),
+        ),
+        child,
+      ],
+    ),
+  );
+}
+
+/// Das Zeichen einer Farbe.
+class SuitIcon extends StatelessWidget {
+  const SuitIcon(this.suit, {super.key});
+  final core.Suit suit;
+
+  @override
+  Widget build(BuildContext context) =>
+      CustomPaint(size: const Size.square(26), painter: _SuitPainter(suit));
+}
+
+class _SuitPainter extends CustomPainter {
+  _SuitPainter(this.suit);
+  final core.Suit suit;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final red = suit == core.Suit.hearts || suit == core.Suit.diamonds;
+    canvas.drawPath(
+      suitPath(suit, (Offset.zero & size).deflate(2)),
+      Paint()..color = red ? KomColors.red : KomColors.ink,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_SuitPainter old) => old.suit != suit;
+}

@@ -26,7 +26,7 @@ class TableView extends StatelessWidget {
   final SeatLook Function(int player) seatLook;
 
   /// Karten liegen einzeln vor ihrem Spieler (Stichspiele) statt als Stapel
-  /// in der Mitte. Nur für vier Spieler.
+  /// in der Mitte. Nur für zwei bis vier Spieler.
   final bool apart;
 
   /// [TablePlay.id] der hervorgehobenen Karten.
@@ -55,7 +55,8 @@ class TableView extends StatelessWidget {
           size.height * 0.3,
           // Zwischen den seitlichen Plätzen müssen zwei Karten und eine
           // Lücke für die beiden anderen Platz haben.
-          if (apart && sideSeats) (size.width / 2 - _seatEdge) / 1.56,
+          if (apart && sideSeats && game.playerCount > 2)
+            (size.width / 2 - _seatEdge) / 1.56,
         ].reduce(min);
         // Bis zu drei ältere Kombinationen schauen oben heraus. Auf niedrigen
         // Tischen rücken sie zusammen, statt unter den oberen Platz zu geraten.
@@ -81,7 +82,12 @@ class TableView extends StatelessWidget {
                 from: places[play.player],
                 centre: apart
                     ? centre +
-                          _apartOffset(play.player, size, centre, cardWidth)
+                          _apartOffset(
+                            _side(play.player),
+                            size,
+                            centre,
+                            cardWidth,
+                          )
                     : centre,
                 highlighted: play.id == highlighted,
                 sweepTo: game.sweepTo == null ? null : places[game.sweepTo!],
@@ -108,9 +114,16 @@ class TableView extends StatelessWidget {
   /// So weit ragen Plätze am Seitenrand in den Tisch.
   static const _seatEdge = 76.0;
 
-  /// Platz der Karte von [player] rund um die Mitte des Tisches.
+  /// Tischseite von [player]: 0 unten, 1 links, 2 oben, 3 rechts.
+  int _side(int player) => switch (game.playerCount) {
+    2 => player * 2,
+    3 when player == 2 => 3,
+    _ => player,
+  };
+
+  /// Platz der Karte an der Tischseite [side] rund um die Mitte des Tisches.
   static Offset _apartOffset(
-    int player,
+    int side,
     Size size,
     Offset centre,
     double cardWidth,
@@ -122,9 +135,9 @@ class TableView extends StatelessWidget {
     if (dy < cardHeight * 0.4) {
       // Zu niedrig für ein Kreuz: alle vier nebeneinander.
       const order = [2, 0, 1, 3];
-      return Offset((order[player] - 1.5) * cardWidth * 1.1, 0);
+      return Offset((order[side] - 1.5) * cardWidth * 1.1, 0);
     }
-    return switch (player) {
+    return switch (side) {
       0 => Offset(0, dy),
       1 => Offset(-cardWidth * 1.06, 0),
       2 => Offset(0, -dy),

@@ -39,6 +39,10 @@ class AppSettings extends ChangeNotifier {
     _whistSetup =
         _json('whistSetup', WhistSetup.fromJson) ?? const WhistSetup();
     _savedWhist = _json('savedWhist', SavedWhist.fromJson);
+    _schnapsenSetup =
+        _json('schnapsenSetup', SchnapsenSetup.fromJson) ??
+        const SchnapsenSetup();
+    _savedSchnapsen = _json('savedSchnapsen', SavedSchnapsen.fromJson);
   }
 
   static Future<AppSettings> load() async =>
@@ -106,12 +110,13 @@ class AppSettings extends ChangeNotifier {
   core.TableGame get tableGame => switch (game) {
     GameKind.praesident => setup.tableGame,
     GameKind.whist => whistSetup.tableGame(),
+    GameKind.schnapsen => schnapsenSetup.tableGame(),
   };
 
   /// Plätze am gemeinsamen Tisch.
   int get tableSize => switch (game) {
     GameKind.praesident => setup.players,
-    GameKind.whist => tableGame.maxSize,
+    GameKind.whist || GameKind.schnapsen => tableGame.maxSize,
   };
 
   late WhistSetup _whistSetup;
@@ -126,6 +131,20 @@ class AppSettings extends ChangeNotifier {
   set savedWhist(SavedWhist? v) {
     _savedWhist = v;
     _store('savedWhist', v == null ? null : jsonEncode(v.toJson()));
+  }
+
+  late SchnapsenSetup _schnapsenSetup;
+  SchnapsenSetup get schnapsenSetup => _schnapsenSetup;
+  set schnapsenSetup(SchnapsenSetup v) {
+    _schnapsenSetup = v;
+    _store('schnapsenSetup', jsonEncode(v.toJson()));
+  }
+
+  SavedSchnapsen? _savedSchnapsen;
+  SavedSchnapsen? get savedSchnapsen => _savedSchnapsen;
+  set savedSchnapsen(SavedSchnapsen? v) {
+    _savedSchnapsen = v;
+    _store('savedSchnapsen', v == null ? null : jsonEncode(v.toJson()));
   }
 
   late GameSetup _setup;

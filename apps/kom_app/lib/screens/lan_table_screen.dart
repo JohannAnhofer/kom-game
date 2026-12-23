@@ -9,11 +9,13 @@ import '../card_table_controller.dart';
 import '../game_setup.dart';
 import '../lan/lan_controller.dart';
 import '../lan/lan_session.dart';
+import '../schnapsen_controller.dart';
 import '../theme.dart';
 import '../whist_controller.dart';
 import '../widgets/game_table.dart';
 import '../widgets/option_row.dart';
 import '../widgets/qr_view.dart';
+import '../widgets/schnapsen_table.dart';
 import '../widgets/whist_table.dart';
 
 /// Am gemeinsamen Tisch: Warteraum, Partie und Verbindungsprobleme.
@@ -144,6 +146,12 @@ class _LanTableScreenState extends State<LanTableScreen>
     return switch (game) {
       final WhistController whist => WhistTable(
         game: whist,
+        banner: banner,
+        nextRoundHint: nextRoundHint,
+        matchOverActions: matchOverActions,
+      ),
+      final SchnapsenController schnapsen => SchnapsenTable(
+        game: schnapsen,
         banner: banner,
         nextRoundHint: nextRoundHint,
         matchOverActions: matchOverActions,
@@ -411,6 +419,8 @@ String _describe(core.LobbyView lobby) {
         final i => lobby.people[i].name,
       };
       return 'Whist bis $target Punkte. Ein Paar sind $host und $partner.';
+    case GameKind.schnapsen:
+      return 'Schnapsen zu zweit bis 7 Punkte';
     case null:
       return '';
   }
