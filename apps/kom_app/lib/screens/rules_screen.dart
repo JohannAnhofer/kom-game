@@ -1,9 +1,12 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:praesident_core/praesident_core.dart' as core;
+import 'package:schnapsen_core/schnapsen_core.dart'
+    show Contract, ContractBidder, ContractSeats;
 
 import '../app_settings.dart';
 import '../game_setup.dart';
 import '../theme.dart';
+import '../widgets/contract_table.dart' show contractHint;
 
 /// Kurzfassung der Regeln von [game].
 class RulesScreen extends StatelessWidget {
@@ -44,11 +47,11 @@ class RulesScreen extends StatelessWidget {
     ),
   ];
 
-  static const _schnapsen = [
+  static final _schnapsen = [
     (
-      'Ziel',
-      'Zu zweit: Sammle in einer Runde als Erster 66 Augen und melde sie. '
-          'Eine Partie geht bis 7 Punkte.',
+      'Zu zweit: Ziel',
+      'Sammle in einer Runde als Erster 66 Augen und melde sie. Eine Partie '
+          'geht bis 7 Punkte.',
     ),
     (
       'Karten',
@@ -118,7 +121,106 @@ class RulesScreen extends StatelessWidget {
       'Wer die Partie verliert, bekommt ein Bummerl, ohne einen einzigen '
           'Punkt gleich zwei.',
     ),
+    (
+      'Zu dritt: Ablauf',
+      'Einer spielt allein gegen die beiden anderen. Links vom Geber sitzt '
+          'der Rufer. Er bestimmt aus seinen ersten drei Karten den Trumpf '
+          'oder schlägt auf: Dann entscheidet seine vierte Karte. Danach hat '
+          'jeder sechs Karten, und zwei liegen im Talon.',
+    ),
+    (
+      'Zu dritt: Ansagen',
+      'Reihum sagt jeder ein Spiel an oder „weiter“. Jede Ansage muss mehr '
+          'wert sein als die letzte. Sagen alle anderen weiter, gilt sie. '
+          'Sagt niemand etwas an, spielt der Rufer allein ein normales Spiel.',
+    ),
+    (
+      'Zu dritt: Ohne Talon',
+      'Jedes Spiel lässt sich auch von der Hand ansagen. Dann bleibt der Talon '
+          'liegen, und das Spiel ist einen Punkt mehr wert. Es überbietet '
+          'damit auch dasselbe Spiel mit Talon. Das normale Spiel sagt so nur '
+          'der Rufer an.',
+    ),
+    (
+      'Zu dritt: Talon',
+      'Sonst nimmt der Alleinspieler die zwei Karten aus dem Talon und legt '
+          'zwei beliebige ab. Abgelegte Karten zählen für niemanden.',
+    ),
+    (
+      'Zu dritt: Spritzen',
+      'Vor dem ersten Ausspielen dürfen die Gegner spritzen (Kontra): Das Spiel '
+          'zählt dann doppelt. Der Alleinspieler darf darauf zurückspritzen '
+          '(Re), dann zählt es vierfach.',
+    ),
+    (
+      'Zu dritt: Ausspielen',
+      'Farb- und Stichzwang gelten vom ersten Stich an. Du musst auch '
+          'übertrumpfen, wenn du kannst. In Spielen mit Trumpf spielt der '
+          'Rufer an, ohne Trumpf der Alleinspieler.',
+    ),
+    ('Zu dritt: 66 melden', _claiming),
+    (
+      'Zu dritt: Die Spiele',
+      _contracts(ContractSeats.three, 'Nur für den Rufer.'),
+    ),
+    (
+      'Zu dritt: Punkte',
+      'Schafft der Alleinspieler sein Spiel, bekommt er die Punkte. Schafft '
+          'er es nicht, bekommt sie jeder seiner beiden Gegner. Die Partie '
+          'geht bis 24 Punkte.',
+    ),
+    (
+      'Zu viert: Ablauf',
+      'Zwei Paare spielen gegeneinander, Partner sitzen sich gegenüber. Jeder '
+          'hat fünf Karten, einen Talon gibt es nicht. Links vom Geber sitzt '
+          'der Rufer und bestimmt wie zu dritt den Trumpf. Danach wird reihum '
+          'angesagt. Ohne Ansage spielen Rufer und Partner ein normales '
+          'Spiel.',
+    ),
+    (
+      'Zu viert: Der Partner',
+      'Im normalen Spiel zählen die Stiche beider Partner zusammen. Eine '
+          'Ansage muss man allein schaffen: Auch ein Stich des Partners '
+          'verdirbt Schnapser, Gang und die anderen Spiele. Beim Bettler '
+          'setzt der Partner aus.',
+    ),
+    (
+      'Zu viert: Spritzen',
+      'Vor dem ersten Ausspielen dürfen die Gegner spritzen (Kontra): Das Spiel '
+          'zählt dann doppelt. Der Spieler oder sein Partner darf darauf '
+          'zurückspritzen (Re), dann zählt es vierfach. Beim Bettler darf das '
+          'nur der Spieler selbst.',
+    ),
+    ('Zu viert: 66 melden', _claiming),
+    (
+      'Zu viert: Die Spiele',
+      _contracts(ContractSeats.four, 'Nur für den Rufer und seinen Partner.'),
+    ),
+    (
+      'Zu viert: Punkte',
+      'Die Punkte bekommt das ganze Paar, nach einem verlorenen Spiel das '
+          'andere. Ein Ringerl ist mit der Ansage gewonnen und wird nicht '
+          'ausgespielt. Die Partie geht bis 24 Punkte.',
+    ),
   ];
+
+  static const _claiming =
+      'Die Augen bleiben wie zu zweit verdeckt, nur der erste Stich jeder Seite '
+      'ist einsehbar. Im normalen Spiel und beim Schnapser meldest du 66 Augen '
+      'beim Anspielen selbst. Hast du dich im normalen Spiel verzählt, bekommt '
+      'die andere Seite 2 Punkte, ohne Stich 3. Ein Schnapser ist dann '
+      'verloren. Hat er seine letzte erlaubte Zahl an Stichen erreicht, zählt '
+      'er auch ohne Melden.';
+
+  static String _contracts(ContractSeats seats, String callerOnly) => [
+    for (final c in Contract.values)
+      [
+        '${c.label} (${c == Contract.normal ? '1 bis 3' : c.points}):',
+        contractHint(c, seats),
+        if (c != Contract.normal && c.bidder == ContractBidder.caller)
+          callerOnly,
+      ].join(' '),
+  ].join('\n\n');
 
   static List<(String, String)> _praesident(AppSettings settings) {
     final scum = settings.titleLabel(core.Title.scum);
