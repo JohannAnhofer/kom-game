@@ -269,15 +269,24 @@ void main() {
     expect(game.board.closedBy, 0);
     expect(find.text('Zugedreht'), findsOneWidget);
 
-    // Ohne Stich wartet die Ansage in Klammern.
+    // Ohne Stich gibt es nichts zu melden.
+    expect(find.text('66'), findsNothing);
     game.toggle(_c(_h, core.Rank.queen));
     await tester.pump();
     await tester.tap(find.text('40 ansagen'));
     await _settle(tester);
-    expect(find.text('(40) : 0'), findsOneWidget);
+    expect(find.text('0 : 0'), findsOneWidget);
     table.act(1, core.SchnapsenMove.play(_c(_s, core.Rank.jack)));
     await _settle(tester);
-    expect(find.text('45 : 0'), findsOneWidget);
+    // Zu sehen sind nur die Stiche, nicht die Augen.
+    expect(find.text('1 : 0'), findsOneWidget);
+    expect(find.textContaining('45'), findsNothing);
+    await tester.tap(find.text('1 : 0'));
+    await tester.pumpAndSettle();
+    expect(find.text('Erster Stich'), findsOneWidget);
+    expect(find.text('kein Stich'), findsOneWidget);
+    await tester.tapAt(const Offset(160, 40));
+    await tester.pumpAndSettle();
     expect(game.hand, hasLength(4));
 
     game.toggle(_c(_s, core.Rank.ace));
@@ -291,6 +300,14 @@ void main() {
     await _settle(tester);
     table.act(1, core.SchnapsenMove.play(_c(_k, core.Rank.jack)));
     await _settle(tester);
+    // Die Runde läuft weiter, bis sich jemand meldet.
+    expect(game.stage, TableStage.yourTurn);
+    await tester.tap(find.text('66'));
+    await tester.pump();
+    expect(find.text('Hast du 66 Augen?'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await tester.tap(find.text('66 melden'));
+    await _settle(tester);
     expect(
       find.text(
         'Du hast 72 Augen. Beim Zudrehen hatte Resi noch keinen Stich.',
@@ -299,6 +316,53 @@ void main() {
     );
     expect(find.text('+3'), findsOneWidget);
     expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+    game.dispose();
+    await tester.pump(const Duration(seconds: 5));
+  });
+
+  testWidgets('wer sich beim Melden verzählt, verliert die Runde', (
+    tester,
+  ) async {
+    _setSize(tester, const Size(320, 568));
+    final table = _FixedTable(
+      [
+        _c(_h, core.Rank.ace),
+        _c(_h, core.Rank.queen),
+        _c(_h, core.Rank.king),
+        _c(_s, core.Rank.ace),
+        _c(_h, core.Rank.jack),
+      ],
+      [
+        _c(_s, core.Rank.jack),
+        _c(_s, core.Rank.queen),
+        _c(_k, core.Rank.jack),
+        _c(_d, core.Rank.queen),
+        _c(_d, core.Rank.king),
+      ],
+      _c(_h, core.Rank.ten),
+    );
+    final game = table.game;
+    await table.show(tester);
+    game
+      ..toggle(_c(_s, core.Rank.ace))
+      ..toggle(_c(_s, core.Rank.ace));
+    await _settle(tester);
+    table.act(1, core.SchnapsenMove.play(_c(_s, core.Rank.jack)));
+    await _settle(tester);
+    // Bube tauschen, dazu 66 und Tauschen nebeneinander auf 320 Pixeln.
+    expect(find.text('Tauschen'), findsOneWidget);
+    expect(find.text('66'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    game.toggle(_c(_h, core.Rank.queen));
+    await tester.pump();
+    await tester.tap(find.text('66'));
+    await tester.pump();
+    expect(find.text('40 ansagen und 66 melden?'), findsOneWidget);
+    await tester.tap(find.text('66 melden'));
+    await _settle(tester);
+    expect(find.text('Du hast 66 gemeldet, aber nur 53 Augen'), findsOneWidget);
+    expect(find.text('+3'), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
     game.dispose();
     await tester.pump(const Duration(seconds: 5));

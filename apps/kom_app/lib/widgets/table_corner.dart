@@ -6,9 +6,17 @@ import 'card_symbols.dart';
 
 /// Kleine Tafel in einer unteren Ecke des Tisches.
 class TableCorner extends StatelessWidget {
-  const TableCorner({super.key, required this.label, required this.child});
+  const TableCorner({
+    super.key,
+    required this.label,
+    required this.child,
+    this.onTap,
+  });
   final String label;
   final Widget child;
+
+  /// Öffnet mehr dazu. Ein Auge neben [label] weist darauf hin.
+  final VoidCallback? onTap;
 
   /// Schrift für einen Zwischenstand.
   static const numbers = TextStyle(
@@ -20,7 +28,15 @@ class TableCorner extends StatelessWidget {
   );
 
   @override
-  Widget build(BuildContext context) => Container(
+  Widget build(BuildContext context) => onTap == null
+      ? _board()
+      : GestureDetector(
+          onTap: onTap,
+          behavior: HitTestBehavior.opaque,
+          child: _board(),
+        );
+
+  Widget _board() => Container(
     constraints: const BoxConstraints(minWidth: 58),
     padding: const EdgeInsets.fromLTRB(6, 3, 6, 4),
     decoration: BoxDecoration(
@@ -30,14 +46,23 @@ class TableCorner extends StatelessWidget {
     child: Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Text(
-          label,
-          textScaler: TextScaler.noScaling,
-          style: const TextStyle(
-            fontSize: 12,
-            height: 1.2,
-            color: KomColors.ink,
-          ),
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              label,
+              textScaler: TextScaler.noScaling,
+              style: const TextStyle(
+                fontSize: 12,
+                height: 1.2,
+                color: KomColors.ink,
+              ),
+            ),
+            if (onTap != null) ...[
+              const SizedBox(width: 4),
+              const Icon(Icons.visibility, size: 13, color: KomColors.ink),
+            ],
+          ],
         ),
         child,
       ],

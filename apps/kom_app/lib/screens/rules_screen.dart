@@ -47,9 +47,8 @@ class RulesScreen extends StatelessWidget {
   static const _schnapsen = [
     (
       'Ziel',
-      'Zu zweit: Sammle in einer Runde als Erster 66 Augen. Das Spiel zählt '
-          'mit und beendet die Runde von selbst. Eine Partie geht bis 7 '
-          'Punkte.',
+      'Zu zweit: Sammle in einer Runde als Erster 66 Augen und melde sie. '
+          'Eine Partie geht bis 7 Punkte.',
     ),
     (
       'Karten',
@@ -76,6 +75,19 @@ class RulesScreen extends StatelessWidget {
           'beliebige Karte ab.',
     ),
     (
+      '66 melden',
+      'Zähl selbst mit, das Spiel zeigt die Augen erst nach der Runde. Glaubst '
+          'du, 66 zu haben, tippe beim Anspielen auf „66“. Das geht auch '
+          'zusammen mit einem Paar. Hast du dich verzählt, bekommt der Gegner '
+          '2 Punkte, ohne Stich 3. Meldet sich niemand, läuft die Runde bis '
+          'zum letzten Stich.',
+    ),
+    (
+      'Stiche ansehen',
+      'Nur der erste Stich jedes Spielers bleibt einsehbar. Tippe dafür rechts '
+          'unten auf „Stiche“. Alle weiteren liegen verdeckt.',
+    ),
+    (
       '20 und 40',
       'Hast du beim Anspielen König und Dame einer Farbe, sagst du sie an, '
           'indem du eine der beiden ausspielst: 20 Augen, in Trumpf 40. Sie '
@@ -96,10 +108,10 @@ class RulesScreen extends StatelessWidget {
     ),
     (
       'Punkte',
-      'Wer 66 Augen hat, bekommt 1 Punkt. Hat der Gegner weniger als 33 '
+      'Wer zu Recht 66 meldet, bekommt 1 Punkt. Hat der Gegner weniger als 33 '
           'Augen, sind es 2, ohne Stich 3. Nach dem Zudrehen zählt, was der '
-          'Gegner in diesem Moment hatte. Schafft niemand 66, bringt der '
-          'letzte Stich 1 Punkt.',
+          'Gegner in diesem Moment hatte. Meldet sich niemand, gewinnt der '
+          'letzte Stich: 1 Punkt, oder mit 66 Augen so viel wie gemeldet.',
     ),
     (
       'Bummerl',

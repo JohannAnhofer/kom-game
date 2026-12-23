@@ -43,6 +43,7 @@ class SchnapsenSnapshot {
             SchnapsenDrew() => SchnapsenDrew(turned(e.player), e.card),
             SchnapsenSwapped() => SchnapsenSwapped(turned(e.player)),
             SchnapsenClosed() => SchnapsenClosed(turned(e.player)),
+            SchnapsenClaimed() => SchnapsenClaimed(turned(e.player)),
           },
       ],
       toMove: match.toMove == null ? null : turned(match.toMove!),
@@ -74,6 +75,7 @@ class SchnapsenSnapshot {
                   SchnapsenDrew(p, id == null ? null : schnapsenDeck[id]),
                 ['swap', final int p] => SchnapsenSwapped(p),
                 ['close', final int p] => SchnapsenClosed(p),
+                ['claim', final int p] => SchnapsenClaimed(p),
                 _ => throw FormatException('unbekanntes Ereignis: $e'),
               },
           ],
@@ -110,7 +112,7 @@ class SchnapsenSnapshot {
           cards
             ..remove(turnUp)
             ..add(schnapsenCard(turnUp.suit, Rank.jack));
-        case SchnapsenTrickWon() || SchnapsenClosed():
+        case SchnapsenTrickWon() || SchnapsenClosed() || SchnapsenClaimed():
           break;
       }
     }
@@ -133,6 +135,7 @@ class SchnapsenSnapshot {
               SchnapsenDrew() => ['draw', e.player, e.card?.id],
               SchnapsenSwapped() => ['swap', e.player],
               SchnapsenClosed() => ['close', e.player],
+              SchnapsenClaimed() => ['claim', e.player],
             },
         ],
         'toMove': toMove,

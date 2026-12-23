@@ -14,7 +14,8 @@ typedef SchnapsenThinking = Future<SchnapsenMove> Function(
   SchnapsenView view,
 );
 
-/// Ein Zug: eine Karte spielen, den Trumpfbuben tauschen oder zudrehen.
+/// Ein Zug: eine Karte spielen, den Trumpfbuben tauschen, zudrehen oder 66
+/// melden.
 class SchnapsenMoveMessage extends MoveMessage {
   SchnapsenMoveMessage(MoveTime at, SchnapsenMove move)
       : super(at, move.action.name, [if (move.card case final c?) c.id]);
@@ -95,7 +96,9 @@ class _SchnapsenTableMatch extends TableMatch {
   void move(int seat, MoveMessage message) {
     final action = SchnapsenAction.values.asNameMap()[message.action];
     if (action == null) throw IllegalMoveException('Unbekannter Zug');
-    if (action != SchnapsenAction.play) {
+    if (action == SchnapsenAction.swap ||
+        action == SchnapsenAction.close ||
+        action == SchnapsenAction.claim && message.cards.isEmpty) {
       _do(seat, SchnapsenMove(action));
       return;
     }
@@ -105,7 +108,7 @@ class _SchnapsenTableMatch extends TableMatch {
     final id = message.cards.single;
     final card = _match.hand(seat).where((c) => c.id == id).firstOrNull;
     if (card == null) throw IllegalMoveException('Karte nicht auf der Hand');
-    _do(seat, SchnapsenMove.play(card));
+    _do(seat, SchnapsenMove(action, card));
   }
 
   void _do(int seat, SchnapsenMove move) => move.applyTo(_match, seat);
@@ -133,6 +136,6 @@ Duration schnapsenShowTime(SchnapsenEvent event) => Duration(
         SchnapsenPlayed(:final meld) => meld > 0 ? 1500 : 520,
         SchnapsenTrickWon() => 1400,
         SchnapsenDrew() => 260,
-        SchnapsenSwapped() || SchnapsenClosed() => 1500,
+        SchnapsenSwapped() || SchnapsenClosed() || SchnapsenClaimed() => 1500,
       },
     );

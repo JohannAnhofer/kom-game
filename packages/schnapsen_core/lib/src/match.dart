@@ -9,8 +9,9 @@ enum SchnapsenPhase { playing, roundOver, matchOver }
 
 /// Eine Partie Schnapsen zu zweit bis [schnapsenTarget] Punkte.
 ///
-/// Wer 66 Augen erreicht, gewinnt die Runde sofort, ohne sich melden zu
-/// müssen. Wer König oder Dame anspielt und das Paar hat, sagt es damit an.
+/// Wer glaubt, 66 Augen zu haben, muss es selbst melden. Sonst läuft die Runde
+/// bis zum letzten Stich. Wer König oder Dame anspielt und das Paar hat, sagt
+/// es damit an.
 class SchnapsenMatch {
   SchnapsenMatch({int firstDealer = 0, Random? random})
       : _random = random ?? Random(),
@@ -144,6 +145,24 @@ class SchnapsenMatch {
     _add(SchnapsenClosed(player));
   }
 
+  /// Meldet 66 Augen und beendet damit die Runde. Mit [card] wird zugleich ein
+  /// Paar angesagt, dessen Augen schon mitzählen.
+  void claim(int player, [Card? card]) {
+    _checkTurn(player);
+    if (!board.canClaim(player)) {
+      throw IllegalMoveException('66 melden geht erst mit einem Stich');
+    }
+    if (card != null) {
+      if (!_hands[player].contains(card) ||
+          schnapsenMeld(card, _hands[player], board.trump) == 0) {
+        throw IllegalMoveException('$card gehört zu keinem Paar');
+      }
+      play(player, card);
+    }
+    _add(SchnapsenClaimed(player));
+    _endRoundIfDecided();
+  }
+
   void play(int player, Card card) {
     _checkTurn(player);
     if (!_hands[player].contains(card)) {
@@ -163,7 +182,6 @@ class SchnapsenMatch {
     );
     if (leads) {
       _toMove = 1 - player;
-      _endRoundIfDecided();
       return;
     }
     final led = board.trick.first;

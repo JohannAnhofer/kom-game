@@ -24,8 +24,9 @@ class SchnapsenController extends HostedTableController<SchnapsenSnapshot> {
   /// erst dazu, wenn der Stich abgeräumt ist.
   List<Card> _hand = const [];
 
-  /// Vor dem Zudrehen wird nachgefragt.
+  /// Vor dem Zudrehen und dem Melden wird nachgefragt.
   bool confirmingClose = false;
+  bool confirmingClaim = false;
 
   /// Eigene Punkte und die des Gegners.
   List<int> get scores => shown.scores;
@@ -76,11 +77,18 @@ class SchnapsenController extends HostedTableController<SchnapsenSnapshot> {
       ? 0
       : schnapsenMeld(selected.single, hand, board.trump);
 
+  /// Ob 66 gemeldet werden darf, ob es stimmt oder nicht. Mit einem gewählten
+  /// Paar zählt dessen Ansage schon mit.
+  bool get canClaim =>
+      canSelect &&
+      board.canClaim(human) &&
+      (selected.isEmpty || selectedMeld > 0);
+
   /// Der erste Tipp wählt eine Karte, der zweite legt sie.
   @override
   void toggle(Card card) {
     if (!playableCards.contains(card)) return;
-    confirmingClose = false;
+    confirmingClose = confirmingClaim = false;
     if (selected.contains(card)) {
       playSelected();
       return;
@@ -117,6 +125,20 @@ class SchnapsenController extends HostedTableController<SchnapsenSnapshot> {
     submit((at) => SchnapsenMoveMessage(at, SchnapsenMove.close));
   }
 
+  /// Fragt nach, ob wirklich 66 gemeldet werden sollen, oder lässt es bleiben.
+  void askToClaim(bool ask) {
+    confirmingClaim = ask && canClaim;
+    notifyListeners();
+  }
+
+  void claim() {
+    if (!canClaim || !confirmingClaim) return;
+    confirmingClaim = false;
+    final card = selected.firstOrNull;
+    selected.clear();
+    submit((at) => SchnapsenMoveMessage(at, SchnapsenMove.claim(card)));
+  }
+
   @override
   SchnapsenSnapshot parse(Map<String, Object?> body) =>
       SchnapsenSnapshot.fromJson(body);
@@ -134,7 +156,7 @@ class SchnapsenController extends HostedTableController<SchnapsenSnapshot> {
   void setUpRound(SchnapsenSnapshot table) {
     board = SchnapsenBoard(table.turnUp);
     _hand = table.dealtHand;
-    confirmingClose = false;
+    confirmingClose = confirmingClaim = false;
     dealtHandSize = schnapsenHand;
     handSizes = List.filled(schnapsenPlayers, schnapsenHand);
   }
@@ -176,7 +198,6 @@ class SchnapsenController extends HostedTableController<SchnapsenSnapshot> {
               led!.suit != board.trump) {
             remark(TauntOccasion.trumped, [p]);
           }
-          _remarkOnResult();
         });
       case SchnapsenTrickWon():
         addStep(time - 600, () {
@@ -214,6 +235,13 @@ class SchnapsenController extends HostedTableController<SchnapsenSnapshot> {
             'tauschst den Buben gegen ${cardName(won)}',
             'tauscht den Buben gegen ${cardName(won)}',
           );
+        });
+      case SchnapsenClaimed():
+        addStep(time, () {
+          board.apply(event);
+          active = p;
+          message = _does(p, 'meldest 66', 'meldet 66');
+          _remarkOnResult();
         });
       case SchnapsenClosed():
         addStep(time, () {
