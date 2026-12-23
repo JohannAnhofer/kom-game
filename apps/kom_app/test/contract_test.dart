@@ -300,7 +300,7 @@ void main() {
     expect(find.text('Gang: Du'), findsOneWidget);
     table.act(1, const core.ContractMove.kontra(said: true));
     await table.settle(tester);
-    expect(find.text('Willst du zurückspritzen?'), findsOneWidget);
+    expect(find.text('Spritzt du zurück?'), findsOneWidget);
     await tester.tap(find.text('Re'));
     await table.settle(tester);
     expect(find.text('Gang ×4: Du'), findsOneWidget);

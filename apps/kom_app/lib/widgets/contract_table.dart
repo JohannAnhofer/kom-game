@@ -105,6 +105,8 @@ class ContractTable extends StatelessWidget {
           child: _ResultPanel(game: game, matchOverActions: matchOverActions),
         ),
         _ when game.biddable.isNotEmpty => TablePanel(
+          // Damit im Querformat alles ohne Scrollen zu sehen ist.
+          maxWidth: 560,
           child: _BidPanel(game: game),
         ),
         _ => null,
@@ -229,7 +231,7 @@ class ContractTable extends StatelessWidget {
       case core.ContractStep.kontra:
         return game.board.factor == 1
             ? 'Willst du spritzen?'
-            : 'Willst du zurückspritzen?';
+            : 'Spritzt du zurück?';
       case core.ContractStep.play:
         return _playPrompt;
       case core.ContractStep.done || null:
@@ -365,21 +367,21 @@ class _BidPanel extends StatelessWidget {
                 game.choose(c);
               },
             ),
+          if (game.board.seats.talonSize > 0)
+            FilterChip(
+              label: const Text('Ohne Talon +1'),
+              avatar: const Icon(Icons.back_hand_outlined, size: 18),
+              showCheckmark: false,
+              selected: game.chosen?.fromHand ?? false,
+              onSelected: game.canSwitchTalon
+                  ? (_) {
+                      tickHaptic(context);
+                      game.switchTalon();
+                    }
+                  : null,
+            ),
         ],
       ),
-      if (game.board.seats.talonSize > 0) ...[
-        const SizedBox(height: 8),
-        FilterChip(
-          label: const Text('Ohne Talon +1'),
-          selected: game.chosen?.fromHand ?? false,
-          onSelected: game.canSwitchTalon
-              ? (_) {
-                  tickHaptic(context);
-                  game.switchTalon();
-                }
-              : null,
-        ),
-      ],
       const SizedBox(height: 10),
       Text(
         switch (game.chosen) {

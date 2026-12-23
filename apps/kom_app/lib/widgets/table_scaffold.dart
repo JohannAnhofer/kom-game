@@ -237,13 +237,14 @@ class _ActionBar extends StatelessWidget {
 
 /// Tafel über dem Tisch, z. B. für die Wertung.
 class TablePanel extends StatelessWidget {
-  const TablePanel({super.key, required this.child});
+  const TablePanel({super.key, required this.child, this.maxWidth = 380});
   final Widget child;
+  final double maxWidth;
 
   @override
   Widget build(BuildContext context) => Center(
     child: Container(
-      constraints: const BoxConstraints(maxWidth: 380),
+      constraints: BoxConstraints(maxWidth: maxWidth),
       margin: const EdgeInsets.symmetric(horizontal: 20, vertical: 6),
       decoration: BoxDecoration(
         color: KomColors.room.withValues(alpha: 0.96),
