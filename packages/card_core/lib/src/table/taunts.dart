@@ -72,6 +72,17 @@ enum Taunt {
   fuersKommen('Danke fürs Mitspielen!'),
   naechste('Wartet auf die nächste Runde!'),
 
+  // Beim Schnapsen.
+  paar('Ein schönes Paar, gell?'),
+  hochzeit('Da läuten die Glocken!'),
+  zugedreht('Zu ist! Jetzt gilt es!'),
+  langt('Das geht sich locker aus!'),
+  mutig('Ganz schön mutig!'),
+  zuFrueh('Ob das nicht zu früh war?'),
+  genug('Danke, ich hab genug!'),
+  bummerl('Das Bummerl schreib ich dir an!'),
+  aufgewaermt('Ich hab mich nur aufgewärmt!'),
+
   // Antworten auf einen Spruch.
   redNicht('Red nicht, spiel!'),
   bellen('Hunde, die bellen …'),
@@ -157,7 +168,21 @@ enum TauntOccasion {
   roundWon(0.8, [Taunt.sieben, Taunt.fuersKommen, Taunt.unschlagbar],
       always: true),
   roundLost(0.5, [Taunt.naechste, Taunt.gemischt, Taunt.geschenkt],
-      always: true);
+      always: true),
+
+  /// Hat 20 oder 40 angesagt.
+  melded(0.4, [Taunt.paar, Taunt.hochzeit, Taunt.schaut]),
+
+  /// Hat den Talon zugedreht.
+  talonClosed(0.7, [Taunt.zugedreht, Taunt.langt, Taunt.aufpassen],
+      always: true),
+
+  /// Der Gegner hat den Talon zugedreht.
+  othersClosed(0.5, [Taunt.mutig, Taunt.zuFrueh, Taunt.abwarten], always: true),
+
+  /// Hat eine Runde zu zweit gewonnen.
+  duelWon(0.7, [Taunt.genug, Taunt.bummerl, Taunt.schlaf], always: true),
+  duelLost(0.6, [Taunt.aufgewaermt, Taunt.rache, Taunt.gemischt], always: true);
 
   const TauntOccasion(this.chance, this.lines, {this.always = false});
 

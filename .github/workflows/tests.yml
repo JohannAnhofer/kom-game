@@ -11,7 +11,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        package: [card_core, praesident_core, whist_core]
+        package: [card_core, praesident_core, whist_core, schnapsen_core]
     defaults:
       run:
         working-directory: packages/${{ matrix.package }}

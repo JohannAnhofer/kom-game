@@ -1,59 +1,21 @@
-import 'dart:collection';
-
 import 'package:whist_core/whist_core.dart';
 
 import 'card_table_controller.dart';
+import 'hosted_table_controller.dart';
+import 'widgets/playing_card.dart' show suitName;
 
-String suitName(Suit suit) => switch (suit) {
-  Suit.clubs => 'Kreuz',
-  Suit.spades => 'Pik',
-  Suit.hearts => 'Herz',
-  Suit.diamonds => 'Karo',
-  Suit.none => '',
-};
-
-/// Ein Tisch mit Whist. Die Partie führt immer eine Tischleitung, auf diesem
-/// Gerät oder bei einem Gastgeber im WLAN; hier werden ihre Stände
-/// nacheinander abgespielt und die eigenen Züge verschickt.
-class WhistController extends CardTableController implements HostedTable {
+/// Ein Tisch mit Whist.
+class WhistController extends HostedTableController<WhistSnapshot> {
   WhistController({
-    required WhistSnapshot first,
-    required this.send,
-    this.onNextRound,
-    this.onRoundEnd,
-    super.pace = CardTableController.normalPace,
-  }) {
-    _received = first;
-    _shown = first;
-    _update(first);
-  }
+    required super.first,
+    required super.send,
+    super.onNextRound,
+    super.onRoundEnd,
+    super.pace,
+  });
 
   static const int human = CardTableController.human;
   static const int partner = 2;
-
-  final void Function(PlayerMessage) send;
-
-  /// Startet die nächste Runde; nur beim Gastgeber gesetzt.
-  final void Function()? onNextRound;
-
-  /// Wird aufgerufen, sobald das Ende einer Runde zu sehen ist. Kommt dabei
-  /// noch ein neuer Stand, auch mehrmals.
-  final void Function(WhistSnapshot table)? onRoundEnd;
-
-  /// Der neueste Stand, der schon in Arbeit ist.
-  late WhistSnapshot _received;
-
-  /// Der neueste fertig abgespielte Stand. Punkte kommen von hier, damit sie
-  /// nichts verraten, was noch nicht zu sehen war.
-  late WhistSnapshot _shown;
-
-  final Queue<WhistSnapshot> _waiting = Queue();
-  bool _busy = false;
-  int? _round;
-  int _seenEvents = 0;
-
-  /// Verbindungsstand der Plätze, gilt sofort.
-  List<SeatInfo> _seats = const [];
 
   /// Abgespielte Stiche des eigenen und des gegnerischen Paars.
   final List<int> tricks = [0, 0];
@@ -61,23 +23,17 @@ class WhistController extends CardTableController implements HostedTable {
   /// Der Geber hat die offene Trumpfkarte auf die Hand genommen.
   bool trumpTaken = false;
 
-  WhistRules get rules => _shown.rules;
+  WhistRules get rules => shown.rules;
 
   /// Punkte des eigenen und des gegnerischen Paars.
-  List<int> get scores => _shown.scores;
+  List<int> get scores => shown.scores;
 
-  Card get trumpCard => _received.trumpCard;
+  Card get trumpCard => received.trumpCard;
   Suit get trump => trumpCard.suit;
-  int get dealer => _received.dealer;
+  int get dealer => received.dealer;
 
   @override
-  int get playerCount => whistPlayers;
-
-  @override
-  int get roundNumber => _received.roundNumber;
-
-  @override
-  List<Card> get hand => _received.hand;
+  List<Card> get hand => received.hand;
 
   @override
   List<Card> get sortedHand => whistSorted(hand);
@@ -87,7 +43,7 @@ class WhistController extends CardTableController implements HostedTable {
 
   @override
   Set<Card> get playableCards =>
-      stage == TableStage.yourTurn ? _received.legalCards.toSet() : const {};
+      stage == TableStage.yourTurn ? received.legalCards.toSet() : const {};
 
   @override
   bool get canSelect => stage == TableStage.yourTurn;
@@ -99,23 +55,6 @@ class WhistController extends CardTableController implements HostedTable {
   TablePlay? get winning => pile.isEmpty
       ? null
       : pile[whistWinner([for (final p in pile) p.cards.single], trump)];
-
-  @override
-  String nameOf(int player) => player == human ? 'Du' : _seats[player].name;
-
-  @override
-  String? noteOf(int player) => switch (_seats[player].status) {
-    SeatStatus.away => 'offline',
-    SeatStatus.replaced => 'KI spielt',
-    SeatStatus.present || SeatStatus.bot => null,
-  };
-
-  @override
-  bool isBot(int player) => _seats[player].status == SeatStatus.bot;
-
-  /// Zu sehen ist der Spruch erst, wenn die Tischleitung ihn an alle schickt.
-  @override
-  void taunt(Taunt taunt) => send(TauntMessage(taunt));
 
   /// Der erste Tipp wählt eine Karte, der zweite legt sie.
   @override
@@ -135,75 +74,47 @@ class WhistController extends CardTableController implements HostedTable {
     if (stage != TableStage.yourTurn || selected.isEmpty) return;
     final card = selected.single;
     selected.clear();
-    // Bis zur Antwort der Tischleitung ist kein zweiter Zug möglich.
-    stage = TableStage.watching;
-    notifyListeners();
-    send(
-      WhistPlayMessage((_received.roundNumber, _received.events.length), card),
-    );
+    submit((at) => WhistPlayMessage(at, card));
   }
 
   @override
-  void nextRound() {
-    if (stage == TableStage.roundOver) onNextRound?.call();
-  }
+  WhistSnapshot parse(Map<String, Object?> body) =>
+      WhistSnapshot.fromJson(body);
 
   @override
-  void receive(Map<String, Object?> body) =>
-      _update(WhistSnapshot.fromJson(body));
+  List<SeatInfo> seatsOf(WhistSnapshot table) => table.seats;
 
-  void _update(WhistSnapshot table) {
-    _seats = table.seats;
-    _waiting.add(table);
-    if (_busy) {
-      notifyListeners();
-    } else {
-      _next();
-    }
-  }
+  @override
+  int roundOf(WhistSnapshot table) => table.roundNumber;
 
-  void _next() {
-    final table = _waiting.removeFirst();
-    _received = table;
-    _busy = true;
-    if (table.roundNumber != _round) _beginRound(table);
-    table.events.skip(_seenEvents).forEach(_enqueue);
-    _seenEvents = table.events.length;
-    runSteps();
-  }
+  @override
+  List<WhistEvent> eventsOf(WhistSnapshot table) => table.events;
 
-  void _beginRound(WhistSnapshot table) {
-    final joinedMidRound = _round == null && table.events.isNotEmpty;
-    _round = table.roundNumber;
-    clearTable();
-    _shown = table;
-    _seenEvents = 0;
+  @override
+  void setUpRound(WhistSnapshot table) {
     tricks.fillRange(0, 2, 0);
     trumpTaken = false;
-    beginTalk(table.roundNumber);
     dealtHandSize = whistTricks;
     handSizes = List.filled(whistPlayers, whistTricks);
-    if (joinedMidRound) {
-      table.events.forEach(_enqueue);
-      skipSteps();
-      _seenEvents = table.events.length;
-      return;
-    }
+  }
+
+  @override
+  void introduceRound(WhistSnapshot table) {
     active = (table.dealer + 1) % whistPlayers;
     message = table.dealer == human
         ? 'Du gibst, ${suitName(trump)} ist Trumpf'
         : '${nameOf(table.dealer)} gibt, ${suitName(trump)} ist Trumpf';
-    addStep(700, () {});
   }
 
-  void _enqueue(WhistEvent event) {
+  @override
+  void enqueue(WhistEvent event) {
     final p = event.player;
     switch (event) {
       case WhistPlayed(:final card):
         addStep(whistPlayTime.inMilliseconds, () {
           active = p;
           message = null;
-          if (p == _received.dealer) trumpTaken = true;
+          if (p == received.dealer) trumpTaken = true;
           addToPile(p, [card]);
           _remarkOnCard(p, card);
         });
@@ -246,27 +157,12 @@ class WhistController extends CardTableController implements HostedTable {
   }
 
   @override
-  void onPlayedOut() {
-    final table = _received;
-    _shown = table;
-    _busy = false;
-    if (_waiting.isNotEmpty) {
-      _next();
-      return;
+  void settle(WhistSnapshot table) {
+    if (table.phase == WhistPhase.playing) {
+      awaitMove(table.toMove);
+      if (table.events.isNotEmpty) message = null;
+    } else {
+      endRound(matchOver: table.phase == WhistPhase.matchOver);
     }
-    switch (table.phase) {
-      case WhistPhase.playing:
-        active = table.toMove;
-        final yours = active == human;
-        stage = yours ? TableStage.yourTurn : TableStage.watching;
-        if (table.events.isNotEmpty) message = null;
-      case WhistPhase.roundOver || WhistPhase.matchOver:
-        final over = table.phase == WhistPhase.matchOver;
-        stage = over ? TableStage.matchOver : TableStage.roundOver;
-        active = null;
-        message = null;
-        onRoundEnd?.call(table);
-    }
-    notifyListeners();
   }
 }

@@ -1,6 +1,7 @@
 import 'dart:math';
 
 import 'package:praesident_core/praesident_core.dart';
+import 'package:schnapsen_core/schnapsen_core.dart';
 import 'package:whist_core/whist_core.dart';
 
 import 'bot_thinking.dart';
@@ -8,7 +9,8 @@ import 'bot_thinking.dart';
 /// Die Spiele der App. Ein neues Spiel bekommt hier einen Eintrag.
 enum GameKind {
   praesident('Präsident'),
-  whist('Whist');
+  whist('Whist'),
+  schnapsen('Schnapsen');
 
   const GameKind(this.label);
   final String label;
@@ -17,6 +19,7 @@ enum GameKind {
   static GameKind? byId(String id) => switch (id) {
     PraesidentGame.gameId => praesident,
     WhistGame.gameId => whist,
+    SchnapsenGame.gameId => schnapsen,
     _ => null,
   };
 }
@@ -42,6 +45,12 @@ enum BotLevel {
     BotLevel.easy => WhistEasyBot(),
     BotLevel.medium => WhistMediumBot(),
     BotLevel.hard => WhistHardBot(),
+  };
+
+  SchnapsenBot createSchnapsen() => switch (this) {
+    BotLevel.easy => SchnapsenEasyBot(),
+    BotLevel.medium => SchnapsenMediumBot(),
+    BotLevel.hard => SchnapsenHardBot(),
   };
 }
 
@@ -202,6 +211,65 @@ class SavedWhist {
 
   WhistMatch toMatch(Random random) => WhistMatch.resume(
     rules: setup.rules,
+    completedRounds: completedRounds,
+    lastDealer: lastDealer,
+    scores: scores,
+    random: random,
+  );
+
+  Map<String, Object?> toJson() => {
+    'setup': setup.toJson(),
+    'completedRounds': completedRounds,
+    'lastDealer': lastDealer,
+    'scores': scores,
+  };
+}
+
+/// Was vor einer Partie Schnapsen gewählt wird.
+class SchnapsenSetup {
+  const SchnapsenSetup({this.level = BotLevel.medium});
+
+  factory SchnapsenSetup.fromJson(Map<String, Object?> json) =>
+      SchnapsenSetup(level: BotLevel.values.byName(json['level']! as String));
+
+  final BotLevel level;
+
+  /// Das Spiel für die Tischleitung, auf Wunsch ab dem Stand [resumeFrom].
+  TableGame tableGame({SavedSchnapsen? resumeFrom}) => SchnapsenGame(
+    createBot: level.createSchnapsen,
+    think: thinkSchnapsenInBackground,
+    resume: resumeFrom?.toMatch,
+  );
+
+  Map<String, Object?> toJson() => {'level': level.name};
+}
+
+/// Spielstand von Schnapsen zwischen zwei Runden. Der Mensch sitzt auf Platz 0.
+class SavedSchnapsen {
+  const SavedSchnapsen({
+    required this.setup,
+    required this.completedRounds,
+    required this.lastDealer,
+    required this.scores,
+  });
+
+  factory SavedSchnapsen.fromJson(Map<String, Object?> json) {
+    final saved = SavedSchnapsen(
+      setup: SchnapsenSetup.fromJson(json['setup']! as Map<String, Object?>),
+      completedRounds: json['completedRounds']! as int,
+      lastDealer: json['lastDealer']! as int,
+      scores: (json['scores']! as List).cast<int>().toList(),
+    );
+    saved.toMatch(Random()); // prüft die Werte
+    return saved;
+  }
+
+  final SchnapsenSetup setup;
+  final int completedRounds;
+  final int lastDealer;
+  final List<int> scores;
+
+  SchnapsenMatch toMatch(Random random) => SchnapsenMatch.resume(
     completedRounds: completedRounds,
     lastDealer: lastDealer,
     scores: scores,

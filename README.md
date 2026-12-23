@@ -1,6 +1,6 @@
 # kom-game
 
-Kartenspiele „KoM“ (Arbeitstitel) für Android und iOS: Präsident mit Rommé-Karten (je Päckchen 52 Karten + 3 Joker) und klassisches Whist.
+Kartenspiele „KoM“ (Arbeitstitel) für Android und iOS: Präsident mit Rommé-Karten (je Päckchen 52 Karten + 3 Joker) klassisches Whist und Schnapsen zu zweit.
 Gespielt wird gegen KI-Gegner, lokal am Tisch (WLAN, später Bluetooth) oder online.
 
 Konzept: siehe Projektdokument „Kartenspiel KoM – Erstes App-Konzept“.
@@ -12,12 +12,13 @@ Konzept: siehe Projektdokument „Kartenspiel KoM – Erstes App-Konzept“.
 | `packages/card_core` | Gemeinsamer Teil aller Spiele in reinem Dart: Karten, Tischleitung für mehrere Geräte, Nachrichten. Läuft in App und später auf dem Server. |
 | `packages/praesident_core` | Präsident: Regeln, Rundenablauf, Kartentausch, Wertung und KI. |
 | `packages/whist_core` | Whist: Regeln, Rundenablauf, Wertung und KI. |
+| `packages/schnapsen_core` | Schnapsen: Regeln, Rundenablauf mit Talon, Wertung und KI. |
 | `apps/kom_app` | Flutter-App (Android, iOS, Web): Spielauswahl, Kartentisch mit Animationen, gegen die KI in den Stufen Leicht, Mittel und Schwer oder gemeinsam im WLAN. Einstellungen und Spielstand (nach jeder Runde) bleiben auf dem Gerät. |
 
 ### Ein weiteres Spiel einbauen
 
 1. Neues Paket neben `whist_core` mit Regeln, KI und Tests. Es bindet sich über `TableGame` und `TableMatch` aus `card_core` ein und läuft damit sofort im WLAN.
-2. In der App ein Controller (`CardTableController`) und ein Tisch auf Basis von `TableScaffold` und `TableView`.
+2. In der App ein Controller (`HostedTableController`), ein Tisch auf Basis von `TableScaffold` und `TableView` und ein Bildschirm auf Basis von `LocalTableScreen`.
 3. Eintrag in `GameKind` (`game_setup.dart`). Der Compiler zeigt danach jede Stelle, an der das neue Spiel noch fehlt.
 
 ## Spielkern testen
@@ -34,6 +35,10 @@ dart run bin/simulate.dart 14 1 schwer mittel    # Partien, Seed, Stufen
 cd ../whist_core
 dart test
 dart run bin/simulate.dart 100 1 schwer mittel   # Verteilungen, Seed, Stufen
+
+cd ../schnapsen_core
+dart test
+dart run bin/simulate.dart 100 1 schwer mittel   # ebenso
 ```
 
 ## App starten
@@ -106,3 +111,18 @@ flutter build web --release --no-web-resources-cdn --base-href /kom-game/
 - Farbe bedienen ist Pflicht, Trumpfen nicht.
 - Je Stich über sechs ein Punkt. Partie bis 5, 7 oder 10 Punkte (`WhistRules.target`, Standard 5).
 - Nicht enthalten: Honneurs, Robber und Varianten mit Ansagen.
+
+## Regeln Schnapsen zu zweit (Stand 23.12.2026)
+
+- 20 Karten: Bube 2, Dame 3, König 4, Zehner 10, Ass 11 Augen. Der Zehner sticht den König.
+- Je 5 Karten, eine offene Trumpfkarte unter dem Talon. Wer nicht gibt, spielt an; gegeben wird abwechselnd.
+- Mit offenem Talon ist jede Karte erlaubt. Ist er leer oder zugedreht, gilt Farb- und Stichzwang.
+- Der Trumpfbube lässt sich vor dem Anspielen tauschen, solange der Talon offen ist, auch vor dem ersten Stich.
+- Zudrehen geht vor dem Anspielen, solange mindestens zwei verdeckte Karten im Talon liegen.
+- Wer König oder Dame anspielt und das Paar hat, sagt damit automatisch 20 oder 40 an. Das zählt mit dem ersten Stich.
+- Jeder zählt selbst mit. Die Augen sind erst nach der Runde zu sehen, einsehbar bleibt nur der erste Stich jedes Spielers.
+- 66 Augen muss man beim Anspielen selbst melden, auch gleich mit einem Paar. Wert: 1 Punkt, gegen weniger als 33 Augen 2, gegen keinen Stich 3. Wer sich verzählt, schenkt dem Gegner 2 Punkte, ohne Stich 3.
+- Meldet sich niemand, gewinnt der letzte Stich: 1 Punkt, mit 66 Augen so viel wie gemeldet. Wer zugedreht hat, braucht auch dafür 66 Augen.
+- Nach dem Zudrehen zählt der Stand des Gegners beim Zudrehen. Misslingt es, bekommt der Gegner 2 Punkte, ohne Stich beim Zudrehen 3.
+- Partie bis 7 Punkte. Der Verlierer bekommt ein Bummerl, ohne Punkt zwei.
+- Noch nicht enthalten: Schnapsen zu dritt und zu viert.
