@@ -45,7 +45,7 @@ class SettingsScreen extends StatelessWidget {
                 ),
                 SwitchRow(
                   label: 'Karten gemeinsam auswählen',
-                  hint: 'Ein Tipp wählt alle passenden Karten des Rangs',
+                  hint: 'Präsident: ein Tipp wählt alle passenden Karten',
                   value: settings.quickSelect,
                   onChanged: (v) => settings.quickSelect = v,
                 ),
@@ -58,7 +58,7 @@ class SettingsScreen extends StatelessWidget {
                 ),
                 SwitchRow(
                   label: 'Höfliche Titel',
-                  hint: '„Bettler“ statt „Arschloch“',
+                  hint: 'Präsident: „Bettler“ statt „Arschloch“',
                   value: settings.politeTitles,
                   onChanged: (v) => settings.politeTitles = v,
                 ),

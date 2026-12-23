@@ -8,9 +8,13 @@ on:
 jobs:
   test:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        package: [card_core, praesident_core, whist_core]
     defaults:
       run:
-        working-directory: packages/praesident_core
+        working-directory: packages/${{ matrix.package }}
     steps:
       - uses: actions/checkout@v4
       - uses: dart-lang/setup-dart@v1

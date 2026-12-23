@@ -1,6 +1,7 @@
 import 'dart:math';
 
-import '../cards.dart';
+import 'package:card_core/card_core.dart';
+
 import '../combination.dart';
 import '../round.dart';
 import '../settings.dart';

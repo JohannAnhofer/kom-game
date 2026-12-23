@@ -1,0 +1,159 @@
+import 'dart:math';
+
+import 'package:card_core/card_core.dart';
+
+import 'rules.dart';
+
+/// Ein Ereignis im Verlauf einer Runde.
+sealed class WhistEvent {
+  const WhistEvent(this.player);
+  final int player;
+}
+
+class WhistPlayed extends WhistEvent {
+  const WhistPlayed(super.player, this.card);
+  final Card card;
+}
+
+class WhistTrickWon extends WhistEvent {
+  const WhistTrickWon(super.player);
+}
+
+/// Die Karten des laufenden Stichs in [events].
+List<WhistPlayed> whistCurrentTrick(List<WhistEvent> events) {
+  final start = events.lastIndexWhere((e) => e is WhistTrickWon) + 1;
+  return events.skip(start).cast<WhistPlayed>().toList();
+}
+
+enum WhistPhase { playing, roundOver, matchOver }
+
+/// Eine Partie Whist über mehrere Runden.
+///
+/// Plätze sind 0 bis 3 im Uhrzeigersinn. 0 und 2 bilden Paar 0, 1 und 3
+/// Paar 1.
+class WhistMatch {
+  WhistMatch({
+    this.rules = const WhistRules(),
+    int firstDealer = 0,
+    Random? random,
+  })  : _random = random ?? Random(),
+        _dealer = (firstDealer + whistPlayers - 1) % whistPlayers;
+
+  /// Setzt eine Partie nach [completedRounds] Runden fort. Danach geht es mit
+  /// [startNextRound] weiter.
+  factory WhistMatch.resume({
+    required WhistRules rules,
+    required int completedRounds,
+    required int lastDealer,
+    required List<int> scores,
+    Random? random,
+  }) {
+    if (completedRounds < 1) {
+      throw ArgumentError.value(completedRounds, 'completedRounds');
+    }
+    if (lastDealer < 0 || lastDealer >= whistPlayers) {
+      throw ArgumentError.value(lastDealer, 'lastDealer');
+    }
+    if (scores.length != 2 || scores.any((s) => s < 0 || s >= rules.target)) {
+      throw ArgumentError.value(scores, 'scores');
+    }
+    final match = WhistMatch(rules: rules, random: random)
+      .._dealer = lastDealer
+      ..roundNumber = completedRounds;
+    match.scores.setAll(0, scores);
+    return match;
+  }
+
+  final WhistRules rules;
+  final Random _random;
+
+  /// Punkte je Paar.
+  final List<int> scores = [0, 0];
+
+  /// Stiche je Paar in dieser Runde.
+  final List<int> tricks = [0, 0];
+
+  int roundNumber = 0;
+  WhistPhase phase = WhistPhase.roundOver;
+
+  int _dealer;
+  int get dealer => _dealer;
+
+  /// Die letzte ausgeteilte Karte. Sie gehört dem Geber.
+  late Card trumpCard;
+  Suit get trump => trumpCard.suit;
+
+  int _toMove = 0;
+  int? get toMove => phase == WhistPhase.playing ? _toMove : null;
+
+  List<List<Card>> _hands = const [];
+  final List<WhistEvent> _events = [];
+
+  List<Card> hand(int player) => List.unmodifiable(_hands[player]);
+  List<WhistEvent> get events => List.unmodifiable(_events);
+  List<WhistPlayed> get trick => whistCurrentTrick(_events);
+
+  /// Teilt reihum aus, links vom Geber beginnend. Der nächste Geber sitzt
+  /// links vom letzten.
+  void startNextRound() {
+    if (phase != WhistPhase.roundOver) throw StateError('Runde läuft noch');
+    deal(shuffled(whistDeck, _random));
+  }
+
+  /// Wie [startNextRound], aber mit vorgegebenem Stapel [deck].
+  void deal(List<Card> deck) {
+    roundNumber++;
+    _dealer = (_dealer + 1) % whistPlayers;
+    _hands = List.generate(whistPlayers, (_) => []);
+    for (final (i, c) in deck.indexed) {
+      _hands[(_dealer + 1 + i) % whistPlayers].add(c);
+    }
+    trumpCard = deck.last;
+    tricks.fillRange(0, 2, 0);
+    _events.clear();
+    _toMove = (_dealer + 1) % whistPlayers;
+    phase = WhistPhase.playing;
+  }
+
+  List<Card> legalCards() => phase == WhistPhase.playing
+      ? whistLegal(_hands[_toMove], trick.firstOrNull?.card.suit)
+      : const [];
+
+  void play(int player, Card card) {
+    if (phase != WhistPhase.playing) {
+      throw IllegalMoveException('Die Runde ist vorbei');
+    }
+    if (player != _toMove) {
+      throw IllegalMoveException('Spieler $player ist nicht am Zug');
+    }
+    if (!_hands[player].contains(card)) {
+      throw IllegalMoveException('Karte $card ist nicht auf der Hand');
+    }
+    if (!legalCards().contains(card)) {
+      throw IllegalMoveException('$card bedient die Farbe nicht');
+    }
+    _hands[player].remove(card);
+    _events.add(WhistPlayed(player, card));
+    final cards = trick;
+    if (cards.length < whistPlayers) {
+      _toMove = (player + 1) % whistPlayers;
+      return;
+    }
+    final best = whistWinner([for (final p in cards) p.card], trump);
+    final winner = cards[best].player;
+    _events.add(WhistTrickWon(winner));
+    tricks[winner % 2]++;
+    _toMove = winner;
+    if (_hands[winner].isEmpty) _endRound();
+  }
+
+  void _endRound() {
+    for (var team = 0; team < 2; team++) {
+      scores[team] += whistPoints(tricks[team]);
+    }
+    // Je Runde punktet nur ein Paar, deshalb gibt es kein Unentschieden.
+    phase = scores.any((s) => s >= rules.target)
+        ? WhistPhase.matchOver
+        : WhistPhase.roundOver;
+  }
+}

@@ -14,7 +14,7 @@ class GameController extends TableController {
     this.setup, {
     SavedGame? resumeFrom,
     Random? random,
-    super.pace = TableController.normalPace,
+    super.pace = CardTableController.normalPace,
     super.quickSelect = TableController.always,
     this.think = thinkInBackground,
     this.onRoundSaved,

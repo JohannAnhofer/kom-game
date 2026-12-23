@@ -169,7 +169,7 @@ void main() {
     int needed() => game.round!.currentCombination?.size ?? 0;
     Iterable<Card> candidates() => game.hand.where(
       (c) =>
-          game.playableRanks.contains(c.rank) &&
+          game.playableCards.contains(c) &&
           game.hand.where((o) => o.rank == c.rank).length > needed(),
     );
     await _playUntil(

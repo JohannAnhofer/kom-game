@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:praesident_core/praesident_core.dart' as core;
+import 'package:whist_core/whist_core.dart' show WhistRules;
 
 import '../app_settings.dart';
 import '../game_setup.dart';
@@ -11,6 +12,7 @@ import 'game_screen.dart';
 import 'lan_screen.dart';
 import 'rules_screen.dart';
 import 'settings_screen.dart';
+import 'whist_screen.dart';
 
 /// Startbildschirm: Partie wählen und losspielen.
 class HomeScreen extends StatelessWidget {
@@ -21,7 +23,12 @@ class HomeScreen extends StatelessWidget {
           .push(MaterialPageRoute<void>(builder: (_) => screen));
 
   Future<void> _newGame(BuildContext context, AppSettings settings) async {
-    if (settings.savedGame != null) {
+    final kind = settings.game;
+    final hasSaved = switch (kind) {
+      GameKind.praesident => settings.savedGame != null,
+      GameKind.whist => settings.savedWhist != null,
+    };
+    if (hasSaved) {
       final sure = await showDialog<bool>(
         context: context,
         builder: (context) => AlertDialog(
@@ -40,15 +47,44 @@ class HomeScreen extends StatelessWidget {
         ),
       );
       if (sure != true || !context.mounted) return;
-      settings.savedGame = null;
     }
-    _open(context, GameScreen(setup: settings.setup));
+    switch (kind) {
+      case GameKind.praesident:
+        settings.savedGame = null;
+        _open(context, GameScreen(setup: settings.setup));
+      case GameKind.whist:
+        settings.savedWhist = null;
+        _open(context, WhistScreen(setup: settings.whistSetup));
+    }
+  }
+
+  /// Beschriftung und Ziel der Taste „Fortsetzen“, falls es eine angefangene
+  /// Partie des gewählten Spiels gibt.
+  (String, Widget)? _resume(AppSettings settings) {
+    switch (settings.game) {
+      case GameKind.praesident:
+        final saved = settings.savedGame;
+        if (saved == null) return null;
+        return (
+          'Fortsetzen: Runde ${saved.completedRounds + 1} '
+              'von ${saved.setup.settings.rounds}',
+          GameScreen(setup: saved.setup, resumeFrom: saved),
+        );
+      case GameKind.whist:
+        final saved = settings.savedWhist;
+        if (saved == null) return null;
+        final [own, other] = saved.scores;
+        return (
+          'Fortsetzen: Runde ${saved.completedRounds + 1}, Stand $own : $other',
+          WhistScreen(setup: saved.setup, resumeFrom: saved),
+        );
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     final settings = SettingsScope.of(context);
-    final saved = settings.savedGame;
+    final resume = _resume(settings);
     return Scaffold(
       body: Container(
         constraints: const BoxConstraints.expand(),
@@ -63,26 +99,30 @@ class HomeScreen extends StatelessWidget {
           child: LayoutBuilder(
             builder: (context, box) {
               final sideBySide = box.maxWidth > 700;
-              final intro = KomIntro(compact: box.maxHeight < 700);
+              final intro = KomIntro(
+                compact: box.maxHeight < 700,
+                subtitle: switch (settings.game) {
+                  GameKind.praesident => 'Präsident mit Rommé-Karten',
+                  GameKind.whist => 'Klassisches Whist zu viert',
+                },
+                fan: switch (settings.game) {
+                  GameKind.praesident => KomIntro.praesidentFan,
+                  GameKind.whist => KomIntro.whistFan,
+                },
+              );
               final form = Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  if (saved != null) ...[
+                  if (resume case (final label, final screen)) ...[
                     FilledButton(
-                      onPressed: () => _open(
-                        context,
-                        GameScreen(setup: saved.setup, resumeFrom: saved),
-                      ),
-                      child: Text(
-                        'Fortsetzen: Runde ${saved.completedRounds + 1} '
-                        'von ${saved.setup.settings.rounds}',
-                      ),
+                      onPressed: () => _open(context, screen),
+                      child: Text(label, textAlign: TextAlign.center),
                     ),
                     const SizedBox(height: 16),
                   ],
                   _SetupForm(settings: settings),
                   const SizedBox(height: 12),
-                  if (saved == null)
+                  if (resume == null)
                     FilledButton(
                       onPressed: () => _newGame(context, settings),
                       child: const Text('Neue Partie'),
@@ -108,7 +148,8 @@ class HomeScreen extends StatelessWidget {
                         style: TextButton.styleFrom(
                           foregroundColor: KomColors.paper,
                         ),
-                        onPressed: () => _open(context, const RulesScreen()),
+                        onPressed: () =>
+                            _open(context, RulesScreen(game: settings.game)),
                         child: const Text('Spielregeln'),
                       ),
                       TextButton(
@@ -153,14 +194,30 @@ class HomeScreen extends StatelessWidget {
 
 /// Spielname unter einem Fächer der höchsten Karten.
 class KomIntro extends StatelessWidget {
-  const KomIntro({super.key, required this.compact});
+  const KomIntro({
+    super.key,
+    required this.compact,
+    required this.subtitle,
+    this.fan = praesidentFan,
+  });
   final bool compact;
+  final String subtitle;
 
-  static const _fan = [
+  /// Die höchsten vier Karten des Spiels.
+  final List<core.Card> fan;
+
+  static const praesidentFan = [
     core.Card(0, core.Rank.king, core.Suit.clubs),
     core.Card(1, core.Rank.ace, core.Suit.hearts),
     core.Card(2, core.Rank.two, core.Suit.spades),
     core.Card(3, core.Rank.joker, core.Suit.none),
+  ];
+
+  static const whistFan = [
+    core.Card(0, core.Rank.jack, core.Suit.clubs),
+    core.Card(1, core.Rank.queen, core.Suit.hearts),
+    core.Card(2, core.Rank.king, core.Suit.spades),
+    core.Card(3, core.Rank.ace, core.Suit.diamonds),
   ];
 
   @override
@@ -175,7 +232,7 @@ class KomIntro extends StatelessWidget {
             height: height * 1.3,
             child: Stack(
               children: [
-                for (final (i, c) in _fan.indexed)
+                for (final (i, c) in fan.indexed)
                   Positioned.fill(
                     child: Transform.rotate(
                       angle: (i - 1.5) * 0.24,
@@ -198,10 +255,7 @@ class KomIntro extends StatelessWidget {
             height: 1,
           ),
         ),
-        const Text(
-          'Präsident mit Rommé-Karten',
-          style: TextStyle(fontSize: 17),
-        ),
+        Text(subtitle, style: const TextStyle(fontSize: 17)),
       ],
     );
   }
@@ -213,12 +267,6 @@ class _SetupForm extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final setup = settings.setup;
-    final rules = setup.settings;
-    void change(GameSetup s) => settings.setup = s;
-    void changeRules(core.RuleSettings r) =>
-        change(setup.copyWith(settings: r));
-
     return Material(
       color: KomColors.room.withValues(alpha: 0.72),
       borderRadius: BorderRadius.circular(16),
@@ -227,92 +275,146 @@ class _SetupForm extends StatelessWidget {
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
         child: Column(
           children: [
-            ChoiceRow<int>(
-              label: 'Gegner',
-              values: [
-                for (
-                  var n = GameSetup.minPlayers;
-                  n <= GameSetup.maxPlayers;
-                  n++
-                )
-                  n - 1,
-              ],
-              text: (n) => '$n',
-              selected: setup.players - 1,
-              onChanged: (n) => change(
-                setup.copyWith(
-                  players: n + 1,
-                  settings: rules.copyWith(
-                    packs: core.RuleSettings.suggestedPacks(n + 1),
-                  ),
-                ),
-              ),
+            ChoiceRow<GameKind>(
+              label: 'Spiel',
+              values: GameKind.values,
+              text: (g) => g.label,
+              selected: settings.game,
+              onChanged: (g) => settings.game = g,
             ),
-            ChoiceRow<BotLevel>(
-              label: 'Spielstärke',
-              values: BotLevel.values,
-              text: (l) => l.label,
-              selected: setup.level,
-              onChanged: (l) => change(setup.copyWith(level: l)),
-            ),
-            Theme(
-              data: Theme.of(context)
-                  .copyWith(dividerColor: Colors.transparent),
-              child: ExpansionTile(
-                tilePadding: EdgeInsets.zero,
-                title: const Text('Regeln der Partie'),
-                subtitle: Text(
-                  '${rules.rounds == 1 ? '1 Runde' : '${rules.rounds} Runden'}'
-                  ' mit ${rules.packs} Päckchen',
-                ),
-                children: [
-                  StepperRow(
-                    label: 'Runden',
-                    value: rules.rounds,
-                    min: 1,
-                    max: GameSetup.maxRounds,
-                    onChanged: (v) => changeRules(rules.copyWith(rounds: v)),
-                  ),
-                  StepperRow(
-                    label: 'Päckchen zu 55 Karten',
-                    hint:
-                        'etwa ${rules.packs * core.cardsPerPack ~/ setup.players}'
-                        ' Karten für jeden',
-                    value: rules.packs,
-                    min: 1,
-                    max: GameSetup.maxPacks,
-                    onChanged: (v) => changeRules(rules.copyWith(packs: v)),
-                  ),
-                  SwitchRow(
-                    label: 'Joker als Platzhalter',
-                    hint: 'Zum Beispiel: 9, 9 und Joker sind drei Neunen',
-                    value: rules.jokersAreWild,
-                    onChanged: (v) =>
-                        changeRules(rules.copyWith(jokersAreWild: v)),
-                  ),
-                  SwitchRow(
-                    label: 'Jeder nur einmal',
-                    hint: 'Der Stich endet, wenn jeder gelegt oder gepasst hat',
-                    value: rules.oneTurnPerTrick,
-                    onChanged: (v) =>
-                        changeRules(rules.copyWith(oneTurnPerTrick: v)),
-                  ),
-                  // Kommt jeder nur einmal dran, gibt es kein Wiedereinsteigen.
-                  if (!rules.oneTurnPerTrick)
-                    SwitchRow(
-                      label: 'Wiedereinsteigen',
-                      hint:
-                          'Wer gepasst hat, darf im selben Stich wieder legen',
-                      value: !rules.passIsFinal,
-                      onChanged: (v) =>
-                          changeRules(rules.copyWith(passIsFinal: !v)),
-                    ),
-                ],
-              ),
-            ),
+            switch (settings.game) {
+              GameKind.praesident => _PraesidentForm(settings: settings),
+              GameKind.whist => _WhistForm(settings: settings),
+            },
           ],
         ),
       ),
+    );
+  }
+}
+
+class _WhistForm extends StatelessWidget {
+  const _WhistForm({required this.settings});
+  final AppSettings settings;
+
+  @override
+  Widget build(BuildContext context) {
+    final setup = settings.whistSetup;
+    return Column(
+      children: [
+        ChoiceRow<BotLevel>(
+          label: 'Spielstärke',
+          values: BotLevel.values,
+          text: (l) => l.label,
+          selected: setup.level,
+          onChanged: (l) => settings.whistSetup = setup.copyWith(level: l),
+        ),
+        ChoiceRow<int>(
+          label: 'Punkte zum Sieg',
+          values: WhistRules.targets,
+          text: (n) => '$n',
+          selected: setup.rules.target,
+          onChanged: (n) => settings.whistSetup = setup.copyWith(
+            rules: WhistRules(target: n),
+          ),
+        ),
+        const SizedBox(height: 8),
+      ],
+    );
+  }
+}
+
+class _PraesidentForm extends StatelessWidget {
+  const _PraesidentForm({required this.settings});
+  final AppSettings settings;
+
+  @override
+  Widget build(BuildContext context) {
+    final setup = settings.setup;
+    final rules = setup.settings;
+    void change(GameSetup s) => settings.setup = s;
+    void changeRules(core.RuleSettings r) =>
+        change(setup.copyWith(settings: r));
+
+    return Column(
+      children: [
+        ChoiceRow<int>(
+          label: 'Gegner',
+          values: [
+            for (var n = GameSetup.minPlayers; n <= GameSetup.maxPlayers; n++)
+              n - 1,
+          ],
+          text: (n) => '$n',
+          selected: setup.players - 1,
+          onChanged: (n) => change(
+            setup.copyWith(
+              players: n + 1,
+              settings: rules.copyWith(
+                packs: core.RuleSettings.suggestedPacks(n + 1),
+              ),
+            ),
+          ),
+        ),
+        ChoiceRow<BotLevel>(
+          label: 'Spielstärke',
+          values: BotLevel.values,
+          text: (l) => l.label,
+          selected: setup.level,
+          onChanged: (l) => change(setup.copyWith(level: l)),
+        ),
+        Theme(
+          data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+          child: ExpansionTile(
+            tilePadding: EdgeInsets.zero,
+            title: const Text('Regeln der Partie'),
+            subtitle: Text(
+              '${rules.rounds == 1 ? '1 Runde' : '${rules.rounds} Runden'}'
+              ' mit ${rules.packs} Päckchen',
+            ),
+            children: [
+              StepperRow(
+                label: 'Runden',
+                value: rules.rounds,
+                min: 1,
+                max: GameSetup.maxRounds,
+                onChanged: (v) => changeRules(rules.copyWith(rounds: v)),
+              ),
+              StepperRow(
+                label: 'Päckchen zu 55 Karten',
+                hint:
+                    'etwa ${rules.packs * core.cardsPerPack ~/ setup.players}'
+                    ' Karten für jeden',
+                value: rules.packs,
+                min: 1,
+                max: GameSetup.maxPacks,
+                onChanged: (v) => changeRules(rules.copyWith(packs: v)),
+              ),
+              SwitchRow(
+                label: 'Joker als Platzhalter',
+                hint: 'Zum Beispiel: 9, 9 und Joker sind drei Neunen',
+                value: rules.jokersAreWild,
+                onChanged: (v) => changeRules(rules.copyWith(jokersAreWild: v)),
+              ),
+              SwitchRow(
+                label: 'Jeder nur einmal',
+                hint: 'Der Stich endet, wenn jeder gelegt oder gepasst hat',
+                value: rules.oneTurnPerTrick,
+                onChanged: (v) =>
+                    changeRules(rules.copyWith(oneTurnPerTrick: v)),
+              ),
+              // Kommt jeder nur einmal dran, gibt es kein Wiedereinsteigen.
+              if (!rules.oneTurnPerTrick)
+                SwitchRow(
+                  label: 'Wiedereinsteigen',
+                  hint: 'Wer gepasst hat, darf im selben Stich wieder legen',
+                  value: !rules.passIsFinal,
+                  onChanged: (v) =>
+                      changeRules(rules.copyWith(passIsFinal: !v)),
+                ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 }

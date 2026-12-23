@@ -31,12 +31,8 @@ Future<LanSession> _openTable(WidgetTester tester, {int players = 4}) async {
   final session = LanSession.host(
     name: 'Johny',
     token: 'gastgeber',
-    setup: GameSetup(
-      players: players,
-      settings: core.RuleSettings(
-        packs: core.RuleSettings.suggestedPacks(players),
-      ),
-    ),
+    size: players,
+    tableGame: const GameSetup().tableGame.resized(players),
     pace: () => 1,
     quickSelect: () => true,
   );

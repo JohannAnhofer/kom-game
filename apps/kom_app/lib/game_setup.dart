@@ -1,6 +1,25 @@
 import 'dart:math';
 
 import 'package:praesident_core/praesident_core.dart';
+import 'package:whist_core/whist_core.dart';
+
+import 'bot_thinking.dart';
+
+/// Die Spiele der App. Ein neues Spiel bekommt hier einen Eintrag.
+enum GameKind {
+  praesident('Präsident'),
+  whist('Whist');
+
+  const GameKind(this.label);
+  final String label;
+
+  /// Kennung aus den Nachrichten der Tischleitung.
+  static GameKind? byId(String id) => switch (id) {
+    PraesidentGame.gameId => praesident,
+    WhistGame.gameId => whist,
+    _ => null,
+  };
+}
 
 /// Stärke der KI-Gegner.
 enum BotLevel {
@@ -18,9 +37,15 @@ enum BotLevel {
   };
 
   Bot createDefault() => create(Random());
+
+  WhistBot createWhist() => switch (this) {
+    BotLevel.easy => WhistEasyBot(),
+    BotLevel.medium => WhistMediumBot(),
+    BotLevel.hard => WhistHardBot(),
+  };
 }
 
-/// Was vor einer Partie gewählt wird.
+/// Was vor einer Partie Präsident gewählt wird.
 class GameSetup {
   const GameSetup({
     this.players = 4,
@@ -50,6 +75,12 @@ class GameSetup {
   final BotLevel level;
   final RuleSettings settings;
 
+  TableGame get tableGame => PraesidentGame(
+    settings: settings,
+    createBot: level.createDefault,
+    think: thinkInBackground,
+  );
+
   GameSetup copyWith({int? players, BotLevel? level, RuleSettings? settings}) =>
       GameSetup(
         players: players ?? this.players,
@@ -68,7 +99,7 @@ class GameSetup {
   };
 }
 
-/// Spielstand zwischen zwei Runden.
+/// Spielstand von Präsident zwischen zwei Runden.
 class SavedGame {
   const SavedGame({
     required this.setup,
@@ -109,5 +140,78 @@ class SavedGame {
     'completedRounds': completedRounds,
     'scores': scores,
     'lastFinishOrder': lastFinishOrder,
+  };
+}
+
+/// Was vor einer Partie Whist gewählt wird.
+class WhistSetup {
+  const WhistSetup({
+    this.level = BotLevel.medium,
+    this.rules = const WhistRules(),
+  });
+
+  factory WhistSetup.fromJson(Map<String, Object?> json) => WhistSetup(
+    level: BotLevel.values.byName(json['level']! as String),
+    rules: WhistRules.fromJson(json['rules']! as Map<String, Object?>),
+  );
+
+  final BotLevel level;
+  final WhistRules rules;
+
+  /// Das Spiel für die Tischleitung, auf Wunsch ab dem Stand [resumeFrom].
+  TableGame tableGame({SavedWhist? resumeFrom}) => WhistGame(
+    settings: rules,
+    createBot: level.createWhist,
+    think: thinkWhistInBackground,
+    resume: resumeFrom?.toMatch,
+  );
+
+  WhistSetup copyWith({BotLevel? level, WhistRules? rules}) =>
+      WhistSetup(level: level ?? this.level, rules: rules ?? this.rules);
+
+  Map<String, Object?> toJson() => {
+    'level': level.name,
+    'rules': rules.toJson(),
+  };
+}
+
+/// Spielstand von Whist zwischen zwei Runden. Der Mensch sitzt auf Platz 0.
+class SavedWhist {
+  const SavedWhist({
+    required this.setup,
+    required this.completedRounds,
+    required this.lastDealer,
+    required this.scores,
+  });
+
+  factory SavedWhist.fromJson(Map<String, Object?> json) {
+    final saved = SavedWhist(
+      setup: WhistSetup.fromJson(json['setup']! as Map<String, Object?>),
+      completedRounds: json['completedRounds']! as int,
+      lastDealer: json['lastDealer']! as int,
+      scores: (json['scores']! as List).cast<int>().toList(),
+    );
+    saved.toMatch(Random()); // prüft die Werte
+    return saved;
+  }
+
+  final WhistSetup setup;
+  final int completedRounds;
+  final int lastDealer;
+  final List<int> scores;
+
+  WhistMatch toMatch(Random random) => WhistMatch.resume(
+    rules: setup.rules,
+    completedRounds: completedRounds,
+    lastDealer: lastDealer,
+    scores: scores,
+    random: random,
+  );
+
+  Map<String, Object?> toJson() => {
+    'setup': setup.toJson(),
+    'completedRounds': completedRounds,
+    'lastDealer': lastDealer,
+    'scores': scores,
   };
 }

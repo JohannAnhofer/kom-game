@@ -1,15 +1,18 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:praesident_core/praesident_core.dart';
+import 'package:whist_core/whist_core.dart';
 
-import '../bot_thinking.dart';
+import '../card_table_controller.dart';
 import '../game_setup.dart';
 import 'lan_controller.dart';
 import 'lan_discovery.dart';
 import 'lan_network.dart';
 import 'table_code.dart';
+import '../whist_controller.dart';
 import 'web_bundle.dart';
 
 /// Lädt die mitgelieferte Web-Version; `null`, wenn die App ohne sie gebaut
@@ -42,7 +45,8 @@ class LanSession extends ChangeNotifier {
   LanSession.host({
     required this.name,
     required this.token,
-    required GameSetup setup,
+    required TableGame tableGame,
+    required int size,
     required this.pace,
     required this.quickSelect,
     this._port = lanPort,
@@ -52,12 +56,10 @@ class LanSession extends ChangeNotifier {
   }) : _address = null,
        joinTimeout = Duration.zero,
        host = TableHost(
-         size: setup.players,
-         rules: setup.settings,
-         createBot: setup.level.createDefault,
-         think: thinkInBackground,
+         size: size,
+         game: tableGame,
          grace: grace,
-         pace: hostPace,
+         pace: (() => hostPace),
        ) {
     final (hostEnd, playerEnd) = localLinks();
     host!.connect(hostEnd);
@@ -98,7 +100,7 @@ class LanSession extends ChangeNotifier {
   LobbyView? lobby;
 
   /// Die laufende Partie; `null` im Warteraum.
-  LanController? game;
+  HostedTable? game;
 
   /// Endgültiges Problem: Der Tisch ist für uns vorbei.
   LanProblem? problem;
@@ -256,19 +258,18 @@ class LanSession extends ChangeNotifier {
         reconnecting = false;
         lobby = l;
         _endGame();
-      case SnapshotMessage(:final table):
+      case SnapshotMessage(game: final id, :final body):
         reconnecting = false;
         final running = game;
         if (running != null) {
-          running.update(table);
+          running.receive(body);
         } else {
-          game = LanController(
-            first: table,
-            send: (m) => _link?.send(m.toJson()),
-            onNextRound: host?.nextRound,
-            pace: pace,
-            quickSelect: quickSelect,
-          );
+          final kind = GameKind.byId(id);
+          if (kind == null) {
+            _fail(LanProblem.version);
+            return;
+          }
+          game = _createTable(kind, body);
         }
       case RejectedMessage(:final reason):
         _fail(switch (reason) {
@@ -283,6 +284,26 @@ class LanSession extends ChangeNotifier {
         return;
     }
     notifyListeners();
+  }
+
+  HostedTable _createTable(GameKind kind, Map<String, Object?> body) {
+    void send(PlayerMessage m) => _link?.send(m.toJson());
+    return switch (kind) {
+      GameKind.praesident => LanController(
+        first: parseMessage(() => TableSnapshot.fromJson(body)),
+        send: send,
+        onNextRound: host?.nextRound,
+        pace: pace,
+        quickSelect: quickSelect,
+      ),
+      GameKind.whist => WhistController(
+        first: WhistSnapshot.fromJson(body),
+        send: send,
+        onNextRound: host?.nextRound,
+        // Langsamer als der Gastgeber darf die Anzeige nicht laufen.
+        pace: () => min(1, pace()),
+      ),
+    };
   }
 
   void _endGame() {

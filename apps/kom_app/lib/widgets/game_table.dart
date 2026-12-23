@@ -1,18 +1,16 @@
-import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:praesident_core/praesident_core.dart' as core;
 
 import '../app_settings.dart';
-import '../screens/settings_screen.dart';
 import '../table_controller.dart';
 import '../theme.dart';
-import 'hand_view.dart';
 import 'playing_card.dart';
+import 'seat_view.dart';
+import 'table_scaffold.dart';
 import 'table_view.dart';
 
-/// Die Spielfläche einer Partie: Tisch mit Mitspielern, eigene Hand und
-/// Tasten.
-class GameTable extends StatefulWidget {
+/// Die Spielfläche einer Partie Präsident.
+class GameTable extends StatelessWidget {
   const GameTable({
     super.key,
     required this.game,
@@ -33,189 +31,27 @@ class GameTable extends StatefulWidget {
   final Widget? banner;
 
   @override
-  State<GameTable> createState() => _GameTableState();
-}
-
-class _GameTableState extends State<GameTable> {
-  TableController get _game => widget.game;
-
-  void _tick() {
-    if (SettingsScope.of(context).haptics) HapticFeedback.selectionClick();
-  }
-
-  void _thump() {
-    if (SettingsScope.of(context).haptics) HapticFeedback.mediumImpact();
-  }
-
-  void _showScores() => showModalBottomSheet<void>(
-    context: context,
-    backgroundColor: KomColors.room,
-    builder: (context) => SafeArea(
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const _Heading('Punktestand'),
-            const SizedBox(height: 8),
-            _ScoreTable(game: _game, byScore: true),
-          ],
-        ),
-      ),
-    ),
-  );
-
-  @override
   Widget build(BuildContext context) => ListenableBuilder(
-    listenable: _game,
-    builder: (context, _) => Scaffold(
-      body: SafeArea(
-        child: LayoutBuilder(builder: (_, box) => _layout(box.biggest)),
-      ),
-    ),
+    listenable: game,
+    builder: (context, _) {
+      final settings = SettingsScope.of(context);
+      return TableScaffold(
+        game: game,
+        title: 'Runde ${game.roundNumber} von ${game.rules.rounds}',
+        banner: banner,
+        table: TableView(
+          // Neue Partie, neuer Tisch.
+          key: ObjectKey(game),
+          game: game,
+          seatLook: (p) => praesidentSeat(game, p, settings),
+        ),
+        panel: _panel(),
+        scores: _ScoreTable(game: game, byScore: true),
+        prompt: _prompt,
+        actions: _actions(context),
+      );
+    },
   );
-
-  Widget _layout(Size size) {
-    final hand = HandLayout.forScreen(size, size.width - 16);
-    // Der Platz für die Hand bleibt während der Runde gleich, damit der
-    // Tisch nicht springt.
-    final handHeight = hand.heightFor(_game.dealtHandSize);
-    final panel = _panel();
-    return Column(
-      children: [
-        _TopBar(
-          game: _game,
-          onBack: () => Navigator.of(context).maybePop(),
-          onScores: _showScores,
-          onSettings: () => Navigator.of(context).push(
-            MaterialPageRoute<void>(builder: (_) => const SettingsScreen()),
-          ),
-        ),
-        ?widget.banner,
-        Expanded(
-          child: Stack(
-            clipBehavior: Clip.none,
-            children: [
-              Positioned.fill(
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 6),
-                  child: TableView(
-                    // Neue Partie, neuer Tisch.
-                    key: ObjectKey(_game),
-                    game: _game,
-                  ),
-                ),
-              ),
-              if (panel != null) Positioned.fill(child: panel),
-            ],
-          ),
-        ),
-        _ActionBar(
-          game: _game,
-          onPlay: () {
-            _thump();
-            _game.playSelected();
-          },
-          onPass: () {
-            _tick();
-            _game.pass();
-          },
-        ),
-        HandView(
-          game: _game,
-          layout: hand,
-          height: handHeight,
-          onTap: (c) {
-            _tick();
-            _game.toggle(c);
-          },
-        ),
-        const SizedBox(height: 8),
-      ],
-    );
-  }
-
-  /// Tafel über dem Tisch für Tausch und Wertung.
-  Widget? _panel() => switch (_game.stage) {
-    TableStage.returnCards ||
-    TableStage.exchangeResult => _Panel(child: _ExchangePanel(game: _game)),
-    // Wer abgeben musste, sieht das schon, während der andere noch aussucht.
-    TableStage.exchanging when _game.exchange?.returned == null =>
-      _game.exchange == null
-          ? null
-          : _Panel(child: _ExchangePanel(game: _game)),
-    TableStage.roundOver || TableStage.matchOver => _Panel(
-      child: _ResultPanel(
-        game: _game,
-        matchOverActions: widget.matchOverActions,
-        nextRoundHint: widget.nextRoundHint,
-      ),
-    ),
-    _ => null,
-  };
-}
-
-class _TopBar extends StatelessWidget {
-  const _TopBar({
-    required this.game,
-    required this.onBack,
-    required this.onScores,
-    required this.onSettings,
-  });
-
-  final TableController game;
-  final VoidCallback onBack;
-  final VoidCallback onScores;
-  final VoidCallback onSettings;
-
-  @override
-  Widget build(BuildContext context) => SizedBox(
-    height: 44,
-    child: Row(
-      children: [
-        IconButton(
-          tooltip: 'Partie verlassen',
-          onPressed: onBack,
-          icon: const Icon(Icons.arrow_back),
-        ),
-        Expanded(
-          child: Text(
-            'Runde ${game.roundNumber} von ${game.rules.rounds}',
-            textAlign: TextAlign.center,
-            maxLines: 1,
-            style: const TextStyle(
-              fontFamily: displayFont,
-              fontWeight: FontWeight.w600,
-              fontSize: 20,
-            ),
-          ),
-        ),
-        IconButton(
-          tooltip: 'Punktestand',
-          onPressed: onScores,
-          icon: const Icon(Icons.leaderboard_outlined),
-        ),
-        IconButton(
-          tooltip: 'Einstellungen',
-          onPressed: onSettings,
-          icon: const Icon(Icons.tune),
-        ),
-      ],
-    ),
-  );
-}
-
-/// Eine Zeile zwischen Tisch und Hand: was zu tun ist und die Tasten dazu.
-class _ActionBar extends StatelessWidget {
-  const _ActionBar({
-    required this.game,
-    required this.onPlay,
-    required this.onPass,
-  });
-
-  final TableController game;
-  final VoidCallback onPlay;
-  final VoidCallback onPass;
 
   String get _prompt {
     final message = game.message;
@@ -237,98 +73,62 @@ class _ActionBar extends StatelessWidget {
     }
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final yourTurn = game.stage == TableStage.yourTurn;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(14, 6, 14, 2),
-      child: SizedBox(
-        height: 48,
-        child: Row(
-          children: [
-            Expanded(
-              child: Semantics(
-                liveRegion: true,
-                child: Text(
-                  _prompt,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 17,
-                    height: 1.15,
-                    fontWeight: yourTurn ? FontWeight.w700 : FontWeight.w400,
-                    color: yourTurn ? KomColors.brass : KomColors.paper,
-                  ),
-                ),
-              ),
-            ),
-            if (game.stage == TableStage.returnCards)
-              FilledButton(
-                onPressed: game.selected.length == game.returnCount
-                    ? game.returnSelected
-                    : null,
-                child: const Text('Zurückgeben'),
-              )
-            else if (game.stage == TableStage.exchangeResult)
-              FilledButton(
-                onPressed: game.confirmExchange,
-                child: const Text('Weiter'),
-              )
-            else ...[
-              OutlinedButton(
-                onPressed: game.canPass ? onPass : null,
-                child: const Text('Passen'),
-              ),
-              const SizedBox(width: 10),
-              FilledButton(
-                onPressed: game.selectedPlay != null ? onPlay : null,
-                child: const Text('Legen'),
-              ),
-            ],
-          ],
-        ),
+  List<Widget> _actions(BuildContext context) => switch (game.stage) {
+    TableStage.returnCards => [
+      FilledButton(
+        onPressed: game.selected.length == game.returnCount
+            ? game.returnSelected
+            : null,
+        child: const Text('Zurückgeben'),
       ),
-    );
-  }
-}
-
-class _Panel extends StatelessWidget {
-  const _Panel({required this.child});
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) => Center(
-    child: Container(
-      constraints: const BoxConstraints(maxWidth: 380),
-      margin: const EdgeInsets.symmetric(horizontal: 20, vertical: 6),
-      decoration: BoxDecoration(
-        color: KomColors.room.withValues(alpha: 0.96),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: KomColors.brass, width: 1.5),
+    ],
+    TableStage.exchangeResult => [
+      FilledButton(
+        onPressed: game.confirmExchange,
+        child: const Text('Weiter'),
       ),
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.all(18),
-        child: child,
+    ],
+    _ => [
+      OutlinedButton(
+        onPressed: game.canPass
+            ? () {
+                tickHaptic(context);
+                game.pass();
+              }
+            : null,
+        child: const Text('Passen'),
+      ),
+      const SizedBox(width: 10),
+      FilledButton(
+        onPressed: game.selectedPlay != null
+            ? () {
+                thumpHaptic(context);
+                game.playSelected();
+              }
+            : null,
+        child: const Text('Legen'),
+      ),
+    ],
+  };
+
+  /// Tafel über dem Tisch für Tausch und Wertung.
+  Widget? _panel() => switch (game.stage) {
+    TableStage.returnCards ||
+    TableStage.exchangeResult => TablePanel(child: _ExchangePanel(game: game)),
+    // Wer abgeben musste, sieht das schon, während der andere noch aussucht.
+    TableStage.exchanging when game.exchange?.returned == null =>
+      game.exchange == null
+          ? null
+          : TablePanel(child: _ExchangePanel(game: game)),
+    TableStage.roundOver || TableStage.matchOver => TablePanel(
+      child: _ResultPanel(
+        game: game,
+        matchOverActions: matchOverActions,
+        nextRoundHint: nextRoundHint,
       ),
     ),
-  );
-}
-
-class _Heading extends StatelessWidget {
-  const _Heading(this.text);
-  final String text;
-
-  @override
-  Widget build(BuildContext context) => Text(
-    text,
-    textAlign: TextAlign.center,
-    style: const TextStyle(
-      fontFamily: displayFont,
-      fontWeight: FontWeight.w800,
-      fontSize: 28,
-      height: 1.1,
-    ),
-  );
+    _ => null,
+  };
 }
 
 class _ExchangePanel extends StatelessWidget {
@@ -348,7 +148,7 @@ class _ExchangePanel extends StatelessWidget {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        _Heading('Du bist $you'),
+        PanelHeading('Du bist $you'),
         const SizedBox(height: 12),
         if (receives) ...[
           _row('$who gibt dir:', ex.forced),
@@ -421,7 +221,7 @@ class _ResultPanel extends StatelessWidget {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        _Heading(heading),
+        PanelHeading(heading),
         const SizedBox(height: 10),
         _ScoreTable(game: game, byScore: over),
         const SizedBox(height: 16),
@@ -527,4 +327,52 @@ class _ScoreTable extends StatelessWidget {
       ],
     );
   }
+}
+
+/// Platz eines Mitspielers bei Präsident: Amt, Kartenzahl und Punkte.
+SeatLook praesidentSeat(
+  TableController game,
+  int player,
+  AppSettings settings,
+) {
+  final title = game.titles?[player];
+  final titleText = title == null ? '' : settings.titleLabel(title);
+  final active = game.active == player;
+  final passed = game.passed.contains(player);
+  final place = game.places[player];
+  final cards = game.handSizes[player];
+  final name = game.nameOf(player);
+  final score = game.scores[player];
+  final note = game.noteOf(player);
+  return SeatLook(
+    name: name,
+    line: note ?? (titleText.isEmpty ? '$score Pkt.' : titleText),
+    spoken: [
+      name,
+      if (titleText.isNotEmpty) titleText,
+      ?note,
+      '$score Punkte',
+      if (place != null) 'fertig auf Platz ${place + 1}' else '$cards Karten',
+      if (passed) 'passt',
+      if (active) 'ist dran',
+    ].join(', '),
+    active: active,
+    cards: cards,
+    passed: passed,
+    place: place,
+    sash: switch (title) {
+      core.Title.president => const [
+        KomColors.red,
+        KomColors.paper,
+        KomColors.red,
+      ],
+      core.Title.vicePresident => const [
+        KomColors.blue,
+        KomColors.paper,
+        KomColors.blue,
+      ],
+      _ => const [],
+    },
+    crown: title == core.Title.president,
+  );
 }

@@ -1,9 +1,9 @@
 import 'dart:math';
 
 import 'package:material_ui/material_ui.dart';
-import 'package:praesident_core/praesident_core.dart' as core;
+import 'package:card_core/card_core.dart' as core;
 
-import '../table_controller.dart';
+import '../card_table_controller.dart';
 import 'motion.dart';
 import 'playing_card.dart';
 
@@ -39,13 +39,22 @@ class HandLayout {
   double heightFor(int count) =>
       liftHeight + cardHeight + (rowsFor(count) - 1) * _rowStep;
 
+  static Object _byRank(core.Card c) => c.rank;
+
   /// Linke obere Ecke jeder Karte der sortierten [hand] in einer Fläche der
-  /// Höhe [height]. Karten gleichen Rangs bleiben in einer Reihe.
-  Map<core.Card, Offset> positions(List<core.Card> hand, double height) {
+  /// Höhe [height]. Karten mit gleichem Schlüssel [groupOf] bleiben in einer
+  /// Reihe.
+  Map<core.Card, Offset> positions(
+    List<core.Card> hand,
+    double height, {
+    Object Function(core.Card) groupOf = _byRank,
+  }) {
     if (hand.isEmpty) return const {};
     final groups = <List<core.Card>>[];
     for (final c in hand) {
-      if (groups.isEmpty || groups.last.first.rank != c.rank) groups.add([]);
+      if (groups.isEmpty || groupOf(groups.last.first) != groupOf(c)) {
+        groups.add([]);
+      }
       groups.last.add(c);
     }
     final rowCount = rowsFor(hand.length);
@@ -80,7 +89,7 @@ class HandLayout {
   }
 }
 
-/// Die eigene Hand, nach Rang gruppiert und gefächert.
+/// Die eigene Hand, gruppiert und gefächert.
 class HandView extends StatelessWidget {
   const HandView({
     super.key,
@@ -90,19 +99,17 @@ class HandView extends StatelessWidget {
     required this.onTap,
   });
 
-  final TableController game;
+  final CardTableController game;
   final HandLayout layout;
   final double height;
   final void Function(core.Card) onTap;
 
   @override
   Widget build(BuildContext context) {
-    final hand = core.sortedCards(game.hand);
-    final positions = layout.positions(hand, height);
-    final canSelect =
-        game.stage == TableStage.yourTurn ||
-        game.stage == TableStage.returnCards;
-    final playable = game.playableRanks;
+    final hand = game.sortedHand;
+    final positions = layout.positions(hand, height, groupOf: game.handGroup);
+    final canSelect = game.canSelect;
+    final playable = game.playableCards;
     final round = game.roundNumber;
     return SizedBox(
       width: layout.width,
@@ -137,7 +144,7 @@ class HandView extends StatelessWidget {
                       selected: game.selected.contains(c),
                       dimmed:
                           game.stage == TableStage.yourTurn &&
-                          !playable.contains(c.rank),
+                          !playable.contains(c),
                       fresh: game.freshCards.contains(c),
                     ),
                   ),

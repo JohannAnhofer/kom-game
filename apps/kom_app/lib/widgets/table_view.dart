@@ -3,7 +3,7 @@ import 'dart:math';
 import 'package:material_ui/material_ui.dart';
 
 import '../app_settings.dart';
-import '../table_controller.dart';
+import '../card_table_controller.dart';
 import '../theme.dart';
 import 'motion.dart';
 import 'playing_card.dart';
@@ -11,9 +11,29 @@ import 'seat_view.dart';
 
 /// Der Kartentisch: Gegner am Rand, der laufende Stich in der Mitte.
 class TableView extends StatelessWidget {
-  const TableView({super.key, required this.game});
+  const TableView({
+    super.key,
+    required this.game,
+    required this.seatLook,
+    this.apart = false,
+    this.highlighted,
+    this.corners = const [],
+  });
 
-  final TableController game;
+  final CardTableController game;
+
+  /// Wie der Platz eines Mitspielers aussieht.
+  final SeatLook Function(int player) seatLook;
+
+  /// Karten liegen einzeln vor ihrem Spieler (Stichspiele) statt als Stapel
+  /// in der Mitte. Nur für vier Spieler.
+  final bool apart;
+
+  /// [TablePlay.id] der hervorgehobenen Karten.
+  final int? highlighted;
+
+  /// Anzeigen in den unteren Ecken des Tisches: links, dann rechts.
+  final List<Widget> corners;
 
   @override
   Widget build(BuildContext context) {
@@ -30,10 +50,13 @@ class TableView extends StatelessWidget {
           size.height / 2 + (sideSeats ? 24 : 34),
         );
         final wide = size.width - (sideSeats ? 170 : 230);
-        final cardWidth = min(
+        final cardWidth = [
           (size.shortestSide * 0.21).clamp(46.0, 88.0),
           size.height * 0.3,
-        );
+          // Zwischen den seitlichen Plätzen müssen zwei Karten und eine
+          // Lücke für die beiden anderen Platz haben.
+          if (apart && sideSeats) (size.width / 2 - _seatEdge) / 1.56,
+        ].reduce(min);
         // Bis zu drei ältere Kombinationen schauen oben heraus. Auf niedrigen
         // Tischen rücken sie zusammen, statt unter den oberen Platz zu geraten.
         final above =
@@ -43,17 +66,30 @@ class TableView extends StatelessWidget {
           clipBehavior: Clip.none,
           children: [
             Positioned.fill(child: CustomPaint(painter: _TablePainter(cloth))),
+            for (final (i, corner) in corners.indexed)
+              Positioned(
+                left: i == 0 ? 34 : null,
+                right: i == 0 ? null : 34,
+                bottom: 20,
+                child: corner,
+              ),
             for (final (i, play) in game.pile.indexed)
               _PlayOnTable(
                 key: ValueKey(play.id),
                 play: play,
-                age: game.pile.length - 1 - i,
+                age: apart ? 0 : game.pile.length - 1 - i,
                 from: places[play.player],
-                centre: centre,
+                centre: apart
+                    ? centre +
+                          _apartOffset(play.player, size, centre, cardWidth)
+                    : centre,
+                highlighted: play.id == highlighted,
                 sweepTo: game.sweepTo == null ? null : places[game.sweepTo!],
                 cardWidth: cardWidth,
                 maxWidth: wide,
-                historyStep: sideSeats
+                historyStep: apart
+                    ? Offset.zero
+                    : sideSeats
                     ? Offset(0, -stackStep)
                     : Offset(-cardWidth * 0.42, 0),
               ),
@@ -61,12 +97,39 @@ class TableView extends StatelessWidget {
               Positioned(
                 left: seat.dx - SeatView.width / 2,
                 top: seat.dy - SeatView.height / 2,
-                child: SeatView(game: game, player: i + 1),
+                child: SeatView(seatLook(i + 1)),
               ),
           ],
         );
       },
     );
+  }
+
+  /// So weit ragen Plätze am Seitenrand in den Tisch.
+  static const _seatEdge = 76.0;
+
+  /// Platz der Karte von [player] rund um die Mitte des Tisches.
+  static Offset _apartOffset(
+    int player,
+    Size size,
+    Offset centre,
+    double cardWidth,
+  ) {
+    final cardHeight = cardWidth * cardAspect;
+    final up = centre.dy - cardHeight / 2 - (SeatView.height + 6);
+    final down = size.height - centre.dy - cardHeight / 2 - 8;
+    final dy = min(min(up, down), cardHeight * 0.52);
+    if (dy < cardHeight * 0.4) {
+      // Zu niedrig für ein Kreuz: alle vier nebeneinander.
+      const order = [2, 0, 1, 3];
+      return Offset((order[player] - 1.5) * cardWidth * 1.1, 0);
+    }
+    return switch (player) {
+      0 => Offset(0, dy),
+      1 => Offset(-cardWidth * 1.06, 0),
+      2 => Offset(0, -dy),
+      _ => Offset(cardWidth * 1.06, 0),
+    };
   }
 
   /// Verteilt [count] Gegner im Uhrzeigersinn: links hinauf, oben entlang,
@@ -187,6 +250,7 @@ class _PlayOnTable extends StatelessWidget {
     required this.age,
     required this.from,
     required this.centre,
+    required this.highlighted,
     required this.sweepTo,
     required this.cardWidth,
     required this.maxWidth,
@@ -199,6 +263,7 @@ class _PlayOnTable extends StatelessWidget {
   final int age;
   final Offset from;
   final Offset centre;
+  final bool highlighted;
   final Offset? sweepTo;
   final double cardWidth;
   final double maxWidth;
@@ -257,6 +322,7 @@ class _PlayOnTable extends StatelessWidget {
                     card: c,
                     width: cardWidth,
                     dimmed: age > 0,
+                    fresh: highlighted,
                   ),
                 ),
             ],

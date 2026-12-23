@@ -1,4 +1,5 @@
-import 'cards.dart';
+import 'package:card_core/card_core.dart';
+
 import 'combination.dart';
 import 'moves.dart';
 import 'settings.dart';
@@ -28,14 +29,6 @@ class FinishedEvent extends RoundEvent {
 
   /// 0 = erster Platz.
   final int place;
-}
-
-/// Fehler bei einem unerlaubten Zug.
-class IllegalMoveException implements Exception {
-  IllegalMoveException(this.message);
-  final String message;
-  @override
-  String toString() => 'IllegalMoveException: $message';
 }
 
 /// Eine Runde Präsident: vom ersten Ausspielen bis nur noch ein Spieler

@@ -69,7 +69,8 @@ class _LanScreenState extends State<LanScreen> {
       LanSession.host(
         name: settings.playerName,
         token: settings.deviceToken,
-        setup: settings.setup,
+        tableGame: settings.tableGame,
+        size: settings.tableSize,
         pace: () => settings.pace.factor,
         quickSelect: () => settings.quickSelect,
       ),
@@ -126,10 +127,11 @@ class _LanScreenState extends State<LanScreen> {
                 ),
                 if (canHost) ...[
                   const _Section('Tisch eröffnen'),
-                  const Text(
-                    'Es gelten die Regeln vom Startbildschirm. Freie Plätze '
-                    'übernimmt die KI.',
-                    style: TextStyle(fontSize: 16),
+                  Text(
+                    'Ihr spielt ${SettingsScope.of(context).game.label} mit '
+                    'den Regeln vom Startbildschirm. Freie Plätze übernimmt '
+                    'die KI.',
+                    style: const TextStyle(fontSize: 16),
                   ),
                   const SizedBox(height: 12),
                   FilledButton(

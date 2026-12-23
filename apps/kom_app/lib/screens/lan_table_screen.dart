@@ -3,13 +3,18 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:praesident_core/praesident_core.dart' as core;
 import 'package:wakelock_plus/wakelock_plus.dart';
+import 'package:whist_core/whist_core.dart' show WhistRules;
 
+import '../card_table_controller.dart';
+import '../game_setup.dart';
 import '../lan/lan_controller.dart';
 import '../lan/lan_session.dart';
 import '../theme.dart';
+import '../whist_controller.dart';
 import '../widgets/game_table.dart';
 import '../widgets/option_row.dart';
 import '../widgets/qr_view.dart';
+import '../widgets/whist_table.dart';
 
 /// Am gemeinsamen Tisch: Warteraum, Partie und Verbindungsprobleme.
 /// Übernimmt die [session] und beendet sie beim Verlassen.
@@ -108,7 +113,7 @@ class _LanTableScreenState extends State<LanTableScreen>
         },
         child: switch ((problem, game, lobby)) {
           (final LanProblem p, _, _) => _ProblemView(problem: p),
-          (_, final LanController g, _) => _table(g),
+          (_, final HostedTable g, _) => _table(g),
           (_, _, final core.LobbyView l) => _LobbyBody(
             session: _session,
             lobby: l,
@@ -119,26 +124,38 @@ class _LanTableScreenState extends State<LanTableScreen>
     },
   );
 
-  Widget _table(LanController game) {
+  Widget _table(HostedTable game) {
     final host = _session.host;
-    return GameTable(
-      game: game,
-      banner: _session.reconnecting ? const _ReconnectBanner() : null,
-      nextRoundHint: host == null ? 'Gleich geht es weiter' : null,
-      matchOverActions: [
-        if (host != null)
-          FilledButton(
-            onPressed: host.backToLobby,
-            child: const Text('Noch eine Partie'),
-          )
-        else
-          const Text(
-            'Der Gastgeber kann noch eine Partie starten.',
-            textAlign: TextAlign.center,
-            style: TextStyle(fontSize: 16),
-          ),
-      ],
-    );
+    final banner = _session.reconnecting ? const _ReconnectBanner() : null;
+    final nextRoundHint = host == null ? 'Gleich geht es weiter' : null;
+    final matchOverActions = [
+      if (host != null)
+        FilledButton(
+          onPressed: host.backToLobby,
+          child: const Text('Noch eine Partie'),
+        )
+      else
+        const Text(
+          'Der Gastgeber kann noch eine Partie starten.',
+          textAlign: TextAlign.center,
+          style: TextStyle(fontSize: 16),
+        ),
+    ];
+    return switch (game) {
+      final WhistController whist => WhistTable(
+        game: whist,
+        banner: banner,
+        nextRoundHint: nextRoundHint,
+        matchOverActions: matchOverActions,
+      ),
+      final LanController praesident => GameTable(
+        game: praesident,
+        banner: banner,
+        nextRoundHint: nextRoundHint,
+        matchOverActions: matchOverActions,
+      ),
+      _ => throw StateError('unbekannter Tisch: $game'),
+    };
   }
 }
 
@@ -270,13 +287,7 @@ class _LobbyBody extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final host = session.host;
-    final rules = lobby.rules;
     final free = lobby.size - lobby.people.length;
-    final extras = [
-      if (rules.jokersAreWild) 'Joker als Platzhalter',
-      if (rules.oneTurnPerTrick) 'jeder nur einmal',
-      if (!rules.oneTurnPerTrick && !rules.passIsFinal) 'Wiedereinsteigen',
-    ];
     return Scaffold(
       appBar: AppBar(title: Text('Tisch von ${lobby.people.first.name}')),
       body: SafeArea(
@@ -303,6 +314,8 @@ class _LobbyBody extends StatelessWidget {
                               ? 'du'
                               : i == 0
                               ? 'Gastgeber'
+                              : i == lobby.partner && lobby.you == 0
+                              ? 'dein Partner'
                               : null,
                         ),
                       for (var i = 0; i < free; i++)
@@ -312,13 +325,13 @@ class _LobbyBody extends StatelessWidget {
                           note: 'sonst KI',
                         ),
                       const SizedBox(height: 12),
-                      if (host != null)
+                      if (host != null && host.game.maxSize > host.game.minSize)
                         ChoiceRow<int>(
                           label: 'Plätze am Tisch',
                           values: [
                             for (
-                              var n = core.TableHost.minSize;
-                              n <= core.TableHost.maxSize;
+                              var n = host.game.minSize;
+                              n <= host.game.maxSize;
                               n++
                             )
                               n,
@@ -327,15 +340,22 @@ class _LobbyBody extends StatelessWidget {
                           selected: lobby.size,
                           onChanged: host.resize,
                         ),
+                      if (host != null &&
+                          host.game.hasPartners &&
+                          lobby.people.length > 1)
+                        ChoiceRow<int?>(
+                          label: 'Dein Partner',
+                          values: [
+                            for (var i = 1; i < lobby.people.length; i++) i,
+                            if (free > 0) null,
+                          ],
+                          text: (i) => i == null ? 'KI' : lobby.people[i].name,
+                          selected: lobby.partner,
+                          onChanged: host.choosePartner,
+                        ),
                       const SizedBox(height: 4),
                       Text(
-                        [
-                          rules.rounds == 1
-                              ? '1 Runde mit ${rules.packs} Päckchen'
-                              : '${rules.rounds} Runden mit '
-                                    '${rules.packs} Päckchen',
-                          ...extras,
-                        ].join(', '),
+                        _describe(lobby),
                         style: const TextStyle(fontSize: 16),
                       ),
                     ],
@@ -367,6 +387,32 @@ class _LobbyBody extends StatelessWidget {
         ),
       ),
     );
+  }
+}
+
+/// Spiel, Regeln und Paare in Worten.
+String _describe(core.LobbyView lobby) {
+  switch (GameKind.byId(lobby.game)) {
+    case GameKind.praesident:
+      final rules = core.rulesFromJson(lobby.rules);
+      return [
+        rules.rounds == 1
+            ? 'Präsident: 1 Runde mit ${rules.packs} Päckchen'
+            : 'Präsident: ${rules.rounds} Runden mit ${rules.packs} Päckchen',
+        if (rules.jokersAreWild) 'Joker als Platzhalter',
+        if (rules.oneTurnPerTrick) 'jeder nur einmal',
+        if (!rules.oneTurnPerTrick && !rules.passIsFinal) 'Wiedereinsteigen',
+      ].join(', ');
+    case GameKind.whist:
+      final target = WhistRules.fromJson(lobby.rules).target;
+      final host = lobby.people.first.name;
+      final partner = switch (lobby.partner) {
+        null => 'die KI',
+        final i => lobby.people[i].name,
+      };
+      return 'Whist bis $target Punkte. Ein Paar sind $host und $partner.';
+    case null:
+      return '';
   }
 }
 

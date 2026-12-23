@@ -1,13 +1,11 @@
 import 'dart:async';
 import 'dart:math';
 
-import '../ai/bot.dart';
-import '../cards.dart';
-import '../match.dart';
-import '../round.dart';
-import '../settings.dart';
+import 'package:clock/clock.dart';
+
 import 'link.dart';
 import 'protocol.dart';
+import 'table_game.dart';
 
 /// Ein Mensch am Tisch.
 class _Person {
@@ -32,21 +30,15 @@ class _Person {
 class TableHost {
   TableHost({
     required int size,
-    required RuleSettings rules,
-    required this.createBot,
-    this.think = _thinkNow,
+    required TableGame game,
     this.grace = const Duration(seconds: 20),
-    this.pace = 1,
+    this.pace = normalPace,
     Random? random,
   })  : _size = size,
-        _rules = rules,
+        _game = game,
         _random = random ?? Random();
 
-  static const minSize = 3;
-  static const maxSize = 8;
-
-  static Future<BotMove> _thinkNow(Bot bot, PlayerView view) async =>
-      bot.chooseMove(view);
+  static double normalPace() => 1;
 
   static const _botNames = [
     'Resi',
@@ -65,28 +57,32 @@ class TableHost {
     'Loisl',
   ];
 
-  final Bot Function() createBot;
-  final Future<BotMove> Function(Bot bot, PlayerView view) think;
-
   /// So lange wartet der Tisch auf jemanden ohne Verbindung.
   final Duration grace;
 
   /// Faktor für die Pausen zwischen KI-Zügen, 0 = ohne Pause.
-  final double pace;
+  final double Function() pace;
   final Random _random;
 
   int _size;
-  RuleSettings _rules;
+  TableGame _game;
 
   /// Sitzordnung im Uhrzeigersinn, der Gastgeber zuerst.
   final List<_Person> _people = [];
-  Match? _match;
-  List<Bot> _bots = const [];
+  TableMatch? _match;
   List<String> _names = const [];
+
+  /// Wer während der Partie wo sitzt; `null` ist die KI.
+  List<_Person?> _seats = const [];
+
+  /// Wunschpartner des Gastgebers; `null` heißt: der erste Gast.
+  _Person? _partner;
+  bool _botPartner = false;
+
   int _pacedEvents = 0;
 
   /// Bis dahin sind die Geräte noch mit dem Abspielen der Züge beschäftigt.
-  final Stopwatch _clock = Stopwatch()..start();
+  final Stopwatch _clock = clock.stopwatch()..start();
   Duration _busyUntil = Duration.zero;
 
   Timer? _graceTimer;
@@ -97,6 +93,7 @@ class TableHost {
   bool _closed = false;
 
   int get size => _size;
+  TableGame get game => _game;
   int get peopleCount => _people.length;
   bool get isPlaying => _match != null;
 
@@ -196,36 +193,20 @@ class TableHost {
     }
     final match = _match;
     if (match == null) return;
-    final seat = _people.indexOf(person);
-    MoveTime now() => (match.roundNumber, match.round?.events.length ?? 0);
+    final seat = _seats.indexOf(person);
     try {
-      switch (message) {
-        case PlayMessage(:final at, :final cards) when at == now():
-          match.round?.play(seat, _cards(match, seat, cards));
-        case PassMessage(:final at) when at == now():
-          match.round?.pass(seat);
-        case ReturnMessage(:final at, :final cards) when at == now():
-          match.returnCards(seat, _cards(match, seat, cards));
-        default:
-          // Überholter Zug: Der aktuelle Stand unten klärt die Lage.
-          break;
+      // Ist der Zug überholt, klärt der aktuelle Stand unten die Lage.
+      if (message is MoveMessage && message.at == match.time) {
+        match.move(seat, message);
       }
     } on IllegalMoveException {
       // Ebenso.
     } on ArgumentError {
       // Karten nicht auf der Hand oder falsche Anzahl.
     } on StateError {
-      // Gerade ist kein Kartentausch.
+      // Dieser Zug ist gerade nicht an der Reihe.
     }
     _changed();
-  }
-
-  List<Card> _cards(Match match, int seat, List<int> ids) {
-    final hand = {for (final c in match.hand(seat)) c.id: c};
-    return [
-      for (final id in ids)
-        hand[id] ?? (throw ArgumentError('Karte $id nicht auf der Hand')),
-    ];
   }
 
   // --- Tasten des Gastgebers -----------------------------------------------
@@ -233,39 +214,66 @@ class TableHost {
   /// Ändert die Zahl der Plätze, aber nie unter die Zahl der Menschen.
   void resize(int size) {
     if (isPlaying) return;
-    _size = size.clamp(max(minSize, _people.length), maxSize);
-    _rules = _rules.copyWith(packs: RuleSettings.suggestedPacks(_size));
+    _size = size.clamp(max(_game.minSize, _people.length), _game.maxSize);
+    _game = _game.resized(_size);
     _changed();
+  }
+
+  /// Bestimmt, wer mit dem Gastgeber zusammenspielt: ein Index in
+  /// [LobbyView.people] oder `null` für die KI, solange ein Platz frei ist.
+  void choosePartner(int? person) {
+    if (isPlaying || !_game.hasPartners) return;
+    if (person != null && (person < 1 || person >= _people.length)) return;
+    _botPartner = person == null;
+    _partner = person == null ? null : _people[person];
+    _changed();
+  }
+
+  _Person? get _hostPartner {
+    if (!_game.hasPartners || _people.length < 2) return null;
+    if (_botPartner && _people.length < _size) return null;
+    return _people.contains(_partner) ? _partner : _people[1];
+  }
+
+  /// Verteilt die Menschen auf die Plätze. Partner sitzen einander gegenüber.
+  List<_Person?> _seating() {
+    final seats = List<_Person?>.filled(_size, null);
+    final partner = _hostPartner;
+    final opposite = _size ~/ 2;
+    if (partner != null) seats[opposite] = partner;
+    final free = [
+      for (var s = 0; s < _size; s++)
+        if (!_game.hasPartners || s != opposite) s,
+    ];
+    for (final (i, p) in _people.where((p) => p != partner).indexed) {
+      seats[free[i]] = p;
+    }
+    return seats;
   }
 
   void start() {
     if (isPlaying || _people.isEmpty) return;
     final taken = {for (final p in _people) p.name.toLowerCase()};
+    final botNames =
+        _botNames.where((n) => !taken.contains(n.toLowerCase())).iterator;
+    _seats = _seating();
     _names = [
-      for (final p in _people) p.name,
-      ..._botNames
-          .where((n) => !taken.contains(n.toLowerCase()))
-          .take(_size - _people.length),
+      for (final p in _seats) p?.name ?? (botNames..moveNext()).current,
     ];
-    _bots = [for (var i = 0; i < _size; i++) createBot()];
-    _match = Match(
-      playerCount: _size,
-      settings: _rules,
-      firstDealer: _random.nextInt(_size),
-      random: _random,
-    );
+    _match = _game.begin(_size, _random);
     _beginRound();
   }
 
   void nextRound() {
-    if (_match?.phase == MatchPhase.roundOver) _beginRound();
+    if (_match?.isRoundOver ?? false) _beginRound();
   }
 
   /// Nach der Partie zurück in den Warteraum, damit alle weiterspielen und
   /// neue Gäste dazukommen können.
   void backToLobby() {
-    if (_match?.phase != MatchPhase.matchOver) return;
+    if (!(_match?.isOver ?? false)) return;
     _match = null;
+    _seats = const [];
     final host = _people.first;
     _people.removeWhere((p) => p != host && p.link == null);
     _changed();
@@ -287,23 +295,25 @@ class TableHost {
   // --- Ablauf --------------------------------------------------------------
 
   void _beginRound() {
-    _match!.startNextRound();
+    _match!.nextRound();
     _pacedEvents = 0;
     // Zeit zum Austeilen.
-    _busyUntil = _clock.elapsed + const Duration(milliseconds: 700) * pace;
+    _busyUntil = _clock.elapsed + const Duration(milliseconds: 700) * pace();
     _changed();
   }
 
-  bool _isBot(int seat) =>
-      seat >= _people.length || _people[seat].left || _people[seat].replaced;
+  bool _isBot(int seat) {
+    final person = _seats[seat];
+    return person == null || person.left || person.replaced;
+  }
 
-  bool _isAway(int seat) => !_isBot(seat) && _people[seat].link == null;
+  bool _isAway(int seat) => !_isBot(seat) && _seats[seat]!.link == null;
 
   List<SeatInfo> _seatInfos() => [
         for (var s = 0; s < _size; s++)
           SeatInfo(
             _names[s],
-            s >= _people.length
+            _seats[s] == null
                 ? SeatStatus.bot
                 : _isBot(s)
                     ? SeatStatus.replaced
@@ -325,21 +335,12 @@ class TableHost {
       _sendLobby();
       return;
     }
-    if (match.phase == MatchPhase.exchange) {
-      for (final ex in match.pendingReturns) {
-        if (!_isBot(ex.to)) continue;
-        match.returnCards(
-          ex.to,
-          _bots[ex.to].chooseReturnCards(match.hand(ex.to), ex.count),
-        );
-      }
-    }
-    match.checkRoundEnd();
+    match.settle(_isBot);
     _noteEvents(match);
     final infos = _seatInfos();
-    for (final (seat, person) in _people.indexed) {
-      person.link?.send(
-        SnapshotMessage(TableSnapshot.of(match, infos, seat)).toJson(),
+    for (final (seat, person) in _seats.indexed) {
+      person?.link?.send(
+        SnapshotMessage(_game.id, match.view(seat, infos)).toJson(),
       );
     }
     _waitForAway(match);
@@ -347,6 +348,7 @@ class TableHost {
   }
 
   void _sendLobby() {
+    final partner = _hostPartner;
     final people = [
       for (final p in _people)
         SeatInfo(
@@ -357,7 +359,14 @@ class TableHost {
     for (final (i, person) in _people.indexed) {
       person.link?.send(
         LobbyMessage(
-          LobbyView(people: people, you: i, size: _size, rules: _rules),
+          LobbyView(
+            people: people,
+            you: i,
+            size: _size,
+            game: _game.id,
+            rules: _game.rules,
+            partner: partner == null ? null : _people.indexOf(partner),
+          ),
         ).toJson(),
       );
     }
@@ -365,31 +374,14 @@ class TableHost {
 
   /// Schätzt, wie lange die Geräte neue Ereignisse abspielen. Die KI wartet
   /// so lange, sonst liefe sie der Anzeige davon.
-  void _noteEvents(Match match) {
-    final events = match.round?.events ?? const <RoundEvent>[];
-    var time = _busyUntil > _clock.elapsed ? _busyUntil : _clock.elapsed;
-    for (final e in events.skip(_pacedEvents)) {
-      final ms = switch (e) {
-        PlayedEvent() => 650,
-        PassedEvent(:final automatic) => automatic ? 380 : 480,
-        TrickWonEvent() => 1150,
-        FinishedEvent() => 500,
-      };
-      time += Duration(milliseconds: ms) * pace;
-    }
-    _pacedEvents = events.length;
-    _busyUntil = time;
+  void _noteEvents(TableMatch match) {
+    final start = _busyUntil > _clock.elapsed ? _busyUntil : _clock.elapsed;
+    _busyUntil = start + match.displayTime(_pacedEvents) * pace();
+    _pacedEvents = match.time.$2;
   }
 
-  /// Plätze, auf die der Tisch gerade wartet.
-  Iterable<int> _awaited(Match match) => switch (match.phase) {
-        MatchPhase.exchange => match.pendingReturns.map((e) => e.to),
-        MatchPhase.playing => [match.round!.toMove],
-        _ => const [],
-      };
-
-  void _waitForAway(Match match) {
-    if (!_awaited(match).any(_isAway)) {
+  void _waitForAway(TableMatch match) {
+    if (!match.awaited.any(_isAway)) {
       _graceTimer?.cancel();
       _graceTimer = null;
       return;
@@ -397,30 +389,23 @@ class TableHost {
     // Läuft schon: Andere Änderungen verlängern die Wartezeit nicht.
     _graceTimer ??= Timer(grace, () {
       _graceTimer = null;
-      for (final seat in _awaited(match).where(_isAway).toList()) {
-        _people[seat].replaced = true;
+      for (final seat in match.awaited.where(_isAway).toList()) {
+        _seats[seat]!.replaced = true;
       }
       _changed();
     });
   }
 
-  void _maybeBotTurn(Match match) {
+  void _maybeBotTurn(TableMatch match) {
     _botTimer?.cancel();
-    if (match.phase != MatchPhase.playing) return;
-    final round = match.round!;
-    final seat = round.toMove;
-    if (!_isBot(seat)) return;
+    final seat = match.toMove;
+    if (seat == null || !_isBot(seat)) return;
     final version = _version;
-    final wait = _busyUntil - _clock.elapsed + _botPause * pace;
+    final wait = _busyUntil - _clock.elapsed + _botPause * pace();
     _botTimer = Timer(wait.isNegative ? Duration.zero : wait, () async {
-      final view = PlayerView.fromRound(round, seat);
-      final move = await think(_bots[seat], view);
+      final play = await match.think(seat);
       if (_closed || version != _version) return;
-      if (move.isPass) {
-        round.pass(seat);
-      } else {
-        round.play(seat, move.cards!);
-      }
+      play();
       _changed();
     });
   }
