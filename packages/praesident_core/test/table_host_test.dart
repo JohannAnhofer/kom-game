@@ -26,6 +26,7 @@ class _Guest {
   Rejection? rejected;
   bool closed = false;
   final List<String> received = [];
+  final List<(int, Taunt)> heard = [];
 
   void connect() {
     final (hostEnd, playerEnd) = localLinks();
@@ -43,6 +44,8 @@ class _Guest {
           if (plays) act();
         case RejectedMessage(:final reason):
           rejected = reason;
+        case SaidMessage(:final seat, :final taunt):
+          heard.add((seat, taunt));
         case ClosedMessage():
           closed = true;
       }
@@ -74,6 +77,7 @@ class _Guest {
 
 TableHost _host({
   int size = 4,
+  int seed = 7,
   RuleSettings rules = const RuleSettings(rounds: 3),
   Duration grace = const Duration(seconds: 20),
 }) {
@@ -82,7 +86,7 @@ TableHost _host({
     game: PraesidentGame(settings: rules, createBot: MediumBot.new),
     grace: grace,
     pace: () => 0,
-    random: Random(7),
+    random: Random(seed),
   );
   addTearDown(host.close);
   return host;
@@ -223,6 +227,51 @@ void main() {
     expect((other.table!.events.first as PlayedEvent).combination.cards, [
       isA<Card>().having((c) => c.id, 'id', card),
     ]);
+  });
+
+  test('Sprüche kommen bei allen an, aber nicht zu schnell', () async {
+    final host = _host(size: 3);
+    final guests = [
+      for (final n in ['Anna', 'Ben', 'Cleo']) _Guest(host, n, plays: false),
+    ];
+    final [anna, ben, cleo] = guests;
+    await _until(() => cleo.lobby?.people.length == 3);
+    ben.send(const TauntMessage(Taunt.oma)); // im Warteraum ohne Wirkung
+    await Future<void>.delayed(const Duration(milliseconds: 5));
+    host.start();
+    await _until(() => guests.every((g) => g.table != null));
+    ben
+      ..send(const TauntMessage(Taunt.holz))
+      ..send(const TauntMessage(Taunt.profi))
+      ..link.send({'type': 'taunt', 'taunt': 'frei getippt'});
+    cleo.send(const TauntMessage(Taunt.rache));
+    await _until(() => guests.every((g) => g.heard.length == 2));
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+    expect(anna.heard, [(1, Taunt.holz), (2, Taunt.rache)]);
+    expect(ben.heard, [(0, Taunt.holz), (1, Taunt.rache)]);
+    expect(cleo.heard, [(2, Taunt.holz), (0, Taunt.rache)]);
+  });
+
+  test('die KI antwortet manchmal auf einen Spruch', () async {
+    var replies = 0;
+    for (var i = 0; i < 20; i++) {
+      final host = _host(seed: i);
+      final anna = _Guest(host, 'Anna', plays: false);
+      await _until(() => anna.lobby != null);
+      host.start();
+      await _until(() => anna.table != null);
+      anna.send(const TauntMessage(Taunt.klappe));
+      await _until(() => anna.heard.isNotEmpty);
+      await Future<void>.delayed(const Duration(milliseconds: 5));
+      expect(anna.heard.first, (0, Taunt.klappe));
+      for (final (seat, taunt) in anna.heard.skip(1)) {
+        replies++;
+        expect(seat, isNot(0));
+        expect(taunt, isNot(Taunt.klappe));
+      }
+      host.close();
+    }
+    expect(replies, inInclusiveRange(1, 20));
   });
 
   test('nach einem Abbruch gibt es den Platz samt Karten zurück', () async {

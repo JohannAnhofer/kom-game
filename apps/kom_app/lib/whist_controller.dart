@@ -110,6 +110,13 @@ class WhistController extends CardTableController implements HostedTable {
     SeatStatus.present || SeatStatus.bot => null,
   };
 
+  @override
+  bool isBot(int player) => _seats[player].status == SeatStatus.bot;
+
+  /// Zu sehen ist der Spruch erst, wenn die Tischleitung ihn an alle schickt.
+  @override
+  void taunt(Taunt taunt) => send(TauntMessage(taunt));
+
   /// Der erste Tipp wählt eine Karte, der zweite legt sie.
   @override
   void toggle(Card card) {
@@ -173,6 +180,7 @@ class WhistController extends CardTableController implements HostedTable {
     _seenEvents = 0;
     tricks.fillRange(0, 2, 0);
     trumpTaken = false;
+    beginTalk(table.roundNumber);
     dealtHandSize = whistTricks;
     handSizes = List.filled(whistPlayers, whistTricks);
     if (joinedMidRound) {
@@ -197,6 +205,7 @@ class WhistController extends CardTableController implements HostedTable {
           message = null;
           if (p == _received.dealer) trumpTaken = true;
           addToPile(p, [card]);
+          _remarkOnCard(p, card);
         });
       case WhistTrickWon():
         addStep(800, () {
@@ -207,6 +216,7 @@ class WhistController extends CardTableController implements HostedTable {
             partner => 'Stich für euch durch ${nameOf(p)}',
             _ => 'Stich für ${nameOf(p)}',
           };
+          _remarkOnTrick(p);
         });
         addStep(480, () => sweepTo = p);
         addStep(120, () {
@@ -214,6 +224,24 @@ class WhistController extends CardTableController implements HostedTable {
           sweepTo = null;
           message = null;
         });
+    }
+  }
+
+  void _remarkOnCard(int p, Card card) {
+    notePlay([card]);
+    if (led != trump && card.suit == trump && winning!.player == p) {
+      remark(TauntOccasion.trumped, [p]);
+    }
+  }
+
+  void _remarkOnTrick(int p) {
+    final partner = (p + 2) % whistPlayers;
+    if (tricks[p % 2] == whistTricks ~/ 2 + 1) {
+      remark(TauntOccasion.roundWon, [p, partner]);
+      remark(TauntOccasion.roundLost, othersThan(p).where((o) => o != partner));
+    } else {
+      remark(TauntOccasion.trickWon, [p]);
+      remark(TauntOccasion.partnerTrick, [partner]);
     }
   }
 

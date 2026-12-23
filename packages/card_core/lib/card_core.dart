@@ -10,3 +10,4 @@ export 'src/table/link.dart';
 export 'src/table/protocol.dart';
 export 'src/table/table_game.dart';
 export 'src/table/table_host.dart';
+export 'src/table/taunts.dart';

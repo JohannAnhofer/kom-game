@@ -62,8 +62,14 @@ Nur der Gastgeber kennt alle Karten und prüft jeden Zug; jedes Gerät bekommt n
 - **Öffentliche Web-Version:** Sie kann keinem WLAN-Tisch beitreten, weil Seiten über https keine Verbindung ins WLAN aufbauen dürfen.
 
 - **Whist:** Der Gastgeber wählt im Warteraum, wer sein Partner ist.
+- **Sprüche:** Verschickt wird nur die Kennung eines Spruchs aus `Taunt`, nie freier Text. Der Gastgeber lässt je Person höchstens alle 2 Sekunden einen durch.
 
 Bei Änderungen an den Nachrichten in den `protocol.dart`-Dateien oder `snapshot.dart` die `tableProtocolVersion` erhöhen.
+
+## Sprüche am Tisch
+
+Alle Texte und Anlässe stehen in `packages/card_core/lib/src/table/taunts.dart`. Neue Sprüche brauchen dort nur eine Zeile (höchstens 31 Zeichen) und einen Platz im Menü oder bei einem Anlass.
+Was die KI von sich aus sagt, rechnet jedes Gerät selbst aus dem Spielverlauf aus (`BotTalk`). Deshalb müssen alle Geräte dieselben Anlässe in derselben Reihenfolge melden, und jede Änderung daran braucht eine neue `tableProtocolVersion`.
 
 ## Web-Version
 

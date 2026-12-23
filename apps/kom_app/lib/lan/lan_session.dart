@@ -271,6 +271,9 @@ class LanSession extends ChangeNotifier {
           }
           game = _createTable(kind, body);
         }
+      case SaidMessage(:final seat, :final taunt):
+        game?.taunts.say(seat, taunt);
+        return;
       case RejectedMessage(:final reason):
         _fail(switch (reason) {
           Rejection.version => LanProblem.version,

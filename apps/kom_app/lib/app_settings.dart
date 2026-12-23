@@ -28,6 +28,7 @@ class AppSettings extends ChangeNotifier {
     _politeTitles = _bool('politeTitles', false);
     _quickSelect = _bool('quickSelect', true);
     _haptics = _bool('haptics', true);
+    _taunts = _bool('taunts', true);
     _playerName = switch (_prefs.get('playerName')) {
       final String name => core.cleanName(name),
       _ => '',
@@ -66,6 +67,11 @@ class AppSettings extends ChangeNotifier {
   late bool _haptics;
   bool get haptics => _haptics;
   set haptics(bool v) => _store('haptics', _haptics = v);
+
+  /// Sprüche der Mitspieler zeigen und selbst welche bringen.
+  late bool _taunts;
+  bool get taunts => _taunts;
+  set taunts(bool v) => _store('taunts', _taunts = v);
 
   /// Name am gemeinsamen Tisch; leer, solange keiner eingegeben wurde.
   late String _playerName;

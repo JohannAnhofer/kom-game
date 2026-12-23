@@ -6,6 +6,7 @@ import '../card_table_controller.dart';
 import '../screens/settings_screen.dart';
 import '../theme.dart';
 import 'hand_view.dart';
+import 'taunts.dart';
 
 /// Kurze Vibration beim Auswählen.
 void tickHaptic(BuildContext context) {
@@ -77,11 +78,13 @@ class TableScaffold extends StatelessWidget {
   );
 
   Widget _layout(BuildContext context, Size size) {
+    final taunts = SettingsScope.of(context).taunts;
     final hand = HandLayout.forScreen(size, size.width - 16);
     return Column(
       children: [
         _TopBar(
           title: title,
+          taunts: taunts ? TauntButton(game: game) : null,
           onBack: () => Navigator.of(context).maybePop(),
           onScores: () => _showScores(context),
           onSettings: () => Navigator.of(context).push(
@@ -100,6 +103,14 @@ class TableScaffold extends StatelessWidget {
                 ),
               ),
               if (panel case final panel?) Positioned.fill(child: panel),
+              // Auch über der Wertung: Da wird am liebsten gestichelt.
+              if (taunts)
+                Positioned.fill(
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 6),
+                    child: TauntLayer(game: game),
+                  ),
+                ),
             ],
           ),
         ),
@@ -128,12 +139,16 @@ class TableScaffold extends StatelessWidget {
 class _TopBar extends StatelessWidget {
   const _TopBar({
     required this.title,
+    required this.taunts,
     required this.onBack,
     required this.onScores,
     required this.onSettings,
   });
 
   final String title;
+
+  /// Taste für Sprüche; `null`, wenn sie ausgeschaltet sind.
+  final Widget? taunts;
   final VoidCallback onBack;
   final VoidCallback onScores;
   final VoidCallback onSettings;
@@ -149,17 +164,20 @@ class _TopBar extends StatelessWidget {
           icon: const Icon(Icons.arrow_back),
         ),
         Expanded(
-          child: Text(
-            title,
-            textAlign: TextAlign.center,
-            maxLines: 1,
-            style: const TextStyle(
-              fontFamily: displayFont,
-              fontWeight: FontWeight.w600,
-              fontSize: 20,
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              title,
+              maxLines: 1,
+              style: const TextStyle(
+                fontFamily: displayFont,
+                fontWeight: FontWeight.w600,
+                fontSize: 20,
+              ),
             ),
           ),
         ),
+        ?taunts,
         IconButton(
           tooltip: 'Punktestand',
           onPressed: onScores,

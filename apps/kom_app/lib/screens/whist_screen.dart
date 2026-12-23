@@ -60,6 +60,8 @@ class _WhistScreenState extends State<WhistScreen> {
               pace: pace,
             ),
           );
+        case core.SaidMessage(:final seat, :final taunt):
+          _game?.taunts.say(seat, taunt);
         default:
           break;
       }

@@ -4,6 +4,8 @@ import 'dart:collection';
 import 'package:card_core/card_core.dart';
 import 'package:flutter/foundation.dart';
 
+import 'taunt_board.dart';
+
 /// Karten, die ein Spieler zusammen auf den Tisch gelegt hat.
 class TablePlay {
   const TablePlay(this.id, this.player, this.cards);
@@ -76,6 +78,12 @@ abstract class CardTableController extends ChangeNotifier {
   /// Vom Menschen ausgewählte Karten.
   final Set<Card> selected = {};
 
+  /// Was die Spieler gerade sagen.
+  final TauntBoard taunts = TauntBoard();
+  BotTalk _talk = BotTalk(0);
+  Timer? _patience;
+  bool _skipping = false;
+
   final Queue<(Duration, VoidCallback)> _steps = Queue();
   Timer? _timer;
   int _nextPlayId = 0;
@@ -109,6 +117,63 @@ abstract class CardTableController extends ChangeNotifier {
 
   void nextRound();
 
+  // --- Sprüche -------------------------------------------------------------
+
+  /// Hier spielt von Anfang an die KI.
+  @protected
+  bool isBot(int player);
+
+  /// Der Mensch bringt einen Spruch.
+  void taunt(Taunt taunt);
+
+  /// Neue Runde, neue Sprüche.
+  @protected
+  void beginTalk(int round) => _talk = BotTalk(round);
+
+  /// Meldet der KI einen Zug mit [cards].
+  @protected
+  void notePlay(List<Card> cards) =>
+      _talk.played(cards.fold(0, (sum, c) => sum + c.id));
+
+  /// Ein Anlass, zu dem die KI auf einem der Plätze [players] etwas sagen
+  /// könnte. Muss auf allen Geräten in derselben Reihenfolge kommen, siehe
+  /// [BotTalk].
+  @protected
+  void remark(TauntOccasion occasion, Iterable<int> players) =>
+      _show(_talk.consider(occasion, _botNames(players)));
+
+  @protected
+  Iterable<int> othersThan(int player) => [
+    for (var p = 0; p < playerCount; p++)
+      if (p != player) p,
+  ];
+
+  Iterable<String> _botNames(Iterable<int> players) =>
+      players.where(isBot).map(nameOf);
+
+  void _show(BotRemark? remark) {
+    if (remark == null || _skipping) return;
+    for (var p = 0; p < playerCount; p++) {
+      if (isBot(p) && nameOf(p) == remark.speaker) {
+        taunts.say(p, remark.taunt);
+      }
+    }
+  }
+
+  /// So lange darf ein Mensch überlegen, bis die KI stichelt.
+  static const patience = Duration(seconds: 12);
+
+  void _awaitPerson() {
+    final player = active;
+    if (disposed || player == null || isBot(player)) return;
+    // Es geht schon weiter.
+    if (_timer?.isActive ?? false) return;
+    _patience = Timer(
+      patience,
+      () => _show(_talk.waiting(_botNames(othersThan(player)))),
+    );
+  }
+
   // --- Abspielen -----------------------------------------------------------
 
   /// Räumt den Tisch für eine neue Runde ab.
@@ -137,6 +202,7 @@ abstract class CardTableController extends ChangeNotifier {
   /// Spielt die eingereihten Schritte ab und ruft danach [onPlayedOut] auf.
   @protected
   void runSteps() {
+    _patience?.cancel();
     stage = TableStage.watching;
     notifyListeners();
     _runSteps();
@@ -146,9 +212,11 @@ abstract class CardTableController extends ChangeNotifier {
   /// Neuverbindung.
   @protected
   void skipSteps() {
+    _skipping = true;
     while (_steps.isNotEmpty) {
       _steps.removeFirst().$2();
     }
+    _skipping = false;
     message = null;
   }
 
@@ -163,6 +231,7 @@ abstract class CardTableController extends ChangeNotifier {
     if (disposed) return;
     if (_steps.isEmpty) {
       onPlayedOut();
+      _awaitPerson();
       return;
     }
     final (wait, show) = _steps.removeFirst();
@@ -175,6 +244,8 @@ abstract class CardTableController extends ChangeNotifier {
   void dispose() {
     disposed = true;
     _timer?.cancel();
+    _patience?.cancel();
+    taunts.dispose();
     super.dispose();
   }
 }
