@@ -85,11 +85,7 @@ class ContractTable extends StatelessWidget {
       ),
       panel: switch (game.stage) {
         TableStage.roundOver || TableStage.matchOver => TablePanel(
-          child: _ResultPanel(
-            game: game,
-            matchOverActions: matchOverActions,
-            nextRoundHint: nextRoundHint,
-          ),
+          child: _ResultPanel(game: game, matchOverActions: matchOverActions),
         ),
         _ when game.biddable.isNotEmpty => TablePanel(
           child: _BidPanel(game: game),
@@ -107,6 +103,18 @@ class ContractTable extends StatelessWidget {
       thumpHaptic(context);
       action();
     };
+    // Neben dem Hinweis statt auf der Tafel: Im Querformat müsste man dort
+    // erst zur Taste scrollen.
+    if (game.stage == TableStage.roundOver) {
+      return [
+        if (nextRoundHint == null)
+          FilledButton(
+            onPressed: game.nextRound,
+            child: const Text('Nächste Runde'),
+          ),
+      ];
+    }
+    if (game.stage == TableStage.matchOver) return const [];
     final confirm = game.canConfirm ? thump(game.confirm) : null;
     switch (game.task) {
       case core.ContractStep.nameTrump:
@@ -142,6 +150,7 @@ class ContractTable extends StatelessWidget {
   }
 
   String get _prompt {
+    if (game.stage == TableStage.roundOver) return nextRoundHint ?? '';
     switch (game.task) {
       case core.ContractStep.nameTrump:
         return game.selected.isEmpty
@@ -325,15 +334,10 @@ class _BidPanel extends StatelessWidget {
 }
 
 class _ResultPanel extends StatelessWidget {
-  const _ResultPanel({
-    required this.game,
-    required this.matchOverActions,
-    required this.nextRoundHint,
-  });
+  const _ResultPanel({required this.game, required this.matchOverActions});
 
   final ContractController game;
   final List<Widget> matchOverActions;
-  final String? nextRoundHint;
 
   static const _text = TextStyle(fontSize: 16);
 
@@ -358,21 +362,15 @@ class _ResultPanel extends StatelessWidget {
           const SizedBox(height: 10),
           Text(_bummerl, textAlign: TextAlign.center, style: _text),
         ],
-        const SizedBox(height: 16),
-        if (over)
+        if (over) ...[
+          const SizedBox(height: 16),
           Wrap(
             alignment: WrapAlignment.center,
             spacing: 10,
             runSpacing: 8,
             children: matchOverActions,
-          )
-        else if (nextRoundHint case final hint?)
-          Text(hint, textAlign: TextAlign.center, style: _text)
-        else
-          FilledButton(
-            onPressed: game.nextRound,
-            child: const Text('Nächste Runde'),
           ),
+        ],
       ],
     );
   }
