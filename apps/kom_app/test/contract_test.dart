@@ -1,3 +1,4 @@
+import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kom_app/app_settings.dart';
 import 'package:kom_app/card_table_controller.dart';
@@ -451,13 +452,19 @@ void main() {
       ..act(2, const core.ContractMove.bid());
     await table.show(tester);
     await table.settle(tester);
-    expect(find.text('Lege zwei Karten ab oder erhöhe'), findsOneWidget);
-    // Mit gewählten Karten geht es ums Ablegen.
-    game.toggle(_c(_d, core.Rank.jack));
-    await tester.pump();
-    expect(find.text('Erhöhen'), findsNothing);
-    game.toggle(_c(_d, core.Rank.jack));
-    await tester.pump();
+    expect(find.text('Erhöhen'), findsOneWidget);
+    // Die Taste bleibt auch mit gewählten Karten da.
+    for (final rank in [core.Rank.jack, core.Rank.ace]) {
+      game.toggle(_c(_d, rank));
+      await tester.pump();
+      expect(find.text('Erhöhen'), findsOneWidget);
+    }
+    expect(game.canConfirm, isTrue);
+    // Der Hinweis daneben passt ganz hinein.
+    final prompt = tester.renderObject<RenderParagraph>(
+      find.text('Lege zwei Karten ab'),
+    );
+    expect(prompt.didExceedMaxLines, isFalse);
 
     await tester.tap(find.text('Erhöhen'));
     await tester.pump();
@@ -466,6 +473,7 @@ void main() {
     await tester.tap(find.text('Zurück'));
     await tester.pump();
     expect(find.text('Gang 9'), findsNothing);
+    expect(game.selected, hasLength(2));
     await tester.tap(find.text('Erhöhen'));
     await tester.pump();
     await tester.tap(find.text('Gang 9'));

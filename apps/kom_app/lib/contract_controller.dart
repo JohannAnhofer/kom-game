@@ -173,7 +173,6 @@ class ContractController extends HostedTableController<ContractSnapshot> {
   /// Öffnet oder schließt die Auswahl der höheren Spiele.
   void askToRaise(bool ask) {
     raising = ask && canRaise;
-    selected.clear();
     chosen = null;
     notifyListeners();
   }
