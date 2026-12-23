@@ -47,7 +47,7 @@ class SchnapsenTable extends StatelessWidget {
         highlighted: game.winning?.id,
         corners: [
           _TalonCorner(board: game.board),
-          _EyesCorner(game: game),
+          _TricksCorner(game: game),
         ],
       ),
       panel: switch (game.stage) {
@@ -73,23 +73,50 @@ class SchnapsenTable extends StatelessWidget {
       thumpHaptic(context);
       action();
     };
+    List<Widget> confirm(
+      String label, {
+      required VoidCallback no,
+      required VoidCallback yes,
+    }) => [
+      TextButton(
+        style: TextButton.styleFrom(foregroundColor: KomColors.paper),
+        onPressed: no,
+        child: const Text('Nein'),
+      ),
+      const SizedBox(width: 4),
+      FilledButton(onPressed: thump(yes), child: Text(label)),
+    ];
     if (game.confirmingClose) {
-      return [
-        TextButton(
-          style: TextButton.styleFrom(foregroundColor: KomColors.paper),
-          onPressed: () => game.askToClose(false),
-          child: const Text('Nein'),
-        ),
-        const SizedBox(width: 4),
-        FilledButton(
-          onPressed: thump(game.close),
-          child: const Text('Zudrehen'),
-        ),
-      ];
+      return confirm(
+        'Zudrehen',
+        no: () => game.askToClose(false),
+        yes: game.close,
+      );
     }
+    if (game.confirmingClaim) {
+      return confirm(
+        '66 melden',
+        no: () => game.askToClaim(false),
+        yes: game.claim,
+      );
+    }
+    final claim = [
+      if (game.canClaim) ...[
+        OutlinedButton(
+          style: OutlinedButton.styleFrom(
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            minimumSize: const Size(48, 40),
+          ),
+          onPressed: () => game.askToClaim(true),
+          child: const Text('66', semanticsLabel: '66 melden'),
+        ),
+        const SizedBox(width: 6),
+      ],
+    ];
     if (game.selected.isEmpty) {
       if (game.canSwap) {
         return [
+          ...claim,
           OutlinedButton(
             onPressed: thump(game.swap),
             child: const Text('Tauschen'),
@@ -98,6 +125,7 @@ class SchnapsenTable extends StatelessWidget {
       }
       if (game.canClose) {
         return [
+          ...claim,
           OutlinedButton(
             onPressed: () => game.askToClose(true),
             child: const Text('Zudrehen'),
@@ -107,6 +135,7 @@ class SchnapsenTable extends StatelessWidget {
     }
     final meld = game.selectedMeld;
     return [
+      ...claim,
       FilledButton(
         onPressed: game.selected.isEmpty ? null : thump(game.playSelected),
         child: Text(meld > 0 ? '$meld ansagen' : 'Legen'),
@@ -117,10 +146,15 @@ class SchnapsenTable extends StatelessWidget {
   String get _prompt {
     if (game.stage == TableStage.yourTurn) {
       if (game.confirmingClose) return 'Talon wirklich zudrehen?';
+      if (game.confirmingClaim) {
+        final meld = game.selectedMeld;
+        return meld > 0 ? '$meld ansagen und 66 melden?' : 'Hast du 66 Augen?';
+      }
       if (game.selected.isNotEmpty) return 'Noch einmal tippen zum Legen';
       final led = game.led;
       if (led == null) {
-        return game.canSwap
+        // Neben drei Tasten ist wenig Platz.
+        return game.canSwap && !game.canClaim
             ? 'Du spielst an oder tauschst den Buben'
             : 'Du spielst an';
       }
@@ -221,29 +255,91 @@ class _TalonCorner extends StatelessWidget {
   );
 }
 
-/// Augen beider Spieler. In Klammern steht eine Ansage, die noch auf den
-/// ersten Stich wartet.
-class _EyesCorner extends StatelessWidget {
-  const _EyesCorner({required this.game});
+/// Wie viele Stiche beide haben. Ein Tipp zeigt den ersten Stich jedes
+/// Spielers; alle weiteren und die Augen bleiben verdeckt.
+class _TricksCorner extends StatelessWidget {
+  const _TricksCorner({required this.game});
   final SchnapsenController game;
 
-  String _eyes(int player) {
-    final waiting = game.board.waitingMeld(player);
-    return waiting > 0 ? '($waiting)' : '${game.board.eyes(player)}';
+  @override
+  Widget build(BuildContext context) {
+    final [own, other] = game.board.tricks;
+    void open() => showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: KomColors.room,
+      builder: (context) => _FirstTricks(game: game),
+    );
+    return Semantics(
+      button: true,
+      label:
+          'Stiche: du $own, '
+          '${game.nameOf(SchnapsenController.opponent)} $other. '
+          'Ersten Stich ansehen',
+      onTap: open,
+      excludeSemantics: true,
+      child: TableCorner(
+        label: 'Stiche',
+        onTap: open,
+        child: Text(
+          '$own : $other',
+          textScaler: TextScaler.noScaling,
+          style: TableCorner.numbers,
+        ),
+      ),
+    );
   }
+}
+
+class _FirstTricks extends StatelessWidget {
+  const _FirstTricks({required this.game});
+  final SchnapsenController game;
 
   @override
-  Widget build(BuildContext context) => Semantics(
-    label:
-        'Augen: du ${_eyes(0)}, '
-        '${game.nameOf(SchnapsenController.opponent)} ${_eyes(1)}',
-    excludeSemantics: true,
-    child: TableCorner(
-      label: 'Augen',
-      child: Text(
-        '${_eyes(0)} : ${_eyes(1)}',
-        textScaler: TextScaler.noScaling,
-        style: TableCorner.numbers,
+  Widget build(BuildContext context) => SafeArea(
+    child: SingleChildScrollView(
+      padding: const EdgeInsets.all(20),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const PanelHeading('Erster Stich'),
+          const SizedBox(height: 12),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+            children: [
+              for (final (p, cards) in game.board.firstTricks.indexed)
+                Column(
+                  children: [
+                    Text(
+                      game.nameOf(p),
+                      style: const TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    if (cards.isEmpty)
+                      const Text('kein Stich', style: TextStyle(fontSize: 16))
+                    else
+                      Row(
+                        children: [
+                          for (final card in cards)
+                            Padding(
+                              padding: const EdgeInsets.all(3),
+                              child: PlayingCard(card: card, width: 54),
+                            ),
+                        ],
+                      ),
+                  ],
+                ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          const Text(
+            'Alle weiteren Stiche liegen verdeckt.',
+            textAlign: TextAlign.center,
+            style: TextStyle(fontSize: 16),
+          ),
+        ],
       ),
     ),
   );
@@ -319,7 +415,9 @@ class _ResultPanel extends StatelessWidget {
     final won = result.winner == SchnapsenController.human;
     final other = game.nameOf(SchnapsenController.opponent);
     final eyes = game.board.eyes(result.winner);
-    if (result.winner == game.board.closedBy) {
+    final loserEyes = game.board.eyes(1 - result.winner);
+    if (result.winner == game.board.closedBy &&
+        result.ending != core.SchnapsenEnding.claimFailed) {
       // Gewertet wird der Stand beim Zudrehen, nicht der am Ende.
       final before = switch (result.points) {
         3 => 'noch keinen Stich',
@@ -332,9 +430,17 @@ class _ResultPanel extends StatelessWidget {
     }
     return switch (result.ending) {
       core.SchnapsenEnding.goal =>
-        won ? 'Du hast $eyes Augen' : '$other hat $eyes Augen',
+        won
+            ? 'Du hast 66 gemeldet und $eyes Augen'
+            : '$other hat 66 gemeldet und $eyes Augen',
+      core.SchnapsenEnding.claimFailed =>
+        won
+            ? '$other hat 66 gemeldet, aber nur $loserEyes Augen'
+            : 'Du hast 66 gemeldet, aber nur $loserEyes Augen',
       core.SchnapsenEnding.lastTrick =>
-        won ? 'Du machst den letzten Stich' : '$other macht den letzten Stich',
+        won
+            ? 'Du machst den letzten Stich und hast $eyes Augen'
+            : '$other macht den letzten Stich und hat $eyes Augen',
       core.SchnapsenEnding.closeFailed =>
         won
             ? '$other hat zugedreht und es nicht geschafft'

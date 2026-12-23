@@ -41,8 +41,8 @@ class SchnapsenSearch {
       : _random = random ?? Random(),
         _start = _State.fromView(view) {
     _solid = ruleOfThumb(view);
-    // Tauschen schadet nie.
-    if (view.canSwap) return;
+    // Melden gewinnt, und Tauschen schadet nie.
+    if (view.canSwap || view.canProve66()) return;
     for (final c in view.legal) {
       _totals[c.id] = 0;
     }
@@ -58,7 +58,10 @@ class SchnapsenSearch {
   static const _close = -1;
 
   /// Der Zug nach den Faustregeln der Stufe „Mittel“.
-  static SchnapsenMove ruleOfThumb(SchnapsenView view) {
+  static SchnapsenMove ruleOfThumb(SchnapsenView view) =>
+      view.claiming(_ruleOfThumb(view));
+
+  static SchnapsenMove _ruleOfThumb(SchnapsenView view) {
     if (view.canSwap) return SchnapsenMove.swap;
     final state = _State.fromView(view);
     if (view.canClose && state.wantsToClose()) return SchnapsenMove.close;
@@ -96,7 +99,7 @@ class SchnapsenSearch {
     if (value(top) - value(solid) <= margin) return _solid;
     return top == _close
         ? SchnapsenMove.close
-        : SchnapsenMove.play(schnapsenDeck[top]);
+        : view.claiming(SchnapsenMove.play(schnapsenDeck[top]));
   }
 
   void _noteOpponent() {
@@ -120,7 +123,7 @@ class SchnapsenSearch {
           if (card != null) _known |= 1 << card.id;
         case SchnapsenSwapped(:final player):
           if (player == other) _known |= 1 << open;
-        case SchnapsenTrickWon() || SchnapsenClosed():
+        case SchnapsenTrickWon() || SchnapsenClosed() || SchnapsenClaimed():
           break;
       }
       board.apply(e);
@@ -176,7 +179,8 @@ class SchnapsenSearch {
   }
 }
 
-/// Kompakter Spielstand für schnelle Simulationen.
+/// Kompakter Spielstand für schnelle Simulationen. Hier meldet sich jeder,
+/// sobald er 66 Augen hat.
 class _State {
   _State.fromView(SchnapsenView view)
       : trump = view.board.trump.index,

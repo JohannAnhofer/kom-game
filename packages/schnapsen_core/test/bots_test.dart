@@ -3,7 +3,7 @@ import 'dart:math';
 import 'package:schnapsen_core/schnapsen_core.dart';
 import 'package:test/test.dart';
 
-import 'match_test.dart' show card, deal;
+import 'match_test.dart' show card, deal, play;
 
 /// Punkte von [bot] minus Punkte von [other], jede Verteilung von beiden
 /// Seiten gespielt.
@@ -60,6 +60,23 @@ void main() {
     expect(choose(medium, strong).action, SchnapsenAction.close);
   });
 
+  test('meldet 66, sobald es sich ausgeht, auch mit einem Paar', () {
+    for (final bot in [
+      SchnapsenMediumBot(),
+      SchnapsenHardBot(random: Random(1)),
+    ]) {
+      final m = deal('hA hK hD kA kX', 'cK pX cA pB kB', 'hB');
+      play(m, 'kX pX kA cK');
+      final move = bot.chooseMove(SchnapsenView.of(m, 0));
+      expect(move.action, SchnapsenAction.claim);
+      expect(move.card!.suit, Suit.hearts);
+      play(m, 'hD pB');
+      final later = bot.chooseMove(SchnapsenView.of(m, 0));
+      expect(later.action, SchnapsenAction.claim);
+      expect(later.card, isNull);
+    }
+  });
+
   test('ohne Talon spielt „Schwer“ perfekt', () {
     final random = Random(21);
     final hard = SchnapsenHardBot(random: random, deals: 2);
@@ -89,7 +106,12 @@ void main() {
 SchnapsenMatch _replay(List<Card> deck, List<Card> moves) {
   final m = SchnapsenMatch()..deal(deck);
   for (final c in moves) {
-    m.play(m.toMove!, c);
+    // Hier meldet sich jeder, sobald es sich ausgeht.
+    final p = m.toMove!;
+    SchnapsenView.of(m, p).claiming(SchnapsenMove.play(c)).applyTo(m, p);
+    if (m.toMove case final p? when SchnapsenView.of(m, p).canProve66()) {
+      m.claim(p);
+    }
   }
   return m;
 }

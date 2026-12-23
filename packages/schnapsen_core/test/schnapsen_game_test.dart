@@ -24,7 +24,9 @@ class _Guest {
           expect(t.dealtHand.toSet(), dealt);
           if (!plays || t.toMove != 0) return;
           final jack = schnapsenCard(board.trump, Rank.jack);
-          if (board.canSwap && t.hand.contains(jack)) {
+          if (board.canClaim(0) && board.eyes(0) >= 66) {
+            act(const SchnapsenMove.claim());
+          } else if (board.canSwap && t.hand.contains(jack)) {
             act(SchnapsenMove.swap);
           } else if (board.canClose && t.events.length > 12) {
             act(SchnapsenMove.close);

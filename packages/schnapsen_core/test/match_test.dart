@@ -178,14 +178,73 @@ void main() {
       play(m, 'kB hD');
       expect(m.events.whereType<SchnapsenPlayed>().last.meld, 0);
     });
-    test('mit einem Stich beendet eine Ansage die Runde sofort', () {
+    test('mit einem Stich lassen sich Paar und 66 zugleich ansagen', () {
       final m = deal('hA hK hD kA kX', 'cK pX cA pB kB', 'hB');
       play(m, 'kX pX kA cK'); // 20 + 15 Augen
       expect(m.board.eyes(0), 35);
-      play(m, 'hD');
+      expect(
+          () => m.claim(0, card('kX')), throwsA(isA<IllegalMoveException>()));
+      m.claim(0, card('hD'));
       expect(m.phase, SchnapsenPhase.roundOver);
       expect(m.board.result!.ending, SchnapsenEnding.goal);
       expect(m.scores, [3, 0]); // Der Gegner hat keinen Stich.
+    });
+  });
+
+  group('66 melden', () {
+    test('nur beim Anspielen und mit einem Stich, sonst läuft es weiter', () {
+      final m = deal('hA hK hD kA kX', 'cK pX cA pB kB', 'hB');
+      expect(() => m.claim(0), throwsA(isA<IllegalMoveException>()));
+      play(m, 'kX');
+      expect(() => m.claim(1), throwsA(isA<IllegalMoveException>()));
+      play(m, 'pX kA cK hD'); // 20 + 15 + 40
+      expect(m.board.eyes(0), 75);
+      expect(m.phase, SchnapsenPhase.playing);
+      play(m, 'pB');
+      m.claim(0);
+      expect(m.board.result!.ending, SchnapsenEnding.goal);
+      expect(m.scores, [3, 0]);
+    });
+    test('wer sich verzählt, schenkt dem Gegner 2 Punkte, ohne Stich 3', () {
+      final m = deal('hA hK hD kA kX', 'cK pX cA pB kB', 'hB');
+      play(m, 'kX pX');
+      m.claim(0);
+      expect(m.board.result!.ending, SchnapsenEnding.claimFailed);
+      expect(m.board.result!.winner, 1);
+      expect(m.scores, [0, 3]);
+      final n = deal('pB pX kB kD cB', 'pD pA hB cD cK', 'hA', 'cX kX');
+      play(n, 'pB pD');
+      while (n.board.tricks.contains(0)) {
+        n.play(n.toMove!, n.legalCards().first);
+      }
+      final p = n.toMove!;
+      expect(n.board.eyes(p), lessThan(66));
+      n.claim(p);
+      expect(n.scores[1 - p], 2);
+    });
+    test('nur der erste Stich jedes Spielers bleibt einsehbar', () {
+      final m = deal('hA hK hD kA kX', 'cK pX cA pB kB', 'hB');
+      play(m, 'kX pX kA cK');
+      expect(m.board.firstTricks, [cards('kX pX'), isEmpty]);
+    });
+    test('nach dem letzten Stich zählt es ohne Melden', () {
+      final random = Random(2);
+      var high = 0;
+      for (var i = 0; i < 300; i++) {
+        final m = SchnapsenMatch(random: random)..startNextRound();
+        while (m.toMove != null) {
+          m.play(m.toMove!, m.legalCards().first);
+        }
+        final result = m.board.result!;
+        expect(result.ending, SchnapsenEnding.lastTrick);
+        expect(m.hand(0), isEmpty);
+        if (m.board.eyes(result.winner) >= 66) {
+          high++;
+        } else {
+          expect(result.points, 1);
+        }
+      }
+      expect(high, greaterThan(20));
     });
   });
 
@@ -206,9 +265,10 @@ void main() {
       play(m, 'hD');
       expect(m.board.eyes(0), 53);
       play(m, m.legalCards().map(_name).first);
-      while (m.toMove != null) {
+      while (m.board.eyes(0) < 66) {
         m.play(m.toMove!, m.legalCards().last);
       }
+      m.claim(0);
       expect(m.board.result!.winner, 0);
       expect(m.scores, [2, 0]);
     });
@@ -247,6 +307,10 @@ void main() {
         while (m.toMove != null) {
           final p = m.toMove!;
           if (m.board.canClose && random.nextInt(20) == 0) m.close(p);
+          if (m.board.canClaim(p) && random.nextInt(10) == 0) {
+            m.claim(p);
+            break;
+          }
           final legal = m.legalCards();
           m.play(p, legal[random.nextInt(legal.length)]);
           if (m.toMove != null) {
@@ -258,7 +322,11 @@ void main() {
         final result = m.board.result!;
         endings.add(result.ending);
         expect(result.points, inInclusiveRange(1, 3));
-        if (result.ending == SchnapsenEnding.lastTrick) {
+        final eyes = m.board.eyes(result.winner);
+        if (result.ending == SchnapsenEnding.goal) {
+          expect(eyes, greaterThanOrEqualTo(66));
+        }
+        if (result.ending == SchnapsenEnding.lastTrick && eyes < 66) {
           expect(result.points, 1);
         }
         expect(
@@ -270,7 +338,7 @@ void main() {
             SchnapsenBoard.after(m.turnUp, m.events).eyes(0), m.board.eyes(0));
       }
     }
-    expect(endings, hasLength(3));
+    expect(endings, hasLength(4));
   });
 
   test('Fortsetzen prüft die Werte', () {
