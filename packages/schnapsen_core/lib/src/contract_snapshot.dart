@@ -42,7 +42,10 @@ class ContractSnapshot {
                 e.suit,
                 turned: e.turned,
               ),
-            ContractBid() => ContractBid(turned(e.player), e.contract),
+            ContractBid() => ContractBid(turned(e.player), e.call),
+            ContractDoubled() =>
+              ContractDoubled(turned(e.player), said: e.said),
+            ContractClaimed() => ContractClaimed(turned(e.player)),
             ContractTalonTaken() =>
               ContractTalonTaken(turned(e.player), e.cards),
             ContractDiscarded() => ContractDiscarded(turned(e.player), e.cards),
@@ -75,10 +78,15 @@ class ContractSnapshot {
                     Suit.values.byName(suit),
                     turned: id == null ? null : schnapsenDeck[id],
                   ),
-                ['bid', final int p, final String? c] => ContractBid(
+                ['bid', final int p] => ContractBid(p),
+                ['bid', final int p, final String c, final bool hand] =>
+                  ContractBid(
                     p,
-                    c == null ? null : Contract.values.byName(c),
+                    ContractCall(Contract.values.byName(c), fromHand: hand),
                   ),
+                ['double', final int p, final bool said] =>
+                  ContractDoubled(p, said: said),
+                ['claim', final int p] => ContractClaimed(p),
                 ['talon', final int p, final cards] =>
                   ContractTalonTaken(p, _cards(cards)),
                 ['discard', final int p, final cards] =>
@@ -130,7 +138,13 @@ class ContractSnapshot {
                   e.suit.name,
                   e.turned?.id,
                 ],
-              ContractBid() => ['bid', e.player, e.contract?.name],
+              ContractBid(:final call) => [
+                  'bid',
+                  e.player,
+                  if (call != null) ...[call.contract.name, call.fromHand],
+                ],
+              ContractDoubled() => ['double', e.player, e.said],
+              ContractClaimed() => ['claim', e.player],
               ContractTalonTaken() => ['talon', e.player, _ids(e.cards)],
               ContractDiscarded() => ['discard', e.player, _ids(e.cards)],
               ContractPlayed() => ['play', e.player, e.card.id, e.meld],

@@ -25,6 +25,9 @@ void main(List<String> args) {
   final count = [0, 0];
   final played = <Contract, int>{};
   final won = <Contract, int>{};
+  final hand = [0, 0];
+  final kontra = [0, 0];
+  final re = [0, 0];
   var slowest = Duration.zero;
   for (var d = 0; d < deals; d++) {
     final deck = shuffled(schnapsenDeck, random);
@@ -40,8 +43,17 @@ void main(List<String> args) {
       }
       final contract = match.board.contract;
       played[contract] = (played[contract] ?? 0) + 1;
-      if (match.board.result!.declarerWon) {
-        won[contract] = (won[contract] ?? 0) + 1;
+      final success = match.board.result!.declarerWon;
+      if (success) won[contract] = (won[contract] ?? 0) + 1;
+      final factor = match.board.factor;
+      for (final (counts, applies) in [
+        (hand, match.board.call.fromHand),
+        (kontra, factor > 1),
+        (re, factor > 2),
+      ]) {
+        if (!applies) continue;
+        counts[0]++;
+        if (success) counts[1]++;
       }
       for (var p = 0; p < seats.players; p++) {
         points[level(p)] += match.scores[p];
@@ -57,5 +69,8 @@ void main(List<String> args) {
       print('${c.label}: $n-mal, davon ${won[c] ?? 0} gewonnen');
     }
   }
+  print('ohne Talon ${hand[0]}, davon ${hand[1]} gewonnen; '
+      'gespritzt ${kontra[0]}, davon ${kontra[1]} trotzdem gewonnen; '
+      'zurückgespritzt ${re[0]}, davon ${re[1]} gewonnen');
   print('längste Bedenkzeit: ${slowest.inMilliseconds} ms');
 }

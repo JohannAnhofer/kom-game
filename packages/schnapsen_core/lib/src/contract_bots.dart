@@ -6,8 +6,9 @@ import 'contract.dart';
 import 'contract_board.dart';
 import 'contract_match.dart';
 import 'contract_search.dart';
+import 'rules.dart';
 
-enum ContractAction { trump, bid, discard, play }
+enum ContractAction { trump, bid, discard, kontra, play, claim }
 
 /// Was ein Spieler am Zug tun kann.
 class ContractMove {
@@ -15,41 +16,63 @@ class ContractMove {
   ContractMove.trump([Card? card])
       : action = ContractAction.trump,
         cards = [if (card != null) card],
-        contract = null;
+        call = null,
+        said = false;
 
-  /// Sagt [contract] an; ohne ihn „weiter“.
-  const ContractMove.bid([this.contract])
+  /// Sagt [call] an; ohne „weiter“.
+  const ContractMove.bid([this.call])
       : action = ContractAction.bid,
-        cards = const [];
+        cards = const [],
+        said = false;
+
+  /// Spritzt oder spritzt zurück; ohne [said] „weiter“.
+  const ContractMove.kontra({required this.said})
+      : action = ContractAction.kontra,
+        cards = const [],
+        call = null;
+
+  /// Meldet 66 Augen, auf Wunsch mitsamt der Ansage eines Paars.
+  ContractMove.claim([Card? card])
+      : action = ContractAction.claim,
+        cards = [if (card != null) card],
+        call = null,
+        said = false;
 
   const ContractMove.discard(this.cards)
       : action = ContractAction.discard,
-        contract = null;
+        call = null,
+        said = false;
 
   ContractMove.play(Card card)
       : action = ContractAction.play,
         cards = [card],
-        contract = null;
+        call = null,
+        said = false;
 
   final ContractAction action;
   final List<Card> cards;
-  final Contract? contract;
+  final ContractCall? call;
+  final bool said;
 
   void applyTo(ContractMatch match, int player) {
     switch (action) {
       case ContractAction.trump:
         match.nameTrump(player, cards.firstOrNull);
       case ContractAction.bid:
-        match.bid(player, contract);
+        match.bid(player, call);
       case ContractAction.discard:
         match.discard(player, cards);
+      case ContractAction.kontra:
+        match.kontra(player, said: said);
       case ContractAction.play:
         match.play(player, cards.single);
+      case ContractAction.claim:
+        match.claim(player, cards.firstOrNull);
     }
   }
 
   @override
-  String toString() => '${action.name} ${contract?.label ?? cards}';
+  String toString() => '${action.name} ${call ?? (said ? 'ja' : cards)}';
 }
 
 /// Was ein Spieler am Tisch sehen darf. Die KI bekommt nie fremde Karten.
@@ -86,6 +109,22 @@ class ContractView {
     (hand, e) => contractHandAfter(hand, e, seat),
   );
 
+  /// Ob es für 66 reicht, mit [card] samt der Ansage des Paars.
+  bool canProve66([Card? card]) {
+    if (!board.canClaim(seat)) return false;
+    final meld = card == null ? 0 : contractMeld(board, card, hand);
+    if (card != null && meld == 0) return false;
+    return board.eyes(board.sideOf(seat)) + meld >= schnapsenGoal;
+  }
+
+  /// [move], aber mit gemeldeten 66 Augen, wenn es sich damit ausgeht.
+  ContractMove claiming(ContractMove move) {
+    if (canProve66()) return ContractMove.claim();
+    return move.action == ContractAction.play && canProve66(move.cards.single)
+        ? ContractMove.claim(move.cards.single)
+        : move;
+  }
+
   late final List<Card> legal =
       board.contract.legal(hand, board.trickCards, board.trump);
 }
@@ -103,7 +142,12 @@ List<Card> contractHandAfter(List<Card> hand, ContractEvent event, int seat) {
         for (final c in hand)
           if (c != card) c,
       ],
-    ContractTrumpNamed() || ContractBid() || ContractTrickWon() => hand,
+    ContractTrumpNamed() ||
+    ContractBid() ||
+    ContractDoubled() ||
+    ContractClaimed() ||
+    ContractTrickWon() =>
+      hand,
   };
 }
 
@@ -111,13 +155,28 @@ List<Card> contractHandAfter(List<Card> hand, ContractEvent event, int seat) {
 /// wie viele Kartenverteilungen sie durchspielen und wie genau sie ausspielen.
 class ContractBot {
   ContractBot.easy({Random? random})
-      : this._(random, bidDeals: 24, playDeals: 0, sloppy: 0.3, caution: 1.2);
+      : this._(random,
+            bidDeals: 24,
+            playDeals: 0,
+            sloppy: 0.3,
+            caution: 1.2,
+            kontraFrom: 0.8);
 
   ContractBot.medium({Random? random})
-      : this._(random, bidDeals: 80, playDeals: 0, sloppy: 0, caution: 0.5);
+      : this._(random,
+            bidDeals: 80,
+            playDeals: 0,
+            sloppy: 0,
+            caution: 0.5,
+            kontraFrom: 0.4);
 
   ContractBot.hard({Random? random})
-      : this._(random, bidDeals: 300, playDeals: 200, sloppy: 0, caution: 0.2);
+      : this._(random,
+            bidDeals: 300,
+            playDeals: 200,
+            sloppy: 0,
+            caution: 0.2,
+            kontraFrom: 0.3);
 
   ContractBot._(
     Random? random, {
@@ -125,6 +184,7 @@ class ContractBot {
     required this.playDeals,
     required this.sloppy,
     required this.caution,
+    required this.kontraFrom,
   }) : _random = random ?? Random();
 
   final Random _random;
@@ -141,6 +201,9 @@ class ContractBot {
   /// So viele Punkte muss eine Ansage im Schnitt mehr versprechen als das,
   /// was ohne sie zu erwarten ist.
   final double caution;
+
+  /// Ab diesem Vorteil, gemessen am Wert des Spiels, wird gespritzt.
+  final double kontraFrom;
 
   /// Rechnet in Schritten, siehe [ContractSearch].
   ContractSearch search(ContractView view, {Random? random}) =>

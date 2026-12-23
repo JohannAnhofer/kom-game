@@ -16,19 +16,26 @@ typedef ContractThinking = Future<ContractMove> Function(
   ContractView view,
 );
 
-/// Ein Zug im Spiel mit Ansagen. Eine Ansage nennt das Spiel, sonst steht dort
-/// „pass“.
+/// Ein Zug im Spiel mit Ansagen. Eine Ansage nennt das Spiel, von der Hand mit
+/// [handSuffix], sonst steht dort „pass“.
 class ContractMoveMessage extends MoveMessage {
   ContractMoveMessage(MoveTime at, ContractMove move)
       : super(
           at,
-          move.action == ContractAction.bid
-              ? move.contract?.name ?? pass
-              : move.action.name,
+          switch (move) {
+            ContractMove(:final call?) =>
+              '${call.contract.name}${call.fromHand ? handSuffix : ''}',
+            ContractMove(action: ContractAction.bid) => pass,
+            ContractMove(action: ContractAction.kontra, said: false) =>
+              noKontra,
+            _ => move.action.name,
+          },
           [for (final c in move.cards) c.id],
         );
 
   static const pass = 'pass';
+  static const noKontra = 'noKontra';
+  static const handSuffix = '.hand';
 
   /// Wirft [IllegalMoveException], wenn [message] kein Zug dieses Spiels ist.
   static ContractMove parse(MoveMessage message) {
@@ -43,12 +50,23 @@ class ContractMoveMessage extends MoveMessage {
         return ContractMove.discard(cards);
       case 'play' when cards.length == 1:
         return ContractMove.play(cards.single);
+      case 'claim' when cards.length <= 1:
+        return ContractMove.claim(cards.firstOrNull);
+      case 'kontra' || noKontra:
+        return ContractMove.kontra(said: message.action != noKontra);
       case pass:
         return const ContractMove.bid();
     }
-    final contract = Contract.values.asNameMap()[message.action];
+    final fromHand = message.action.endsWith(handSuffix);
+    final name = fromHand
+        ? message.action.substring(
+            0,
+            message.action.length - handSuffix.length,
+          )
+        : message.action;
+    final contract = Contract.values.asNameMap()[name];
     if (contract == null) throw IllegalMoveException('Unbekannter Zug');
-    return ContractMove.bid(contract);
+    return ContractMove.bid(ContractCall(contract, fromHand: fromHand));
   }
 }
 
@@ -163,7 +181,9 @@ class _ContractTableMatch extends TableMatch {
 Duration contractShowTime(ContractEvent event) => Duration(
       milliseconds: switch (event) {
         ContractTrumpNamed() => 1500,
-        ContractBid(:final contract) => contract == null ? 700 : 1700,
+        ContractBid(:final call) => call == null ? 700 : 1700,
+        ContractDoubled(:final said) => said ? 1700 : 300,
+        ContractClaimed() => 1500,
         ContractTalonTaken() => 1400,
         ContractDiscarded() => 500,
         ContractPlayed(:final meld) => meld > 0 ? 1500 : 520,

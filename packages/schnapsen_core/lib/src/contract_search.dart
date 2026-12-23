@@ -33,9 +33,16 @@ class ContractSearch {
           for (final (i, a) in cards.indexed)
             for (final b in cards.skip(i + 1)) ContractMove.discard([a, b]),
         ];
+      case ContractStep.kontra:
+        _options = const [
+          ContractMove.kontra(said: false),
+          ContractMove.kontra(said: true),
+        ];
       case ContractStep.play:
         final legal = view.legal;
-        if (legal.length == 1) {
+        if (view.canProve66()) {
+          _fixed = ContractMove.claim();
+        } else if (legal.length == 1) {
           _fixed = ContractMove.play(legal.single);
         } else if (_random.nextDouble() < bot.sloppy) {
           _fixed = ContractMove.play(legal[_random.nextInt(legal.length)]);
@@ -72,17 +79,36 @@ class ContractSearch {
   /// Antworten der anderen: wer, die Karten davor, die gelegte Karte.
   final List<(int, List<Card>, Card)> _replies = [];
 
-  int get _deals =>
-      view.board.step == ContractStep.play ? bot.playDeals : bot.bidDeals;
+  int get _deals => switch (view.board.step) {
+        ContractStep.play => bot.playDeals,
+        // Hier ist jede Verteilung schon mehrfach geprüft.
+        ContractStep.kontra => min(60, bot.bidDeals),
+        _ => bot.bidDeals,
+      };
 
   bool get isDone => _fixed != null || _done >= _deals;
 
   ContractMove get best {
+    final move = _best;
+    // Die leichte Stufe vergisst das Melden oft.
+    return bot.sloppy > 0 && _random.nextBool() ? _forget(move) : _claim(move);
+  }
+
+  ContractMove _claim(ContractMove move) =>
+      move.action == ContractAction.play ? view.claiming(move) : move;
+
+  /// Spielt weiter, statt 66 zu melden.
+  ContractMove _forget(ContractMove move) => move.action == ContractAction.claim
+      ? ContractMove.play(view.legal[_random.nextInt(view.legal.length)])
+      : move;
+
+  ContractMove get _best {
     if (_fixed case final move?) return move;
     var top = 0;
     // „Weiter“ und die Faustregel stehen vorn und brauchen einen klaren Grund.
     final lead = switch (view.board.step) {
       ContractStep.bid => bot.caution,
+      ContractStep.kontra => bot.kontraFrom,
       ContractStep.play => 0.03 * max(3, view.board.contract.points),
       _ => 0.0,
     };
@@ -127,7 +153,9 @@ class ContractSearch {
       // Die aufgeschlagene Karte steckt beim Rufer, außer er konnte sie
       // ablegen oder hat sie schon gespielt.
       if (!_unseen.contains(code) ||
-          view.seats.talonSize > 0 && board.declarer == board.caller) {
+          view.seats.talonSize > 0 &&
+              !board.call.fromHand &&
+              board.declarer == board.caller) {
         _turned = null;
       }
     }
@@ -195,9 +223,13 @@ class ContractSearch {
 
   _Sim _startOfPlay() {
     final board = view.board;
-    final sim =
-        _Sim(view.seats, board.contract, board.calledSuit!, board.declarer)
-          ..toMove = view.seat;
+    final sim = _Sim(
+      view.seats,
+      board.contract,
+      board.calledSuit!,
+      board.declarer,
+      bonus: board.call.bonus,
+    )..toMove = view.seat;
     for (final e in view.events) {
       if (e is ContractPlayed) sim.gone |= 1 << sim.encode(e.card.id);
     }
@@ -220,6 +252,8 @@ class ContractSearch {
         _stepBid();
       case ContractStep.discard:
         _stepDiscard();
+      case ContractStep.kontra:
+        _stepKontra();
       case ContractStep.play:
         _stepPlay();
       case ContractStep.nameTrump || ContractStep.done:
@@ -242,10 +276,88 @@ class ContractSearch {
       List.filled(_players, view.seats.handSize),
     );
     for (final (i, move) in _options.indexed) {
-      final contract = move.contract ?? board.contract;
-      final declarer = move.contract == null ? board.declarer : view.seat;
-      _totals[i] += _value(_begin(contract, declarer, hands, talon));
+      final call = move.call ?? board.call;
+      final declarer = move.call == null ? board.declarer : view.seat;
+      _totals[i] += _value(_begin(call, declarer, hands, talon));
     }
+  }
+
+  /// Wie viel die Runde im Verhältnis zu ihrem Wert bringt. Spritzen lohnt
+  /// sich, wenn das deutlich über null liegt.
+  void _stepKontra() {
+    final board = view.board;
+    final seats = view.seats;
+    final declarer = board.declarer;
+    final extra = board.call.fromHand ? 0 : seats.talonSize;
+    _Sim? chosen;
+    var strongest = -1;
+    // Wer angesagt hat, hatte einen Grund: Seine Karten müssen das Spiel auch
+    // aus seiner Sicht hergeben.
+    final guess = view.seat != declarer && board.call != Contract.normal.plain;
+    for (var i = 0; i < (guess ? 24 : 1) && strongest < _checks - 1; i++) {
+      final (hands, _) = _deal([
+        for (var p = 0; p < seats.players; p++)
+          seats.handSize + (p == declarer && p != view.seat ? extra : 0),
+      ]);
+      final sim = _beginCurrent();
+      for (var p = 0; p < seats.players; p++) {
+        sim.setHand(p, hands[p]);
+      }
+      if (view.seat != declarer && extra > 0) sim.exchange(0);
+      final strength = guess ? _promise(sim) : 0;
+      if (strength > strongest) {
+        strongest = strength;
+        chosen = sim;
+      }
+    }
+    if (guess && strongest < _checks - 1) {
+      // Gegen die eigenen Karten bleibt ihm kein brauchbares Blatt, das sich
+      // leicht finden lässt. Er wird trotzdem eines haben.
+      _totals[1] -= 1;
+      return;
+    }
+    final worth = max(1.5, board.contract.points.toDouble()) + board.call.bonus;
+    final points = chosen!.finish() / worth;
+    _totals[1] += seats.together(view.seat, declarer) ? points : -points;
+  }
+
+  static const _checks = 5;
+
+  /// Wie oft die Hand des Alleinspielers aus [sim] bei [_checks] zufälligen
+  /// Verteilungen der übrigen Karten gewinnt.
+  int _promise(_Sim sim) {
+    final declarer = sim.declarer;
+    final others = [
+      for (var code = 0; code < 20; code++)
+        if (sim.hands[declarer] >> code & 1 == 0) code,
+    ];
+    var won = 0;
+    for (var i = 0; i < _checks; i++) {
+      others.shuffle(_random);
+      final trial = _Sim.copy(sim);
+      var next = 0;
+      for (var p = 0; p < _players; p++) {
+        if (p == declarer) continue;
+        trial.hands[p] = 0;
+        for (var n = 0; n < view.seats.handSize; n++) {
+          trial.hands[p] |= 1 << others[next++];
+        }
+      }
+      if (trial.finish() > 0) won++;
+    }
+    return won;
+  }
+
+  /// Das laufende Spiel vor dem ersten Stich, noch ohne Karten.
+  _Sim _beginCurrent() {
+    final board = view.board;
+    return _Sim(
+      view.seats,
+      board.contract,
+      board.calledSuit!,
+      board.declarer,
+      bonus: board.call.bonus,
+    )..toMove = board.contract.trumps ? board.caller : board.declarer;
   }
 
   void _stepDiscard() {
@@ -257,8 +369,13 @@ class ContractSearch {
     for (final (i, move) in _options.indexed) {
       final mine =
           move.cards.fold(hands[view.seat], (mask, c) => mask & ~(1 << c.id));
-      final sim = _Sim(view.seats, board.contract, board.calledSuit!, view.seat)
-        ..toMove = board.contract.trumps ? board.caller : view.seat;
+      final sim = _Sim(
+        view.seats,
+        board.contract,
+        board.calledSuit!,
+        view.seat,
+        bonus: board.call.bonus,
+      )..toMove = board.contract.trumps ? board.caller : view.seat;
       for (var p = 0; p < _players; p++) {
         sim.setHand(p, p == view.seat ? mine : hands[p]);
       }
@@ -286,33 +403,45 @@ class ContractSearch {
   }
 
   _Sim _begin(
-    Contract contract,
+    ContractCall call,
     int declarer,
     List<int> hands,
     List<int> talon,
   ) {
-    final sim = _Sim(view.seats, contract, view.board.calledSuit!, declarer)
-      ..toMove = contract.trumps ? view.board.caller : declarer;
+    final sim = _Sim(
+      view.seats,
+      call.contract,
+      view.board.calledSuit!,
+      declarer,
+      bonus: call.bonus,
+    )..toMove = call.contract.trumps ? view.board.caller : declarer;
     for (var p = 0; p < _players; p++) {
       sim.setHand(p, hands[p]);
     }
-    final extra = talon.fold(0, (mask, c) => mask | 1 << c);
-    sim.exchange(extra);
+    if (!call.fromHand) {
+      sim.exchange(talon.fold(0, (mask, c) => mask | 1 << c));
+    }
     return sim;
   }
 }
 
-/// Kompakter Spielstand. Beim Zehnergang sind die Karten umgerechnet, damit
+/// Kompakter Spielstand. Wer 66 Augen hat, meldet sich hier sofort. Beim Zehnergang sind die Karten umgerechnet, damit
 /// eine höhere Zahl immer die stärkere Karte ist.
 class _Sim {
-  _Sim(this.seats, this.contract, this.calledSuit, this.declarer)
-      : trump = contract.trumps ? calledSuit.index : -1,
+  _Sim(
+    this.seats,
+    this.contract,
+    this.calledSuit,
+    this.declarer, {
+    this.bonus = 0,
+  })  : trump = contract.trumps ? calledSuit.index : -1,
         partner = seats.pairs ? declarer ^ 2 : -1,
         hands = List.filled(seats.players, 0);
 
   _Sim.copy(_Sim o)
       : seats = o.seats,
         contract = o.contract,
+        bonus = o.bonus,
         calledSuit = o.calledSuit,
         declarer = o.declarer,
         trump = o.trump,
@@ -334,6 +463,9 @@ class _Sim {
   final Contract contract;
   final Suit calledSuit;
   final int declarer;
+
+  /// Ein Punkt mehr für ein Spiel von der Hand.
+  final int bonus;
   final int trump;
   int toMove = 0;
 
@@ -427,7 +559,7 @@ class _Sim {
 
   void _decide(int? lastSide) {
     final done = tricks[0] + tricks[1];
-    final points = contract.points;
+    final points = contract.points + bonus;
     switch (contract.goal) {
       case ContractGoal.normal:
         for (final s in [0, 1]) {
@@ -437,10 +569,12 @@ class _Sim {
               : eyes[1 - s] < 33
                   ? 2
                   : 1;
-          value = s == 0 ? worth : -worth;
+          value = s == 0 ? worth + bonus : -worth - bonus;
           return;
         }
-        if (done == seats.handSize) value = lastSide == 0 ? 1 : -1;
+        if (done == seats.handSize) {
+          value = lastSide == 0 ? 1 + bonus : -1 - bonus;
+        }
       case ContractGoal.noTrick:
         if (tricks[0] > 0) {
           value = -points;

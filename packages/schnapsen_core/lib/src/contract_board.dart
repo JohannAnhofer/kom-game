@@ -17,10 +17,10 @@ class ContractTrumpNamed extends ContractEvent {
   final Card? turned;
 }
 
-/// Eine Ansage oder, ohne [contract], „weiter“.
+/// Eine Ansage oder, ohne [call], „weiter“.
 class ContractBid extends ContractEvent {
-  const ContractBid(super.player, [this.contract]);
-  final Contract? contract;
+  const ContractBid(super.player, [this.call]);
+  final ContractCall? call;
 }
 
 /// Hat den Talon genommen; [cards] sieht nur der Spieler selbst.
@@ -47,8 +47,22 @@ class ContractTrickWon extends ContractEvent {
   const ContractTrickWon(super.player);
 }
 
+/// Antwort auf die Frage nach Spritzen oder Zurückspritzen, bevor ausgespielt
+/// wird.
+class ContractDoubled extends ContractEvent {
+  const ContractDoubled(super.player, {required this.said});
+
+  /// Hat gespritzt; sonst „weiter“.
+  final bool said;
+}
+
+/// Hat gemeldet, 66 Augen zu haben.
+class ContractClaimed extends ContractEvent {
+  const ContractClaimed(super.player);
+}
+
 /// Was in einer Runde gerade ansteht.
-enum ContractStep { nameTrump, bid, discard, play, done }
+enum ContractStep { nameTrump, bid, discard, kontra, play, done }
 
 /// Der Tisch für ein Spiel mit Ansagen: zu dritt mit Talon, zu viert in zwei
 /// festen Paaren ohne Talon.
@@ -127,19 +141,39 @@ class ContractBoard {
   /// Die Farbe des Rufers, auch wenn ein Spiel ohne Trumpf läuft.
   Suit? calledSuit;
 
-  Contract contract = Contract.normal;
+  /// Das geltende Spiel. Ohne Ansage ist es das normale des Rufers.
+  ContractCall call = Contract.normal.plain;
+  Contract get contract => call.contract;
   late int declarer = caller;
 
   /// Letzte Äußerung jedes Spielers beim Ansagen: fehlt, solange er noch
   /// nichts gesagt hat; `null` ist „weiter“.
-  final Map<int, Contract?> bids = {};
+  final Map<int, ContractCall?> bids = {};
   int _passes = 0;
+
+  /// Wer noch spritzen oder zurückspritzen darf, der Nächste zuerst.
+  List<int> _mayDouble = const [];
+
+  /// 1, nach dem Spritzen 2, nach dem Zurückspritzen 4.
+  int factor = 1;
+
+  /// Wer 66 gemeldet hat. Damit ist die Runde vorbei.
+  int? claimedBy;
+
+  /// Ob sich [claimedBy] verzählt hat.
+  bool get claimFailed => switch (claimedBy) {
+        null => false,
+        final p => eyes(sideOf(p)) < schnapsenGoal,
+      };
 
   final List<ContractPlayed> trick = [];
 
   /// Stiche je Spieler.
   late final List<int> tricks = List.filled(seats.players, 0);
   final List<int> _eyes = [0, 0];
+
+  /// Der erste Stich jeder Seite, leer ohne Stich. Nur er bleibt einsehbar.
+  final List<List<Card>> firstTricks = [const [], const []];
   final List<int> _melds = [0, 0];
 
   ContractResult? result;
@@ -165,7 +199,7 @@ class ContractBoard {
       contract.goal == ContractGoal.noTrick &&
       player != declarer &&
       withDeclarer(player) &&
-      (step == ContractStep.play || step == ContractStep.done);
+      step.index >= ContractStep.kontra.index;
 
   /// Karten in einem vollen Stich.
   int get trickSize => seats.pairs && contract.goal == ContractGoal.noTrick
@@ -177,13 +211,23 @@ class ContractBoard {
           if (sideOf(p) == side) tricks[p],
       ].fold(0, (a, b) => a + b);
 
+  /// Ob [player] beim Anspielen 66 melden darf. Ohne Stich zählt noch nichts,
+  /// und einen Schnapser meldet nur, wer ihn spielt.
+  bool canClaim(int player) =>
+      step == ContractStep.play &&
+      trick.isEmpty &&
+      contract.melds &&
+      (contract == Contract.normal || player == declarer) &&
+      tricksOf(sideOf(player)) > 0;
+
   /// Augen aus Stichen und Ansagen. Ansagen zählen erst mit einem Stich.
+  /// Während der Runde zählt jeder selbst mit, das Spiel zeigt sie nicht.
   int eyes(int side) => tricksOf(side) == 0 ? 0 : _eyes[side] + _melds[side];
 
   /// Angesagte Augen, die noch auf den ersten Stich warten.
   int waitingMeld(int side) => tricksOf(side) == 0 ? _melds[side] : 0;
 
-  bool outbids(Contract c) => c.points > contract.points;
+  bool outbids(ContractCall c) => c.value > call.value;
 
   List<Card> get trickCards => [for (final p in trick) p.card];
 
@@ -192,9 +236,24 @@ class ContractBoard {
     return sitsOut(p) ? seats.next(p) : p;
   }
 
-  void _startPlay() {
-    step = ContractStep.play;
-    _turn = contract.trumps ? caller : declarer;
+  /// Der Reihe nach dürfen erst die Gegner spritzen.
+  void _startDoubling() {
+    step = ContractStep.kontra;
+    _askToDouble([
+      for (var i = 1; i < seats.players; i++)
+        if (!withDeclarer((declarer + i) % seats.players))
+          (declarer + i) % seats.players,
+    ]);
+  }
+
+  void _askToDouble(List<int> players) {
+    _mayDouble = players;
+    if (players.isEmpty) {
+      step = ContractStep.play;
+      _turn = contract.trumps ? caller : declarer;
+    } else {
+      _turn = players.first;
+    }
   }
 
   void apply(ContractEvent event) {
@@ -203,11 +262,11 @@ class ContractBoard {
       case ContractTrumpNamed(:final suit):
         calledSuit = suit;
         step = ContractStep.bid;
-      case ContractBid(contract: final c):
+      case ContractBid(call: final c):
         bids[p] = c;
         _turn = _next(p);
         if (c != null) {
-          contract = c;
+          call = c;
           declarer = p;
           _passes = 0;
         } else {
@@ -216,13 +275,14 @@ class ContractBoard {
         // Alle anderen haben auf die letzte Ansage gepasst, oder niemand hat
         // etwas angesagt.
         final others = seats.players - 1;
-        if (_passes < (contract == Contract.normal ? others + 1 : others)) {
+        final opened = bids.values.any((c) => c != null);
+        if (_passes < (opened ? others : others + 1)) {
           break;
         }
-        if (seats.talonSize > 0) {
+        if (seats.talonSize > 0 && !call.fromHand) {
           step = ContractStep.discard;
           _turn = declarer;
-        } else if (contract.wholeSuit) {
+        } else if (seats.pairs && contract.wholeSuit) {
           // Mit allen Karten einer Farbe gehen sicher alle Stiche ein.
           step = ContractStep.done;
           result = ContractResult(
@@ -231,12 +291,28 @@ class ContractBoard {
             lastTrick: false,
           );
         } else {
-          _startPlay();
+          _startDoubling();
         }
       case ContractTalonTaken():
         break;
       case ContractDiscarded():
-        _startPlay();
+        _startDoubling();
+      case ContractDoubled(:final said):
+        if (!said) {
+          _askToDouble(_mayDouble.sublist(1));
+          break;
+        }
+        factor *= 2;
+        final partner = (declarer + 2) % seats.players;
+        _askToDouble([
+          if (factor == 2) ...[
+            declarer,
+            // Beim Bettler ist der Partner nicht dabei.
+            if (seats.pairs && contract.goal != ContractGoal.noTrick) partner,
+          ],
+        ]);
+      case ContractClaimed():
+        claimedBy = p;
       case ContractPlayed(:final meld):
         trick.add(event);
         _melds[sideOf(p)] += meld;
@@ -245,11 +321,12 @@ class ContractBoard {
         for (final e in trick) {
           _eyes[sideOf(p)] += schnapsenEyes(e.card.rank);
         }
+        if (tricksOf(sideOf(p)) == 0) firstTricks[sideOf(p)] = trickCards;
         trick.clear();
         tricks[p]++;
         _turn = p;
     }
-    if (event is ContractPlayed || event is ContractTrickWon) {
+    if (event is ContractClaimed || event is ContractTrickWon) {
       result = _decide(event);
       if (result != null) step = ContractStep.done;
     }
@@ -258,39 +335,42 @@ class ContractBoard {
   ContractResult? _decide(ContractEvent last) {
     final done = tricksOf(0) + tricksOf(1);
     final lost = tricksOf(1) > 0;
-    ContractResult end(bool won) => ContractResult(
+    ContractResult end(bool won, {int? points, bool lastTrick = false}) =>
+        ContractResult(
           declarerWon: won,
-          points: contract.points,
-          lastTrick: false,
+          points: ((points ?? contract.points) + call.bonus) * factor,
+          lastTrick: lastTrick,
         );
     switch (contract.goal) {
       case ContractGoal.normal:
-        for (final side in [0, 1]) {
-          if (eyes(side) < schnapsenGoal) continue;
-          final other = 1 - side;
-          return ContractResult(
-            declarerWon: side == 0,
-            points: tricksOf(other) == 0
-                ? 3
-                : eyes(other) < 33
-                    ? 2
-                    : 1,
-            lastTrick: false,
-          );
+        final claimed = last is ContractClaimed;
+        if (!claimed && done < seats.handSize) return null;
+        final side = sideOf(last.player);
+        final other = 1 - side;
+        final enough = eyes(side) >= schnapsenGoal;
+        if (claimed && !enough) {
+          return end(side == 1, points: tricksOf(other) == 0 ? 3 : 2);
         }
-        if (done < seats.handSize) return null;
-        return ContractResult(
-          declarerWon: sideOf(last.player) == 0,
-          points: 1,
-          lastTrick: true,
+        return end(
+          side == 0,
+          points: !enough
+              ? 1
+              : tricksOf(other) == 0
+                  ? 3
+                  : eyes(other) < 33
+                      ? 2
+                      : 1,
+          lastTrick: !claimed,
         );
       case ContractGoal.noTrick:
         if (tricksOf(0) > 0) return end(false);
         return done == seats.handSize ? end(true) : null;
       case ContractGoal.quick:
         if (lost) return end(false);
-        if (eyes(0) >= schnapsenGoal) return end(true);
-        return done == seats.quickTricks ? end(false) : null;
+        // Nach dem letzten erlaubten Stich zählt es auch ohne Melden.
+        return last is ContractClaimed || done == seats.quickTricks
+            ? end(eyes(0) >= schnapsenGoal)
+            : null;
       case ContractGoal.allTricks:
         if (lost) return end(false);
         return done == seats.handSize ? end(true) : null;

@@ -30,7 +30,17 @@ ContractMatch _usual() => _deal(
 void _bid(ContractMatch m, int player, Contract contract) {
   while (m.board.step == ContractStep.bid) {
     final p = m.toMove!;
-    p == player && !m.board.bids.containsKey(p) ? m.bid(p, contract) : m.bid(p);
+    p == player && !m.board.bids.containsKey(p)
+        ? m.bid(p, contract.plain)
+        : m.bid(p);
+  }
+  _noKontra(m);
+}
+
+/// Niemand spritzt.
+void _noKontra(ContractMatch m) {
+  while (m.board.step == ContractStep.kontra) {
+    m.kontra(m.toMove!, said: false);
   }
 }
 
@@ -48,8 +58,9 @@ void main() {
       expect(m.toMove, p);
       m.bid(p);
     }
-    expect(m.board.step, ContractStep.play);
     expect(m.board.declarer, 0);
+    _noKontra(m);
+    expect(m.board.step, ContractStep.play);
     expect(m.toMove, 0);
     expect(m.events.whereType<ContractTalonTaken>(), isEmpty);
   });
@@ -57,12 +68,12 @@ void main() {
   test('auch der Partner des Rufers sagt Schnapser an, nie ein Gegner', () {
     final m = _usual();
     m.bid(0);
-    expect(m.biddable(1), contains(Contract.kontraschnapser));
-    expect(m.biddable(1), isNot(contains(Contract.schnapser)));
+    expect(m.biddable(1), contains(Contract.kontraschnapser.plain));
+    expect(m.biddable(1), isNot(contains(Contract.schnapser.plain)));
     m.bid(1);
-    expect(m.biddable(2), contains(Contract.schnapser));
-    expect(m.biddable(2), isNot(contains(Contract.kontraschnapser)));
-    m.bid(2, Contract.schnapser);
+    expect(m.biddable(2), contains(Contract.schnapser.plain));
+    expect(m.biddable(2), isNot(contains(Contract.kontraschnapser.plain)));
+    m.bid(2, Contract.schnapser.plain);
     _bid(m, -1, Contract.normal);
     expect(m.board.declarer, 2);
     expect(m.toMove, 0, reason: 'Mit Trumpf spielt der Rufer an');
@@ -81,6 +92,8 @@ void main() {
     expect(m.board.eyes(0), 40 + 3 + 11 + 10 + 2);
     // Die Gegner haben mit ihrem Zwanziger 38 Augen.
     expect(m.board.eyes(1), 38);
+    expect(m.toMove, 2);
+    m.claim(2);
     expect(m.board.result!.points, 1);
     expect(m.scores, [1, 0, 1, 0]);
   });
@@ -112,6 +125,37 @@ void main() {
     expect(m.scores, [0, 9, 0, 9]);
   });
 
+  test('beide Partner dürfen zurückspritzen, beim Bettler nur einer', () {
+    final m = _usual();
+    m
+      ..bid(0)
+      ..bid(1, Contract.gang.plain)
+      ..bid(2)
+      ..bid(3)
+      ..bid(0);
+    expect(m.toMove, 2, reason: 'Der nächste Gegner nach dem Spieler');
+    m.kontra(2, said: true);
+    expect(m.toMove, 1);
+    m.kontra(1, said: false);
+    expect(m.toMove, 3);
+    m.kontra(3, said: true);
+    expect(m.board.factor, 4);
+    expect(m.toMove, 1);
+
+    final n = _usual()
+      ..bid(0)
+      ..bid(1)
+      ..bid(2)
+      ..bid(3, Contract.bettler.plain)
+      ..bid(0)
+      ..bid(1)
+      ..bid(2)
+      ..kontra(0, said: true)
+      ..kontra(3, said: false);
+    expect(n.board.step, ContractStep.play);
+    expect(n.board.factor, 2);
+  });
+
   test('ein Ringerl ist ohne Ausspielen gewonnen', () {
     final m = _deal(
       'hA hK kA kX cB',
@@ -120,9 +164,9 @@ void main() {
       'cD cK cX cA kK',
     )..nameTrump(0, card('hA'));
     m.bid(0);
-    expect(m.biddable(1), contains(Contract.farbenringerl));
+    expect(m.biddable(1), contains(Contract.farbenringerl.plain));
     m
-      ..bid(1, Contract.farbenringerl)
+      ..bid(1, Contract.farbenringerl.plain)
       ..bid(2)
       ..bid(3)
       ..bid(0);
@@ -161,8 +205,15 @@ void main() {
               : options[random.nextInt(options.length)],
         );
       }
+      while (m.board.step == ContractStep.kontra) {
+        m.kontra(m.toMove!, said: random.nextInt(3) == 0);
+      }
       while (m.toMove != null) {
         expect(m.board.sitsOut(m.toMove!), isFalse);
+        if (m.board.canClaim(m.toMove!) && random.nextInt(6) == 0) {
+          m.claim(m.toMove!);
+          break;
+        }
         final legal = m.legalCards();
         m.play(m.toMove!, legal[random.nextInt(legal.length)]);
       }

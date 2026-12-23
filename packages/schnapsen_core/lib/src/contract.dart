@@ -68,6 +68,12 @@ enum Contract {
   /// Braucht beim Ansagen alle fünf Karten einer Farbe.
   final bool wholeSuit;
 
+  /// Die gewöhnliche Ansage dieses Spiels.
+  ContractCall get plain => ContractCall(this);
+
+  /// Dieses Spiel ohne Talon.
+  ContractCall get fromHand => ContractCall(this, fromHand: true);
+
   bool get melds => goal == ContractGoal.normal || goal == ContractGoal.quick;
 
   /// Stärke eines Rangs. Beim Zehnergang ist das Ass die niedrigste Karte.
@@ -127,4 +133,33 @@ enum Contract {
       .where((s) => (s == trump) == trumps)
       .where((s) => hand.where((c) => c.suit == s).length == 5)
       .firstOrNull;
+}
+
+/// Eine Ansage: ein Spiel, zu dritt auf Wunsch von der Hand. Dann bleibt der
+/// Talon liegen, und das Spiel ist einen Punkt mehr wert.
+class ContractCall {
+  const ContractCall(this.contract, {this.fromHand = false});
+
+  final Contract contract;
+  final bool fromHand;
+
+  int get bonus => fromHand ? 1 : 0;
+
+  /// Bestimmt die Reihenfolge der Ansagen.
+  int get value => contract.points + bonus;
+
+  String get label =>
+      fromHand ? '${contract.label} ohne Talon' : contract.label;
+
+  @override
+  bool operator ==(Object other) =>
+      other is ContractCall &&
+      other.contract == contract &&
+      other.fromHand == fromHand;
+
+  @override
+  int get hashCode => Object.hash(contract, fromHand);
+
+  @override
+  String toString() => label;
 }

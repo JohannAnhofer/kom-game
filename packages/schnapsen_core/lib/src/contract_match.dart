@@ -147,13 +147,13 @@ class ContractMatch {
     _add(ContractTrumpNamed(player, (card ?? turned)!.suit, turned: turned));
   }
 
-  /// Sagt ein Spiel an, ohne [contract] „weiter“.
-  void bid(int player, [Contract? contract]) {
+  /// Sagt ein Spiel an, ohne [call] „weiter“.
+  void bid(int player, [ContractCall? call]) {
     _check(player, ContractStep.bid);
-    if (contract != null && !biddable(player).contains(contract)) {
-      throw IllegalMoveException('${contract.label} geht jetzt nicht');
+    if (call != null && !biddable(player).contains(call)) {
+      throw IllegalMoveException('${call.label} geht jetzt nicht');
     }
-    _add(ContractBid(player, contract));
+    _add(ContractBid(player, call));
     if (board.result case final result?) _endRound(result);
     if (board.step != ContractStep.discard) return;
     _hands[board.declarer].addAll(_talon);
@@ -161,7 +161,7 @@ class ContractMatch {
   }
 
   /// Was [player] gerade ansagen dürfte.
-  List<Contract> biddable(int player) =>
+  List<ContractCall> biddable(int player) =>
       contractBiddable(board, player, _hands[player]);
 
   /// Legt zwei Karten ab. Sie zählen für niemanden.
@@ -175,6 +175,30 @@ class ContractMatch {
     }
     _hands[player].removeWhere(cards.contains);
     _add(ContractDiscarded(player, List.of(cards)));
+  }
+
+  /// Spritzt oder spritzt zurück; ohne [said] „weiter“.
+  void kontra(int player, {required bool said}) {
+    _check(player, ContractStep.kontra);
+    _add(ContractDoubled(player, said: said));
+  }
+
+  /// Meldet 66 Augen und beendet damit die Runde. Mit [card] wird zugleich ein
+  /// Paar angesagt, dessen Augen schon mitzählen.
+  void claim(int player, [Card? card]) {
+    _check(player, ContractStep.play);
+    if (!board.canClaim(player)) {
+      throw IllegalMoveException('66 melden geht jetzt nicht');
+    }
+    if (card != null) {
+      if (!_hands[player].contains(card) ||
+          contractMeld(board, card, _hands[player]) == 0) {
+        throw IllegalMoveException('$card gehört zu keinem Paar');
+      }
+      play(player, card);
+    }
+    _add(ContractClaimed(player));
+    _endRound(board.result!);
   }
 
   List<Card> legalCards() =>
@@ -222,22 +246,28 @@ class ContractMatch {
 }
 
 /// Was [player] mit [hand] gerade ansagen dürfte.
-List<Contract> contractBiddable(
+List<ContractCall> contractBiddable(
   ContractBoard board,
   int player,
   List<Card> hand,
-) =>
-    [
-      if (board.step == ContractStep.bid)
-        for (final c in Contract.values)
-          if (board.outbids(c) &&
-              c.allowedFor(
-                hand,
-                withCaller: board.seats.together(player, board.caller),
-                trump: board.calledSuit!,
-              ))
-            c,
-    ];
+) {
+  if (board.step != ContractStep.bid) return const [];
+  final withTalon = board.seats.talonSize > 0;
+  final withCaller = board.seats.together(player, board.caller);
+  return [
+    for (final c in Contract.values)
+      // Das normale Spiel sagt nur der Rufer von der Hand an.
+      if (c == Contract.normal
+          ? withTalon && withCaller
+          : c.allowedFor(
+              hand,
+              withCaller: withCaller,
+              trump: board.calledSuit!,
+            ))
+        for (final call in [c.plain, if (withTalon) c.fromHand])
+          if (board.outbids(call)) call,
+  ];
+}
 
 /// Karten, die der Alleinspieler ablegen darf. Die Farbe eines Ringerls muss
 /// er behalten.
