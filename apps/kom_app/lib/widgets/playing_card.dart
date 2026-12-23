@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:praesident_core/praesident_core.dart' as core;
 
 import '../theme.dart';
+import 'card_atlas.dart';
 import 'card_symbols.dart';
 
 const cardAspect = 1.45;
@@ -25,6 +26,13 @@ String rankName(core.Rank rank) => switch (rank) {
   core.Rank.ace => 'Ass',
   _ => rank.label,
 };
+
+/// Zeichnet die Kartenbilder für den Browser vor (siehe [CardAtlas]).
+void prepareCards(double pixelRatio) => CardAtlas.prepare(
+  pixelRatio: pixelRatio,
+  aspect: cardAspect,
+  draw: drawPlainCard,
+);
 
 /// Vorderseite einer Karte. Rang und Farbe stehen oben links, damit sie auch
 /// in der gefächerten Hand lesbar bleiben.
@@ -57,6 +65,24 @@ class PlayingCard extends StatelessWidget {
   }
 }
 
+RRect _shapeOf(Size size) => RRect.fromRectAndRadius(
+  Offset.zero & size,
+  Radius.circular(size.width * 0.11),
+);
+
+/// Schatten, Papier und Kartenbild ohne Rand und Hervorhebung.
+void drawPlainCard(Canvas canvas, Size size, core.Card card) {
+  final shape = _shapeOf(size);
+  canvas.drawRRect(
+    shape.shift(const Offset(-0.5, 1.5)),
+    Paint()
+      ..color = const Color(0x55000000)
+      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 2),
+  );
+  canvas.drawRRect(shape, Paint()..color = KomColors.paper);
+  _drawFace(canvas, size, card);
+}
+
 class _CardPainter extends CustomPainter {
   _CardPainter(this.card, this.selected, this.dimmed, this.fresh);
 
@@ -65,27 +91,14 @@ class _CardPainter extends CustomPainter {
   final bool dimmed;
   final bool fresh;
 
-  Color get _ink => switch (card.suit) {
-    core.Suit.hearts || core.Suit.diamonds => KomColors.red,
-    core.Suit.none => KomColors.plum,
-    _ => KomColors.ink,
-  };
-
   @override
   void paint(Canvas canvas, Size size) {
-    final w = size.width;
-    final shape = RRect.fromRectAndRadius(
-      Offset.zero & size,
-      Radius.circular(w * 0.11),
-    );
-    canvas.drawRRect(
-      shape.shift(const Offset(-0.5, 1.5)),
-      Paint()
-        ..color = const Color(0x55000000)
-        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 2),
-    );
-    canvas.drawRRect(shape, Paint()..color = KomColors.paper);
-    _face(canvas, size);
+    if (CardAtlas.current case final atlas?) {
+      atlas.paint(canvas, size, card);
+    } else {
+      drawPlainCard(canvas, size, card);
+    }
+    final shape = _shapeOf(size);
     if (dimmed) {
       canvas.drawRRect(shape, Paint()..color = const Color(0x70201A1A));
     }
@@ -99,99 +112,6 @@ class _CardPainter extends CustomPainter {
     );
   }
 
-  void _face(Canvas canvas, Size size) {
-    final w = size.width;
-    final h = size.height;
-    final ink = Paint()..color = _ink;
-
-    if (card.isJoker) {
-      canvas.drawPath(starPath(Offset(w * 0.2, w * 0.24), w * 0.15), ink);
-      paintJesterCap(
-        canvas,
-        Rect.fromCenter(
-          center: Offset(w * 0.52, h * 0.6),
-          width: w * 0.78,
-          height: w * 0.72,
-        ),
-      );
-      return;
-    }
-
-    final label = card.rank.label;
-    final index = _text(label, w * (label.length > 1 ? 0.36 : 0.42), _ink);
-    index.paint(canvas, Offset(w * 0.2 - index.width / 2, w * 0.02));
-    canvas.drawPath(
-      suitPath(
-        card.suit,
-        Rect.fromCenter(
-          center: Offset(w * 0.2, w * 0.54),
-          width: w * 0.24,
-          height: w * 0.24,
-        ),
-      ),
-      ink,
-    );
-
-    final isCourt =
-        card.rank.index >= core.Rank.jack.index &&
-        card.rank.index <= core.Rank.king.index;
-    if (!isCourt) {
-      canvas.drawPath(
-        suitPath(
-          card.suit,
-          Rect.fromCenter(
-            center: Offset(w * 0.62, h * 0.67),
-            width: w * 0.56,
-            height: w * 0.56,
-          ),
-        ),
-        ink,
-      );
-      return;
-    }
-    // Bildkarten: großer Buchstabe auf farbigem Feld, Krone für Dame/König.
-    final panel = RRect.fromRectAndRadius(
-      Rect.fromLTRB(w * 0.39, h * 0.32, w * 0.92, h * 0.94),
-      Radius.circular(w * 0.05),
-    );
-    canvas.drawRRect(panel, ink);
-    final letter = _text(label, w * 0.58, KomColors.paper);
-    final centre = panel.center;
-    final crowned = card.rank != core.Rank.jack;
-    letter.paint(
-      canvas,
-      centre -
-          Offset(letter.width / 2, letter.height / 2 - (crowned ? w * .1 : 0)),
-    );
-    if (crowned) {
-      canvas.drawPath(
-        crownPath(
-          Rect.fromCenter(
-            center: Offset(centre.dx, panel.top + w * 0.16),
-            width: w * 0.32,
-            height: w * 0.17,
-          ),
-        ),
-        Paint()..color = KomColors.brass,
-      );
-    }
-  }
-
-  TextPainter _text(String text, double size, Color color) => TextPainter(
-    text: TextSpan(
-      text: text,
-      style: TextStyle(
-        fontFamily: displayFont,
-        fontWeight: FontWeight.w800,
-        fontSize: size,
-        height: 1,
-        letterSpacing: text.length > 1 ? -size * 0.08 : 0,
-        color: color,
-      ),
-    ),
-    textDirection: TextDirection.ltr,
-  )..layout();
-
   @override
   bool shouldRepaint(_CardPainter old) =>
       old.card != card ||
@@ -199,3 +119,101 @@ class _CardPainter extends CustomPainter {
       old.dimmed != dimmed ||
       old.fresh != fresh;
 }
+
+void _drawFace(Canvas canvas, Size size, core.Card card) {
+  final color = switch (card.suit) {
+    core.Suit.hearts || core.Suit.diamonds => KomColors.red,
+    core.Suit.none => KomColors.plum,
+    _ => KomColors.ink,
+  };
+  final w = size.width;
+  final h = size.height;
+  final ink = Paint()..color = color;
+
+  if (card.isJoker) {
+    canvas.drawPath(starPath(Offset(w * 0.2, w * 0.24), w * 0.15), ink);
+    paintJesterCap(
+      canvas,
+      Rect.fromCenter(
+        center: Offset(w * 0.52, h * 0.6),
+        width: w * 0.78,
+        height: w * 0.72,
+      ),
+    );
+    return;
+  }
+
+  final label = card.rank.label;
+  final index = _text(label, w * (label.length > 1 ? 0.36 : 0.42), color);
+  index.paint(canvas, Offset(w * 0.2 - index.width / 2, w * 0.02));
+  canvas.drawPath(
+    suitPath(
+      card.suit,
+      Rect.fromCenter(
+        center: Offset(w * 0.2, w * 0.54),
+        width: w * 0.24,
+        height: w * 0.24,
+      ),
+    ),
+    ink,
+  );
+
+  final isCourt =
+      card.rank.index >= core.Rank.jack.index &&
+      card.rank.index <= core.Rank.king.index;
+  if (!isCourt) {
+    canvas.drawPath(
+      suitPath(
+        card.suit,
+        Rect.fromCenter(
+          center: Offset(w * 0.62, h * 0.67),
+          width: w * 0.56,
+          height: w * 0.56,
+        ),
+      ),
+      ink,
+    );
+    return;
+  }
+  // Bildkarten: großer Buchstabe auf farbigem Feld, Krone für Dame/König.
+  final panel = RRect.fromRectAndRadius(
+    Rect.fromLTRB(w * 0.39, h * 0.32, w * 0.92, h * 0.94),
+    Radius.circular(w * 0.05),
+  );
+  canvas.drawRRect(panel, ink);
+  final letter = _text(label, w * 0.58, KomColors.paper);
+  final centre = panel.center;
+  final crowned = card.rank != core.Rank.jack;
+  letter.paint(
+    canvas,
+    centre -
+        Offset(letter.width / 2, letter.height / 2 - (crowned ? w * .1 : 0)),
+  );
+  if (crowned) {
+    canvas.drawPath(
+      crownPath(
+        Rect.fromCenter(
+          center: Offset(centre.dx, panel.top + w * 0.16),
+          width: w * 0.32,
+          height: w * 0.17,
+        ),
+      ),
+      Paint()..color = KomColors.brass,
+    );
+  }
+}
+
+TextPainter _text(String text, double size, Color color) => TextPainter(
+  text: TextSpan(
+    text: text,
+    style: TextStyle(
+      fontFamily: displayFont,
+      fontWeight: FontWeight.w800,
+      fontSize: size,
+      height: 1,
+      letterSpacing: text.length > 1 ? -size * 0.08 : 0,
+      color: color,
+    ),
+  ),
+  textDirection: TextDirection.ltr,
+)..layout();
