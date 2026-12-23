@@ -6,12 +6,14 @@ import 'package:wakelock_plus/wakelock_plus.dart';
 import 'package:whist_core/whist_core.dart' show WhistRules;
 
 import '../card_table_controller.dart';
+import '../contract_controller.dart';
 import '../game_setup.dart';
 import '../lan/lan_controller.dart';
 import '../lan/lan_session.dart';
 import '../schnapsen_controller.dart';
 import '../theme.dart';
 import '../whist_controller.dart';
+import '../widgets/contract_table.dart';
 import '../widgets/game_table.dart';
 import '../widgets/option_row.dart';
 import '../widgets/qr_view.dart';
@@ -151,6 +153,12 @@ class _LanTableScreenState extends State<LanTableScreen>
         matchOverActions: matchOverActions,
       ),
       final SchnapsenController schnapsen => SchnapsenTable(
+        game: schnapsen,
+        banner: banner,
+        nextRoundHint: nextRoundHint,
+        matchOverActions: matchOverActions,
+      ),
+      final ContractController schnapsen => ContractTable(
         game: schnapsen,
         banner: banner,
         nextRoundHint: nextRoundHint,
@@ -413,17 +421,24 @@ String _describe(core.LobbyView lobby) {
       ].join(', ');
     case GameKind.whist:
       final target = WhistRules.fromJson(lobby.rules).target;
-      final host = lobby.people.first.name;
-      final partner = switch (lobby.partner) {
-        null => 'die KI',
-        final i => lobby.people[i].name,
-      };
-      return 'Whist bis $target Punkte. Ein Paar sind $host und $partner.';
+      return 'Whist bis $target Punkte. ${_pair(lobby)}';
     case GameKind.schnapsen:
-      return 'Schnapsen zu zweit bis 7 Punkte';
+      return switch (lobby.size) {
+        2 => 'Schnapsen zu zweit bis 7 Punkte',
+        3 => 'Schnapsen zu dritt mit Ansagen bis 24 Punkte',
+        _ => 'Bauernschnapsen bis 24 Punkte. ${_pair(lobby)}',
+      };
     case null:
       return '';
   }
+}
+
+String _pair(core.LobbyView lobby) {
+  final partner = switch (lobby.partner) {
+    null => 'die KI',
+    final i => lobby.people[i].name,
+  };
+  return 'Ein Paar sind ${lobby.people.first.name} und $partner.';
 }
 
 /// Zeigt dem Gastgeber, wie andere an seinen Tisch kommen.

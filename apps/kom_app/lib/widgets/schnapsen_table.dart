@@ -5,6 +5,7 @@ import '../card_table_controller.dart';
 import '../schnapsen_controller.dart';
 import '../theme.dart';
 import 'playing_card.dart';
+import 'schnapsen_parts.dart';
 import 'seat_view.dart';
 import 'table_corner.dart';
 import 'table_scaffold.dart';
@@ -47,7 +48,14 @@ class SchnapsenTable extends StatelessWidget {
         highlighted: game.winning?.id,
         corners: [
           _TalonCorner(board: game.board),
-          _TricksCorner(game: game),
+          TricksCorner(
+            own: game.board.taken[SchnapsenController.human],
+            other: game.board.taken[SchnapsenController.opponent],
+            ownTitle: 'Deine Stiche',
+            otherTitle:
+                'Erster Stich von '
+                '${game.nameOf(SchnapsenController.opponent)}',
+          ),
         ],
       ),
       panel: switch (game.stage) {
@@ -73,45 +81,22 @@ class SchnapsenTable extends StatelessWidget {
       thumpHaptic(context);
       action();
     };
-    List<Widget> confirm(
-      String label, {
-      required VoidCallback no,
-      required VoidCallback yes,
-    }) => [
-      TextButton(
-        style: TextButton.styleFrom(foregroundColor: KomColors.paper),
-        onPressed: no,
-        child: const Text('Nein'),
-      ),
-      const SizedBox(width: 4),
-      FilledButton(onPressed: thump(yes), child: Text(label)),
-    ];
     if (game.confirmingClose) {
-      return confirm(
+      return confirmActions(
         'Zudrehen',
         no: () => game.askToClose(false),
-        yes: game.close,
+        yes: thump(game.close),
       );
     }
     if (game.confirmingClaim) {
-      return confirm(
+      return confirmActions(
         '66 melden',
         no: () => game.askToClaim(false),
-        yes: game.claim,
+        yes: thump(game.claim),
       );
     }
     final claim = [
-      if (game.canClaim) ...[
-        OutlinedButton(
-          style: OutlinedButton.styleFrom(
-            padding: const EdgeInsets.symmetric(horizontal: 12),
-            minimumSize: const Size(48, 40),
-          ),
-          onPressed: () => game.askToClaim(true),
-          child: const Text('66', semanticsLabel: '66 melden'),
-        ),
-        const SizedBox(width: 6),
-      ],
+      if (game.canClaim) ClaimButton(onPressed: () => game.askToClaim(true)),
     ];
     if (game.selected.isEmpty) {
       if (game.canSwap) {
@@ -252,96 +237,6 @@ class _TalonCorner extends StatelessWidget {
     label: spoken,
     excludeSemantics: true,
     child: TableCorner(label: label, child: child),
-  );
-}
-
-/// Wie viele Stiche beide haben. Ein Tipp zeigt den ersten Stich jedes
-/// Spielers; alle weiteren und die Augen bleiben verdeckt.
-class _TricksCorner extends StatelessWidget {
-  const _TricksCorner({required this.game});
-  final SchnapsenController game;
-
-  @override
-  Widget build(BuildContext context) {
-    final [own, other] = game.board.tricks;
-    void open() => showModalBottomSheet<void>(
-      context: context,
-      backgroundColor: KomColors.room,
-      builder: (context) => _FirstTricks(game: game),
-    );
-    return Semantics(
-      button: true,
-      label:
-          'Stiche: du $own, '
-          '${game.nameOf(SchnapsenController.opponent)} $other. '
-          'Ersten Stich ansehen',
-      onTap: open,
-      excludeSemantics: true,
-      child: TableCorner(
-        label: 'Stiche',
-        onTap: open,
-        child: Text(
-          '$own : $other',
-          textScaler: TextScaler.noScaling,
-          style: TableCorner.numbers,
-        ),
-      ),
-    );
-  }
-}
-
-class _FirstTricks extends StatelessWidget {
-  const _FirstTricks({required this.game});
-  final SchnapsenController game;
-
-  @override
-  Widget build(BuildContext context) => SafeArea(
-    child: SingleChildScrollView(
-      padding: const EdgeInsets.all(20),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          const PanelHeading('Erster Stich'),
-          const SizedBox(height: 12),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-            children: [
-              for (final (p, cards) in game.board.firstTricks.indexed)
-                Column(
-                  children: [
-                    Text(
-                      game.nameOf(p),
-                      style: const TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    if (cards.isEmpty)
-                      const Text('kein Stich', style: TextStyle(fontSize: 16))
-                    else
-                      Row(
-                        children: [
-                          for (final card in cards)
-                            Padding(
-                              padding: const EdgeInsets.all(3),
-                              child: PlayingCard(card: card, width: 54),
-                            ),
-                        ],
-                      ),
-                  ],
-                ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          const Text(
-            'Alle weiteren Stiche liegen verdeckt.',
-            textAlign: TextAlign.center,
-            style: TextStyle(fontSize: 16),
-          ),
-        ],
-      ),
-    ),
   );
 }
 

@@ -1,6 +1,6 @@
 # kom-game
 
-Kartenspiele „KoM“ (Arbeitstitel) für Android und iOS: Präsident mit Rommé-Karten (je Päckchen 52 Karten + 3 Joker) klassisches Whist und Schnapsen zu zweit.
+Kartenspiele „KoM“ (Arbeitstitel) für Android und iOS: Präsident mit Rommé-Karten (je Päckchen 52 Karten + 3 Joker) klassisches Whist und Schnapsen zu zweit, zu dritt und zu viert.
 Gespielt wird gegen KI-Gegner, lokal am Tisch (WLAN, später Bluetooth) oder online.
 
 Konzept: siehe Projektdokument „Kartenspiel KoM – Erstes App-Konzept“.
@@ -12,7 +12,7 @@ Konzept: siehe Projektdokument „Kartenspiel KoM – Erstes App-Konzept“.
 | `packages/card_core` | Gemeinsamer Teil aller Spiele in reinem Dart: Karten, Tischleitung für mehrere Geräte, Nachrichten. Läuft in App und später auf dem Server. |
 | `packages/praesident_core` | Präsident: Regeln, Rundenablauf, Kartentausch, Wertung und KI. |
 | `packages/whist_core` | Whist: Regeln, Rundenablauf, Wertung und KI. |
-| `packages/schnapsen_core` | Schnapsen: Regeln, Rundenablauf mit Talon, Wertung und KI. |
+| `packages/schnapsen_core` | Schnapsen: das Spiel zu zweit mit Talon und die Spiele zu dritt und zu viert mit Ansagen, je mit Wertung und KI. |
 | `apps/kom_app` | Flutter-App (Android, iOS, Web): Spielauswahl, Kartentisch mit Animationen, gegen die KI in den Stufen Leicht, Mittel und Schwer oder gemeinsam im WLAN. Einstellungen und Spielstand (nach jeder Runde) bleiben auf dem Gerät. |
 
 ### Ein weiteres Spiel einbauen
@@ -120,9 +120,34 @@ flutter build web --release --no-web-resources-cdn --base-href /kom-game/
 - Der Trumpfbube lässt sich vor dem Anspielen tauschen, solange der Talon offen ist, auch vor dem ersten Stich.
 - Zudrehen geht vor dem Anspielen, solange mindestens zwei verdeckte Karten im Talon liegen.
 - Wer König oder Dame anspielt und das Paar hat, sagt damit automatisch 20 oder 40 an. Das zählt mit dem ersten Stich.
-- Jeder zählt selbst mit. Die Augen sind erst nach der Runde zu sehen, einsehbar bleibt nur der erste Stich jedes Spielers.
+- Jeder zählt selbst mit. Die Augen sind erst nach der Runde zu sehen, einsehbar sind alle eigenen Stiche, vom Gegner nur der erste.
 - 66 Augen muss man beim Anspielen selbst melden, auch gleich mit einem Paar. Wert: 1 Punkt, gegen weniger als 33 Augen 2, gegen keinen Stich 3. Wer sich verzählt, schenkt dem Gegner 2 Punkte, ohne Stich 3.
 - Meldet sich niemand, gewinnt der letzte Stich: 1 Punkt, mit 66 Augen so viel wie gemeldet. Wer zugedreht hat, braucht auch dafür 66 Augen.
 - Nach dem Zudrehen zählt der Stand des Gegners beim Zudrehen. Misslingt es, bekommt der Gegner 2 Punkte, ohne Stich beim Zudrehen 3.
 - Partie bis 7 Punkte. Der Verlierer bekommt ein Bummerl, ohne Punkt zwei.
-- Noch nicht enthalten: Schnapsen zu dritt und zu viert.
+
+## Regeln Schnapsen zu dritt (Stand 23.12.2026)
+
+- Einer spielt allein gegen zwei. Links vom Geber sitzt der Rufer. Er bestimmt aus seinen ersten drei Karten den Trumpf oder schlägt auf, dann entscheidet seine vierte Karte.
+- Je 6 Karten, 2 im Talon. Der Alleinspieler nimmt den Talon und legt 2 beliebige Karten ab; sie zählen für niemanden.
+- Jedes Spiel geht auch von der Hand: Der Talon bleibt liegen, es zählt 1 Punkt mehr und überbietet dasselbe Spiel mit Talon. Das normale Spiel sagt so nur der Rufer an.
+- Angesagt wird reihum ab dem Rufer, jede Ansage muss mehr wert sein als die letzte. Wer weiter gesagt hat, darf später noch höher ansagen. Ohne Ansage spielt der Rufer ein normales Spiel.
+- Spiele: normal 1 bis 3, Bettler 4, Schnapser 6, Zehnergang 8, Gang 9, Bauernschnapser 12, Kontraschnapser 12, Farbenringerl 18, Kontrabauernschnapser 24, Trumpfringerl 24.
+- Schnapser, Bauernschnapser und Trumpfringerl sagt nur der Rufer an, die Kontraspiele nur ein anderer.
+- Bettler, Zehnergang, Gang und Farbenringerl haben keinen Trumpf, der Alleinspieler spielt an. Sonst spielt der Rufer an.
+- Farb- und Stichzwang gelten immer. Beim Zehnergang ist das Ass die niedrigste Karte.
+- Schnapser und Kontraschnapser: 66 Augen in höchstens vier Stichen, ohne einen Stich abzugeben. Für ein Ringerl müssen alle fünf Karten der Farbe schon beim Ansagen auf der Hand sein.
+- Vor dem ersten Ausspielen dürfen die Gegner der Reihe nach spritzen (doppelt), danach darf der Alleinspieler zurückspritzen (vierfach). Der Zuschlag ohne Talon wird mit vervielfacht.
+- Augen und Stiche sind verdeckt wie zu zweit, einsehbar sind alle Stiche der eigenen Seite, von der anderen nur der erste. Im normalen Spiel und beim Schnapser meldet man 66 selbst. Verzählt im normalen Spiel: 2 Punkte für die andere Seite, ohne Stich 3. Nach dem letzten erlaubten Stich zählt ein Schnapser auch ohne Melden.
+- Verliert der Alleinspieler, bekommt jeder Gegner die Punkte. Partie bis 24 Punkte, Bummerl wie zu zweit.
+
+## Regeln Schnapsen zu viert (Stand 23.12.2026)
+
+- Zwei feste Paare, Partner gegenüber. Je 5 Karten, kein Talon. Der Rufer bestimmt den Trumpf wie zu dritt, angesagt wird ebenso.
+- Dieselben Spiele und Punkte wie zu dritt. Schnapser und Bauernschnapser darf auch der Partner des Rufers ansagen, die Kontraspiele nur ein Gegner.
+- Im normalen Spiel zählen die Stiche beider Partner zusammen. Jede Ansage muss der Spieler allein schaffen, auch ein Stich des Partners verdirbt sie. Beim Bettler setzt der Partner aus.
+- Schnapser und Kontraschnapser: 66 Augen in höchstens drei Stichen.
+- Ein Ringerl ist mit der Ansage gewonnen und wird nicht ausgespielt.
+- Spritzen und 66 melden wie zu dritt. Zurückspritzen darf auch der Partner, außer beim Bettler.
+- Die Punkte bekommt das Paar. Partie bis 24 Punkte, Bummerl wie zu zweit.
+- Nicht enthalten: Mitziehen mit einer gleichwertigen Ansage.

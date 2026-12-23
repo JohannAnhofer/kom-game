@@ -86,9 +86,9 @@ class HomeScreen extends StatelessWidget {
       case GameKind.schnapsen:
         final saved = settings.savedSchnapsen;
         if (saved == null) return null;
-        final [own, other] = saved.scores;
         return (
-          'Fortsetzen: Runde ${saved.completedRounds + 1}, Stand $own : $other',
+          'Fortsetzen: Runde ${saved.completedRounds + 1}, '
+              'Stand ${saved.standing}',
           SchnapsenScreen(setup: saved.setup, resumeFrom: saved),
         );
     }
@@ -117,7 +117,12 @@ class HomeScreen extends StatelessWidget {
                 subtitle: switch (settings.game) {
                   GameKind.praesident => 'Präsident mit Rommé-Karten',
                   GameKind.whist => 'Klassisches Whist zu viert',
-                  GameKind.schnapsen => 'Schnapsen zu zweit',
+                  GameKind.schnapsen =>
+                    switch (settings.schnapsenSetup.players) {
+                      2 => 'Schnapsen zu zweit',
+                      3 => 'Schnapsen zu dritt mit Ansagen',
+                      _ => 'Bauernschnapsen zu viert',
+                    },
                 },
                 fan: switch (settings.game) {
                   GameKind.praesident => KomIntro.praesidentFan,
@@ -352,16 +357,36 @@ class _SchnapsenForm extends StatelessWidget {
   final AppSettings settings;
 
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(bottom: 8),
-    child: ChoiceRow<BotLevel>(
-      label: 'Spielstärke',
-      values: BotLevel.values,
-      text: (l) => l.label,
-      selected: settings.schnapsenSetup.level,
-      onChanged: (l) => settings.schnapsenSetup = SchnapsenSetup(level: l),
-    ),
-  );
+  Widget build(BuildContext context) {
+    final setup = settings.schnapsenSetup;
+    return Column(
+      children: [
+        ChoiceRow<int>(
+          label: 'Spieler',
+          values: [
+            for (
+              var n = SchnapsenSetup.minPlayers;
+              n <= SchnapsenSetup.maxPlayers;
+              n++
+            )
+              n,
+          ],
+          text: (n) => '$n',
+          selected: setup.players,
+          onChanged: (n) =>
+              settings.schnapsenSetup = setup.copyWith(players: n),
+        ),
+        ChoiceRow<BotLevel>(
+          label: 'Spielstärke',
+          values: BotLevel.values,
+          text: (l) => l.label,
+          selected: setup.level,
+          onChanged: (l) => settings.schnapsenSetup = setup.copyWith(level: l),
+        ),
+        const SizedBox(height: 8),
+      ],
+    );
+  }
 }
 
 class _PraesidentForm extends StatelessWidget {

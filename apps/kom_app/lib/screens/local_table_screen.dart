@@ -10,11 +10,15 @@ import '../widgets/leave_game_dialog.dart';
 class LocalTableScreen extends StatefulWidget {
   const LocalTableScreen({
     super.key,
+    required this.size,
     required this.firstGame,
     required this.nextGame,
     required this.createTable,
     required this.buildTable,
   });
+
+  /// Plätze am Tisch.
+  final int size;
 
   /// Das Spiel für die erste Partie, vielleicht ab einem Spielstand.
   final core.TableGame firstGame;
@@ -53,7 +57,7 @@ class _LocalTableScreenState extends State<LocalTableScreen> {
     final settings = SettingsScope.of(context);
     double pace() => settings.pace.factor;
     final host = _host = core.TableHost(
-      size: game.maxSize,
+      size: widget.size,
       game: game,
       pace: pace,
     );
