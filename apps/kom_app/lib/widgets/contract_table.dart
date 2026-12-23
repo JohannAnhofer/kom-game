@@ -187,13 +187,25 @@ class ContractTable extends StatelessWidget {
           ),
         ];
       case core.ContractStep.discard:
+        // Beide Tasten bleiben stehen, auch wenn schon Karten gewählt sind.
+        // Schmal, damit daneben Platz für den Hinweis ist.
+        const narrow = EdgeInsets.symmetric(horizontal: 12);
         return [
-          game.selected.isEmpty && game.canRaise
-              ? OutlinedButton(
-                  onPressed: () => game.askToRaise(true),
-                  child: const Text('Erhöhen'),
-                )
-              : FilledButton(onPressed: confirm, child: const Text('Ablegen')),
+          if (game.canRaise) ...[
+            OutlinedButton(
+              style: OutlinedButton.styleFrom(padding: narrow),
+              onPressed: () => game.askToRaise(true),
+              child: const Text('Erhöhen'),
+            ),
+            const SizedBox(width: 6),
+          ],
+          FilledButton(
+            style: game.canRaise
+                ? FilledButton.styleFrom(padding: narrow)
+                : null,
+            onPressed: confirm,
+            child: const Text('Ablegen'),
+          ),
         ];
       case core.ContractStep.kontra:
         return [
@@ -247,9 +259,10 @@ class ContractTable extends StatelessWidget {
               ? 'Auf welches Spiel?'
               : '${chosen.label} für ${chosen.value} Punkte';
         }
-        return game.canRaise && game.selected.isEmpty
-            ? 'Lege zwei Karten ab oder erhöhe'
-            : 'Lege zwei Karten ab';
+        // Sonst sucht man vergeblich nach der Taste zum Erhöhen.
+        return game.canRaise
+            ? 'Lege zwei Karten ab'
+            : 'Lege zwei Karten ab, höher geht es nicht';
       case core.ContractStep.kontra:
         return game.board.factor == 1
             ? 'Willst du spritzen?'
