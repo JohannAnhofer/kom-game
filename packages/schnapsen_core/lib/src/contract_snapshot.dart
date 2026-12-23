@@ -6,7 +6,7 @@ import 'contract_match.dart';
 import 'match.dart' show SchnapsenPhase;
 import 'rules.dart';
 
-/// Alles, was ein Spieler von der laufenden Partie zu dritt sehen darf. Der
+/// Alles, was ein Spieler von der laufenden Partie mit Ansagen sehen darf. Der
 /// Empfänger ist immer Platz 0.
 class ContractSnapshot {
   ContractSnapshot({
@@ -25,7 +25,7 @@ class ContractSnapshot {
     List<SeatInfo> seats,
     int seat,
   ) {
-    const n = ContractBoard.players;
+    final n = match.seats.players;
     int turned(int p) => (p - seat + n) % n;
     return ContractSnapshot(
       seats: [for (var p = 0; p < n; p++) seats[(p + seat) % n]],
@@ -104,7 +104,8 @@ class ContractSnapshot {
   /// Alle Ereignisse der laufenden Runde von Anfang an.
   final List<ContractEvent> events;
 
-  int get caller => ContractBoard.next(dealer);
+  late final ContractSeats format = ContractSeats.of(seats.length);
+  int get caller => format.next(dealer);
 
   static List<Card>? _cards(Object? ids) => ids == null
       ? null

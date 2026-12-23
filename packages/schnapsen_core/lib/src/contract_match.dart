@@ -7,13 +7,16 @@ import 'contract_board.dart';
 import 'match.dart' show SchnapsenPhase;
 import 'rules.dart';
 
-/// Eine Partie Schnapsen zu dritt mit Ansagen bis [contractTarget] Punkte.
+/// Eine Partie Schnapsen mit Ansagen bis [contractTarget] Punkte.
 ///
-/// Einer spielt gegen zwei. Verliert er, bekommen beide Gegner die Punkte.
+/// Zu dritt spielt einer gegen zwei. Verliert er, bekommen beide Gegner die
+/// Punkte. Zu viert spielen zwei Paare; Partner haben immer gleich viele
+/// Punkte.
 class ContractMatch {
-  ContractMatch({int firstDealer = 0, Random? random})
+  ContractMatch(this.seats, {int firstDealer = 0, Random? random})
       : _random = random ?? Random(),
-        _dealer = (firstDealer + players - 1) % players;
+        scores = List.filled(seats.players, 0),
+        _dealer = (firstDealer + seats.players - 1) % seats.players;
 
   /// Setzt eine Partie nach [completedRounds] Runden fort. Danach geht es mit
   /// [startNextRound] weiter.
@@ -26,24 +29,24 @@ class ContractMatch {
     if (completedRounds < 1) {
       throw ArgumentError.value(completedRounds, 'completedRounds');
     }
-    if (lastDealer < 0 || lastDealer >= players) {
+    final seats = ContractSeats.of(scores.length);
+    if (lastDealer < 0 || lastDealer >= seats.players) {
       throw ArgumentError.value(lastDealer, 'lastDealer');
     }
-    if (scores.length != players ||
-        scores.any((s) => s < 0 || s >= contractTarget)) {
+    if (scores.any((s) => s < 0 || s >= contractTarget) ||
+        seats.pairs && (scores[0] != scores[2] || scores[1] != scores[3])) {
       throw ArgumentError.value(scores, 'scores');
     }
-    final match = ContractMatch(random: random)
+    final match = ContractMatch(seats, random: random)
       .._dealer = lastDealer
       ..roundNumber = completedRounds;
     match.scores.setAll(0, scores);
     return match;
   }
 
-  static const int players = ContractBoard.players;
-
+  final ContractSeats seats;
   final Random _random;
-  final List<int> scores = List.filled(players, 0);
+  final List<int> scores;
   int roundNumber = 0;
   SchnapsenPhase phase = SchnapsenPhase.roundOver;
 
@@ -53,7 +56,7 @@ class ContractMatch {
   late ContractBoard board;
   int? get toMove => phase == SchnapsenPhase.playing ? board.toMove : null;
 
-  /// Je sechs Karten in der Reihenfolge des Austeilens.
+  /// Die Karten jedes Spielers in der Reihenfolge des Austeilens.
   List<List<Card>> _dealt = const [];
   List<Card> _talon = const [];
   List<List<Card>> _hands = const [];
@@ -63,14 +66,14 @@ class ContractMatch {
   /// drei Karten ausgeteilt.
   List<Card> hand(int player) => List.unmodifiable(
         board.step == ContractStep.nameTrump
-            ? _hands[player].take(ContractBoard.firstCards)
+            ? _hands[player].take(ContractSeats.firstCards)
             : _hands[player],
       );
 
   /// Alle bisher an [player] ausgeteilten Karten ohne Talon.
   List<Card> dealt(int player) => List.unmodifiable(
         board.step == ContractStep.nameTrump
-            ? _dealt[player].take(ContractBoard.firstCards)
+            ? _dealt[player].take(ContractSeats.firstCards)
             : _dealt[player],
       );
 
@@ -94,20 +97,27 @@ class ContractMatch {
   }
 
   /// Wie [startNextRound], aber mit vorgegebenem Stapel [deck]: je 3 Karten
-  /// vom Rufer an, 2 für den Talon, je 3 Karten.
+  /// vom Rufer an, dann der Talon, dann der Rest.
   void deal(List<Card> deck) {
     roundNumber++;
-    _dealer = ContractBoard.next(_dealer);
-    final caller = ContractBoard.next(_dealer);
-    _dealt = List.generate(players, (p) {
-      final i = (p - caller + players) % players * 3;
-      return [...deck.skip(i).take(3), ...deck.skip(11 + i).take(3)];
+    _dealer = seats.next(_dealer);
+    final caller = seats.next(_dealer);
+    const first = ContractSeats.firstCards;
+    final rest = seats.handSize - first;
+    final talonAt = seats.players * first;
+    final restAt = talonAt + seats.talonSize;
+    _dealt = List.generate(seats.players, (p) {
+      final i = (p - caller + seats.players) % seats.players;
+      return [
+        ...deck.skip(i * first).take(first),
+        ...deck.skip(restAt + i * rest).take(rest),
+      ];
     });
-    _talon = deck.sublist(9, 11);
+    _talon = deck.sublist(talonAt, restAt);
     _hands = [
       for (final cards in _dealt) [...cards],
     ];
-    board = ContractBoard(caller: caller);
+    board = ContractBoard(seats, caller: caller);
     _events.clear();
     phase = SchnapsenPhase.playing;
   }
@@ -144,6 +154,7 @@ class ContractMatch {
       throw IllegalMoveException('${contract.label} geht jetzt nicht');
     }
     _add(ContractBid(player, contract));
+    if (board.result case final result?) _endRound(result);
     if (board.step != ContractStep.discard) return;
     _hands[board.declarer].addAll(_talon);
     _add(ContractTalonTaken(board.declarer, _talon));
@@ -156,7 +167,7 @@ class ContractMatch {
   /// Legt zwei Karten ab. Sie zählen für niemanden.
   void discard(int player, List<Card> cards) {
     _check(player, ContractStep.discard);
-    if (cards.toSet().length != ContractBoard.talonSize ||
+    if (cards.toSet().length != seats.talonSize ||
         !contractDiscardable(board, _hands[player]).toSet().containsAll(
               cards,
             )) {
@@ -191,7 +202,7 @@ class ContractMatch {
         meld: contractMeld(board, card, _hands[player]),
       ),
     );
-    if (board.result == null && board.trick.length == players) {
+    if (board.result == null && board.trick.length == board.trickSize) {
       final best = board.contract.winner(board.trickCards, board.trump);
       _add(ContractTrickWon(board.trick[best].player));
     }
@@ -199,8 +210,8 @@ class ContractMatch {
   }
 
   void _endRound(ContractResult result) {
-    for (var p = 0; p < players; p++) {
-      if ((p == board.declarer) == result.declarerWon) {
+    for (var p = 0; p < seats.players; p++) {
+      if (board.withDeclarer(p) == result.declarerWon) {
         scores[p] += result.points;
       }
     }
@@ -222,7 +233,7 @@ List<Contract> contractBiddable(
           if (board.outbids(c) &&
               c.allowedFor(
                 hand,
-                isCaller: player == board.caller,
+                withCaller: board.seats.together(player, board.caller),
                 trump: board.calledSuit!,
               ))
             c,

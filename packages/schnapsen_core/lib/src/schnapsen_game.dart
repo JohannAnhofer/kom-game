@@ -44,9 +44,9 @@ class SchnapsenGame extends TableGame {
   /// Setzt eine gespeicherte Partie fort, statt eine neue zu beginnen.
   final SchnapsenMatch Function(Random random)? resume;
 
-  /// Das Spiel zu dritt mit denselben Einstellungen; ohne es bleibt der Tisch
-  /// bei zwei Plätzen.
-  final TableGame Function()? other;
+  /// Das Spiel mit [size] Spielern und denselben Einstellungen; ohne es bleibt
+  /// der Tisch bei zwei Plätzen.
+  final TableGame Function(int size)? other;
 
   @override
   String get id => gameId;
@@ -55,11 +55,12 @@ class SchnapsenGame extends TableGame {
   int get minSize => schnapsenPlayers;
 
   @override
-  int get maxSize => other == null ? schnapsenPlayers : ContractBoard.players;
+  int get maxSize =>
+      other == null ? schnapsenPlayers : ContractSeats.four.players;
 
   @override
   TableGame resized(int size) =>
-      size == schnapsenPlayers || other == null ? this : other!();
+      size == schnapsenPlayers || other == null ? this : other!(size);
 
   @override
   Map<String, Object?> get rules => const {};

@@ -421,19 +421,24 @@ String _describe(core.LobbyView lobby) {
       ].join(', ');
     case GameKind.whist:
       final target = WhistRules.fromJson(lobby.rules).target;
-      final host = lobby.people.first.name;
-      final partner = switch (lobby.partner) {
-        null => 'die KI',
-        final i => lobby.people[i].name,
-      };
-      return 'Whist bis $target Punkte. Ein Paar sind $host und $partner.';
+      return 'Whist bis $target Punkte. ${_pair(lobby)}';
     case GameKind.schnapsen:
-      return lobby.size == 2
-          ? 'Schnapsen zu zweit bis 7 Punkte'
-          : 'Schnapsen zu dritt mit Ansagen bis 24 Punkte';
+      return switch (lobby.size) {
+        2 => 'Schnapsen zu zweit bis 7 Punkte',
+        3 => 'Schnapsen zu dritt mit Ansagen bis 24 Punkte',
+        _ => 'Bauernschnapsen bis 24 Punkte. ${_pair(lobby)}',
+      };
     case null:
       return '';
   }
+}
+
+String _pair(core.LobbyView lobby) {
+  final partner = switch (lobby.partner) {
+    null => 'die KI',
+    final i => lobby.people[i].name,
+  };
+  return 'Ein Paar sind ${lobby.people.first.name} und $partner.';
 }
 
 /// Zeigt dem Gastgeber, wie andere an seinen Tisch kommen.

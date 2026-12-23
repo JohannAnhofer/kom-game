@@ -88,7 +88,7 @@ class HomeScreen extends StatelessWidget {
         if (saved == null) return null;
         return (
           'Fortsetzen: Runde ${saved.completedRounds + 1}, '
-              'Stand ${saved.scores.join(' : ')}',
+              'Stand ${saved.standing}',
           SchnapsenScreen(setup: saved.setup, resumeFrom: saved),
         );
     }
@@ -118,9 +118,11 @@ class HomeScreen extends StatelessWidget {
                   GameKind.praesident => 'Präsident mit Rommé-Karten',
                   GameKind.whist => 'Klassisches Whist zu viert',
                   GameKind.schnapsen =>
-                    settings.schnapsenSetup.players == 2
-                        ? 'Schnapsen zu zweit'
-                        : 'Schnapsen zu dritt mit Ansagen',
+                    switch (settings.schnapsenSetup.players) {
+                      2 => 'Schnapsen zu zweit',
+                      3 => 'Schnapsen zu dritt mit Ansagen',
+                      _ => 'Bauernschnapsen zu viert',
+                    },
                 },
                 fan: switch (settings.game) {
                   GameKind.praesident => KomIntro.praesidentFan,

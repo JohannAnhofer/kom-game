@@ -313,7 +313,7 @@ class LanSession extends ChangeNotifier {
         // Langsamer als der Gastgeber darf die Anzeige nicht laufen.
         pace: () => min(1, pace()),
       ),
-      GameKind.schnapsen when id == ContractGame.gameId => ContractController(
+      GameKind.schnapsen when id != SchnapsenGame.gameId => ContractController(
         first: ContractSnapshot.fromJson(body),
         send: send,
         onNextRound: host?.nextRound,

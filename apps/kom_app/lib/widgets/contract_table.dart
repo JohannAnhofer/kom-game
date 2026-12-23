@@ -11,33 +11,32 @@ import 'table_scaffold.dart';
 import 'table_view.dart';
 
 /// Was für [contract] zu tun ist, in einem Satz.
-String contractHint(core.Contract contract) => switch (contract) {
-  core.Contract.normal =>
-    'Als Erster 66 Augen, sonst zählt der letzte Stich. Der Rufer spielt '
-        'allein.',
-  core.Contract.bettler => 'Ohne Trumpf keinen einzigen Stich machen.',
-  core.Contract.schnapser =>
-    'In höchstens vier Stichen 66 Augen, ohne einen Stich abzugeben. Nur für '
-        'den Rufer.',
-  core.Contract.zehnergang =>
-    'Ohne Trumpf alle Stiche machen. Der Zehner ist die höchste Karte, das '
-        'Ass die niedrigste.',
-  core.Contract.gang => 'Ohne Trumpf alle Stiche machen.',
-  core.Contract.bauernschnapser =>
-    'Mit Trumpf alle Stiche machen. Nur für den Rufer.',
-  core.Contract.kontraschnapser =>
-    'Ein Schnapser gegen den Rufer: Er spielt an, sein Trumpf gilt.',
-  core.Contract.farbenringerl =>
-    'Alle fünf Karten einer Farbe auf der Hand, die nicht Trumpf ist, und '
-        'ohne Trumpf alle Stiche machen.',
-  core.Contract.kontrabauernschnapser =>
-    'Ein Bauernschnapser gegen den Rufer: Er spielt an, sein Trumpf gilt.',
-  core.Contract.trumpfringerl =>
-    'Alle fünf Trümpfe auf der Hand und alle Stiche machen. Nur für den '
-        'Rufer.',
-};
+String contractHint(core.Contract contract, core.ContractSeats seats) {
+  final quick =
+      'in höchstens ${seats.pairs ? 'drei' : 'vier'} Stichen 66 Augen';
+  return switch (contract) {
+    core.Contract.normal =>
+      'Als Erster 66 Augen, sonst zählt der letzte Stich.',
+    core.Contract.bettler => 'Ohne Trumpf keinen einzigen Stich machen.',
+    core.Contract.schnapser => 'Mit Trumpf $quick, ohne einen Stich abzugeben.',
+    core.Contract.zehnergang =>
+      'Ohne Trumpf alle Stiche machen. Der Zehner ist die höchste Karte, das '
+          'Ass die niedrigste.',
+    core.Contract.gang => 'Ohne Trumpf alle Stiche machen.',
+    core.Contract.bauernschnapser => 'Mit Trumpf alle Stiche machen.',
+    core.Contract.kontraschnapser =>
+      'Ein Schnapser gegen den Rufer: Er spielt an, sein Trumpf gilt.',
+    core.Contract.farbenringerl =>
+      'Alle fünf Karten einer Farbe auf der Hand, die nicht Trumpf ist, und '
+          'ohne Trumpf alle Stiche machen.',
+    core.Contract.kontrabauernschnapser =>
+      'Ein Bauernschnapser gegen den Rufer: Er spielt an, sein Trumpf gilt.',
+    core.Contract.trumpfringerl =>
+      'Alle fünf Trümpfe auf der Hand und alle Stiche machen.',
+  };
+}
 
-/// Die Spielfläche einer Partie Schnapsen zu dritt.
+/// Die Spielfläche einer Partie Schnapsen mit Ansagen.
 class ContractTable extends StatelessWidget {
   const ContractTable({
     super.key,
@@ -58,9 +57,13 @@ class ContractTable extends StatelessWidget {
   /// Hinweis über dem Tisch, z. B. wenn die Verbindung weg ist.
   final Widget? banner;
 
+  /// Die Ansagen sind vorbei, und die Runde läuft.
   bool get _playing =>
       game.board.step == core.ContractStep.discard ||
       game.board.step == core.ContractStep.play;
+
+  String get _standing =>
+      (game.pairs ? game.scores.take(2) : game.scores).join(' : ');
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
@@ -69,7 +72,7 @@ class ContractTable extends StatelessWidget {
       game: game,
       title: _playing
           ? '${game.board.contract.label}: ${game.nameOf(game.board.declarer)}'
-          : 'Runde ${game.roundNumber}, Stand ${game.scores.join(' : ')}',
+          : 'Runde ${game.roundNumber}, Stand $_standing',
       banner: banner,
       table: TableView(
         // Neue Partie, neuer Tisch.
@@ -175,6 +178,7 @@ class ContractTable extends StatelessWidget {
         break;
     }
     if (game.message case final message?) return message;
+    if (game.board.sitsOut(ContractController.human)) return 'Du setzt aus';
     final p = game.active;
     if (p == null || p == ContractController.human) return '';
     return '${game.nameOf(p)} ist dran';
@@ -202,9 +206,16 @@ class ContractTable extends StatelessWidget {
     final board = game.board;
     final note = game.noteOf(player);
     final active = game.active == player;
-    final alone = _playing && player == board.declarer;
-    final partner =
-        _playing && !alone && board.declarer != ContractController.human;
+    final plays = _playing && player == board.declarer;
+    // Zu dritt halten die beiden Gegner des Alleinspielers zusammen.
+    final partner = game.pairs
+        ? board.seats.together(player, ContractController.human)
+        : _playing && !plays && board.declarer != ContractController.human;
+    final role = partner
+        ? 'Partner'
+        : game.pairs || _playing
+        ? 'Gegner'
+        : 'Mitspieler';
     final line = switch (board.step) {
       core.ContractStep.nameTrump || core.ContractStep.bid
           when !board.bids.containsKey(player) =>
@@ -212,21 +223,27 @@ class ContractTable extends StatelessWidget {
             ? 'Rufer'
             : player == game.dealer
             ? 'gibt'
-            : 'Mitspieler',
+            : role,
       core.ContractStep.bid => board.bids[player]?.label ?? 'weiter',
       _ =>
-        alone
+        board.sitsOut(player)
+            ? 'setzt aus'
+            : plays && !(game.pairs && board.contract == core.Contract.normal)
             ? 'spielt allein'
-            : partner
-            ? 'Partner'
-            : 'Gegner',
+            : role,
     };
     return SeatLook(
       name: name,
       line: note ?? line,
-      spoken: [name, line, ?note, if (active) 'ist dran'].join(', '),
+      spoken: [
+        name,
+        if (game.pairs && line != role) role,
+        line,
+        ?note,
+        if (active) 'ist dran',
+      ].join(', '),
       active: active,
-      crown: alone,
+      crown: plays,
       sash: partner
           ? const [KomColors.brass, KomColors.paper, KomColors.brass]
           : const [],
@@ -323,7 +340,7 @@ class _BidPanel extends StatelessWidget {
       const SizedBox(height: 10),
       Text(
         switch (game.chosen) {
-          final chosen? => contractHint(chosen),
+          final chosen? => contractHint(chosen, game.board.seats),
           null => 'Tippe ein Spiel an oder sag weiter.',
         },
         textAlign: TextAlign.center,
@@ -394,9 +411,10 @@ class _ResultPanel extends StatelessWidget {
   String? get _eyes {
     final board = game.board;
     if (!board.contract.melds) return null;
-    final eyes =
-        '${board.eyes(0)} Augen allein, '
-        '${board.eyes(1)} bei den Gegnern';
+    final own = game.ownSide;
+    final eyes = game.pairs
+        ? 'Ihr habt ${board.eyes(own)} Augen, die Gegner ${board.eyes(1 - own)}'
+        : '${board.eyes(0)} Augen allein, ${board.eyes(1)} bei den Gegnern';
     return board.result!.lastTrick ? '$eyes, letzter Stich zählt' : eyes;
   }
 
@@ -444,7 +462,7 @@ class _ResultPanel extends StatelessWidget {
   }
 }
 
-/// Alle Spieler mit Punkten, nach einer Runde auch mit dem Zuwachs.
+/// Alle Spieler oder Paare mit Punkten, nach einer Runde auch mit dem Zuwachs.
 class _ScoreTable extends StatelessWidget {
   const _ScoreTable({required this.game, required this.withRound});
 
@@ -458,7 +476,7 @@ class _ScoreTable extends StatelessWidget {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        for (final (p, score) in game.scores.indexed)
+        for (final (p, score) in game.scores.take(game.pairs ? 2 : 3).indexed)
           Container(
             decoration: BoxDecoration(
               color: p == ContractController.human
@@ -471,7 +489,9 @@ class _ScoreTable extends StatelessWidget {
               children: [
                 Expanded(
                   child: Text(
-                    game.nameOf(p),
+                    game.pairs
+                        ? '${game.nameOf(p)} und ${game.nameOf(p + 2)}'
+                        : game.nameOf(p),
                     style: const TextStyle(
                       fontSize: 16,
                       fontWeight: FontWeight.w700,
@@ -479,7 +499,7 @@ class _ScoreTable extends StatelessWidget {
                   ),
                 ),
                 if (result != null &&
-                    (p == board.declarer) == result.declarerWon)
+                    board.withDeclarer(p) == result.declarerWon)
                   Text(
                     '+${result.points}',
                     style: const TextStyle(

@@ -9,8 +9,6 @@ import 'contract_bots.dart';
 import 'contract_match.dart';
 import 'rules.dart';
 
-const _players = ContractBoard.players;
-
 /// Die schrittweise Suche hinter [ContractBot]: verteilt die unbekannten
 /// Karten zufällig und spielt jeden möglichen Zug mit Faustregeln zu Ende.
 class ContractSearch {
@@ -128,13 +126,16 @@ class ContractSearch {
     if (_turned case final code?) {
       // Die aufgeschlagene Karte steckt beim Rufer, außer er konnte sie
       // ablegen oder hat sie schon gespielt.
-      if (!_unseen.contains(code) || board.declarer == board.caller) {
+      if (!_unseen.contains(code) ||
+          view.seats.talonSize > 0 && board.declarer == board.caller) {
         _turned = null;
       }
     }
   }
 
   int? _turned;
+
+  int get _players => view.seats.players;
 
   /// Die beste Trumpffarbe unter den ersten drei Karten.
   Card _bestTrump() {
@@ -194,8 +195,9 @@ class ContractSearch {
 
   _Sim _startOfPlay() {
     final board = view.board;
-    final sim = _Sim(board.contract, board.calledSuit!, board.declarer)
-      ..toMove = view.seat;
+    final sim =
+        _Sim(view.seats, board.contract, board.calledSuit!, board.declarer)
+          ..toMove = view.seat;
     for (final e in view.events) {
       if (e is ContractPlayed) sim.gone |= 1 << sim.encode(e.card.id);
     }
@@ -228,15 +230,16 @@ class ContractSearch {
 
   double _value(_Sim sim) {
     final points = sim.finish();
-    // Gegenüber dem Schnitt am Tisch wiegt eine Runde für den Alleinspieler
-    // doppelt so viel wie für jeden seiner Gegner.
-    return view.seat == sim.declarer ? points.toDouble() : -points / 2;
+    if (view.seats.together(view.seat, sim.declarer)) return points.toDouble();
+    // Gegenüber dem Schnitt am Tisch wiegt eine Runde zu dritt für den
+    // Alleinspieler doppelt so viel wie für jeden seiner Gegner.
+    return view.seats.pairs ? -points.toDouble() : -points / 2;
   }
 
   void _stepBid() {
     final board = view.board;
     final (hands, talon) = _deal(
-      List.filled(_players, ContractBoard.handSize),
+      List.filled(_players, view.seats.handSize),
     );
     for (final (i, move) in _options.indexed) {
       final contract = move.contract ?? board.contract;
@@ -249,12 +252,12 @@ class ContractSearch {
     final board = view.board;
     final (hands, _) = _deal([
       for (var p = 0; p < _players; p++)
-        p == view.seat ? 0 : ContractBoard.handSize,
+        p == view.seat ? 0 : view.seats.handSize,
     ]);
     for (final (i, move) in _options.indexed) {
       final mine =
           move.cards.fold(hands[view.seat], (mask, c) => mask & ~(1 << c.id));
-      final sim = _Sim(board.contract, board.calledSuit!, view.seat)
+      final sim = _Sim(view.seats, board.contract, board.calledSuit!, view.seat)
         ..toMove = board.contract.trumps ? board.caller : view.seat;
       for (var p = 0; p < _players; p++) {
         sim.setHand(p, p == view.seat ? mine : hands[p]);
@@ -268,7 +271,7 @@ class ContractSearch {
     for (var p = 0; p < _players; p++) {
       final played =
           view.events.where((e) => e is ContractPlayed && e.player == p);
-      sizes[p] = ContractBoard.handSize - played.length;
+      sizes[p] = view.seats.handSize - played.length;
     }
     // Die abgelegten Karten des Alleinspielers bleiben im Rest.
     final (hands, _) = _deal(sizes);
@@ -288,7 +291,7 @@ class ContractSearch {
     List<int> hands,
     List<int> talon,
   ) {
-    final sim = _Sim(contract, view.board.calledSuit!, declarer)
+    final sim = _Sim(view.seats, contract, view.board.calledSuit!, declarer)
       ..toMove = contract.trumps ? view.board.caller : declarer;
     for (var p = 0; p < _players; p++) {
       sim.setHand(p, hands[p]);
@@ -302,14 +305,19 @@ class ContractSearch {
 /// Kompakter Spielstand. Beim Zehnergang sind die Karten umgerechnet, damit
 /// eine höhere Zahl immer die stärkere Karte ist.
 class _Sim {
-  _Sim(this.contract, this.calledSuit, this.declarer)
-      : trump = contract.trumps ? calledSuit.index : -1;
+  _Sim(this.seats, this.contract, this.calledSuit, this.declarer)
+      : trump = contract.trumps ? calledSuit.index : -1,
+        partner = seats.pairs ? declarer ^ 2 : -1,
+        hands = List.filled(seats.players, 0);
 
   _Sim.copy(_Sim o)
-      : contract = o.contract,
+      : seats = o.seats,
+        contract = o.contract,
         calledSuit = o.calledSuit,
         declarer = o.declarer,
         trump = o.trump,
+        partner = o.partner,
+        hands = [...o.hands],
         toMove = o.toMove,
         gone = o.gone,
         led = o.led,
@@ -318,17 +326,20 @@ class _Sim {
         inTrick = o.inTrick,
         trickEyes = o.trickEyes,
         value = o.value {
-    hands.setAll(0, o.hands);
     eyes.setAll(0, o.eyes);
     tricks.setAll(0, o.tricks);
   }
 
+  final ContractSeats seats;
   final Contract contract;
   final Suit calledSuit;
   final int declarer;
   final int trump;
   int toMove = 0;
-  final List<int> hands = List.filled(_players, 0);
+
+  /// Der Partner des Alleinspielers, zu dritt -1.
+  final int partner;
+  final List<int> hands;
   int gone = 0;
 
   /// Je Seite: 0 ist der Alleinspieler.
@@ -350,7 +361,21 @@ class _Sim {
   int decode(int code) =>
       _tenHigh ? code - code % 5 + (code % 5 + 4) % 5 : code;
 
-  int _side(int p) => p == declarer ? 0 : 1;
+  int _side(int p) =>
+      p == declarer || p == partner && contract == Contract.normal ? 0 : 1;
+
+  /// Beim Bettler setzt der Partner aus.
+  bool get _threeCards => partner >= 0 && contract.goal == ContractGoal.noTrick;
+
+  int _next(int p) {
+    final n = seats.next(p);
+    return _threeCards && n == partner ? seats.next(n) : n;
+  }
+
+  int get _trickSize => _threeCards ? 3 : seats.players;
+
+  /// Am Zug ist der Partner, der dem Alleinspieler keinen Stich nehmen darf.
+  bool get _mustDuck => toMove == partner && contract != Contract.normal;
 
   void setHand(int p, int ids) {
     var mask = 0;
@@ -386,8 +411,8 @@ class _Sim {
       }
     }
     addToTrick(p, code, first: first);
-    toMove = (p + 1) % _players;
-    if (inTrick == _players) {
+    toMove = _next(p);
+    if (inTrick == _trickSize) {
       final side = _side(winner);
       eyes[side] += trickEyes;
       tricks[side]++;
@@ -415,11 +440,11 @@ class _Sim {
           value = s == 0 ? worth : -worth;
           return;
         }
-        if (done == ContractBoard.handSize) value = lastSide == 0 ? 1 : -1;
+        if (done == seats.handSize) value = lastSide == 0 ? 1 : -1;
       case ContractGoal.noTrick:
         if (tricks[0] > 0) {
           value = -points;
-        } else if (done == ContractBoard.handSize) {
+        } else if (done == seats.handSize) {
           value = points;
         }
       case ContractGoal.quick:
@@ -427,13 +452,13 @@ class _Sim {
           value = -points;
         } else if (tricks[0] > 0 && eyes[0] >= schnapsenGoal) {
           value = points;
-        } else if (done == ContractBoard.quickTricks) {
+        } else if (done == seats.quickTricks) {
           value = -points;
         }
       case ContractGoal.allTricks:
         if (tricks[1] > 0) {
           value = -points;
-        } else if (done == ContractBoard.handSize) {
+        } else if (done == seats.handSize) {
           value = points;
         }
     }
@@ -456,7 +481,7 @@ class _Sim {
     for (var m = extra; m != 0; m &= m - 1) {
       hands[declarer] |= 1 << encode(lowestBit(m));
     }
-    for (var i = 0; i < ContractBoard.talonSize; i++) {
+    for (var i = 0; i < seats.talonSize; i++) {
       final hand = hands[declarer];
       var worst = -1;
       var lowest = 1 << 20;
@@ -507,6 +532,7 @@ class _Sim {
   int _lead() {
     final mine = _mine;
     final own = _side(toMove) == 0;
+    if (_mustDuck) return _lowestLead(mine);
     if (contract.goal == ContractGoal.noTrick) return _lowestLead(mine);
     if (contract.melds) {
       for (final s in [trump, 0, 1, 2, 3]) {
@@ -585,7 +611,7 @@ class _Sim {
   int _reply() {
     final legal = _legal;
     if (legal & legal - 1 == 0) return lowestBit(legal);
-    final last = inTrick == _players - 1;
+    final last = inTrick == _trickSize - 1;
     final side = _side(toMove);
     if (_beats(lowestBit(legal)) &&
         legal & ~suitBits(lowestBit(legal) ~/ 5) == 0) {
@@ -603,9 +629,10 @@ class _Sim {
       final top = highestBit(legal);
       return _isMaster(top) ? top : lowestBit(legal);
     }
-    if (contract.goal == ContractGoal.noTrick) {
+    if (_mustDuck || contract.goal == ContractGoal.noTrick) {
       // Der Alleinspieler wird die gefährlichsten Karten los, die Gegner
-      // behalten ihre niedrigen, um ihn später hineinzuspielen.
+      // behalten ihre niedrigen, um ihn später hineinzuspielen. Der Partner
+      // wirft hohe Karten weg, damit er später nicht stechen muss.
       return _mostRank(legal);
     }
     if (contract.goal == ContractGoal.normal &&

@@ -16,7 +16,7 @@ ContractMatch _deal(String a, String b, String c, String talon) {
     for (final h in hands) ...h.skip(3),
   ];
   expect(deck.toSet(), hasLength(20));
-  return ContractMatch(firstDealer: 2)..deal(deck);
+  return ContractMatch(ContractSeats.three, firstDealer: 2)..deal(deck);
 }
 
 /// Herz ist Trumpf; der Rufer ist stark in Herz.
@@ -231,8 +231,9 @@ void main() {
     final random = Random(13);
     final seen = <Contract>{};
     for (var i = 0; i < 1500; i++) {
-      final m = ContractMatch(random: random, firstDealer: i % 3)
-        ..startNextRound();
+      final m =
+          ContractMatch(ContractSeats.three, random: random, firstDealer: i % 3)
+            ..startNextRound();
       final caller = m.toMove!;
       expect(caller, (m.dealer + 1) % 3);
       final first = m.hand(caller);
@@ -274,8 +275,9 @@ void main() {
       ContractBot.hard(random: random),
     ];
     for (var i = 0; i < 25; i++) {
-      final m = ContractMatch(random: random, firstDealer: i % 3)
-        ..startNextRound();
+      final m =
+          ContractMatch(ContractSeats.three, random: random, firstDealer: i % 3)
+            ..startNextRound();
       while (m.toMove != null) {
         final p = m.toMove!;
         bots[(p + i) % 3].chooseMove(ContractView.of(m, p)).applyTo(m, p);
@@ -304,7 +306,10 @@ void main() {
       size: 3,
       game: SchnapsenGame(
         createBot: SchnapsenMediumBot.new,
-        other: () => const ContractGame(createBot: ContractBot.medium),
+        other: (size) => ContractGame(
+          ContractSeats.of(size),
+          createBot: ContractBot.medium,
+        ),
       ),
       pace: () => 0,
       random: Random(4),
@@ -321,13 +326,14 @@ void main() {
           jsonDecode(jsonEncode(json)) as Map<String, Object?>,
         );
         if (message is! SnapshotMessage) return;
-        expect(message.game, ContractGame.gameId);
+        expect(message.game, ContractGame.threeId);
         final t = tables[name] = ContractSnapshot.fromJson(message.body);
         for (final e in t.events.where((e) => e.player != 0)) {
           if (e is ContractTalonTaken) expect(e.cards, isNull);
           if (e is ContractDiscarded) expect(e.cards, isNull);
         }
         final view = ContractView(
+          seats: ContractSeats.three,
           seat: 0,
           caller: t.caller,
           dealt: t.dealt,

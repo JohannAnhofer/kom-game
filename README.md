@@ -1,6 +1,6 @@
 # kom-game
 
-Kartenspiele „KoM“ (Arbeitstitel) für Android und iOS: Präsident mit Rommé-Karten (je Päckchen 52 Karten + 3 Joker) klassisches Whist und Schnapsen zu zweit oder zu dritt.
+Kartenspiele „KoM“ (Arbeitstitel) für Android und iOS: Präsident mit Rommé-Karten (je Päckchen 52 Karten + 3 Joker) klassisches Whist und Schnapsen zu zweit, zu dritt und zu viert.
 Gespielt wird gegen KI-Gegner, lokal am Tisch (WLAN, später Bluetooth) oder online.
 
 Konzept: siehe Projektdokument „Kartenspiel KoM – Erstes App-Konzept“.
@@ -12,7 +12,7 @@ Konzept: siehe Projektdokument „Kartenspiel KoM – Erstes App-Konzept“.
 | `packages/card_core` | Gemeinsamer Teil aller Spiele in reinem Dart: Karten, Tischleitung für mehrere Geräte, Nachrichten. Läuft in App und später auf dem Server. |
 | `packages/praesident_core` | Präsident: Regeln, Rundenablauf, Kartentausch, Wertung und KI. |
 | `packages/whist_core` | Whist: Regeln, Rundenablauf, Wertung und KI. |
-| `packages/schnapsen_core` | Schnapsen: das Spiel zu zweit mit Talon und das Spiel zu dritt mit Ansagen, je mit Wertung und KI. |
+| `packages/schnapsen_core` | Schnapsen: das Spiel zu zweit mit Talon und die Spiele zu dritt und zu viert mit Ansagen, je mit Wertung und KI. |
 | `apps/kom_app` | Flutter-App (Android, iOS, Web): Spielauswahl, Kartentisch mit Animationen, gegen die KI in den Stufen Leicht, Mittel und Schwer oder gemeinsam im WLAN. Einstellungen und Spielstand (nach jeder Runde) bleiben auf dem Gerät. |
 
 ### Ein weiteres Spiel einbauen
@@ -135,4 +135,14 @@ flutter build web --release --no-web-resources-cdn --base-href /kom-game/
 - Farb- und Stichzwang gelten immer. Beim Zehnergang ist das Ass die niedrigste Karte.
 - Schnapser und Kontraschnapser: 66 Augen in höchstens vier Stichen, ohne einen Stich abzugeben. Für ein Ringerl müssen alle fünf Karten der Farbe schon beim Ansagen auf der Hand sein.
 - Verliert der Alleinspieler, bekommt jeder Gegner die Punkte. Partie bis 24 Punkte, Bummerl wie zu zweit.
-- Nicht enthalten: Spritzen, Spiele ohne Talon und Schnapsen zu viert.
+- Nicht enthalten: Spritzen und Spiele ohne Talon.
+
+## Regeln Schnapsen zu viert (Stand 23.12.2026)
+
+- Zwei feste Paare, Partner gegenüber. Je 5 Karten, kein Talon. Der Rufer bestimmt den Trumpf wie zu dritt, angesagt wird ebenso.
+- Dieselben Spiele und Punkte wie zu dritt. Schnapser und Bauernschnapser darf auch der Partner des Rufers ansagen, die Kontraspiele nur ein Gegner.
+- Im normalen Spiel zählen die Stiche beider Partner zusammen. Jede Ansage muss der Spieler allein schaffen, auch ein Stich des Partners verdirbt sie. Beim Bettler setzt der Partner aus.
+- Schnapser und Kontraschnapser: 66 Augen in höchstens drei Stichen.
+- Ein Ringerl ist mit der Ansage gewonnen und wird nicht ausgespielt.
+- Die Punkte bekommt das Paar. Partie bis 24 Punkte, Bummerl wie zu zweit.
+- Nicht enthalten: Spritzen und Mitziehen mit einer gleichwertigen Ansage.

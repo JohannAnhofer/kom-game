@@ -52,16 +52,18 @@ class ContractMoveMessage extends MoveMessage {
   }
 }
 
-/// Schnapsen zu dritt am gemeinsamen Tisch.
+/// Schnapsen mit Ansagen am gemeinsamen Tisch, zu dritt oder zu viert.
 class ContractGame extends TableGame {
-  const ContractGame({
+  const ContractGame(
+    this.seats, {
     required this.createBot,
     this.think = _thinkNow,
     this.resume,
     this.other,
   });
 
-  static const gameId = 'schnapsen3';
+  static const threeId = 'schnapsen3';
+  static const fourId = 'schnapsen4';
 
   static Future<ContractMove> _thinkNow(
     ContractBot bot,
@@ -69,28 +71,32 @@ class ContractGame extends TableGame {
   ) async =>
       bot.chooseMove(view);
 
+  final ContractSeats seats;
   final ContractBot Function() createBot;
   final ContractThinking think;
 
   /// Setzt eine gespeicherte Partie fort, statt eine neue zu beginnen.
   final ContractMatch Function(Random random)? resume;
 
-  /// Das Spiel zu zweit mit denselben Einstellungen; ohne es bleibt der Tisch
-  /// bei drei Plätzen.
-  final TableGame Function()? other;
+  /// Das Spiel mit anderer Spielerzahl und denselben Einstellungen; ohne es
+  /// bleibt die Zahl der Plätze fest.
+  final TableGame Function(int size)? other;
 
   @override
-  String get id => gameId;
+  String get id => seats.pairs ? fourId : threeId;
 
   @override
-  int get minSize => other == null ? ContractBoard.players : schnapsenPlayers;
+  bool get hasPartners => seats.pairs;
 
   @override
-  int get maxSize => ContractBoard.players;
+  int get minSize => other == null ? seats.players : schnapsenPlayers;
+
+  @override
+  int get maxSize => other == null ? seats.players : ContractSeats.four.players;
 
   @override
   TableGame resized(int size) =>
-      size == ContractBoard.players || other == null ? this : other!();
+      size == seats.players || other == null ? this : other!(size);
 
   @override
   Map<String, Object?> get rules => const {};
@@ -99,10 +105,11 @@ class ContractGame extends TableGame {
   TableMatch begin(int size, Random random) => _ContractTableMatch(
         resume?.call(random) ??
             ContractMatch(
-              firstDealer: random.nextInt(ContractBoard.players),
+              seats,
+              firstDealer: random.nextInt(seats.players),
               random: random,
             ),
-        [for (var i = 0; i < ContractBoard.players; i++) createBot()],
+        [for (var i = 0; i < seats.players; i++) createBot()],
         think,
       );
 }

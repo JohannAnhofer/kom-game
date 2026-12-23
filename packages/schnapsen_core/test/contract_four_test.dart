@@ -1,0 +1,214 @@
+import 'dart:math';
+
+import 'package:schnapsen_core/schnapsen_core.dart';
+import 'package:test/test.dart';
+
+import 'match_test.dart' show card, cards;
+
+const _seats = ContractSeats.four;
+
+/// Der Rufer sitzt auf Platz 0, sein Partner auf Platz 2.
+ContractMatch _deal(String a, String b, String c, String d) {
+  final hands = [cards(a), cards(b), cards(c), cards(d)];
+  final deck = [
+    for (final h in hands) ...h.take(3),
+    for (final h in hands) ...h.skip(3),
+  ];
+  expect(deck.toSet(), hasLength(20));
+  return ContractMatch(_seats, firstDealer: 3)..deal(deck);
+}
+
+/// Herz ist Trumpf.
+ContractMatch _usual() => _deal(
+      'hA hK hD pA kB',
+      'hX hB pK kD kK',
+      'pD pB pX kA cA',
+      'kX cX cK cD cB',
+    )..nameTrump(0, card('hA'));
+
+/// [player] sagt [contract] an, alle anderen sagen weiter.
+void _bid(ContractMatch m, int player, Contract contract) {
+  while (m.board.step == ContractStep.bid) {
+    final p = m.toMove!;
+    p == player && !m.board.bids.containsKey(p) ? m.bid(p, contract) : m.bid(p);
+  }
+}
+
+void _play(ContractMatch m, String text) {
+  for (final c in cards(text)) {
+    m.play(m.toMove!, c);
+  }
+}
+
+void main() {
+  test('jeder hat fünf Karten, ohne Talon geht es gleich los', () {
+    final m = _usual();
+    expect([for (var p = 0; p < 4; p++) m.hand(p).length], [5, 5, 5, 5]);
+    for (var p = 0; p < 4; p++) {
+      expect(m.toMove, p);
+      m.bid(p);
+    }
+    expect(m.board.step, ContractStep.play);
+    expect(m.board.declarer, 0);
+    expect(m.toMove, 0);
+    expect(m.events.whereType<ContractTalonTaken>(), isEmpty);
+  });
+
+  test('auch der Partner des Rufers sagt Schnapser an, nie ein Gegner', () {
+    final m = _usual();
+    m.bid(0);
+    expect(m.biddable(1), contains(Contract.kontraschnapser));
+    expect(m.biddable(1), isNot(contains(Contract.schnapser)));
+    m.bid(1);
+    expect(m.biddable(2), contains(Contract.schnapser));
+    expect(m.biddable(2), isNot(contains(Contract.kontraschnapser)));
+    m.bid(2, Contract.schnapser);
+    _bid(m, -1, Contract.normal);
+    expect(m.board.declarer, 2);
+    expect(m.toMove, 0, reason: 'Mit Trumpf spielt der Rufer an');
+  });
+
+  test('im normalen Spiel zählen die Stiche beider Partner', () {
+    final m = _usual();
+    _bid(m, -1, Contract.normal);
+    // Der Vierziger zählt mit dem ersten Stich, auch wenn ihn der Partner
+    // macht.
+    _play(m, 'hK hX pB cB');
+    expect(m.board.eyes(0), 0);
+    expect(m.board.waitingMeld(0), 40);
+    expect(m.board.eyes(1), 4 + 10 + 2 + 2);
+    _play(m, 'kD kA kX kB');
+    expect(m.board.eyes(0), 40 + 3 + 11 + 10 + 2);
+    // Die Gegner haben mit ihrem Zwanziger 38 Augen.
+    expect(m.board.eyes(1), 38);
+    expect(m.board.result!.points, 1);
+    expect(m.scores, [1, 0, 1, 0]);
+  });
+
+  test('beim Bettler setzt der Partner aus', () {
+    final m = _usual();
+    _bid(m, 3, Contract.bettler);
+    expect(m.board.sitsOut(1), isTrue);
+    expect(m.toMove, 3);
+    _play(m, 'cB kB cA');
+    expect(m.board.tricksOf(0), 0);
+    expect(m.board.tricks, [0, 0, 1, 0]);
+    expect(m.toMove, 2);
+    _play(m, 'pB');
+    expect(m.toMove, 3);
+    expect(m.hand(1), hasLength(5));
+  });
+
+  test('beim Gang verliert auch ein Stich des Partners', () {
+    final m = _deal(
+      'cA cX kA kX pB',
+      'hB hD hK kB kD',
+      'hA hX pA pX cB',
+      'cD cK pD pK kK',
+    )..nameTrump(0, card('cA'));
+    _bid(m, 0, Contract.gang);
+    _play(m, 'cA kB cB cD cX kD hX cK kA hB pX kK pB hD pA pD');
+    expect(m.board.result!.declarerWon, isFalse);
+    expect(m.scores, [0, 9, 0, 9]);
+  });
+
+  test('ein Ringerl ist ohne Ausspielen gewonnen', () {
+    final m = _deal(
+      'hA hK kA kX cB',
+      'pA pK pX pD pB',
+      'hB hD hX kB kD',
+      'cD cK cX cA kK',
+    )..nameTrump(0, card('hA'));
+    m.bid(0);
+    expect(m.biddable(1), contains(Contract.farbenringerl));
+    m
+      ..bid(1, Contract.farbenringerl)
+      ..bid(2)
+      ..bid(3)
+      ..bid(0);
+    expect(m.toMove, isNull);
+    expect(m.board.step, ContractStep.done);
+    expect(m.scores, [0, 18, 0, 18]);
+  });
+
+  test('ein Spielstand mit ungleichen Partnern ist ungültig', () {
+    ContractMatch resume(List<int> scores) => ContractMatch.resume(
+          completedRounds: 2,
+          lastDealer: 3,
+          scores: scores,
+        );
+    expect(resume([4, 9, 4, 9]).seats, _seats);
+    expect(() => resume([4, 9, 5, 9]), throwsArgumentError);
+    expect(() => resume([4, 9, 4, 9, 4]), throwsArgumentError);
+  });
+
+  test('zufällige Partien gehen immer auf', () {
+    final random = Random(21);
+    final seen = <Contract>{};
+    for (var i = 0; i < 1500; i++) {
+      final m = ContractMatch(_seats, random: random, firstDealer: i % 4)
+        ..startNextRound();
+      m.nameTrump(
+        m.toMove!,
+        random.nextInt(4) == 0 ? null : m.hand(m.toMove!)[i % 3],
+      );
+      while (m.board.step == ContractStep.bid) {
+        final options = m.biddable(m.toMove!);
+        m.bid(
+          m.toMove!,
+          options.isEmpty || random.nextInt(4) > 0
+              ? null
+              : options[random.nextInt(options.length)],
+        );
+      }
+      while (m.toMove != null) {
+        expect(m.board.sitsOut(m.toMove!), isFalse);
+        final legal = m.legalCards();
+        m.play(m.toMove!, legal[random.nextInt(legal.length)]);
+      }
+      seen.add(m.board.contract);
+      final result = m.board.result!;
+      for (var p = 0; p < 4; p++) {
+        final won = m.board.withDeclarer(p) == result.declarerWon;
+        expect(m.scores[p], won ? result.points : 0);
+        expect(ContractView.of(m, p).hand.toSet(), m.hand(p).toSet());
+        final snapshot = ContractSnapshot.fromJson(
+          ContractSnapshot.of(
+                  m,
+                  const [
+                    SeatInfo('A', SeatStatus.bot),
+                    SeatInfo('B', SeatStatus.bot),
+                    SeatInfo('C', SeatStatus.bot),
+                    SeatInfo('D', SeatStatus.bot),
+                  ],
+                  p)
+              .toJson(),
+        );
+        expect(snapshot.scores, hasLength(4));
+        expect((snapshot.caller + p) % 4, m.board.caller);
+      }
+    }
+    expect(seen.length, greaterThan(6));
+  });
+
+  test('ganze Partien der KI, alle Stufen gemischt', () {
+    final random = Random(5);
+    final bots = [
+      ContractBot.easy(random: random),
+      ContractBot.medium(random: random),
+      ContractBot.hard(random: random),
+    ];
+    for (var i = 0; i < 3; i++) {
+      final m = ContractMatch(_seats, random: random);
+      while (m.phase != SchnapsenPhase.matchOver) {
+        m.startNextRound();
+        while (m.toMove != null) {
+          final p = m.toMove!;
+          bots[(p + i) % 3].chooseMove(ContractView.of(m, p)).applyTo(m, p);
+        }
+      }
+      expect(m.scores[0], m.scores[2]);
+      expect(m.scores.reduce(max), greaterThanOrEqualTo(contractTarget));
+    }
+  });
+}

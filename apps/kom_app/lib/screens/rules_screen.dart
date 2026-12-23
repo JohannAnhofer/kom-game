@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:praesident_core/praesident_core.dart' as core;
-import 'package:schnapsen_core/schnapsen_core.dart' show Contract;
+import 'package:schnapsen_core/schnapsen_core.dart'
+    show Contract, ContractBidder, ContractSeats;
 
 import '../app_settings.dart';
 import '../game_setup.dart';
@@ -134,12 +135,7 @@ class RulesScreen extends StatelessWidget {
     ),
     (
       'Zu dritt: Die Spiele',
-      [
-        for (final c in Contract.values)
-          c == Contract.normal
-              ? '${c.label} (1 bis 3): ${contractHint(c)}'
-              : '${c.label} (${c.points}): ${contractHint(c)}',
-      ].join('\n\n'),
+      _contracts(ContractSeats.three, 'Nur für den Rufer.'),
     ),
     (
       'Zu dritt: Punkte',
@@ -147,7 +143,42 @@ class RulesScreen extends StatelessWidget {
           'er es nicht, bekommt sie jeder seiner beiden Gegner. Die Partie '
           'geht bis 24 Punkte.',
     ),
+    (
+      'Zu viert: Ablauf',
+      'Zwei Paare spielen gegeneinander, Partner sitzen sich gegenüber. Jeder '
+          'hat fünf Karten, einen Talon gibt es nicht. Links vom Geber sitzt '
+          'der Rufer und bestimmt wie zu dritt den Trumpf. Danach wird reihum '
+          'angesagt. Ohne Ansage spielen Rufer und Partner ein normales '
+          'Spiel.',
+    ),
+    (
+      'Zu viert: Der Partner',
+      'Im normalen Spiel zählen die Stiche beider Partner zusammen. Eine '
+          'Ansage muss man allein schaffen: Auch ein Stich des Partners '
+          'verdirbt Schnapser, Gang und die anderen Spiele. Beim Bettler '
+          'setzt der Partner aus.',
+    ),
+    (
+      'Zu viert: Die Spiele',
+      _contracts(ContractSeats.four, 'Nur für den Rufer und seinen Partner.'),
+    ),
+    (
+      'Zu viert: Punkte',
+      'Die Punkte bekommt das ganze Paar, nach einem verlorenen Spiel das '
+          'andere. Ein Ringerl ist mit der Ansage gewonnen und wird nicht '
+          'ausgespielt. Die Partie geht bis 24 Punkte.',
+    ),
   ];
+
+  static String _contracts(ContractSeats seats, String callerOnly) => [
+    for (final c in Contract.values)
+      [
+        '${c.label} (${c == Contract.normal ? '1 bis 3' : c.points}):',
+        contractHint(c, seats),
+        if (c != Contract.normal && c.bidder == ContractBidder.caller)
+          callerOnly,
+      ].join(' '),
+  ].join('\n\n');
 
   static List<(String, String)> _praesident(AppSettings settings) {
     final scum = settings.titleLabel(core.Title.scum);

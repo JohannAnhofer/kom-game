@@ -107,15 +107,16 @@ enum Contract {
     return List.of(hand);
   }
 
-  /// Ob [player] mit [hand] dieses Spiel ansagen darf.
+  /// Ob ein Spieler mit [hand] dieses Spiel ansagen darf. [withCaller] gilt für
+  /// den Rufer und zu viert auch für seinen Partner.
   bool allowedFor(
     List<Card> hand, {
-    required bool isCaller,
+    required bool withCaller,
     required Suit trump,
   }) {
     if (this == normal) return false;
-    if (bidder == ContractBidder.caller && !isCaller) return false;
-    if (bidder == ContractBidder.others && isCaller) return false;
+    if (bidder == ContractBidder.caller && !withCaller) return false;
+    if (bidder == ContractBidder.others && withCaller) return false;
     if (!wholeSuit) return true;
     return ringSuit(hand, trump) != null;
   }

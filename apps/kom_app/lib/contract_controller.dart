@@ -4,7 +4,7 @@ import 'card_table_controller.dart';
 import 'hosted_table_controller.dart';
 import 'widgets/playing_card.dart' show suitName;
 
-/// Ein Tisch mit Schnapsen zu dritt, mit Ansagen.
+/// Ein Tisch mit Schnapsen mit Ansagen, zu dritt oder zu viert.
 class ContractController extends HostedTableController<ContractSnapshot> {
   ContractController({
     required super.first,
@@ -28,8 +28,11 @@ class ContractController extends HostedTableController<ContractSnapshot> {
   List<int> get scores => shown.scores;
   int get dealer => received.dealer;
 
-  /// Die eigene Seite: 0 als Alleinspieler, sonst 1.
-  int get ownSide => board.sideOf(human);
+  /// Zu viert spielen zwei Paare.
+  bool get pairs => board.seats.pairs;
+
+  /// Die eigene Seite: 0 beim Alleinspieler, sonst 1.
+  int get ownSide => board.withDeclarer(human) ? 0 : 1;
 
   bool get _yours => stage == TableStage.yourTurn;
 
@@ -75,7 +78,7 @@ class ContractController extends HostedTableController<ContractSnapshot> {
 
   /// Ob die Auswahl für den nächsten Zug reicht.
   bool get canConfirm => switch (task) {
-    ContractStep.discard => selected.length == ContractBoard.talonSize,
+    ContractStep.discard => selected.length == board.seats.talonSize,
     ContractStep.nameTrump || ContractStep.play => selected.length == 1,
     _ => false,
   };
@@ -151,11 +154,12 @@ class ContractController extends HostedTableController<ContractSnapshot> {
 
   @override
   void setUpRound(ContractSnapshot table) {
-    board = ContractBoard(caller: table.caller);
-    _hand = [...table.dealt.take(ContractBoard.firstCards)];
+    final seats = table.format;
+    board = ContractBoard(seats, caller: table.caller);
+    _hand = [...table.dealt.take(ContractSeats.firstCards)];
     chosen = null;
-    dealtHandSize = ContractBoard.handSize + ContractBoard.talonSize;
-    handSizes = List.filled(ContractBoard.players, ContractBoard.handSize);
+    dealtHandSize = seats.handSize + seats.talonSize;
+    handSizes = List.filled(seats.players, seats.handSize);
   }
 
   @override
@@ -166,6 +170,15 @@ class ContractController extends HostedTableController<ContractSnapshot> {
       'bestimmst den Trumpf',
       'bestimmt den Trumpf',
     );
+  }
+
+  /// „Resi spielt Gang“.
+  String get _playsContract {
+    final what = switch (board.contract) {
+      Contract.normal => pairs ? 'normal' : 'allein',
+      final contract => contract.label,
+    };
+    return _does(board.declarer, 'spielst $what', 'spielt $what');
   }
 
   /// „Du sagst“ oder „Resi sagt“.
@@ -191,7 +204,10 @@ class ContractController extends HostedTableController<ContractSnapshot> {
         addStep(time, () {
           board.apply(event);
           active = p;
-          message = '${nameOf(p)}: ${contract?.label ?? 'weiter'}';
+          message = pairs && board.step != ContractStep.bid
+              ? _playsContract
+              : '${nameOf(p)}: ${contract?.label ?? 'weiter'}';
+          _remarkOnResult();
         });
       case ContractTalonTaken(:final cards):
         addStep(time, () {
@@ -201,10 +217,7 @@ class ContractController extends HostedTableController<ContractSnapshot> {
             _hand = [..._hand, ...cards];
             freshCards = cards.toSet();
           }
-          final what = board.contract == Contract.normal
-              ? 'allein'
-              : board.contract.label;
-          message = _does(p, 'spielst $what', 'spielt $what');
+          message = _playsContract;
         });
       case ContractDiscarded(:final cards):
         addStep(time, () {
@@ -242,8 +255,17 @@ class ContractController extends HostedTableController<ContractSnapshot> {
         addStep(time - 600, () {
           board.apply(event);
           active = null;
-          message = p == human ? 'Dein Stich' : 'Stich für ${nameOf(p)}';
-          if (board.result == null) remark(TauntOccasion.trickWon, [p]);
+          final helps = pairs && board.contract == Contract.normal;
+          final partner = (p + 2) % 4;
+          message = p == human
+              ? 'Dein Stich'
+              : helps && partner == human
+              ? 'Stich für euch durch ${nameOf(p)}'
+              : 'Stich für ${nameOf(p)}';
+          if (board.result == null) {
+            remark(TauntOccasion.trickWon, [p]);
+            if (helps) remark(TauntOccasion.partnerTrick, [partner]);
+          }
           _remarkOnResult();
         });
         addStep(480, () => sweepTo = p);
@@ -258,12 +280,11 @@ class ContractController extends HostedTableController<ContractSnapshot> {
   void _remarkOnResult() {
     final result = board.result;
     if (result == null) return;
-    bool won(int p) => (p == board.declarer) == result.declarerWon;
-    remark(TauntOccasion.duelWon, _players.where(won));
-    remark(TauntOccasion.duelLost, _players.where((p) => !won(p)));
+    bool won(int p) => board.withDeclarer(p) == result.declarerWon;
+    final players = [for (var p = 0; p < playerCount; p++) p];
+    remark(TauntOccasion.duelWon, players.where(won));
+    remark(TauntOccasion.duelLost, players.where((p) => !won(p)));
   }
-
-  static const _players = [0, 1, 2];
 
   @override
   void settle(ContractSnapshot table) {

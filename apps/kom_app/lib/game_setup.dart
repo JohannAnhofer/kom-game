@@ -19,7 +19,9 @@ enum GameKind {
   static GameKind? byId(String id) => switch (id) {
     PraesidentGame.gameId => praesident,
     WhistGame.gameId => whist,
-    SchnapsenGame.gameId || ContractGame.gameId => schnapsen,
+    SchnapsenGame.gameId ||
+    ContractGame.threeId ||
+    ContractGame.fourId => schnapsen,
     _ => null,
   };
 }
@@ -243,7 +245,7 @@ class SchnapsenSetup {
   );
 
   static const minPlayers = schnapsenPlayers;
-  static const maxPlayers = ContractBoard.players;
+  static final int maxPlayers = ContractSeats.four.players;
 
   final BotLevel level;
   final int players;
@@ -254,14 +256,17 @@ class SchnapsenSetup {
           createBot: level.createSchnapsen,
           think: thinkSchnapsenInBackground,
           resume: resumeFrom?.toMatch,
-          other: () => copyWith(players: 3).tableGame(),
+          other: _withPlayers,
         )
       : ContractGame(
+          ContractSeats.of(players),
           createBot: level.createContract,
           think: thinkContractInBackground,
           resume: resumeFrom?.toContractMatch,
-          other: () => copyWith(players: 2).tableGame(),
+          other: _withPlayers,
         );
+
+  TableGame _withPlayers(int size) => copyWith(players: size).tableGame();
 
   SchnapsenSetup copyWith({BotLevel? level, int? players}) => SchnapsenSetup(
     level: level ?? this.level,
@@ -288,6 +293,9 @@ class SavedSchnapsen {
       scores: (json['scores']! as List).cast<int>().toList(),
     );
     // Prüft die Werte.
+    if (saved.setup.players != saved.scores.length) {
+      throw ArgumentError.value(saved.scores, 'scores');
+    }
     if (saved.setup.players == 2) {
       saved.toMatch(Random());
     } else {
@@ -299,7 +307,13 @@ class SavedSchnapsen {
   final SchnapsenSetup setup;
   final int completedRounds;
   final int lastDealer;
+
+  /// Je Spieler; zu viert haben Partner gleich viele Punkte.
   final List<int> scores;
+
+  /// Der Stand als Text, zu viert je Paar.
+  String get standing =>
+      (scores.length == 4 ? scores.take(2) : scores).join(' : ');
 
   /// Die Partie zu zweit.
   SchnapsenMatch toMatch(Random random) => SchnapsenMatch.resume(
@@ -309,7 +323,7 @@ class SavedSchnapsen {
     random: random,
   );
 
-  /// Die Partie zu dritt.
+  /// Die Partie zu dritt oder zu viert.
   ContractMatch toContractMatch(Random random) => ContractMatch.resume(
     completedRounds: completedRounds,
     lastDealer: lastDealer,

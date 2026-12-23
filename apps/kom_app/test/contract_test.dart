@@ -16,7 +16,7 @@ import 'package:schnapsen_core/schnapsen_core.dart' as core;
 
 import 'helpers.dart';
 
-const _setup = '{"level":"medium","players":3}';
+String _setup(int players) => '{"level":"medium","players":$players}';
 
 void _setSize(WidgetTester tester, Size size) {
   tester.view.physicalSize = size;
@@ -97,7 +97,7 @@ class _FixedTable {
     ]);
   }
 
-  final match = core.ContractMatch(firstDealer: 2);
+  final match = core.ContractMatch(core.ContractSeats.three, firstDealer: 2);
   late final game = ContractController(
     first: _snapshot,
     send: (m) {
@@ -155,83 +155,85 @@ void main() {
     Size(844, 390),
     Size(820, 1180),
   ]) {
-    testWidgets('$size: Runden zu dritt ohne Layoutfehler', (tester) async {
-      _setSize(tester, size);
-      final settings = await testSettings({
-        'game': 'schnapsen',
-        'pace': 'fast',
-        'schnapsenSetup': _setup,
-      });
-      await tester.pumpWidget(KomApp(settings: settings));
-      await _tapText(tester, 'Neue Partie');
-      expect(find.byType(SeatView), findsNWidgets(2));
+    for (final players in [3, 4]) {
+      testWidgets('$size: $players Spieler ohne Layoutfehler', (tester) async {
+        _setSize(tester, size);
+        final settings = await testSettings({
+          'game': 'schnapsen',
+          'pace': 'fast',
+          'schnapsenSetup': _setup(players),
+        });
+        await tester.pumpWidget(KomApp(settings: settings));
+        await _tapText(tester, 'Neue Partie');
+        expect(find.byType(SeatView), findsNWidgets(players - 1));
 
-      var checked = 0;
-      void check() {
-        final game = _game(tester);
-        // Kurz vor dem Abräumen liegen alle Karten still.
-        if (game.pile.length != 3 || game.active != null) return;
-        if (game.sweepTo != null) return;
-        checked++;
-        final things = [
-          for (final e in find.byType(SeatView).evaluate())
-            tester.getRect(find.byWidget(e.widget)).deflate(8),
-          for (final e in find.byType(TableCorner).evaluate())
-            tester.getRect(find.byWidget(e.widget)),
-        ];
-        final played = [
-          for (final play in game.pile)
-            tester.getRect(
-              find.descendant(
-                of: find.byKey(ValueKey(play.id)),
-                matching: find.byType(PlayingCard),
+        var checked = 0;
+        void check() {
+          final game = _game(tester);
+          // Kurz vor dem Abräumen liegen alle Karten still.
+          if (game.pile.length != game.board.trickSize) return;
+          if (game.active != null || game.sweepTo != null) return;
+          checked++;
+          final things = [
+            for (final e in find.byType(SeatView).evaluate())
+              tester.getRect(find.byWidget(e.widget)).deflate(8),
+            for (final e in find.byType(TableCorner).evaluate())
+              tester.getRect(find.byWidget(e.widget)),
+          ];
+          final played = [
+            for (final play in game.pile)
+              tester.getRect(
+                find.descendant(
+                  of: find.byKey(ValueKey(play.id)),
+                  matching: find.byType(PlayingCard),
+                ),
               ),
-            ),
-        ];
-        for (final (i, a) in things.indexed) {
-          for (final b in [...things.skip(i + 1), ...played]) {
-            final shared = a.intersect(b);
-            expect(
-              shared.width <= 6 || shared.height <= 8,
-              isTrue,
-              reason: '$a verdeckt $b',
-            );
+          ];
+          for (final (i, a) in things.indexed) {
+            for (final b in [...things.skip(i + 1), ...played]) {
+              final shared = a.intersect(b);
+              expect(
+                shared.width <= 6 || shared.height <= 8,
+                isTrue,
+                reason: '$a verdeckt $b',
+              );
+            }
           }
         }
-      }
 
-      // In drei Runden ist jeder einmal Rufer.
-      for (var round = 0; round < 3; round++) {
-        await _playRound(tester, check: check);
-        expect(tester.takeException(), isNull);
-        expect(find.textContaining('schaff'), findsWidgets);
-        if (_game(tester).stage == TableStage.matchOver) {
-          await tester.pumpWidget(const SizedBox());
-          await tester.pump(const Duration(seconds: 2));
-          return;
+        // So ist jeder einmal Rufer.
+        for (var round = 0; round < players; round++) {
+          await _playRound(tester, check: check);
+          expect(tester.takeException(), isNull);
+          expect(find.textContaining('schaff'), findsWidgets);
+          if (_game(tester).stage == TableStage.matchOver) {
+            await tester.pumpWidget(const SizedBox());
+            await tester.pump(const Duration(seconds: 2));
+            return;
+          }
+          if (round < players - 1) await _tapText(tester, 'Nächste Runde');
         }
-        if (round < 2) await _tapText(tester, 'Nächste Runde');
-      }
-      expect(checked, greaterThan(0));
+        expect(checked, greaterThan(0));
 
-      final saved = (await AppSettings.load()).savedSchnapsen!;
-      expect(saved.completedRounds, 3);
-      expect(saved.scores, hasLength(3));
-      await tester.tap(find.byTooltip('Partie verlassen'));
-      await tester.pump();
-      await tester.pump(const Duration(seconds: 1));
-      await _tapText(tester, 'Verlassen');
-      await tester.pumpAndSettle();
-      await _tapText(
-        tester,
-        'Fortsetzen: Runde 4, Stand ${saved.scores.join(' : ')}',
-      );
-      await tester.pump(const Duration(milliseconds: 100));
-      expect(_game(tester).roundNumber, 4);
-      expect(_game(tester).scores, saved.scores);
-      await tester.pumpWidget(const SizedBox());
-      await tester.pump(const Duration(seconds: 2));
-    });
+        final saved = (await AppSettings.load()).savedSchnapsen!;
+        expect(saved.completedRounds, players);
+        expect(saved.scores, hasLength(players));
+        await tester.tap(find.byTooltip('Partie verlassen'));
+        await tester.pump();
+        await tester.pump(const Duration(seconds: 1));
+        await _tapText(tester, 'Verlassen');
+        await tester.pumpAndSettle();
+        await _tapText(
+          tester,
+          'Fortsetzen: Runde ${players + 1}, Stand ${saved.standing}',
+        );
+        await tester.pump(const Duration(milliseconds: 100));
+        expect(_game(tester).roundNumber, players + 1);
+        expect(_game(tester).scores, saved.scores);
+        await tester.pumpWidget(const SizedBox());
+        await tester.pump(const Duration(seconds: 2));
+      });
+    }
   }
 
   testWidgets('Trumpf rufen, Gang ansagen, ablegen, alle Stiche', (
@@ -326,15 +328,63 @@ void main() {
     expect(settings.tableSize, 2);
     await _tapText(tester, '3');
     expect(settings.tableSize, 3);
+    await _tapText(tester, '4');
+    expect(find.text('Bauernschnapsen zu viert'), findsOneWidget);
     await _tapText(tester, 'Spielregeln');
     await tester.pumpAndSettle();
     await tester.scrollUntilVisible(
-      find.text('Zu dritt: Punkte'),
+      find.text('Zu viert: Punkte'),
       200,
       scrollable: find.byType(Scrollable).first,
     );
     expect(tester.takeException(), isNull);
-    expect((await AppSettings.load()).schnapsenSetup.players, 3);
+    expect((await AppSettings.load()).schnapsenSetup.players, 4);
+  });
+
+  testWidgets('zu viert im WLAN mit gewähltem Partner', (tester) async {
+    _setSize(tester, const Size(320, 568));
+    final session = LanSession.host(
+      name: 'Johny',
+      token: 'gastgeber',
+      tableGame: const SchnapsenSetup().tableGame(),
+      size: 2,
+      pace: () => 1,
+      quickSelect: () => true,
+    );
+    await tester.pumpWidget(
+      SettingsScope(
+        settings: await testSettings(),
+        child: MaterialApp(
+          theme: komTheme(Cloth.petrol),
+          home: LanTableScreen(session: session),
+        ),
+      ),
+    );
+    final (hostEnd, guestEnd) = core.localLinks();
+    session.host!.connect(hostEnd);
+    guestEnd.messages.listen((_) {});
+    guestEnd.send(const core.HelloMessage(name: 'Ben', token: 'ben').toJson());
+    await tester.pump();
+    // Von zwei auf vier Plätze: Jetzt gibt es Partner.
+    session.host!.resize(4);
+    await tester.pump();
+    await tester.pump();
+    for (final text in ['Dein Partner', 'Ein Paar sind Johny und Ben']) {
+      await tester.scrollUntilVisible(
+        find.textContaining(text),
+        100,
+        scrollable: find.byType(Scrollable).first,
+      );
+    }
+    await tester.tap(find.text('Partie starten'));
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.pump(const Duration(seconds: 1));
+    final game = _game(tester);
+    expect(game.playerCount, 4);
+    expect(game.nameOf(2), 'Ben');
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 1));
   });
 
   testWidgets('zwei Menschen und ein Computer im WLAN', (tester) async {

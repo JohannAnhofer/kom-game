@@ -55,6 +55,7 @@ class ContractMove {
 /// Was ein Spieler am Tisch sehen darf. Die KI bekommt nie fremde Karten.
 class ContractView {
   ContractView({
+    required this.seats,
     required this.seat,
     required this.caller,
     required this.dealt,
@@ -62,10 +63,12 @@ class ContractView {
   });
 
   ContractView.of(ContractMatch match, this.seat)
-      : caller = match.board.caller,
+      : seats = match.seats,
+        caller = match.board.caller,
         dealt = match.dealt(seat),
         events = match.eventsFor(seat);
 
+  final ContractSeats seats;
   final int seat;
   final int caller;
 
@@ -75,7 +78,7 @@ class ContractView {
   /// Alle sichtbaren Ereignisse der laufenden Runde.
   final List<ContractEvent> events;
 
-  late final ContractBoard board = ContractBoard.after(caller, events);
+  late final ContractBoard board = ContractBoard.after(seats, caller, events);
 
   /// Die Hand nach allen Ereignissen.
   late final List<Card> hand = events.fold(
