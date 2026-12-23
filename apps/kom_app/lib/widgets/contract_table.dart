@@ -108,11 +108,15 @@ class ContractTable extends StatelessWidget {
         TableStage.roundOver || TableStage.matchOver => TablePanel(
           child: _ResultPanel(game: game, matchOverActions: matchOverActions),
         ),
-        _ when game.biddable.isNotEmpty => TablePanel(
-          // Damit im Querformat alles ohne Scrollen zu sehen ist.
-          maxWidth: 560,
-          child: _BidPanel(game: game),
-        ),
+        _
+            when game.raising ||
+                game.task == core.ContractStep.bid &&
+                    game.biddable.isNotEmpty =>
+          TablePanel(
+            // Damit im Querformat alles ohne Scrollen zu sehen ist.
+            maxWidth: 560,
+            child: _BidPanel(game: game),
+          ),
         _ => null,
       },
       scores: _ScoreTable(game: game, withRound: false),
@@ -169,8 +173,28 @@ class ContractTable extends StatelessWidget {
             child: Text(game.chosen == null ? 'Weiter' : 'Ansagen'),
           ),
         ];
+      case core.ContractStep.discard when game.raising:
+        return [
+          TextButton(
+            style: TextButton.styleFrom(foregroundColor: KomColors.paper),
+            onPressed: () => game.askToRaise(false),
+            child: const Text('Zurück'),
+          ),
+          const SizedBox(width: 4),
+          FilledButton(
+            onPressed: game.chosen == null ? null : thump(game.bid),
+            child: const Text('Erhöhen'),
+          ),
+        ];
       case core.ContractStep.discard:
-        return [FilledButton(onPressed: confirm, child: const Text('Ablegen'))];
+        return [
+          game.selected.isEmpty && game.canRaise
+              ? OutlinedButton(
+                  onPressed: () => game.askToRaise(true),
+                  child: const Text('Erhöhen'),
+                )
+              : FilledButton(onPressed: confirm, child: const Text('Ablegen')),
+        ];
       case core.ContractStep.kontra:
         return [
           OutlinedButton(
@@ -217,7 +241,15 @@ class ContractTable extends StatelessWidget {
             ? 'Weiter heißt: normales Spiel'
             : 'Willst du etwas ansagen?';
       case core.ContractStep.discard:
-        return 'Lege zwei Karten ab';
+        if (game.raising) {
+          final chosen = game.chosen;
+          return chosen == null
+              ? 'Auf welches Spiel?'
+              : '${chosen.label} für ${chosen.value} Punkte';
+        }
+        return game.canRaise && game.selected.isEmpty
+            ? 'Lege zwei Karten ab oder erhöhe'
+            : 'Lege zwei Karten ab';
       case core.ContractStep.kontra:
         return game.board.factor == 1
             ? 'Willst du spritzen?'
@@ -338,7 +370,7 @@ class _BidPanel extends StatelessWidget {
   Widget build(BuildContext context) => Column(
     mainAxisSize: MainAxisSize.min,
     children: [
-      const PanelHeading('Ansagen'),
+      PanelHeading(game.raising ? 'Erhöhen' : 'Ansagen'),
       const SizedBox(height: 10),
       Wrap(
         alignment: WrapAlignment.center,
@@ -357,7 +389,7 @@ class _BidPanel extends StatelessWidget {
                 game.choose(c);
               },
             ),
-          if (game.board.seats.talonSize > 0)
+          if (game.board.seats.talonSize > 0 && !game.raising)
             FilterChip(
               label: const Text('Ohne Talon +1'),
               avatar: const Icon(Icons.back_hand_outlined, size: 18),
@@ -376,6 +408,7 @@ class _BidPanel extends StatelessWidget {
       Text(
         switch (game.chosen) {
           final chosen? => contractHint(chosen.contract, game.board.seats),
+          null when game.raising => 'Tippe ein höheres Spiel an.',
           null => 'Tippe ein Spiel an oder sag weiter.',
         },
         textAlign: TextAlign.center,

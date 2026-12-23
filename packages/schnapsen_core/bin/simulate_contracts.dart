@@ -26,6 +26,7 @@ void main(List<String> args) {
   final played = <Contract, int>{};
   final won = <Contract, int>{};
   final hand = [0, 0];
+  final raised = [0, 0];
   final kontra = [0, 0];
   final re = [0, 0];
   var slowest = Duration.zero;
@@ -48,6 +49,12 @@ void main(List<String> args) {
       final factor = match.board.factor;
       for (final (counts, applies) in [
         (hand, match.board.call.fromHand),
+        (
+          raised,
+          match.events.skipWhile((e) => e is! ContractTalonTaken).any(
+                (e) => e is ContractBid,
+              )
+        ),
         (kontra, factor > 1),
         (re, factor > 2),
       ]) {
@@ -70,6 +77,7 @@ void main(List<String> args) {
     }
   }
   print('ohne Talon ${hand[0]}, davon ${hand[1]} gewonnen; '
+      'erhöht ${raised[0]}, davon ${raised[1]} gewonnen; '
       'gespritzt ${kontra[0]}, davon ${kontra[1]} trotzdem gewonnen; '
       'zurückgespritzt ${re[0]}, davon ${re[1]} gewonnen');
   print('längste Bedenkzeit: ${slowest.inMilliseconds} ms');

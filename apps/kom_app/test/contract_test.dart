@@ -430,6 +430,65 @@ void main() {
     await table.close(tester);
   });
 
+  testWidgets('nach dem Talon auf ein höheres Spiel erhöhen', (tester) async {
+    _setSize(tester, const Size(320, 568));
+    final table = _FixedTable(
+      [
+        _c(_h, core.Rank.ace),
+        _c(_h, core.Rank.ten),
+        _c(_s, core.Rank.ace),
+        _c(_k, core.Rank.ace),
+        _c(_d, core.Rank.jack),
+        _c(_k, core.Rank.jack),
+      ],
+      [_c(_s, core.Rank.ten), _c(_d, core.Rank.ace)],
+    );
+    final game = table.game;
+    table
+      ..act(0, core.ContractMove.trump(_c(_h, core.Rank.ace)))
+      ..act(0, core.ContractMove.bid(core.Contract.bettler.plain))
+      ..act(1, const core.ContractMove.bid())
+      ..act(2, const core.ContractMove.bid());
+    await table.show(tester);
+    await table.settle(tester);
+    expect(find.text('Lege zwei Karten ab oder erhöhe'), findsOneWidget);
+    // Mit gewählten Karten geht es ums Ablegen.
+    game.toggle(_c(_d, core.Rank.jack));
+    await tester.pump();
+    expect(find.text('Erhöhen'), findsNothing);
+    game.toggle(_c(_d, core.Rank.jack));
+    await tester.pump();
+
+    await tester.tap(find.text('Erhöhen'));
+    await tester.pump();
+    expect(find.text('Bettler 4'), findsNothing);
+    expect(find.text('Ohne Talon +1'), findsNothing);
+    await tester.tap(find.text('Zurück'));
+    await tester.pump();
+    expect(find.text('Gang 9'), findsNothing);
+    await tester.tap(find.text('Erhöhen'));
+    await tester.pump();
+    await tester.tap(find.text('Gang 9'));
+    await tester.pump();
+    expect(find.text('Gang für 9 Punkte'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await tester.tap(find.widgetWithText(FilledButton, 'Erhöhen'));
+    await table.settle(tester);
+    expect(find.text('Gang: Du'), findsOneWidget);
+    expect(game.task, core.ContractStep.discard);
+    expect(game.hand, hasLength(8));
+    game
+      ..toggle(_c(_d, core.Rank.jack))
+      ..toggle(_c(_k, core.Rank.jack));
+    await tester.pump();
+    await tester.tap(find.text('Ablegen'));
+    await table.settle(tester);
+    expect(game.board.contract, core.Contract.gang);
+    expect(game.board.step, core.ContractStep.kontra);
+    expect(tester.takeException(), isNull);
+    await table.close(tester);
+  });
+
   testWidgets('verzählt beim Melden', (tester) async {
     _setSize(tester, const Size(320, 568));
     final table = _FixedTable(

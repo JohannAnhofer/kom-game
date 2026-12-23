@@ -148,6 +148,12 @@ class RulesScreen extends StatelessWidget {
           'zwei beliebige ab. Abgelegte Karten zählen für niemanden.',
     ),
     (
+      'Zu dritt: Erhöhen',
+      'Wer den Talon genommen hat, darf vor dem Ablegen noch auf ein höheres '
+          'Spiel gehen, zum Beispiel vom Bettler auf den Gang. Überbieten kann '
+          'das niemand mehr, spritzen schon.',
+    ),
+    (
       'Zu dritt: Spritzen',
       'Vor dem ersten Ausspielen dürfen die Gegner spritzen (Kontra): Das Spiel '
           'zählt dann doppelt. Der Alleinspieler darf darauf zurückspritzen '

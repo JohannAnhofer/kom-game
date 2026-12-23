@@ -25,6 +25,9 @@ class ContractController extends HostedTableController<ContractSnapshot> {
   /// Das Spiel, das der Mensch gleich ansagen will.
   ContractCall? chosen;
 
+  /// Ob er gerade ein höheres Spiel aussucht, statt abzulegen.
+  bool raising = false;
+
   /// Ob er gerade gefragt wird, ob er wirklich 66 melden will.
   bool confirmingClaim = false;
 
@@ -68,9 +71,11 @@ class ContractController extends HostedTableController<ContractSnapshot> {
     ContractStep.done || null => const {},
   };
 
-  List<ContractCall> get biddable => task == ContractStep.bid
-      ? contractBiddable(board, human, hand)
-      : const [];
+  /// Was der Mensch ansagen oder worauf er nach dem Talon erhöhen darf.
+  List<ContractCall> get biddable =>
+      _yours ? contractBiddable(board, human, hand) : const [];
+
+  bool get canRaise => task == ContractStep.discard && biddable.isNotEmpty;
 
   /// Ob sich das gewählte Spiel mit und ohne Talon ansagen lässt.
   bool get canSwitchTalon =>
@@ -104,7 +109,8 @@ class ContractController extends HostedTableController<ContractSnapshot> {
   @override
   void toggle(Card card) {
     if (!canSelect || !playableCards.contains(card)) return;
-    confirmingClaim = false;
+    confirmingClaim = raising = false;
+    chosen = null;
     if (task == ContractStep.discard) {
       if (!selected.remove(card)) {
         if (canConfirm) selected.remove(selected.first);
@@ -159,7 +165,17 @@ class ContractController extends HostedTableController<ContractSnapshot> {
 
   /// Sagt das gewählte Spiel an, ohne Wahl „weiter“.
   void bid() {
-    if (task == ContractStep.bid) _submit(ContractMove.bid(chosen));
+    if (task == ContractStep.bid || raising && chosen != null) {
+      _submit(ContractMove.bid(chosen));
+    }
+  }
+
+  /// Öffnet oder schließt die Auswahl der höheren Spiele.
+  void askToRaise(bool ask) {
+    raising = ask && canRaise;
+    selected.clear();
+    chosen = null;
+    notifyListeners();
   }
 
   /// Spritzt oder spritzt zurück; ohne [said] „weiter“.
@@ -182,7 +198,7 @@ class ContractController extends HostedTableController<ContractSnapshot> {
   void _submit(ContractMove move) {
     selected.clear();
     chosen = null;
-    confirmingClaim = false;
+    confirmingClaim = raising = false;
     submit((at) => ContractMoveMessage(at, move));
   }
 
@@ -205,7 +221,7 @@ class ContractController extends HostedTableController<ContractSnapshot> {
     board = ContractBoard(seats, caller: table.caller);
     _hand = [...table.dealt.take(ContractSeats.firstCards)];
     chosen = null;
-    confirmingClaim = false;
+    confirmingClaim = raising = false;
     dealtHandSize = seats.handSize + seats.talonSize;
     handSizes = List.filled(seats.players, seats.handSize);
   }
@@ -255,8 +271,17 @@ class ContractController extends HostedTableController<ContractSnapshot> {
         });
       case ContractBid(:final call):
         addStep(time, () {
+          final raises = board.step == ContractStep.discard;
           board.apply(event);
           active = p;
+          if (raises) {
+            message = _does(
+              p,
+              'erhöhst auf ${call!.label}',
+              'erhöht auf ${call.label}',
+            );
+            return;
+          }
           // Mit Talon sagt das erst, wer ihn nimmt.
           message = switch (board.step) {
             ContractStep.bid ||

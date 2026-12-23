@@ -17,7 +17,8 @@ class ContractTrumpNamed extends ContractEvent {
   final Card? turned;
 }
 
-/// Eine Ansage oder, ohne [call], „weiter“.
+/// Eine Ansage oder, ohne [call], „weiter“. Nach dem Aufnehmen des Talons
+/// erhöht der Alleinspieler damit sein Spiel.
 class ContractBid extends ContractEvent {
   const ContractBid(super.player, [this.call]);
   final ContractCall? call;
@@ -265,6 +266,10 @@ class ContractBoard {
         step = ContractStep.bid;
       case ContractBid(call: final c):
         bids[p] = c;
+        if (step == ContractStep.discard) {
+          call = c!;
+          break;
+        }
         _turn = _next(p);
         if (c != null) {
           call = c;

@@ -457,6 +457,137 @@ void main() {
     }
   });
 
+  group('nach dem Talon erhöhen', () {
+    ContractMatch bettler() => _usual()
+      ..nameTrump(0, card('hA'))
+      ..bid(0, Contract.bettler.plain)
+      ..bid(1)
+      ..bid(2);
+
+    test('nur der Alleinspieler, nur höher und nicht mehr ohne Talon', () {
+      final m = bettler();
+      expect(m.board.step, ContractStep.discard);
+      expect(m.hand(0), hasLength(8));
+      expect(m.biddable(0), [
+        Contract.schnapser.plain,
+        Contract.zehnergang.plain,
+        Contract.gang.plain,
+        Contract.bauernschnapser.plain,
+      ]);
+      for (final call in [
+        Contract.bettler.plain,
+        Contract.gang.fromHand,
+        Contract.kontraschnapser.plain,
+      ]) {
+        expect(() => m.bid(0, call), throwsA(isA<IllegalMoveException>()));
+      }
+      expect(
+        () => m.bid(1, Contract.gang.plain),
+        throwsA(isA<IllegalMoveException>()),
+      );
+      expect(() => m.bid(0), throwsA(isA<IllegalMoveException>()));
+    });
+
+    test('danach wird abgelegt und gespritzt, es zählt das höhere Spiel', () {
+      final m = bettler()..bid(0, Contract.gang.plain);
+      expect(m.board.contract, Contract.gang);
+      expect(m.board.declarer, 0);
+      expect(m.toMove, 0);
+      expect(m.board.step, ContractStep.discard);
+      m.discard(0, cards('cK cD'));
+      expect(m.board.step, ContractStep.kontra);
+      expect(m.toMove, 1);
+      _noKontra(m);
+      expect(m.board.trump, isNull);
+      expect(m.toMove, 0);
+      _playAll(m);
+      final won = m.board.result!.declarerWon;
+      expect(m.scores, won ? [9, 0, 0] : [0, 9, 9]);
+    });
+
+    test('auch vom normalen Spiel aus', () {
+      final m = _usual()
+        ..nameTrump(0, card('hA'))
+        ..bid(0)
+        ..bid(1)
+        ..bid(2)
+        ..bid(0, Contract.schnapser.plain);
+      expect(m.board.contract, Contract.schnapser);
+    });
+
+    test('für ein Ringerl zählen auch die Karten aus dem Talon', () {
+      final m = _deal(
+        'hA hK hD hX pX kB',
+        'pA hB pK kD kK cB',
+        'pD pB kX kA cA cX',
+        'cK cD',
+      );
+      expect(m.hand(0), isNot(contains(card('hB'))));
+      final n = _deal(
+        'hA hK hD hX pX kB',
+        'pA cD pK kD kK cB',
+        'pD pB kX kA cA cX',
+        'hB cK',
+      );
+      for (final (match, allowed) in [(m, false), (n, true)]) {
+        match
+          ..nameTrump(0, card('hA'))
+          ..bid(0)
+          ..bid(1)
+          ..bid(2);
+        expect(
+          match.biddable(0).contains(Contract.trumpfringerl.plain),
+          allowed,
+        );
+      }
+      n.bid(0, Contract.trumpfringerl.plain);
+      expect(
+        () => n.discard(0, cards('hB pX')),
+        throwsA(isA<IllegalMoveException>()),
+      );
+      n.discard(0, cards('kB cK'));
+    });
+
+    test('die KI erhöht mit einem sicheren höheren Spiel', () {
+      final m = _deal(
+        'hA hK hD hX pA kB',
+        'pX cD pK kD kK cB',
+        'pD pB kX kA cA cX',
+        'hB cK',
+      )
+        ..nameTrump(0, card('hA'))
+        ..bid(0)
+        ..bid(1)
+        ..bid(2);
+      for (final bot in [
+        ContractBot.easy(random: Random(1)),
+        ContractBot.medium(random: Random(1)),
+        ContractBot.hard(random: Random(1)),
+      ]) {
+        final move = bot.chooseMove(ContractView.of(m, 0));
+        expect(move.call, isNotNull);
+        expect(move.call!.contract.points, greaterThanOrEqualTo(12));
+      }
+    });
+
+    test('kommt bei den anderen an, ohne den Talon zu verraten', () {
+      final m = bettler()..bid(0, Contract.gang.plain);
+      final seats = [
+        for (var i = 0; i < 3; i++) SeatInfo('$i', SeatStatus.present),
+      ];
+      final seen = ContractSnapshot.fromJson(
+        (jsonDecode(jsonEncode(ContractSnapshot.of(m, seats, 1).toJson()))
+                as Map)
+            .cast(),
+      );
+      final board = ContractBoard.after(seen.format, seen.caller, seen.events);
+      expect(board.contract, Contract.gang);
+      expect(board.declarer, 2);
+      expect(board.toMove, 2);
+      expect(board.step, ContractStep.discard);
+    });
+  });
+
   test('die KI spritzt ein sicheres Spiel nie, zurück aber schon', () {
     final m = _deal(
       'hA hK hX hD hB kA',

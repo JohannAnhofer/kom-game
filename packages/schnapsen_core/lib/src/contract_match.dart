@@ -147,13 +147,16 @@ class ContractMatch {
     _add(ContractTrumpNamed(player, (card ?? turned)!.suit, turned: turned));
   }
 
-  /// Sagt ein Spiel an, ohne [call] „weiter“.
+  /// Sagt ein Spiel an, ohne [call] „weiter“. Mit dem Talon auf der Hand
+  /// erhöht der Alleinspieler damit vor dem Ablegen auf ein höheres Spiel.
   void bid(int player, [ContractCall? call]) {
-    _check(player, ContractStep.bid);
+    final raises = call != null && board.step == ContractStep.discard;
+    _check(player, raises ? ContractStep.discard : ContractStep.bid);
     if (call != null && !biddable(player).contains(call)) {
       throw IllegalMoveException('${call.label} geht jetzt nicht');
     }
     _add(ContractBid(player, call));
+    if (raises) return;
     if (board.result case final result?) _endRound(result);
     if (board.step != ContractStep.discard) return;
     _hands[board.declarer].addAll(_talon);
@@ -245,14 +248,16 @@ class ContractMatch {
   }
 }
 
-/// Was [player] mit [hand] gerade ansagen dürfte.
+/// Was [player] mit [hand] gerade ansagen dürfte. Nach dem Aufnehmen des Talons
+/// sind es die Spiele, auf die er noch erhöhen darf.
 List<ContractCall> contractBiddable(
   ContractBoard board,
   int player,
   List<Card> hand,
 ) {
-  if (board.step != ContractStep.bid) return const [];
-  final withTalon = board.seats.talonSize > 0;
+  final raises = board.step == ContractStep.discard;
+  if (!raises && board.step != ContractStep.bid) return const [];
+  final withTalon = !raises && board.seats.talonSize > 0;
   final withCaller = board.seats.together(player, board.caller);
   return [
     for (final c in Contract.values)

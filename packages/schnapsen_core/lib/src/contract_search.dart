@@ -32,6 +32,8 @@ class ContractSearch {
         _options = [
           for (final (i, a) in cards.indexed)
             for (final b in cards.skip(i + 1)) ContractMove.discard([a, b]),
+          for (final c in contractBiddable(board, view.seat, view.hand))
+            ContractMove.bid(c),
         ];
       case ContractStep.kontra:
         _options = const [
@@ -113,7 +115,15 @@ class ContractSearch {
       _ => 0.0,
     };
     for (var i = 1; i < _totals.length; i++) {
-      final needed = top == 0 ? lead * _done : 0;
+      // Auch Erhöhen muss klar besser sein als das beste Ablegen.
+      final raises = view.board.step == ContractStep.discard &&
+          _options[i].call != null &&
+          _options[top].call == null;
+      final needed = raises
+          ? bot.caution * _done
+          : top == 0
+              ? lead * _done
+              : 0;
       if (_totals[i] > _totals[top] + needed) top = i;
     }
     return _options[top];
@@ -361,21 +371,19 @@ class ContractSearch {
   }
 
   void _stepDiscard() {
-    final board = view.board;
     final (hands, _) = _deal([
       for (var p = 0; p < _players; p++)
         p == view.seat ? 0 : view.seats.handSize,
     ]);
     for (final (i, move) in _options.indexed) {
+      if (move.call case final call?) {
+        // Was nach dem Erhöhen wegkommt, entscheidet hier die Faustregel.
+        _totals[i] += _value(_begin(call, view.seat, hands, const []));
+        continue;
+      }
       final mine =
           move.cards.fold(hands[view.seat], (mask, c) => mask & ~(1 << c.id));
-      final sim = _Sim(
-        view.seats,
-        board.contract,
-        board.calledSuit!,
-        view.seat,
-        bonus: board.call.bonus,
-      )..toMove = board.contract.trumps ? board.caller : view.seat;
+      final sim = _beginCurrent();
       for (var p = 0; p < _players; p++) {
         sim.setHand(p, p == view.seat ? mine : hands[p]);
       }
