@@ -85,6 +85,13 @@ class LanController extends TableController implements HostedTable {
   };
 
   @override
+  bool isBot(int player) => _seats[player].status == SeatStatus.bot;
+
+  /// Zu sehen ist der Spruch erst, wenn die Tischleitung ihn an alle schickt.
+  @override
+  void taunt(Taunt taunt) => send(TauntMessage(taunt));
+
+  @override
   void receive(Map<String, Object?> body) =>
       update(parseMessage(() => TableSnapshot.fromJson(body)));
 
@@ -126,6 +133,7 @@ class LanController extends TableController implements HostedTable {
   void _beginRound(TableSnapshot table) {
     final joinedMidRound = _round == null && table.events.isNotEmpty;
     _round = table.roundNumber;
+    beginTalk(table.roundNumber);
     clearTable();
     _shown = table;
     _seenEvents = 0;

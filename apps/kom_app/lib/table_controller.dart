@@ -202,12 +202,16 @@ abstract class TableController extends CardTableController {
           addToPile(p, combination.cards);
           // Mit der Option „Wiedereinsteigen“ hebt ein Zug das Passen auf.
           if (!rules.passIsFinal) passed.clear();
+          _remarkOnPlay(p, combination);
         });
       case PassedEvent(:final automatic):
         addStep(automatic ? 380 : 480, () {
           active = p;
           passed.add(p);
           if (p == human && automatic) message = 'Du hast nichts Höheres';
+          if (!automatic) {
+            remark(TauntOccasion.scaredOff, [pile.last.player]);
+          }
         });
       case TrickWonEvent():
         addStep(550, () => active = null);
@@ -216,6 +220,7 @@ abstract class TableController extends CardTableController {
           message = p == human
               ? 'Der Stich gehört dir'
               : 'Stich für ${nameOf(p)}';
+          remark(TauntOccasion.trickWon, [p]);
         });
         addStep(120, () {
           pile.clear();
@@ -227,7 +232,35 @@ abstract class TableController extends CardTableController {
         addStep(500, () {
           places[p] = place;
           if (p == human) message = 'Du bist fertig: Platz ${place + 1}';
+          _remarkOnFinish(p, place);
         });
+    }
+  }
+
+  void _remarkOnPlay(int p, Combination combination) {
+    notePlay(combination.cards);
+    if (combination.endsTrick) {
+      remark(TauntOccasion.joker, [p]);
+      remark(TauntOccasion.othersJoker, othersThan(p));
+    } else if (combination.size >= 3) {
+      remark(TauntOccasion.bigPlay, [p]);
+    } else if (combination.rank == Rank.two) {
+      remark(TauntOccasion.highPlay, [p]);
+    }
+    if (handSizes[p] == 1 || handSizes[p] == 2) {
+      remark(TauntOccasion.almostDone, [p]);
+    }
+  }
+
+  void _remarkOnFinish(int p, int place) {
+    if (place == 0) {
+      remark(TauntOccasion.finishedFirst, [p]);
+      remark(TauntOccasion.othersFirst, othersThan(p));
+    } else if (place == playerCount - 1) {
+      remark(TauntOccasion.finishedLast, [p]);
+      remark(TauntOccasion.othersLast, othersThan(p));
+    } else {
+      remark(TauntOccasion.finished, [p]);
     }
   }
 

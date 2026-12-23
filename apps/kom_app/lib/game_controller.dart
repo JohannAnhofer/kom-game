@@ -54,6 +54,7 @@ class GameController extends TableController {
   late final List<Bot> bots;
 
   Timer? _botTimer;
+  Timer? _replyTimer;
   int _seenEvents = 0;
 
   @override
@@ -116,10 +117,28 @@ class GameController extends TableController {
     if (stage == TableStage.roundOver) _startRound();
   }
 
+  @override
+  bool isBot(int player) => player != TableController.human;
+
+  @override
+  void taunt(Taunt taunt) {
+    taunts.say(TableController.human, taunt);
+    final reply = replyToTaunt(taunt, [
+      ...othersThan(TableController.human),
+    ], _random);
+    if (reply == null) return;
+    _replyTimer?.cancel();
+    _replyTimer = Timer(
+      tauntReplyTime,
+      () => taunts.say(reply.seat, reply.taunt),
+    );
+  }
+
   void _startRound() {
     const human = TableController.human;
     match.startNextRound();
     _seenEvents = 0;
+    beginTalk(match.roundNumber);
     clearTable();
     exchange = null;
 
@@ -229,6 +248,7 @@ class GameController extends TableController {
   @override
   void dispose() {
     _botTimer?.cancel();
+    _replyTimer?.cancel();
     super.dispose();
   }
 }

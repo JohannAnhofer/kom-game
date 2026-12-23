@@ -6,6 +6,7 @@ import 'package:clock/clock.dart';
 import 'link.dart';
 import 'protocol.dart';
 import 'table_game.dart';
+import 'taunts.dart';
 
 /// Ein Mensch am Tisch.
 class _Person {
@@ -19,6 +20,9 @@ class _Person {
 
   /// War zu lange weg: die KI spielt, bis die Verbindung wieder steht.
   bool replaced = false;
+
+  /// Wann der letzte Spruch kam, nach der Uhr des Tisches.
+  Duration? lastTaunt;
 }
 
 /// Leitet eine Partie für mehrere Geräte: Nur hier liegen alle Karten, und
@@ -87,6 +91,7 @@ class TableHost {
 
   Timer? _graceTimer;
   Timer? _botTimer;
+  Timer? _replyTimer;
 
   /// Zählt Stände, damit ein überholter KI-Zug verworfen wird.
   int _version = 0;
@@ -194,6 +199,10 @@ class TableHost {
     final match = _match;
     if (match == null) return;
     final seat = _seats.indexOf(person);
+    if (message is TauntMessage) {
+      _taunt(person, seat, message.taunt);
+      return;
+    }
     try {
       // Ist der Zug überholt, klärt der aktuelle Stand unten die Lage.
       if (message is MoveMessage && message.at == match.time) {
@@ -207,6 +216,39 @@ class TableHost {
       // Dieser Zug ist gerade nicht an der Reihe.
     }
     _changed();
+  }
+
+  // --- Sprüche -------------------------------------------------------------
+
+  /// So lange muss jeder zwischen zwei Sprüchen warten.
+  static const _tauntPause = Duration(seconds: 2);
+
+  void _taunt(_Person person, int seat, Taunt taunt) {
+    final now = _clock.elapsed;
+    final last = person.lastTaunt;
+    if (last != null && now - last < _tauntPause) return;
+    person.lastTaunt = now;
+    _say(seat, taunt);
+    final bots = [
+      for (final (s, p) in _seats.indexed)
+        if (p == null) s,
+    ];
+    final reply = replyToTaunt(taunt, bots, _random);
+    if (reply == null) return;
+    _replyTimer?.cancel();
+    _replyTimer = Timer(
+      tauntReplyTime * pace(),
+      () => _say(reply.seat, reply.taunt),
+    );
+  }
+
+  void _say(int speaker, Taunt taunt) {
+    // Die Partie kann inzwischen vorbei sein; dann sitzt niemand mehr hier.
+    for (final (seat, person) in _seats.indexed) {
+      person?.link?.send(
+        SaidMessage((speaker - seat + _size) % _size, taunt).toJson(),
+      );
+    }
   }
 
   // --- Tasten des Gastgebers -----------------------------------------------
@@ -285,6 +327,7 @@ class TableHost {
     _closed = true;
     _graceTimer?.cancel();
     _botTimer?.cancel();
+    _replyTimer?.cancel();
     for (final p in _people.toList()) {
       p.link
         ?..send(const ClosedMessage().toJson())

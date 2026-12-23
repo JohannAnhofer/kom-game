@@ -57,6 +57,12 @@ class SettingsScreen extends StatelessWidget {
                   onChanged: (v) => settings.haptics = v,
                 ),
                 SwitchRow(
+                  label: 'Sprüche am Tisch',
+                  hint: 'Mitspieler sticheln und prahlen, du auch',
+                  value: settings.taunts,
+                  onChanged: (v) => settings.taunts = v,
+                ),
+                SwitchRow(
                   label: 'Höfliche Titel',
                   hint: 'Präsident: „Bettler“ statt „Arschloch“',
                   value: settings.politeTitles,

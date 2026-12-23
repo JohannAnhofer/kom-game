@@ -1,9 +1,10 @@
 import '../cards.dart';
 import 'table_game.dart';
+import 'taunts.dart';
 
 /// Version der Nachrichten zwischen Tischleitung und Spielern. Bei jeder
 /// unverträglichen Änderung erhöhen.
-const int tableProtocolVersion = 2;
+const int tableProtocolVersion = 3;
 
 /// Längster Name, der am Tisch angezeigt wird.
 const int maxNameLength = 12;
@@ -116,6 +117,10 @@ sealed class HostMessage {
             ),
           'lobby' => LobbyMessage(LobbyView.fromJson(body!)),
           'table' => SnapshotMessage(json['game']! as String, body!),
+          'said' => SaidMessage(
+              json['seat']! as int,
+              Taunt.values.byName(json['taunt']! as String),
+            ),
           'closed' => const ClosedMessage(),
           final other => throw FormatException('unbekannte Nachricht: $other'),
         };
@@ -131,6 +136,11 @@ sealed class HostMessage {
             'type': 'table',
             'game': game,
             'body': body,
+          },
+        SaidMessage(:final seat, :final taunt) => {
+            'type': 'said',
+            'seat': seat,
+            'taunt': taunt.name,
           },
         ClosedMessage() => {'type': 'closed'},
       };
@@ -152,6 +162,15 @@ class SnapshotMessage extends HostMessage {
   const SnapshotMessage(this.game, this.body);
   final String game;
   final Map<String, Object?> body;
+}
+
+/// Jemand am Tisch hat einen Spruch gebracht.
+class SaidMessage extends HostMessage {
+  const SaidMessage(this.seat, this.taunt);
+
+  /// Gedreht wie im Stand der Partie: 0 ist der Empfänger selbst.
+  final int seat;
+  final Taunt taunt;
 }
 
 /// Der Gastgeber hat den Tisch geschlossen.
@@ -179,6 +198,9 @@ sealed class PlayerMessage {
               json['action']! as String,
               (json['cards']! as List).cast<int>().toList(),
             ),
+          'taunt' => TauntMessage(
+              Taunt.values.byName(json['taunt']! as String),
+            ),
           'leave' => const LeaveMessage(),
           final other => throw FormatException('unbekannte Nachricht: $other'),
         };
@@ -198,6 +220,7 @@ sealed class PlayerMessage {
             'action': action,
             'cards': cards,
           },
+        TauntMessage(:final taunt) => {'type': 'taunt', 'taunt': taunt.name},
         LeaveMessage() => {'type': 'leave'},
       };
 }
@@ -228,6 +251,12 @@ class MoveMessage extends PlayerMessage {
 
   /// [Card.id] der betroffenen Karten.
   final List<int> cards;
+}
+
+/// Ein Spruch für alle am Tisch.
+class TauntMessage extends PlayerMessage {
+  const TauntMessage(this.taunt);
+  final Taunt taunt;
 }
 
 class LeaveMessage extends PlayerMessage {
