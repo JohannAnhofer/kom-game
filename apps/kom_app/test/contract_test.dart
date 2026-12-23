@@ -497,6 +497,37 @@ void main() {
     await table.close(tester);
   });
 
+  testWidgets('ohne höheres Spiel steht da, warum die Taste fehlt', (
+    tester,
+  ) async {
+    _setSize(tester, const Size(320, 568));
+    final table = _FixedTable(
+      [
+        _c(_h, core.Rank.ace),
+        _c(_h, core.Rank.ten),
+        _c(_s, core.Rank.ace),
+        _c(_k, core.Rank.ace),
+        _c(_d, core.Rank.jack),
+        _c(_k, core.Rank.jack),
+      ],
+      [_c(_s, core.Rank.ten), _c(_d, core.Rank.ace)],
+    );
+    table
+      ..act(0, core.ContractMove.trump(_c(_h, core.Rank.ace)))
+      ..act(0, core.ContractMove.bid(core.Contract.bauernschnapser.plain))
+      ..act(1, const core.ContractMove.bid())
+      ..act(2, const core.ContractMove.bid());
+    await table.show(tester);
+    await table.settle(tester);
+    expect(find.text('Erhöhen'), findsNothing);
+    final prompt = tester.renderObject<RenderParagraph>(
+      find.text('Lege zwei Karten ab, höher geht es nicht'),
+    );
+    expect(prompt.didExceedMaxLines, isFalse);
+    expect(tester.takeException(), isNull);
+    await table.close(tester);
+  });
+
   testWidgets('verzählt beim Melden', (tester) async {
     _setSize(tester, const Size(320, 568));
     final table = _FixedTable(

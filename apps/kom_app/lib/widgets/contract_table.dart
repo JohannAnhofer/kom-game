@@ -259,7 +259,10 @@ class ContractTable extends StatelessWidget {
               ? 'Auf welches Spiel?'
               : '${chosen.label} für ${chosen.value} Punkte';
         }
-        return 'Lege zwei Karten ab';
+        // Sonst sucht man vergeblich nach der Taste zum Erhöhen.
+        return game.canRaise
+            ? 'Lege zwei Karten ab'
+            : 'Lege zwei Karten ab, höher geht es nicht';
       case core.ContractStep.kontra:
         return game.board.factor == 1
             ? 'Willst du spritzen?'
