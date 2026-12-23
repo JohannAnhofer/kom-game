@@ -172,8 +172,9 @@ class ContractBoard {
   late final List<int> tricks = List.filled(seats.players, 0);
   final List<int> _eyes = [0, 0];
 
-  /// Der erste Stich jeder Seite, leer ohne Stich. Nur er bleibt einsehbar.
-  final List<List<Card>> firstTricks = [const [], const []];
+  /// Die Stiche jeder Seite der Reihe nach. Einsehbar sind alle eigenen, von der
+  /// Gegenseite nur der erste.
+  final List<List<List<Card>>> taken = [[], []];
   final List<int> _melds = [0, 0];
 
   ContractResult? result;
@@ -321,7 +322,7 @@ class ContractBoard {
         for (final e in trick) {
           _eyes[sideOf(p)] += schnapsenEyes(e.card.rank);
         }
-        if (tricksOf(sideOf(p)) == 0) firstTricks[sideOf(p)] = trickCards;
+        taken[sideOf(p)].add(trickCards);
         trick.clear();
         tricks[p]++;
         _turn = p;

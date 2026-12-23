@@ -222,10 +222,13 @@ void main() {
       n.claim(p);
       expect(n.scores[1 - p], 2);
     });
-    test('nur der erste Stich jedes Spielers bleibt einsehbar', () {
+    test('jeder behält seine Stiche', () {
       final m = deal('hA hK hD kA kX', 'cK pX cA pB kB', 'hB');
       play(m, 'kX pX kA cK');
-      expect(m.board.firstTricks, [cards('kX pX'), isEmpty]);
+      expect(m.board.taken, [
+        [cards('kX pX'), cards('kA cK')],
+        isEmpty,
+      ]);
     });
     test('nach dem letzten Stich zählt es ohne Melden', () {
       final random = Random(2);

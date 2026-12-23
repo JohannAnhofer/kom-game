@@ -90,9 +90,9 @@ class SchnapsenBoard {
 
   final List<int> tricks = [0, 0];
 
-  /// Der erste Stich jedes Spielers, leer ohne Stich. Nur er bleibt
-  /// einsehbar, alle weiteren liegen verdeckt.
-  final List<List<Card>> firstTricks = [const [], const []];
+  /// Die Stiche jedes Spielers der Reihe nach. Einsehbar sind alle eigenen, vom
+  /// Gegner nur der erste.
+  final List<List<List<Card>>> taken = [[], []];
   final List<int> _eyes = [0, 0];
   final List<int> _melds = [0, 0];
   int _played = 0;
@@ -141,9 +141,7 @@ class SchnapsenBoard {
         for (final e in trick) {
           _eyes[p] += schnapsenEyes(e.card.rank);
         }
-        if (tricks[p] == 0) {
-          firstTricks[p] = [for (final e in trick) e.card];
-        }
+        taken[p].add([for (final e in trick) e.card]);
         trick.clear();
         tricks[p]++;
         _lastWinner = p;

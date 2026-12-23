@@ -120,7 +120,7 @@ flutter build web --release --no-web-resources-cdn --base-href /kom-game/
 - Der Trumpfbube lässt sich vor dem Anspielen tauschen, solange der Talon offen ist, auch vor dem ersten Stich.
 - Zudrehen geht vor dem Anspielen, solange mindestens zwei verdeckte Karten im Talon liegen.
 - Wer König oder Dame anspielt und das Paar hat, sagt damit automatisch 20 oder 40 an. Das zählt mit dem ersten Stich.
-- Jeder zählt selbst mit. Die Augen sind erst nach der Runde zu sehen, einsehbar bleibt nur der erste Stich jedes Spielers.
+- Jeder zählt selbst mit. Die Augen sind erst nach der Runde zu sehen, einsehbar sind alle eigenen Stiche, vom Gegner nur der erste.
 - 66 Augen muss man beim Anspielen selbst melden, auch gleich mit einem Paar. Wert: 1 Punkt, gegen weniger als 33 Augen 2, gegen keinen Stich 3. Wer sich verzählt, schenkt dem Gegner 2 Punkte, ohne Stich 3.
 - Meldet sich niemand, gewinnt der letzte Stich: 1 Punkt, mit 66 Augen so viel wie gemeldet. Wer zugedreht hat, braucht auch dafür 66 Augen.
 - Nach dem Zudrehen zählt der Stand des Gegners beim Zudrehen. Misslingt es, bekommt der Gegner 2 Punkte, ohne Stich beim Zudrehen 3.
@@ -138,7 +138,7 @@ flutter build web --release --no-web-resources-cdn --base-href /kom-game/
 - Farb- und Stichzwang gelten immer. Beim Zehnergang ist das Ass die niedrigste Karte.
 - Schnapser und Kontraschnapser: 66 Augen in höchstens vier Stichen, ohne einen Stich abzugeben. Für ein Ringerl müssen alle fünf Karten der Farbe schon beim Ansagen auf der Hand sein.
 - Vor dem ersten Ausspielen dürfen die Gegner der Reihe nach spritzen (doppelt), danach darf der Alleinspieler zurückspritzen (vierfach). Der Zuschlag ohne Talon wird mit vervielfacht.
-- Augen und Stiche sind verdeckt wie zu zweit, einsehbar bleibt der erste Stich jeder Seite. Im normalen Spiel und beim Schnapser meldet man 66 selbst. Verzählt im normalen Spiel: 2 Punkte für die andere Seite, ohne Stich 3. Nach dem letzten erlaubten Stich zählt ein Schnapser auch ohne Melden.
+- Augen und Stiche sind verdeckt wie zu zweit, einsehbar sind alle Stiche der eigenen Seite, von der anderen nur der erste. Im normalen Spiel und beim Schnapser meldet man 66 selbst. Verzählt im normalen Spiel: 2 Punkte für die andere Seite, ohne Stich 3. Nach dem letzten erlaubten Stich zählt ein Schnapser auch ohne Melden.
 - Verliert der Alleinspieler, bekommt jeder Gegner die Punkte. Partie bis 24 Punkte, Bummerl wie zu zweit.
 
 ## Regeln Schnapsen zu viert (Stand 23.12.2026)

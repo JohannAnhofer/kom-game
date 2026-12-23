@@ -95,8 +95,12 @@ class ContractTable extends StatelessWidget {
         corners: [
           _TrumpCorner(board: game.board),
           TricksCorner(
-            own: _side(game.ownSide),
-            other: _side(1 - game.ownSide),
+            own: game.board.taken[game.ownSide],
+            other: game.board.taken[1 - game.ownSide],
+            ownTitle: _alone(game.ownSide) ? 'Deine Stiche' : 'Eure Stiche',
+            otherTitle: _alone(1 - game.ownSide)
+                ? 'Erster Stich von ${game.nameOf(game.board.declarer)}'
+                : 'Erster Stich der Gegner',
           ),
         ],
       ),
@@ -117,22 +121,8 @@ class ContractTable extends StatelessWidget {
     ),
   );
 
-  TrickSide _side(int side) {
-    final board = game.board;
-    final alone = side == 0 && !game.pairs;
-    final name = side == game.ownSide
-        ? alone
-              ? 'Du'
-              : 'Ihr'
-        : alone
-        ? game.nameOf(board.declarer)
-        : 'Gegner';
-    return (
-      name: name,
-      tricks: board.tricksOf(side),
-      first: board.firstTricks[side],
-    );
-  }
+  /// Ob auf [side] nur einer Stiche sammelt: der Alleinspieler zu dritt.
+  bool _alone(int side) => side == 0 && !game.pairs;
 
   List<Widget> _actions(BuildContext context) {
     void Function() thump(void Function() action) => () {

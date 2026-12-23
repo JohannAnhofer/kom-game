@@ -87,8 +87,9 @@ class RulesScreen extends StatelessWidget {
     ),
     (
       'Stiche ansehen',
-      'Nur der erste Stich jedes Spielers bleibt einsehbar. Tippe dafür rechts '
-          'unten auf „Stiche“. Alle weiteren liegen verdeckt.',
+      'Tippe rechts unten auf „Stiche“, um alle deine Stiche noch einmal '
+          'anzusehen. Vom Gegner ist nur der erste einsehbar, alle weiteren '
+          'liegen verdeckt.',
     ),
     (
       '20 und 40',
@@ -205,8 +206,8 @@ class RulesScreen extends StatelessWidget {
   ];
 
   static const _claiming =
-      'Die Augen bleiben wie zu zweit verdeckt, nur der erste Stich jeder Seite '
-      'ist einsehbar. Im normalen Spiel und beim Schnapser meldest du 66 Augen '
+      'Die Augen bleiben wie zu zweit verdeckt. Einsehbar sind alle Stiche der '
+      'eigenen Seite, von der anderen nur der erste. Im normalen Spiel und beim Schnapser meldest du 66 Augen '
       'beim Anspielen selbst. Hast du dich im normalen Spiel verzählt, bekommt '
       'die andere Seite 2 Punkte, ohne Stich 3. Ein Schnapser ist dann '
       'verloren. Hat er seine letzte erlaubte Zahl an Stichen erreicht, zählt '

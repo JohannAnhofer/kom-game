@@ -49,8 +49,12 @@ class SchnapsenTable extends StatelessWidget {
         corners: [
           _TalonCorner(board: game.board),
           TricksCorner(
-            own: _side(SchnapsenController.human),
-            other: _side(SchnapsenController.opponent),
+            own: game.board.taken[SchnapsenController.human],
+            other: game.board.taken[SchnapsenController.opponent],
+            ownTitle: 'Deine Stiche',
+            otherTitle:
+                'Erster Stich von '
+                '${game.nameOf(SchnapsenController.opponent)}',
           ),
         ],
       ),
@@ -68,12 +72,6 @@ class SchnapsenTable extends StatelessWidget {
       prompt: _prompt,
       actions: _actions(context),
     ),
-  );
-
-  TrickSide _side(int player) => (
-    name: game.nameOf(player),
-    tricks: game.board.tricks[player],
-    first: game.board.firstTricks[player],
   );
 
   /// Höchstens zwei kurze Tasten, sonst bleibt auf schmalen Handys kein Platz

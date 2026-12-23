@@ -399,7 +399,8 @@ void main() {
     await play(_c(_h, core.Rank.ace));
     await tester.tap(find.text('Stiche'));
     await tester.pumpAndSettle();
-    expect(find.text('Erster Stich'), findsOneWidget);
+    expect(find.text('Deine Stiche'), findsOneWidget);
+    expect(find.text('Erster Stich der Gegner'), findsOneWidget);
     expect(find.text('kein Stich'), findsOneWidget);
     expect(tester.takeException(), isNull);
     await tester.tapAt(const Offset(10, 10));

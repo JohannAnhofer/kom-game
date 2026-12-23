@@ -10,6 +10,7 @@ import 'package:kom_app/schnapsen_controller.dart';
 import 'package:kom_app/screens/lan_table_screen.dart';
 import 'package:kom_app/theme.dart';
 import 'package:kom_app/widgets/playing_card.dart';
+import 'package:kom_app/widgets/schnapsen_parts.dart';
 import 'package:kom_app/widgets/schnapsen_table.dart';
 import 'package:kom_app/widgets/seat_view.dart';
 import 'package:kom_app/widgets/table_corner.dart';
@@ -283,7 +284,8 @@ void main() {
     expect(find.textContaining('45'), findsNothing);
     await tester.tap(find.text('1 : 0'));
     await tester.pumpAndSettle();
-    expect(find.text('Erster Stich'), findsOneWidget);
+    expect(find.text('Deine Stiche'), findsOneWidget);
+    expect(find.text('Erster Stich von Resi'), findsOneWidget);
     expect(find.text('kein Stich'), findsOneWidget);
     await tester.tapAt(const Offset(160, 40));
     await tester.pumpAndSettle();
@@ -367,6 +369,40 @@ void main() {
     game.dispose();
     await tester.pump(const Duration(seconds: 5));
   });
+
+  for (final size in const [Size(320, 568), Size(844, 390)]) {
+    testWidgets('$size: alle eigenen Stiche, vom Gegner nur der erste', (
+      tester,
+    ) async {
+      _setSize(tester, size);
+      final tricks = [
+        for (var i = 0; i < 20; i += 2) core.schnapsenDeck.sublist(i, i + 2),
+      ];
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: komTheme(Cloth.petrol),
+          home: Center(
+            child: TricksCorner(
+              own: tricks.sublist(0, 7),
+              other: tricks.sublist(7),
+              ownTitle: 'Deine Stiche',
+              otherTitle: 'Erster Stich von Resi',
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('7 : 3'));
+      await tester.pumpAndSettle();
+      final shown = [
+        for (final e in tester.widgetList<PlayingCard>(
+          find.byType(PlayingCard),
+        ))
+          e.card,
+      ];
+      expect(shown, core.schnapsenDeck.sublist(0, 16));
+      expect(tester.takeException(), isNull);
+    });
+  }
 
   testWidgets('gezogene Karten kommen erst nach dem Stich auf die Hand', (
     tester,
