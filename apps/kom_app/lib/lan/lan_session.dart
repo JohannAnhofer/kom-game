@@ -9,6 +9,7 @@ import 'package:whist_core/whist_core.dart';
 
 import '../card_table_controller.dart';
 import '../game_setup.dart';
+import '../contract_controller.dart';
 import '../schnapsen_controller.dart';
 import 'lan_controller.dart';
 import 'lan_discovery.dart';
@@ -271,7 +272,7 @@ class LanSession extends ChangeNotifier {
             _fail(LanProblem.version);
             return;
           }
-          game = _createTable(kind, body);
+          game = _createTable(kind, id, body);
         }
       case SaidMessage(:final seat, :final taunt):
         game?.taunts.say(seat, taunt);
@@ -291,7 +292,11 @@ class LanSession extends ChangeNotifier {
     notifyListeners();
   }
 
-  HostedTable _createTable(GameKind kind, Map<String, Object?> body) {
+  HostedTable _createTable(
+    GameKind kind,
+    String id,
+    Map<String, Object?> body,
+  ) {
     void send(PlayerMessage m) => _link?.send(m.toJson());
     return switch (kind) {
       GameKind.praesident => LanController(
@@ -306,6 +311,12 @@ class LanSession extends ChangeNotifier {
         send: send,
         onNextRound: host?.nextRound,
         // Langsamer als der Gastgeber darf die Anzeige nicht laufen.
+        pace: () => min(1, pace()),
+      ),
+      GameKind.schnapsen when id == ContractGame.gameId => ContractController(
+        first: ContractSnapshot.fromJson(body),
+        send: send,
+        onNextRound: host?.nextRound,
         pace: () => min(1, pace()),
       ),
       GameKind.schnapsen => SchnapsenController(

@@ -19,7 +19,7 @@ enum GameKind {
   static GameKind? byId(String id) => switch (id) {
     PraesidentGame.gameId => praesident,
     WhistGame.gameId => whist,
-    SchnapsenGame.gameId => schnapsen,
+    SchnapsenGame.gameId || ContractGame.gameId => schnapsen,
     _ => null,
   };
 }
@@ -51,6 +51,13 @@ enum BotLevel {
     BotLevel.easy => SchnapsenEasyBot(),
     BotLevel.medium => SchnapsenMediumBot(),
     BotLevel.hard => SchnapsenHardBot(),
+  };
+
+  /// Für Schnapsen mit Ansagen.
+  ContractBot createContract() => switch (this) {
+    BotLevel.easy => ContractBot.easy(),
+    BotLevel.medium => ContractBot.medium(),
+    BotLevel.hard => ContractBot.hard(),
   };
 }
 
@@ -227,21 +234,41 @@ class SavedWhist {
 
 /// Was vor einer Partie Schnapsen gewählt wird.
 class SchnapsenSetup {
-  const SchnapsenSetup({this.level = BotLevel.medium});
+  const SchnapsenSetup({this.level = BotLevel.medium, this.players = 2});
 
-  factory SchnapsenSetup.fromJson(Map<String, Object?> json) =>
-      SchnapsenSetup(level: BotLevel.values.byName(json['level']! as String));
-
-  final BotLevel level;
-
-  /// Das Spiel für die Tischleitung, auf Wunsch ab dem Stand [resumeFrom].
-  TableGame tableGame({SavedSchnapsen? resumeFrom}) => SchnapsenGame(
-    createBot: level.createSchnapsen,
-    think: thinkSchnapsenInBackground,
-    resume: resumeFrom?.toMatch,
+  factory SchnapsenSetup.fromJson(Map<String, Object?> json) => SchnapsenSetup(
+    level: BotLevel.values.byName(json['level']! as String),
+    // Fehlt in Spielständen vor dem Spiel zu dritt.
+    players: (json['players'] as int? ?? 2).clamp(minPlayers, maxPlayers),
   );
 
-  Map<String, Object?> toJson() => {'level': level.name};
+  static const minPlayers = schnapsenPlayers;
+  static const maxPlayers = ContractBoard.players;
+
+  final BotLevel level;
+  final int players;
+
+  /// Das Spiel für die Tischleitung, auf Wunsch ab dem Stand [resumeFrom].
+  TableGame tableGame({SavedSchnapsen? resumeFrom}) => players == 2
+      ? SchnapsenGame(
+          createBot: level.createSchnapsen,
+          think: thinkSchnapsenInBackground,
+          resume: resumeFrom?.toMatch,
+          other: () => copyWith(players: 3).tableGame(),
+        )
+      : ContractGame(
+          createBot: level.createContract,
+          think: thinkContractInBackground,
+          resume: resumeFrom?.toContractMatch,
+          other: () => copyWith(players: 2).tableGame(),
+        );
+
+  SchnapsenSetup copyWith({BotLevel? level, int? players}) => SchnapsenSetup(
+    level: level ?? this.level,
+    players: players ?? this.players,
+  );
+
+  Map<String, Object?> toJson() => {'level': level.name, 'players': players};
 }
 
 /// Spielstand von Schnapsen zwischen zwei Runden. Der Mensch sitzt auf Platz 0.
@@ -260,7 +287,12 @@ class SavedSchnapsen {
       lastDealer: json['lastDealer']! as int,
       scores: (json['scores']! as List).cast<int>().toList(),
     );
-    saved.toMatch(Random()); // prüft die Werte
+    // Prüft die Werte.
+    if (saved.setup.players == 2) {
+      saved.toMatch(Random());
+    } else {
+      saved.toContractMatch(Random());
+    }
     return saved;
   }
 
@@ -269,7 +301,16 @@ class SavedSchnapsen {
   final int lastDealer;
   final List<int> scores;
 
+  /// Die Partie zu zweit.
   SchnapsenMatch toMatch(Random random) => SchnapsenMatch.resume(
+    completedRounds: completedRounds,
+    lastDealer: lastDealer,
+    scores: scores,
+    random: random,
+  );
+
+  /// Die Partie zu dritt.
+  ContractMatch toContractMatch(Random random) => ContractMatch.resume(
     completedRounds: completedRounds,
     lastDealer: lastDealer,
     scores: scores,

@@ -1,6 +1,6 @@
 # kom-game
 
-Kartenspiele „KoM“ (Arbeitstitel) für Android und iOS: Präsident mit Rommé-Karten (je Päckchen 52 Karten + 3 Joker) klassisches Whist und Schnapsen zu zweit.
+Kartenspiele „KoM“ (Arbeitstitel) für Android und iOS: Präsident mit Rommé-Karten (je Päckchen 52 Karten + 3 Joker) klassisches Whist und Schnapsen zu zweit oder zu dritt.
 Gespielt wird gegen KI-Gegner, lokal am Tisch (WLAN, später Bluetooth) oder online.
 
 Konzept: siehe Projektdokument „Kartenspiel KoM – Erstes App-Konzept“.
@@ -12,7 +12,7 @@ Konzept: siehe Projektdokument „Kartenspiel KoM – Erstes App-Konzept“.
 | `packages/card_core` | Gemeinsamer Teil aller Spiele in reinem Dart: Karten, Tischleitung für mehrere Geräte, Nachrichten. Läuft in App und später auf dem Server. |
 | `packages/praesident_core` | Präsident: Regeln, Rundenablauf, Kartentausch, Wertung und KI. |
 | `packages/whist_core` | Whist: Regeln, Rundenablauf, Wertung und KI. |
-| `packages/schnapsen_core` | Schnapsen: Regeln, Rundenablauf mit Talon, Wertung und KI. |
+| `packages/schnapsen_core` | Schnapsen: das Spiel zu zweit mit Talon und das Spiel zu dritt mit Ansagen, je mit Wertung und KI. |
 | `apps/kom_app` | Flutter-App (Android, iOS, Web): Spielauswahl, Kartentisch mit Animationen, gegen die KI in den Stufen Leicht, Mittel und Schwer oder gemeinsam im WLAN. Einstellungen und Spielstand (nach jeder Runde) bleiben auf dem Gerät. |
 
 ### Ein weiteres Spiel einbauen
@@ -123,4 +123,16 @@ flutter build web --release --no-web-resources-cdn --base-href /kom-game/
 - Die Runde endet automatisch, sobald jemand 66 Augen hat. Wert: 1 Punkt, gegen weniger als 33 Augen 2, gegen keinen Stich 3. Der letzte Stich ohne 66 bringt 1 Punkt.
 - Nach dem Zudrehen zählt der Stand des Gegners beim Zudrehen. Misslingt es, bekommt der Gegner 2 Punkte, ohne Stich beim Zudrehen 3.
 - Partie bis 7 Punkte. Der Verlierer bekommt ein Bummerl, ohne Punkt zwei.
-- Noch nicht enthalten: Schnapsen zu dritt und zu viert.
+
+## Regeln Schnapsen zu dritt (Stand 23.12.2026)
+
+- Einer spielt allein gegen zwei. Links vom Geber sitzt der Rufer. Er bestimmt aus seinen ersten drei Karten den Trumpf oder schlägt auf, dann entscheidet seine vierte Karte.
+- Je 6 Karten, 2 im Talon. Der Alleinspieler nimmt den Talon immer und legt 2 beliebige Karten ab; sie zählen für niemanden.
+- Angesagt wird reihum ab dem Rufer, jede Ansage muss mehr wert sein als die letzte. Wer weiter gesagt hat, darf später noch höher ansagen. Ohne Ansage spielt der Rufer ein normales Spiel.
+- Spiele: normal 1 bis 3, Bettler 4, Schnapser 6, Zehnergang 8, Gang 9, Bauernschnapser 12, Kontraschnapser 12, Farbenringerl 18, Kontrabauernschnapser 24, Trumpfringerl 24.
+- Schnapser, Bauernschnapser und Trumpfringerl sagt nur der Rufer an, die Kontraspiele nur ein anderer.
+- Bettler, Zehnergang, Gang und Farbenringerl haben keinen Trumpf, der Alleinspieler spielt an. Sonst spielt der Rufer an.
+- Farb- und Stichzwang gelten immer. Beim Zehnergang ist das Ass die niedrigste Karte.
+- Schnapser und Kontraschnapser: 66 Augen in höchstens vier Stichen, ohne einen Stich abzugeben. Für ein Ringerl müssen alle fünf Karten der Farbe schon beim Ansagen auf der Hand sein.
+- Verliert der Alleinspieler, bekommt jeder Gegner die Punkte. Partie bis 24 Punkte, Bummerl wie zu zweit.
+- Nicht enthalten: Spritzen, Spiele ohne Talon und Schnapsen zu viert.

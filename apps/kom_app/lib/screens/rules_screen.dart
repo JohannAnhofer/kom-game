@@ -1,9 +1,11 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:praesident_core/praesident_core.dart' as core;
+import 'package:schnapsen_core/schnapsen_core.dart' show Contract;
 
 import '../app_settings.dart';
 import '../game_setup.dart';
 import '../theme.dart';
+import '../widgets/contract_table.dart' show contractHint;
 
 /// Kurzfassung der Regeln von [game].
 class RulesScreen extends StatelessWidget {
@@ -44,10 +46,10 @@ class RulesScreen extends StatelessWidget {
     ),
   ];
 
-  static const _schnapsen = [
+  static final _schnapsen = [
     (
-      'Ziel',
-      'Zu zweit: Sammle in einer Runde als Erster 66 Augen. Das Spiel zählt '
+      'Zu zweit: Ziel',
+      'Sammle in einer Runde als Erster 66 Augen. Das Spiel zählt '
           'mit und beendet die Runde von selbst. Eine Partie geht bis 7 '
           'Punkte.',
     ),
@@ -105,6 +107,45 @@ class RulesScreen extends StatelessWidget {
       'Bummerl',
       'Wer die Partie verliert, bekommt ein Bummerl, ohne einen einzigen '
           'Punkt gleich zwei.',
+    ),
+    (
+      'Zu dritt: Ablauf',
+      'Einer spielt allein gegen die beiden anderen. Links vom Geber sitzt '
+          'der Rufer. Er bestimmt aus seinen ersten drei Karten den Trumpf '
+          'oder schlägt auf: Dann entscheidet seine vierte Karte. Danach hat '
+          'jeder sechs Karten, und zwei liegen im Talon.',
+    ),
+    (
+      'Zu dritt: Ansagen',
+      'Reihum sagt jeder ein Spiel an oder „weiter“. Jede Ansage muss mehr '
+          'wert sein als die letzte. Sagen alle anderen weiter, gilt sie. '
+          'Sagt niemand etwas an, spielt der Rufer allein ein normales Spiel.',
+    ),
+    (
+      'Zu dritt: Talon',
+      'Wer allein spielt, nimmt die zwei Karten aus dem Talon und legt zwei '
+          'beliebige ab. Abgelegte Karten zählen für niemanden.',
+    ),
+    (
+      'Zu dritt: Ausspielen',
+      'Farb- und Stichzwang gelten vom ersten Stich an. Du musst auch '
+          'übertrumpfen, wenn du kannst. In Spielen mit Trumpf spielt der '
+          'Rufer an, ohne Trumpf der Alleinspieler.',
+    ),
+    (
+      'Zu dritt: Die Spiele',
+      [
+        for (final c in Contract.values)
+          c == Contract.normal
+              ? '${c.label} (1 bis 3): ${contractHint(c)}'
+              : '${c.label} (${c.points}): ${contractHint(c)}',
+      ].join('\n\n'),
+    ),
+    (
+      'Zu dritt: Punkte',
+      'Schafft der Alleinspieler sein Spiel, bekommt er die Punkte. Schafft '
+          'er es nicht, bekommt sie jeder seiner beiden Gegner. Die Partie '
+          'geht bis 24 Punkte.',
     ),
   ];
 

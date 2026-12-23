@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:whist_core/whist_core.dart' show WhistPhase, WhistSnapshot;
+import 'package:whist_core/whist_core.dart'
+    show WhistPhase, WhistSnapshot, whistPlayers;
 
 import '../app_settings.dart';
 import '../game_setup.dart';
@@ -18,6 +19,7 @@ class WhistScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final settings = SettingsScope.of(context);
     return LocalTableScreen(
+      size: whistPlayers,
       firstGame: setup.tableGame(resumeFrom: resumeFrom),
       nextGame: setup.tableGame(),
       createTable: (body, send, onNextRound, pace) => WhistController(

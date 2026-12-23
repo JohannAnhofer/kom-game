@@ -6,12 +6,14 @@ import 'package:wakelock_plus/wakelock_plus.dart';
 import 'package:whist_core/whist_core.dart' show WhistRules;
 
 import '../card_table_controller.dart';
+import '../contract_controller.dart';
 import '../game_setup.dart';
 import '../lan/lan_controller.dart';
 import '../lan/lan_session.dart';
 import '../schnapsen_controller.dart';
 import '../theme.dart';
 import '../whist_controller.dart';
+import '../widgets/contract_table.dart';
 import '../widgets/game_table.dart';
 import '../widgets/option_row.dart';
 import '../widgets/qr_view.dart';
@@ -151,6 +153,12 @@ class _LanTableScreenState extends State<LanTableScreen>
         matchOverActions: matchOverActions,
       ),
       final SchnapsenController schnapsen => SchnapsenTable(
+        game: schnapsen,
+        banner: banner,
+        nextRoundHint: nextRoundHint,
+        matchOverActions: matchOverActions,
+      ),
+      final ContractController schnapsen => ContractTable(
         game: schnapsen,
         banner: banner,
         nextRoundHint: nextRoundHint,
@@ -420,7 +428,9 @@ String _describe(core.LobbyView lobby) {
       };
       return 'Whist bis $target Punkte. Ein Paar sind $host und $partner.';
     case GameKind.schnapsen:
-      return 'Schnapsen zu zweit bis 7 Punkte';
+      return lobby.size == 2
+          ? 'Schnapsen zu zweit bis 7 Punkte'
+          : 'Schnapsen zu dritt mit Ansagen bis 24 Punkte';
     case null:
       return '';
   }

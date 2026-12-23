@@ -51,6 +51,21 @@ Future<SchnapsenMove> thinkSchnapsenInBackground(
   return search.best;
 }
 
+/// Dasselbe für Schnapsen mit Ansagen. Auch „Mittel“ rechnet beim Ansagen.
+Future<ContractMove> thinkContractInBackground(
+  ContractBot bot,
+  ContractView view,
+) async {
+  final search = bot.search(view);
+  // Nach Faustregeln steht der Zug schon fest.
+  if (search.isDone) return search.best;
+  if (!kIsWeb) {
+    return compute(_searchContract, (bot, view, Random().nextInt(1 << 31)));
+  }
+  await _inSlices(() => search.isDone, search.step);
+  return search.best;
+}
+
 Future<void> _inSlices(bool Function() isDone, void Function() step) async {
   final total = Stopwatch()..start();
   while (!isDone() && total.elapsed < _timeLimit) {
@@ -86,6 +101,13 @@ Card _searchWhist((WhistView, int, int) job) {
 SchnapsenMove _searchSchnapsen((SchnapsenView, int, int) job) {
   final (view, deals, seed) = job;
   final search = SchnapsenSearch(view, deals: deals, random: Random(seed));
+  _atOnce(() => search.isDone, search.step);
+  return search.best;
+}
+
+ContractMove _searchContract((ContractBot, ContractView, int) job) {
+  final (bot, view, seed) = job;
+  final search = bot.search(view, random: Random(seed));
   _atOnce(() => search.isDone, search.step);
   return search.best;
 }
