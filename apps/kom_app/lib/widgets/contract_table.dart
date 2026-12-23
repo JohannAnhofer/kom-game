@@ -5,6 +5,7 @@ import '../card_table_controller.dart';
 import '../contract_controller.dart';
 import '../theme.dart';
 import 'playing_card.dart';
+import 'schnapsen_parts.dart';
 import 'seat_view.dart';
 import 'table_corner.dart';
 import 'table_scaffold.dart';
@@ -16,7 +17,7 @@ String contractHint(core.Contract contract, core.ContractSeats seats) {
       'in höchstens ${seats.pairs ? 'drei' : 'vier'} Stichen 66 Augen';
   return switch (contract) {
     core.Contract.normal =>
-      'Als Erster 66 Augen, sonst zählt der letzte Stich.',
+      'Als Erster 66 Augen melden, sonst zählt der letzte Stich.',
     core.Contract.bettler => 'Ohne Trumpf keinen einzigen Stich machen.',
     core.Contract.schnapser => 'Mit Trumpf $quick, ohne einen Stich abzugeben.',
     core.Contract.zehnergang =>
@@ -58,9 +59,19 @@ class ContractTable extends StatelessWidget {
   final Widget? banner;
 
   /// Die Ansagen sind vorbei, und die Runde läuft.
-  bool get _playing =>
-      game.board.step == core.ContractStep.discard ||
-      game.board.step == core.ContractStep.play;
+  bool get _playing => switch (game.board.step) {
+    core.ContractStep.discard ||
+    core.ContractStep.kontra ||
+    core.ContractStep.play => true,
+    _ => false,
+  };
+
+  /// „Gang ×2: Resi“.
+  String get _running {
+    final board = game.board;
+    final factor = board.factor > 1 ? ' ×${board.factor}' : '';
+    return '${board.contract.label}$factor: ${game.nameOf(board.declarer)}';
+  }
 
   String get _standing =>
       (game.pairs ? game.scores.take(2) : game.scores).join(' : ');
@@ -71,7 +82,7 @@ class ContractTable extends StatelessWidget {
     builder: (context, _) => TableScaffold(
       game: game,
       title: _playing
-          ? '${game.board.contract.label}: ${game.nameOf(game.board.declarer)}'
+          ? _running
           : 'Runde ${game.roundNumber}, Stand $_standing',
       banner: banner,
       table: TableView(
@@ -83,7 +94,10 @@ class ContractTable extends StatelessWidget {
         highlighted: game.winning?.id,
         corners: [
           _TrumpCorner(board: game.board),
-          _CountCorner(game: game),
+          TricksCorner(
+            own: _side(game.ownSide),
+            other: _side(1 - game.ownSide),
+          ),
         ],
       ),
       panel: switch (game.stage) {
@@ -100,6 +114,23 @@ class ContractTable extends StatelessWidget {
       actions: _actions(context),
     ),
   );
+
+  TrickSide _side(int side) {
+    final board = game.board;
+    final alone = side == 0 && !game.pairs;
+    final name = side == game.ownSide
+        ? alone
+              ? 'Du'
+              : 'Ihr'
+        : alone
+        ? game.nameOf(board.declarer)
+        : 'Gegner';
+    return (
+      name: name,
+      tricks: board.tricksOf(side),
+      first: board.firstTricks[side],
+    );
+  }
 
   List<Widget> _actions(BuildContext context) {
     void Function() thump(void Function() action) => () {
@@ -118,6 +149,13 @@ class ContractTable extends StatelessWidget {
       ];
     }
     if (game.stage == TableStage.matchOver) return const [];
+    if (game.confirmingClaim) {
+      return confirmActions(
+        '66 melden',
+        no: () => game.askToClaim(false),
+        yes: thump(game.claim),
+      );
+    }
     final confirm = game.canConfirm ? thump(game.confirm) : null;
     switch (game.task) {
       case core.ContractStep.nameTrump:
@@ -141,9 +179,23 @@ class ContractTable extends StatelessWidget {
         ];
       case core.ContractStep.discard:
         return [FilledButton(onPressed: confirm, child: const Text('Ablegen'))];
+      case core.ContractStep.kontra:
+        return [
+          OutlinedButton(
+            onPressed: () => game.kontra(said: false),
+            child: const Text('Weiter'),
+          ),
+          const SizedBox(width: 6),
+          FilledButton(
+            onPressed: thump(() => game.kontra(said: true)),
+            child: Text(game.board.factor == 1 ? 'Kontra' : 'Re'),
+          ),
+        ];
       default:
         final meld = game.selectedMeld;
         return [
+          if (game.canClaim)
+            ClaimButton(onPressed: () => game.askToClaim(true)),
           FilledButton(
             onPressed: confirm,
             child: Text(meld > 0 ? '$meld ansagen' : 'Legen'),
@@ -161,17 +213,23 @@ class ContractTable extends StatelessWidget {
             : 'Diese Farbe wird Trumpf';
       case core.ContractStep.bid:
         if (game.chosen case final chosen?) {
-          return '${chosen.label} für ${chosen.points} Punkte';
+          return chosen.contract == core.Contract.normal
+              ? 'Normales Spiel ohne Talon, 1 Punkt mehr'
+              : '${chosen.label} für ${chosen.value} Punkte';
         }
-        final contract = game.board.contract;
-        if (contract != core.Contract.normal) {
-          return '${game.nameOf(game.board.declarer)} sagt ${contract.label}';
+        final call = game.board.call;
+        if (call != core.Contract.normal.plain) {
+          return '${game.nameOf(game.board.declarer)} sagt ${call.label}';
         }
         return game.board.caller == ContractController.human
             ? 'Weiter heißt: normales Spiel'
             : 'Willst du etwas ansagen?';
       case core.ContractStep.discard:
         return 'Lege zwei Karten ab';
+      case core.ContractStep.kontra:
+        return game.board.factor == 1
+            ? 'Willst du spritzen?'
+            : 'Willst du zurückspritzen?';
       case core.ContractStep.play:
         return _playPrompt;
       case core.ContractStep.done || null:
@@ -185,6 +243,10 @@ class ContractTable extends StatelessWidget {
   }
 
   String get _playPrompt {
+    if (game.confirmingClaim) {
+      final meld = game.selectedMeld;
+      return meld > 0 ? '$meld ansagen und 66 melden?' : 'Hast du 66 Augen?';
+    }
     if (game.selected.isNotEmpty) return 'Noch einmal tippen zum Legen';
     final board = game.board;
     if (board.trick.isEmpty) return 'Du spielst an';
@@ -229,7 +291,7 @@ class ContractTable extends StatelessWidget {
         board.sitsOut(player)
             ? 'setzt aus'
             : plays && !(game.pairs && board.contract == core.Contract.normal)
-            ? 'spielt allein'
+            ? (board.call.fromHand ? 'ohne Talon' : 'spielt allein')
             : role,
     };
     return SeatLook(
@@ -275,40 +337,6 @@ class _TrumpCorner extends StatelessWidget {
   }
 }
 
-/// Augen oder Stiche der eigenen und der anderen Seite, je nachdem, was im
-/// laufenden Spiel zählt.
-class _CountCorner extends StatelessWidget {
-  const _CountCorner({required this.game});
-  final ContractController game;
-
-  @override
-  Widget build(BuildContext context) {
-    final board = game.board;
-    final eyes = board.contract.melds;
-    String count(int side) {
-      if (!eyes) return '${board.tricksOf(side)}';
-      final waiting = board.waitingMeld(side);
-      return waiting > 0 ? '($waiting)' : '${board.eyes(side)}';
-    }
-
-    final own = count(game.ownSide);
-    final other = count(1 - game.ownSide);
-    final label = eyes ? 'Augen' : 'Stiche';
-    return Semantics(
-      label: '$label: eigene Seite $own, Gegenseite $other',
-      excludeSemantics: true,
-      child: TableCorner(
-        label: label,
-        child: Text(
-          '$own : $other',
-          textScaler: TextScaler.noScaling,
-          style: TableCorner.numbers,
-        ),
-      ),
-    );
-  }
-}
-
 /// Auswahl der möglichen Ansagen.
 class _BidPanel extends StatelessWidget {
   const _BidPanel({required this.game});
@@ -325,10 +353,12 @@ class _BidPanel extends StatelessWidget {
         spacing: 8,
         runSpacing: 8,
         children: [
-          for (final c in game.biddable)
+          for (final c in {for (final call in game.biddable) call.contract})
             ChoiceChip(
-              label: Text('${c.label} ${c.points}'),
-              selected: game.chosen == c,
+              label: Text(
+                c == core.Contract.normal ? c.label : '${c.label} ${c.points}',
+              ),
+              selected: game.chosen?.contract == c,
               showCheckmark: false,
               onSelected: (_) {
                 tickHaptic(context);
@@ -337,10 +367,23 @@ class _BidPanel extends StatelessWidget {
             ),
         ],
       ),
+      if (game.board.seats.talonSize > 0) ...[
+        const SizedBox(height: 8),
+        FilterChip(
+          label: const Text('Ohne Talon +1'),
+          selected: game.chosen?.fromHand ?? false,
+          onSelected: game.canSwitchTalon
+              ? (_) {
+                  tickHaptic(context);
+                  game.switchTalon();
+                }
+              : null,
+        ),
+      ],
       const SizedBox(height: 10),
       Text(
         switch (game.chosen) {
-          final chosen? => contractHint(chosen, game.board.seats),
+          final chosen? => contractHint(chosen.contract, game.board.seats),
           null => 'Tippe ein Spiel an oder sag weiter.',
         },
         textAlign: TextAlign.center,
@@ -373,6 +416,10 @@ class _ResultPanel extends StatelessWidget {
           const SizedBox(height: 6),
           Text(eyes, textAlign: TextAlign.center, style: _text),
         ],
+        if (_factor case final factor?) ...[
+          const SizedBox(height: 6),
+          Text(factor, textAlign: TextAlign.center, style: _text),
+        ],
         const SizedBox(height: 10),
         _ScoreTable(game: game, withRound: true),
         if (over) ...[
@@ -404,18 +451,34 @@ class _ResultPanel extends StatelessWidget {
     final verb = board.declarer == ContractController.human
         ? 'schaffst'
         : 'schafft';
+    final talon = board.call.fromHand ? ' ohne Talon' : '';
     final not = board.result!.declarerWon ? '' : ' nicht';
-    return '${game.nameOf(board.declarer)} $verb $what$not';
+    return '${game.nameOf(board.declarer)} $verb $what$talon$not';
   }
+
+  String? get _factor => switch (game.board.factor) {
+    2 => 'Gespritzt: Es zählt doppelt',
+    4 => 'Zurückgespritzt: Es zählt vierfach',
+    _ => null,
+  };
 
   String? get _eyes {
     final board = game.board;
     if (!board.contract.melds) return null;
+    if (board.claimedBy case final p? when board.claimFailed) {
+      final claimed = p == ContractController.human
+          ? 'Du hast'
+          : '${game.nameOf(p)} hat';
+      return '$claimed 66 gemeldet, aber es sind nur '
+          '${board.eyes(board.sideOf(p))} Augen';
+    }
     final own = game.ownSide;
     final eyes = game.pairs
         ? 'Ihr habt ${board.eyes(own)} Augen, die Gegner ${board.eyes(1 - own)}'
         : '${board.eyes(0)} Augen allein, ${board.eyes(1)} bei den Gegnern';
-    return board.result!.lastTrick ? '$eyes, letzter Stich zählt' : eyes;
+    return board.result!.lastTrick
+        ? '$eyes, der letzte Stich entscheidet'
+        : eyes;
   }
 
   List<int> get _winners {

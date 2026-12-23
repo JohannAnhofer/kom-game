@@ -129,15 +129,17 @@ flutter build web --release --no-web-resources-cdn --base-href /kom-game/
 ## Regeln Schnapsen zu dritt (Stand 23.12.2026)
 
 - Einer spielt allein gegen zwei. Links vom Geber sitzt der Rufer. Er bestimmt aus seinen ersten drei Karten den Trumpf oder schlägt auf, dann entscheidet seine vierte Karte.
-- Je 6 Karten, 2 im Talon. Der Alleinspieler nimmt den Talon immer und legt 2 beliebige Karten ab; sie zählen für niemanden.
+- Je 6 Karten, 2 im Talon. Der Alleinspieler nimmt den Talon und legt 2 beliebige Karten ab; sie zählen für niemanden.
+- Jedes Spiel geht auch von der Hand: Der Talon bleibt liegen, es zählt 1 Punkt mehr und überbietet dasselbe Spiel mit Talon. Das normale Spiel sagt so nur der Rufer an.
 - Angesagt wird reihum ab dem Rufer, jede Ansage muss mehr wert sein als die letzte. Wer weiter gesagt hat, darf später noch höher ansagen. Ohne Ansage spielt der Rufer ein normales Spiel.
 - Spiele: normal 1 bis 3, Bettler 4, Schnapser 6, Zehnergang 8, Gang 9, Bauernschnapser 12, Kontraschnapser 12, Farbenringerl 18, Kontrabauernschnapser 24, Trumpfringerl 24.
 - Schnapser, Bauernschnapser und Trumpfringerl sagt nur der Rufer an, die Kontraspiele nur ein anderer.
 - Bettler, Zehnergang, Gang und Farbenringerl haben keinen Trumpf, der Alleinspieler spielt an. Sonst spielt der Rufer an.
 - Farb- und Stichzwang gelten immer. Beim Zehnergang ist das Ass die niedrigste Karte.
 - Schnapser und Kontraschnapser: 66 Augen in höchstens vier Stichen, ohne einen Stich abzugeben. Für ein Ringerl müssen alle fünf Karten der Farbe schon beim Ansagen auf der Hand sein.
+- Vor dem ersten Ausspielen dürfen die Gegner der Reihe nach spritzen (doppelt), danach darf der Alleinspieler zurückspritzen (vierfach). Der Zuschlag ohne Talon wird mit vervielfacht.
+- Augen und Stiche sind verdeckt wie zu zweit, einsehbar bleibt der erste Stich jeder Seite. Im normalen Spiel und beim Schnapser meldet man 66 selbst. Verzählt im normalen Spiel: 2 Punkte für die andere Seite, ohne Stich 3. Nach dem letzten erlaubten Stich zählt ein Schnapser auch ohne Melden.
 - Verliert der Alleinspieler, bekommt jeder Gegner die Punkte. Partie bis 24 Punkte, Bummerl wie zu zweit.
-- Nicht enthalten: Spritzen und Spiele ohne Talon.
 
 ## Regeln Schnapsen zu viert (Stand 23.12.2026)
 
@@ -146,5 +148,6 @@ flutter build web --release --no-web-resources-cdn --base-href /kom-game/
 - Im normalen Spiel zählen die Stiche beider Partner zusammen. Jede Ansage muss der Spieler allein schaffen, auch ein Stich des Partners verdirbt sie. Beim Bettler setzt der Partner aus.
 - Schnapser und Kontraschnapser: 66 Augen in höchstens drei Stichen.
 - Ein Ringerl ist mit der Ansage gewonnen und wird nicht ausgespielt.
+- Spritzen und 66 melden wie zu dritt. Zurückspritzen darf auch der Partner, außer beim Bettler.
 - Die Punkte bekommt das Paar. Partie bis 24 Punkte, Bummerl wie zu zweit.
-- Nicht enthalten: Spritzen und Mitziehen mit einer gleichwertigen Ansage.
+- Nicht enthalten: Mitziehen mit einer gleichwertigen Ansage.

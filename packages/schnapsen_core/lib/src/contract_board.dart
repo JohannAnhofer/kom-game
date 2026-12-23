@@ -114,7 +114,7 @@ class ContractResult {
   /// Für den Alleinspieler und seinen Partner oder für jeden Gegner.
   final int points;
 
-  /// Ohne 66 Augen durch den letzten Stich entschieden.
+  /// Niemand hat 66 gemeldet, der letzte Stich hat entschieden.
   final bool lastTrick;
 }
 

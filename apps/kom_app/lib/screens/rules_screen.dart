@@ -135,9 +135,22 @@ class RulesScreen extends StatelessWidget {
           'Sagt niemand etwas an, spielt der Rufer allein ein normales Spiel.',
     ),
     (
+      'Zu dritt: Ohne Talon',
+      'Jedes Spiel lässt sich auch von der Hand ansagen. Dann bleibt der Talon '
+          'liegen, und das Spiel ist einen Punkt mehr wert. Es überbietet '
+          'damit auch dasselbe Spiel mit Talon. Das normale Spiel sagt so nur '
+          'der Rufer an.',
+    ),
+    (
       'Zu dritt: Talon',
-      'Wer allein spielt, nimmt die zwei Karten aus dem Talon und legt zwei '
-          'beliebige ab. Abgelegte Karten zählen für niemanden.',
+      'Sonst nimmt der Alleinspieler die zwei Karten aus dem Talon und legt '
+          'zwei beliebige ab. Abgelegte Karten zählen für niemanden.',
+    ),
+    (
+      'Zu dritt: Spritzen',
+      'Vor dem ersten Ausspielen dürfen die Gegner spritzen (Kontra): Das Spiel '
+          'zählt dann doppelt. Der Alleinspieler darf darauf zurückspritzen '
+          '(Re), dann zählt es vierfach.',
     ),
     (
       'Zu dritt: Ausspielen',
@@ -145,6 +158,7 @@ class RulesScreen extends StatelessWidget {
           'übertrumpfen, wenn du kannst. In Spielen mit Trumpf spielt der '
           'Rufer an, ohne Trumpf der Alleinspieler.',
     ),
+    ('Zu dritt: 66 melden', _claiming),
     (
       'Zu dritt: Die Spiele',
       _contracts(ContractSeats.three, 'Nur für den Rufer.'),
@@ -171,6 +185,14 @@ class RulesScreen extends StatelessWidget {
           'setzt der Partner aus.',
     ),
     (
+      'Zu viert: Spritzen',
+      'Vor dem ersten Ausspielen dürfen die Gegner spritzen (Kontra): Das Spiel '
+          'zählt dann doppelt. Der Spieler oder sein Partner darf darauf '
+          'zurückspritzen (Re), dann zählt es vierfach. Beim Bettler darf das '
+          'nur der Spieler selbst.',
+    ),
+    ('Zu viert: 66 melden', _claiming),
+    (
       'Zu viert: Die Spiele',
       _contracts(ContractSeats.four, 'Nur für den Rufer und seinen Partner.'),
     ),
@@ -181,6 +203,14 @@ class RulesScreen extends StatelessWidget {
           'ausgespielt. Die Partie geht bis 24 Punkte.',
     ),
   ];
+
+  static const _claiming =
+      'Die Augen bleiben wie zu zweit verdeckt, nur der erste Stich jeder Seite '
+      'ist einsehbar. Im normalen Spiel und beim Schnapser meldest du 66 Augen '
+      'beim Anspielen selbst. Hast du dich im normalen Spiel verzählt, bekommt '
+      'die andere Seite 2 Punkte, ohne Stich 3. Ein Schnapser ist dann '
+      'verloren. Hat er seine letzte erlaubte Zahl an Stichen erreicht, zählt '
+      'er auch ohne Melden.';
 
   static String _contracts(ContractSeats seats, String callerOnly) => [
     for (final c in Contract.values)

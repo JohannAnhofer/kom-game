@@ -23,7 +23,10 @@ class ContractController extends HostedTableController<ContractSnapshot> {
   List<Card> _hand = const [];
 
   /// Das Spiel, das der Mensch gleich ansagen will.
-  Contract? chosen;
+  ContractCall? chosen;
+
+  /// Ob er gerade gefragt wird, ob er wirklich 66 melden will.
+  bool confirmingClaim = false;
 
   List<int> get scores => shown.scores;
   int get dealer => received.dealer;
@@ -49,20 +52,35 @@ class ContractController extends HostedTableController<ContractSnapshot> {
   Object handGroup(Card card) => card.suit;
 
   @override
-  bool get canSelect => _yours && task != ContractStep.bid;
+  bool get canSelect => switch (task) {
+    ContractStep.nameTrump || ContractStep.discard || ContractStep.play => true,
+    _ => false,
+  };
 
   @override
   Set<Card> get playableCards => switch (task) {
     ContractStep.play =>
       board.contract.legal(hand, board.trickCards, board.trump).toSet(),
     ContractStep.discard => contractDiscardable(board, hand).toSet(),
-    ContractStep.nameTrump || ContractStep.bid => hand.toSet(),
+    ContractStep.nameTrump ||
+    ContractStep.bid ||
+    ContractStep.kontra => hand.toSet(),
     ContractStep.done || null => const {},
   };
 
-  List<Contract> get biddable => task == ContractStep.bid
+  List<ContractCall> get biddable => task == ContractStep.bid
       ? contractBiddable(board, human, hand)
       : const [];
+
+  /// Ob sich das gewählte Spiel mit und ohne Talon ansagen lässt.
+  bool get canSwitchTalon =>
+      chosen != null &&
+      biddable.where((c) => c.contract == chosen!.contract).length == 2;
+
+  /// Ob 66 gemeldet werden darf, ob es stimmt oder nicht. Mit einem gewählten
+  /// Paar zählt dessen Ansage schon mit.
+  bool get canClaim =>
+      _yours && board.canClaim(human) && (selected.isEmpty || selectedMeld > 0);
 
   /// Die Karte, die den Stich gerade gewinnt.
   TablePlay? get winning => pile.isEmpty
@@ -86,6 +104,7 @@ class ContractController extends HostedTableController<ContractSnapshot> {
   @override
   void toggle(Card card) {
     if (!canSelect || !playableCards.contains(card)) return;
+    confirmingClaim = false;
     if (task == ContractStep.discard) {
       if (!selected.remove(card)) {
         if (canConfirm) selected.remove(selected.first);
@@ -122,9 +141,19 @@ class ContractController extends HostedTableController<ContractSnapshot> {
     if (task == ContractStep.nameTrump) _submit(ContractMove.trump());
   }
 
+  /// Wählt ein Spiel oder nimmt die Wahl zurück. Überbietet es nur ohne Talon,
+  /// gilt es gleich so.
   void choose(Contract contract) {
-    if (!biddable.contains(contract)) return;
-    chosen = chosen == contract ? null : contract;
+    chosen = chosen?.contract == contract
+        ? null
+        : biddable.where((c) => c.contract == contract).firstOrNull;
+    notifyListeners();
+  }
+
+  /// Wechselt beim gewählten Spiel zwischen mit und ohne Talon.
+  void switchTalon() {
+    if (!canSwitchTalon) return;
+    chosen = ContractCall(chosen!.contract, fromHand: !chosen!.fromHand);
     notifyListeners();
   }
 
@@ -133,9 +162,27 @@ class ContractController extends HostedTableController<ContractSnapshot> {
     if (task == ContractStep.bid) _submit(ContractMove.bid(chosen));
   }
 
+  /// Spritzt oder spritzt zurück; ohne [said] „weiter“.
+  void kontra({required bool said}) {
+    if (task == ContractStep.kontra) _submit(ContractMove.kontra(said: said));
+  }
+
+  /// Fragt nach, ob wirklich 66 gemeldet werden sollen, oder lässt es bleiben.
+  void askToClaim(bool ask) {
+    confirmingClaim = ask && canClaim;
+    notifyListeners();
+  }
+
+  void claim() {
+    if (canClaim && confirmingClaim) {
+      _submit(ContractMove.claim(selected.firstOrNull));
+    }
+  }
+
   void _submit(ContractMove move) {
     selected.clear();
     chosen = null;
+    confirmingClaim = false;
     submit((at) => ContractMoveMessage(at, move));
   }
 
@@ -158,6 +205,7 @@ class ContractController extends HostedTableController<ContractSnapshot> {
     board = ContractBoard(seats, caller: table.caller);
     _hand = [...table.dealt.take(ContractSeats.firstCards)];
     chosen = null;
+    confirmingClaim = false;
     dealtHandSize = seats.handSize + seats.talonSize;
     handSizes = List.filled(seats.players, seats.handSize);
   }
@@ -174,9 +222,14 @@ class ContractController extends HostedTableController<ContractSnapshot> {
 
   /// „Resi spielt Gang“.
   String get _playsContract {
-    final what = switch (board.contract) {
-      Contract.normal => pairs ? 'normal' : 'allein',
-      final contract => contract.label,
+    final what = switch (board.call) {
+      ContractCall(contract: Contract.normal, :final fromHand) =>
+        pairs
+            ? 'normal'
+            : fromHand
+            ? 'allein ohne Talon'
+            : 'allein',
+      final call => call.label,
     };
     return _does(board.declarer, 'spielst $what', 'spielt $what');
   }
@@ -200,13 +253,16 @@ class ContractController extends HostedTableController<ContractSnapshot> {
               ? _does(p, 'rufst $name', 'ruft $name')
               : _does(p, 'schlägst auf: $name', 'schlägt auf: $name');
         });
-      case ContractBid(:final contract):
+      case ContractBid(:final call):
         addStep(time, () {
           board.apply(event);
           active = p;
-          message = pairs && board.step != ContractStep.bid
-              ? _playsContract
-              : '${nameOf(p)}: ${contract?.label ?? 'weiter'}';
+          // Mit Talon sagt das erst, wer ihn nimmt.
+          message = switch (board.step) {
+            ContractStep.bid ||
+            ContractStep.discard => '${nameOf(p)}: ${call?.label ?? 'weiter'}',
+            _ => _playsContract,
+          };
           _remarkOnResult();
         });
       case ContractTalonTaken(:final cards):
@@ -229,6 +285,23 @@ class ContractController extends HostedTableController<ContractSnapshot> {
             for (final c in _hand)
               if (!cards.contains(c)) c,
           ];
+        });
+      case ContractDoubled(:final said):
+        addStep(time, () {
+          board.apply(event);
+          active = p;
+          if (!said) return;
+          final what = board.factor == 2
+              ? 'spritzt: doppelt'
+              : 'spritzt zurück: vierfach';
+          message = '${nameOf(p)} $what';
+        });
+      case ContractClaimed():
+        addStep(time, () {
+          board.apply(event);
+          active = p;
+          message = _does(p, 'meldest 66', 'meldet 66');
+          _remarkOnResult();
         });
       case ContractPlayed(:final card, :final meld):
         addStep(time, () {

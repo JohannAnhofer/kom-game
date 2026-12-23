@@ -57,6 +57,11 @@ Future<void> _playRound(WidgetTester tester, {void Function()? check}) async {
         cards.forEach(game.toggle);
         await tester.pump();
         await tester.tap(find.text('Ablegen'));
+      case core.ContractStep.kontra:
+        // Einmal spritzen, einmal nicht.
+        final said = game.roundNumber.isOdd;
+        final yes = game.board.factor == 1 ? 'Kontra' : 'Re';
+        await tester.tap(find.text(said ? yes : 'Weiter'));
       case core.ContractStep.play:
         game.toggle(game.playableCards.first);
         await tester.pump();
@@ -293,6 +298,12 @@ void main() {
     expect(game.hand, hasLength(6));
     expect(game.board.trump, isNull);
     expect(find.text('Gang: Du'), findsOneWidget);
+    table.act(1, const core.ContractMove.kontra(said: true));
+    await table.settle(tester);
+    expect(find.text('Willst du zurückspritzen?'), findsOneWidget);
+    await tester.tap(find.text('Re'));
+    await table.settle(tester);
+    expect(find.text('Gang ×4: Du'), findsOneWidget);
 
     for (final card in [
       _c(_h, core.Rank.ace),
@@ -316,7 +327,143 @@ void main() {
       await table.settle(tester);
     }
     expect(find.text('Du schaffst den Gang'), findsOneWidget);
-    expect(find.text('+9'), findsOneWidget);
+    expect(find.text('Zurückgespritzt: Es zählt vierfach'), findsOneWidget);
+    expect(find.text('+36'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await table.close(tester);
+  });
+
+  testWidgets('ohne Talon, erster Stich, 66 melden', (tester) async {
+    _setSize(tester, const Size(320, 568));
+    final table = _FixedTable(
+      [
+        _c(_h, core.Rank.ace),
+        _c(_h, core.Rank.king),
+        _c(_h, core.Rank.queen),
+        _c(_h, core.Rank.ten),
+        _c(_s, core.Rank.ace),
+        _c(_k, core.Rank.jack),
+      ],
+      [_c(_s, core.Rank.ten), _c(_d, core.Rank.queen)],
+    );
+    final game = table.game;
+    await table.show(tester);
+    game.toggle(_c(_h, core.Rank.ace));
+    await tester.pump();
+    await tester.tap(find.text('Herz rufen'));
+    await table.settle(tester);
+
+    final switcher = find.widgetWithText(FilterChip, 'Ohne Talon +1');
+    expect(tester.widget<FilterChip>(switcher).onSelected, isNull);
+    await tester.tap(find.text('Schnapser 6'));
+    await tester.pump();
+    await tester.ensureVisible(switcher);
+    await tester.tap(switcher);
+    await tester.pump();
+    expect(find.text('Schnapser ohne Talon für 7 Punkte'), findsOneWidget);
+    // Das normale Spiel überbietet nur ohne Talon.
+    await tester.ensureVisible(find.text('Normales Spiel'));
+    await tester.tap(find.text('Normales Spiel'));
+    await tester.pump();
+    expect(game.chosen, core.Contract.normal.fromHand);
+    expect(game.canSwitchTalon, isFalse);
+    expect(tester.takeException(), isNull);
+    await tester.tap(find.text('Ansagen').last);
+    await table.settle(tester);
+    for (final seat in [1, 2]) {
+      table.act(seat, const core.ContractMove.bid());
+    }
+    for (final seat in [1, 2]) {
+      table.act(seat, const core.ContractMove.kontra(said: false));
+    }
+    await table.settle(tester);
+    expect(game.hand, hasLength(6));
+    expect(game.task, core.ContractStep.play);
+    expect(find.text('66'), findsNothing);
+
+    Future<void> play(core.Card card) async {
+      game
+        ..toggle(card)
+        ..toggle(card);
+      await table.settle(tester);
+      for (
+        var seat = table.match.toMove;
+        seat != null && seat != 0;
+        seat = table.match.toMove
+      ) {
+        table.act(seat, core.ContractMove.play(table.match.legalCards().first));
+      }
+      await table.settle(tester);
+    }
+
+    await play(_c(_h, core.Rank.ace));
+    await tester.tap(find.text('Stiche'));
+    await tester.pumpAndSettle();
+    expect(find.text('Erster Stich'), findsOneWidget);
+    expect(find.text('kein Stich'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await tester.tapAt(const Offset(10, 10));
+    await tester.pumpAndSettle();
+
+    // Mit dem Ass allein sind es noch keine 66.
+    await tester.tap(find.text('66'));
+    await tester.pump();
+    expect(find.text('Hast du 66 Augen?'), findsOneWidget);
+    await tester.tap(find.text('Nein'));
+    await tester.pump();
+    await play(_c(_h, core.Rank.ten));
+    game.toggle(_c(_h, core.Rank.king));
+    await tester.pump();
+    await tester.tap(find.text('66'));
+    await tester.pump();
+    expect(find.text('40 ansagen und 66 melden?'), findsOneWidget);
+    await tester.tap(find.text('66 melden'));
+    await table.settle(tester);
+    expect(
+      find.text('Du schaffst das normale Spiel ohne Talon'),
+      findsOneWidget,
+    );
+    // Gegner ohne Stich: drei Punkte und einer für das Spiel ohne Talon.
+    expect(find.text('+4'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await table.close(tester);
+  });
+
+  testWidgets('verzählt beim Melden', (tester) async {
+    _setSize(tester, const Size(320, 568));
+    final table = _FixedTable(
+      [
+        _c(_h, core.Rank.ace),
+        _c(_h, core.Rank.ten),
+        _c(_h, core.Rank.queen),
+        _c(_k, core.Rank.jack),
+        _c(_s, core.Rank.jack),
+        _c(_d, core.Rank.jack),
+      ],
+      [_c(_s, core.Rank.queen), _c(_d, core.Rank.queen)],
+    );
+    table
+      ..act(0, core.ContractMove.trump(_c(_h, core.Rank.ace)))
+      ..act(0, core.ContractMove.bid(core.Contract.normal.fromHand))
+      ..act(1, const core.ContractMove.bid())
+      ..act(2, const core.ContractMove.bid())
+      ..act(1, const core.ContractMove.kontra(said: true))
+      ..act(0, const core.ContractMove.kontra(said: false))
+      ..act(0, core.ContractMove.play(_c(_h, core.Rank.ace)));
+    for (final seat in [1, 2]) {
+      table.act(seat, core.ContractMove.play(table.match.legalCards().first));
+    }
+    table.act(0, core.ContractMove.claim());
+    await table.show(tester);
+    await table.settle(tester);
+    expect(
+      find.text('Du schaffst das normale Spiel ohne Talon nicht'),
+      findsOneWidget,
+    );
+    expect(find.textContaining('aber es sind nur'), findsOneWidget);
+    expect(find.text('Gespritzt: Es zählt doppelt'), findsOneWidget);
+    // Beide Gegner: drei Punkte und einer ohne Talon, verdoppelt.
+    expect(find.text('+8'), findsNWidgets(2));
     expect(tester.takeException(), isNull);
     await table.close(tester);
   });
