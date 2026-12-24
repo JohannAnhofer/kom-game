@@ -3,13 +3,14 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:praesident_core/praesident_core.dart' as core;
 import 'package:wakelock_plus/wakelock_plus.dart';
-import 'package:whist_core/whist_core.dart' show WhistRules;
+import 'package:whist_core/whist_core.dart' show DuelGame, WhistRules;
 
 import '../card_table_controller.dart';
 import '../contract_controller.dart';
 import '../game_setup.dart';
 import '../lan/lan_controller.dart';
 import '../lan/lan_session.dart';
+import '../duel_controller.dart';
 import '../schnapsen_controller.dart';
 import '../theme.dart';
 import '../whist_controller.dart';
@@ -17,6 +18,7 @@ import '../widgets/contract_table.dart';
 import '../widgets/game_table.dart';
 import '../widgets/option_row.dart';
 import '../widgets/qr_view.dart';
+import '../widgets/duel_table.dart';
 import '../widgets/schnapsen_table.dart';
 import '../widgets/whist_table.dart';
 
@@ -148,6 +150,12 @@ class _LanTableScreenState extends State<LanTableScreen>
     return switch (game) {
       final WhistController whist => WhistTable(
         game: whist,
+        banner: banner,
+        nextRoundHint: nextRoundHint,
+        matchOverActions: matchOverActions,
+      ),
+      final DuelController duel => DuelTable(
+        game: duel,
         banner: banner,
         nextRoundHint: nextRoundHint,
         matchOverActions: matchOverActions,
@@ -421,7 +429,9 @@ String _describe(core.LobbyView lobby) {
       ].join(', ');
     case GameKind.whist:
       final target = WhistRules.fromJson(lobby.rules).target;
-      return 'Whist bis $target Punkte. ${_pair(lobby)}';
+      return lobby.game == DuelGame.gameId
+          ? 'Whist zu zweit bis $target Punkte'
+          : 'Whist bis $target Punkte. ${_pair(lobby)}';
     case GameKind.schnapsen:
       return switch (lobby.size) {
         2 => 'Schnapsen zu zweit bis 7 Punkte',

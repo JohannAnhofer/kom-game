@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:card_core/card_core.dart';
 
+import 'bits.dart';
 import 'match.dart';
 import 'rules.dart';
 
@@ -231,19 +232,6 @@ final List<Card> whistDeckByCode = List.unmodifiable(
   [...whistDeck]..sort((a, b) => whistCode(a) - whistCode(b)),
 );
 
-const int _allRanks = (1 << 13) - 1;
-
-int _lowest(int mask) => (mask & -mask).bitLength - 1;
-int _highest(int mask) => mask.bitLength - 1;
-
-int _countBits(int mask) {
-  var n = 0;
-  for (var m = mask; m != 0; m &= m - 1) {
-    n++;
-  }
-  return n;
-}
-
 /// Kompakter Spielstand für schnelle Simulationen: je Spieler und Farbe eine
 /// Bitmaske der Stärken.
 class _State {
@@ -340,7 +328,7 @@ class _State {
   int _hand(int suit) => hands[toMove * 4 + suit];
 
   /// Karten der Farbe, die weder gespielt noch auf der eigenen Hand sind.
-  int _others(int suit) => _allRanks & ~gone[suit] & ~_hand(suit);
+  int _others(int suit) => allRanks & ~gone[suit] & ~_hand(suit);
 
   /// Niemand hat in dieser Farbe eine höhere Karte.
   bool _isMaster(int suit, int rank) => _others(suit) >> rank == 0;
@@ -352,14 +340,14 @@ class _State {
     final mine = _hand(led);
     if (mine == 0) return _cannotFollow(partnerWins, last);
 
-    final low = led * 13 + _lowest(mine);
+    final low = led * 13 + lowestBit(mine);
     // Eine andere Farbe hat schon getrumpft.
     if (best ~/ 13 != led) return low;
     final higher = mine & ~((1 << best % 13 + 1) - 1);
     if (higher == 0) return low;
-    final cheapest = led * 13 + _lowest(higher);
+    final cheapest = led * 13 + lowestBit(higher);
     if (last) return partnerWins ? low : cheapest;
-    final top = _highest(higher);
+    final top = highestBit(higher);
     if (partnerWins) {
       // Nur überbieten, wenn der Partner noch zu schlagen ist und es sich
       // lohnt.
@@ -395,7 +383,7 @@ class _State {
       if (!safe) {
         final usable =
             best ~/ 13 == trump ? trumps & ~((1 << best % 13 + 1) - 1) : trumps;
-        if (usable != 0) return trump * 13 + _lowest(usable);
+        if (usable != 0) return trump * 13 + lowestBit(usable);
       }
     }
     return _discard();
@@ -408,9 +396,9 @@ class _State {
     for (var s = 0; s < 4; s++) {
       final mine = _hand(s);
       if (mine == 0) continue;
-      final rank = _lowest(mine);
+      final rank = lowestBit(mine);
       final cost = rank * 10 +
-          _countBits(mine) +
+          countBits(mine) +
           (s == trump ? 1000 : 0) +
           (_isMaster(s, rank) ? 200 : 0);
       if (cost < bestCost) {
@@ -423,13 +411,15 @@ class _State {
 
   int _lead() {
     final trumps = _hand(trump);
-    final trumpCount = _countBits(trumps);
-    final trumpsOut = _countBits(_others(trump));
+    final trumpCount = countBits(trumps);
+    final trumpsOut = countBits(_others(trump));
     // Mit langem Trumpf den Gegnern die Trümpfe ziehen.
     if (trumpsOut > 0 && trumpCount >= 4 && trumpCount * 2 >= trumpsOut) {
-      final top = _highest(trumps);
+      final top = highestBit(trumps);
       return trump * 13 +
-          (_isMaster(trump, top) ? _lowestEqual(trump, top) : _lowest(trumps));
+          (_isMaster(trump, top)
+              ? _lowestEqual(trump, top)
+              : lowestBit(trumps));
     }
     // Sichere Stiche mitnehmen, kurze Farben zuerst.
     var result = -1;
@@ -439,8 +429,8 @@ class _State {
     for (var s = 0; s < 4; s++) {
       final mine = _hand(s);
       if (s == trump || mine == 0) continue;
-      final length = _countBits(mine);
-      final top = _highest(mine);
+      final length = countBits(mine);
+      final top = highestBit(mine);
       if (_isMaster(s, top) && length < shortest) {
         shortest = length;
         result = s * 13 + top;
@@ -452,13 +442,13 @@ class _State {
     }
     if (result >= 0) return result;
     if (longSuit < 0) {
-      final top = _highest(trumps);
-      return trump * 13 + (_isMaster(trump, top) ? top : _lowest(trumps));
+      final top = highestBit(trumps);
+      return trump * 13 + (_isMaster(trump, top) ? top : lowestBit(trumps));
     }
     final mine = _hand(longSuit);
-    final top = _highest(mine);
+    final top = highestBit(mine);
     // Von König und Dame (oder Dame und Bube) die höchste anspielen.
     final sequence = top >= 10 && _lowestEqual(longSuit, top) != top;
-    return longSuit * 13 + (sequence ? top : _lowest(mine));
+    return longSuit * 13 + (sequence ? top : lowestBit(mine));
   }
 }

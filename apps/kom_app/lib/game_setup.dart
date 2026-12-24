@@ -18,7 +18,7 @@ enum GameKind {
   /// Kennung aus den Nachrichten der Tischleitung.
   static GameKind? byId(String id) => switch (id) {
     PraesidentGame.gameId => praesident,
-    WhistGame.gameId => whist,
+    WhistGame.gameId || DuelGame.gameId => whist,
     SchnapsenGame.gameId ||
     ContractGame.threeId ||
     ContractGame.fourId => schnapsen,
@@ -47,6 +47,13 @@ enum BotLevel {
     BotLevel.easy => WhistEasyBot(),
     BotLevel.medium => WhistMediumBot(),
     BotLevel.hard => WhistHardBot(),
+  };
+
+  /// Für Whist zu zweit.
+  DuelBot createDuel() => switch (this) {
+    BotLevel.easy => DuelEasyBot(),
+    BotLevel.medium => DuelMediumBot(),
+    BotLevel.hard => DuelHardBot(),
   };
 
   SchnapsenBot createSchnapsen() => switch (this) {
@@ -161,33 +168,67 @@ class SavedGame {
   };
 }
 
+/// Die Spielarten von Whist.
+enum WhistVariant {
+  classic('Klassisch', 'Klassisches Whist zu viert', whistPlayers),
+  duel('Zu zweit', 'Whist zu zweit mit Stapel', duelPlayers);
+
+  const WhistVariant(this.label, this.title, this.players);
+  final String label;
+  final String title;
+  final int players;
+}
+
 /// Was vor einer Partie Whist gewählt wird.
 class WhistSetup {
   const WhistSetup({
+    this.variant = WhistVariant.classic,
     this.level = BotLevel.medium,
     this.rules = const WhistRules(),
   });
 
   factory WhistSetup.fromJson(Map<String, Object?> json) => WhistSetup(
+    // Fehlt in Spielständen vor Version 0.11.
+    variant: switch (json['variant']) {
+      final String name => WhistVariant.values.byName(name),
+      _ => WhistVariant.classic,
+    },
     level: BotLevel.values.byName(json['level']! as String),
     rules: WhistRules.fromJson(json['rules']! as Map<String, Object?>),
   );
 
+  final WhistVariant variant;
   final BotLevel level;
   final WhistRules rules;
 
   /// Das Spiel für die Tischleitung, auf Wunsch ab dem Stand [resumeFrom].
-  TableGame tableGame({SavedWhist? resumeFrom}) => WhistGame(
-    settings: rules,
-    createBot: level.createWhist,
-    think: thinkWhistInBackground,
-    resume: resumeFrom?.toMatch,
+  TableGame tableGame({SavedWhist? resumeFrom}) => switch (variant) {
+    WhistVariant.classic => WhistGame(
+      settings: rules,
+      createBot: level.createWhist,
+      think: thinkWhistInBackground,
+      resume: resumeFrom?.toMatch,
+    ),
+    WhistVariant.duel => DuelGame(
+      settings: rules,
+      createBot: level.createDuel,
+      think: thinkDuelInBackground,
+      resume: resumeFrom?.toDuelMatch,
+    ),
+  };
+
+  WhistSetup copyWith({
+    WhistVariant? variant,
+    BotLevel? level,
+    WhistRules? rules,
+  }) => WhistSetup(
+    variant: variant ?? this.variant,
+    level: level ?? this.level,
+    rules: rules ?? this.rules,
   );
 
-  WhistSetup copyWith({BotLevel? level, WhistRules? rules}) =>
-      WhistSetup(level: level ?? this.level, rules: rules ?? this.rules);
-
   Map<String, Object?> toJson() => {
+    'variant': variant.name,
     'level': level.name,
     'rules': rules.toJson(),
   };
@@ -209,16 +250,33 @@ class SavedWhist {
       lastDealer: json['lastDealer']! as int,
       scores: (json['scores']! as List).cast<int>().toList(),
     );
-    saved.toMatch(Random()); // prüft die Werte
+    // Prüft die Werte.
+    switch (saved.setup.variant) {
+      case WhistVariant.classic:
+        saved.toMatch(Random());
+      case WhistVariant.duel:
+        saved.toDuelMatch(Random());
+    }
     return saved;
   }
 
   final WhistSetup setup;
   final int completedRounds;
   final int lastDealer;
+
+  /// Zuerst die eigenen Punkte, dann die der Gegner.
   final List<int> scores;
 
   WhistMatch toMatch(Random random) => WhistMatch.resume(
+    rules: setup.rules,
+    completedRounds: completedRounds,
+    lastDealer: lastDealer,
+    scores: scores,
+    random: random,
+  );
+
+  /// Die Partie zu zweit.
+  DuelMatch toDuelMatch(Random random) => DuelMatch.resume(
     rules: setup.rules,
     completedRounds: completedRounds,
     lastDealer: lastDealer,

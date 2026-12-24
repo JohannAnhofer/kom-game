@@ -47,6 +47,52 @@ class RulesScreen extends StatelessWidget {
     ),
   ];
 
+  static const _whistDuel = [
+    (
+      'Ziel',
+      'Zu zweit hat jede Runde zwei Hälften. Zuerst kämpft ihr mit 13 Stichen '
+          'um gute Karten vom Stapel. Erst die 13 Stiche danach zählen.',
+    ),
+    (
+      'Austeilen und Trumpf',
+      'Jeder bekommt 13 von 52 Karten, Joker gibt es nicht. Die übrigen 26 '
+          'bilden den Stapel. Seine oberste Karte wird aufgedeckt, ihre Farbe '
+          'ist die ganze Runde Trumpf. Wer nicht gibt, spielt an. Gegeben '
+          'wird abwechselnd.',
+    ),
+    (
+      'Kartenwerte',
+      'Von niedrig nach hoch: 2, 3, 4, 5, 6, 7, 8, 9, 10, Bube, Dame, König, '
+          'Ass.',
+    ),
+    (
+      'Ein Stich',
+      'Die angespielte Farbe muss bedient werden. Wer sie nicht hat, darf '
+          'trumpfen oder eine beliebige Karte abwerfen. Der höhere Trumpf '
+          'gewinnt, sonst die höhere Karte der angespielten Farbe. Wer den '
+          'Stich macht, spielt den nächsten an.',
+    ),
+    (
+      'Mit Stapel',
+      'Wer den Stich macht, bekommt die offene Karte. Der andere zieht die '
+          'verdeckte darunter und zeigt sie nicht her. Dann wird die nächste '
+          'aufgedeckt. Liegt eine schlechte Karte offen, darf man den Stich '
+          'ruhig verlieren: Die verdeckte ist vielleicht besser.',
+    ),
+    (
+      'Ohne Stapel',
+      'Ist der Stapel leer, hat jeder wieder 13 Karten, und ab jetzt zählen '
+          'die Stiche. Wer sich gemerkt hat, was schon gespielt ist, kennt '
+          'die Hand des anderen genau.',
+    ),
+    (
+      'Punkte',
+      'Für jeden der letzten 13 Stiche über sechs gibt es einen Punkt. Wer '
+          'zuerst die eingestellten Punkte erreicht (5, 7 oder 10), gewinnt '
+          'die Partie.',
+    ),
+  ];
+
   static final _schnapsen = [
     (
       'Zu zweit: Ziel',
@@ -285,7 +331,10 @@ class RulesScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final sections = switch (game) {
       GameKind.praesident => _praesident(SettingsScope.of(context)),
-      GameKind.whist => _whist,
+      GameKind.whist => switch (SettingsScope.of(context).whistSetup.variant) {
+        WhistVariant.classic => _whist,
+        WhistVariant.duel => _whistDuel,
+      },
       GameKind.schnapsen => _schnapsen,
     };
     return Scaffold(
