@@ -28,6 +28,9 @@ class WhistController extends HostedTableController<WhistSnapshot> {
   /// Punkte des eigenen und des gegnerischen Paars.
   List<int> get scores => shown.scores;
 
+  /// Punkte für Honneurs in der gerade beendeten Runde.
+  List<int> get honourPoints => shown.honourPoints;
+
   Card get trumpCard => received.trumpCard;
   Suit get trump => trumpCard.suit;
   int get dealer => received.dealer;

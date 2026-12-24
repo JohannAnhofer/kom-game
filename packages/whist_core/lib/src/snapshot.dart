@@ -15,6 +15,7 @@ class WhistSnapshot {
     required this.roundNumber,
     required this.phase,
     required this.scores,
+    this.honourPoints = const [0, 0],
     required this.dealer,
     required this.trumpCard,
     required this.hand,
@@ -33,6 +34,10 @@ class WhistSnapshot {
       roundNumber: match.roundNumber,
       phase: match.phase,
       scores: [match.scores[seat % 2], match.scores[1 - seat % 2]],
+      honourPoints: [
+        match.honourPoints[seat % 2],
+        match.honourPoints[1 - seat % 2],
+      ],
       dealer: turned(match.dealer),
       trumpCard: match.trumpCard,
       hand: match.hand(seat),
@@ -58,6 +63,9 @@ class WhistSnapshot {
           roundNumber: json['round']! as int,
           phase: WhistPhase.values.byName(json['phase']! as String),
           scores: (json['scores']! as List).cast<int>().toList(),
+          // Fehlt bei Gastgebern vor Version 0.14.
+          honourPoints: (json['honourPoints'] as List?)?.cast<int>().toList() ??
+              const [0, 0],
           dealer: json['dealer']! as int,
           trumpCard: whistDeck[json['trump']! as int],
           hand: [for (final id in json['hand']! as List) whistDeck[id as int]],
@@ -81,6 +89,10 @@ class WhistSnapshot {
 
   /// Punkte des eigenen und des gegnerischen Paars.
   final List<int> scores;
+
+  /// Punkte für Honneurs in der gerade beendeten Runde, das eigene Paar
+  /// zuerst. In [scores] schon enthalten.
+  final List<int> honourPoints;
   final int dealer;
   final Card trumpCard;
   final List<Card> hand;
@@ -100,6 +112,7 @@ class WhistSnapshot {
         'round': roundNumber,
         'phase': phase.name,
         'scores': scores,
+        'honourPoints': honourPoints,
         'dealer': dealer,
         'trump': trumpCard.id,
         'hand': [for (final c in hand) c.id],

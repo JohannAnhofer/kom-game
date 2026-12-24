@@ -131,7 +131,8 @@ void main() {
     final hands = {for (final g in guests) ...g.table!.hand};
     expect(hands, hasLength(52));
     expect(guests.first.raw!.keys, {
-      'seats', 'rules', 'round', 'phase', 'scores', 'dealer', 'trump', //
+      'seats', 'rules', 'round', 'phase', 'scores', 'honourPoints', 'dealer',
+      'trump', //
       'hand', 'events', 'toMove',
     });
 

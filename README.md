@@ -107,13 +107,14 @@ flutter build web --release --no-web-resources-cdn --base-href /kom-game/
 - Kartentausch: Arschloch gibt 2 beste Karten an den Präsidenten, Vize-Arschloch 1 an den Vize; diese geben gleich viele Karten ihrer Wahl zurück. Joker zählen als beste Karten.
 - Wertung je Runde: Präsident 3, Vize 2, Volk 1, sonst 0; Standard 10 Runden.
 
-## Regeln Whist (Stand 23.12.2026)
+## Regeln Whist (Stand 24.12.2026)
 
 - Vier Spieler in zwei festen Paaren, Partner gegenüber, 52 Karten ohne Joker.
 - Die letzte ausgeteilte Karte bestimmt den Trumpf und gehört dem Geber. Links vom Geber wird angespielt, der Geber wechselt reihum.
 - Farbe bedienen ist Pflicht, Trumpfen nicht.
 - Je Stich über sechs ein Punkt. Partie bis 5, 7 oder 10 Punkte (`WhistRules.target`, Standard 5).
-- Nicht enthalten: Honneurs, Robber und Varianten mit Ansagen.
+- Honneurs auf Wunsch (`WhistRules.honours`, Standard aus): Hat ein Paar alle vier von Ass, König, Dame und Bube in Trumpf bekommen, zählt das 4 Punkte, bei drei 2. Stiche werden zuerst gewertet. Wem vor der Runde nur ein Punkt zum Ziel fehlt, der bekommt nichts für Honneurs.
+- Nicht enthalten: Robber.
 
 ## Regeln Whist zu zweit (Stand 24.12.2026)
 

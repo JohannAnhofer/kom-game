@@ -450,10 +450,12 @@ String _describe(core.LobbyView lobby) {
       final rounds = SoloRules.fromJson(lobby.rules).rounds;
       return 'Solo-Whist mit Ansagen, $rounds Runden';
     case GameKind.whist:
-      final target = WhistRules.fromJson(lobby.rules).target;
+      final rules = WhistRules.fromJson(lobby.rules);
+      final target = rules.target;
       return lobby.game == DuelGame.gameId
           ? 'Whist zu zweit bis $target Punkte'
-          : 'Whist bis $target Punkte. ${_pair(lobby)}';
+          : 'Whist bis $target Punkte${rules.honours ? ' mit Honneurs' : ''}. '
+                '${_pair(lobby)}';
     case GameKind.schnapsen:
       return switch (lobby.size) {
         2 => 'Schnapsen zu zweit bis 7 Punkte',

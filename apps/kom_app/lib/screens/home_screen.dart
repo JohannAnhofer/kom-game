@@ -370,10 +370,19 @@ class _WhistForm extends StatelessWidget {
             text: (n) => '$n',
             selected: setup.rules.target,
             onChanged: (n) => settings.whistSetup = setup.copyWith(
-              rules: WhistRules(target: n),
+              rules: setup.rules.copyWith(target: n),
             ),
           ),
         },
+        if (setup.variant == WhistVariant.classic)
+          SwitchRow(
+            label: 'Honneurs',
+            hint: 'Punkte für Ass, König, Dame und Bube in Trumpf',
+            value: setup.rules.honours,
+            onChanged: (on) => settings.whistSetup = setup.copyWith(
+              rules: setup.rules.copyWith(honours: on),
+            ),
+          ),
         const SizedBox(height: 8),
       ],
     );

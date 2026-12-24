@@ -5,14 +5,18 @@ const int whistTricks = 13;
 
 /// Einstellbare Regeln einer Partie.
 class WhistRules {
-  const WhistRules({this.target = 5});
+  const WhistRules({this.target = 5, this.honours = false});
 
   factory WhistRules.fromJson(Map<String, Object?> json) {
     final target = json['target']! as int;
     if (!targets.contains(target)) {
       throw FormatException('unbekanntes Punkteziel: $target');
     }
-    return WhistRules(target: target);
+    return WhistRules(
+      target: target,
+      // Fehlt in Spielständen vor Version 0.14.
+      honours: json['honours'] as bool? ?? false,
+    );
   }
 
   /// Übliche Ziele: 5 (kurzes Whist), 7 (amerikanisch), 10 (langes Whist).
@@ -21,7 +25,15 @@ class WhistRules {
   /// So viele Punkte braucht ein Paar zum Sieg.
   final int target;
 
-  Map<String, Object?> toJson() => {'target': target};
+  /// Ob zu viert die Honneurs zählen, siehe [whistHonourPoints].
+  final bool honours;
+
+  WhistRules copyWith({int? target, bool? honours}) => WhistRules(
+        target: target ?? this.target,
+        honours: honours ?? this.honours,
+      );
+
+  Map<String, Object?> toJson() => {'target': target, 'honours': honours};
 }
 
 /// Die 52 Karten eines Whistspiels. Die Ids zählen von 0 bis 51.
@@ -70,3 +82,14 @@ List<Card> whistSorted(Iterable<Card> cards) => cards.toList()
 
 /// Punkte für [tricks] Stiche: einer für jeden Stich über sechs.
 int whistPoints(int tricks) => tricks > 6 ? tricks - 6 : 0;
+
+/// Die Honneurs sind die vier höchsten Trümpfe: Ass, König, Dame und Bube.
+bool isWhistHonour(Card card, Suit trump) =>
+    card.suit == trump && whistStrength(card.rank) >= whistStrength(Rank.jack);
+
+/// Punkte für ein Paar, das [count] Honneurs ausgeteilt bekommen hat.
+int whistHonourPoints(int count) => switch (count) {
+      4 => 4,
+      3 => 2,
+      _ => 0,
+    };

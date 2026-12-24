@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kom_app/app_settings.dart';
@@ -189,6 +190,73 @@ void main() {
     expect(reloaded.whistSetup.rules.target, 7);
   });
 
+  testWidgets('Honneurs: Schalter bleibt beim Ändern des Ziels an', (
+    tester,
+  ) async {
+    _setSize(tester, const Size(320, 568));
+    await tester.pumpWidget(
+      KomApp(settings: await testSettings({'game': 'whist'})),
+    );
+    await _tapText(tester, 'Honneurs');
+    await _tapText(tester, '10');
+    final rules = (await AppSettings.load()).whistSetup.rules;
+    expect((rules.target, rules.honours), (10, true));
+    await _tapText(tester, WhistVariant.duel.label);
+    expect(find.text('Honneurs'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Honneurs entscheiden die Partie gegen die Stiche', (
+    tester,
+  ) async {
+    _setSize(tester, const Size(320, 568));
+    // So lange spielen, bis ein Paar weniger Stiche hat und trotzdem gewinnt.
+    final random = Random(3);
+    final bot = core.WhistEasyBot(random: random);
+    late core.WhistMatch match;
+    late int winner;
+    do {
+      match = core.WhistMatch(
+        rules: const core.WhistRules(honours: true),
+        random: random,
+      );
+      while (match.phase != core.WhistPhase.matchOver) {
+        match.startNextRound();
+        while (match.toMove != null) {
+          final p = match.toMove!;
+          match.play(p, bot.chooseCard(core.WhistView.of(match, p)));
+        }
+      }
+      winner = match.scores[0] > match.scores[1] ? 0 : 1;
+    } while (match.tricks[winner] > 6);
+
+    final game = WhistController(
+      first: core.WhistSnapshot.of(match, [
+        for (final name in ['Anna', 'Ben', 'Cleo', 'Dora'])
+          core.SeatInfo(name, core.SeatStatus.bot),
+      ], winner),
+      send: (_) {},
+      pace: () => 1,
+    );
+    await tester.pumpWidget(
+      SettingsScope(
+        settings: await testSettings(),
+        child: MaterialApp(
+          theme: komTheme(Cloth.petrol),
+          home: WhistTable(game: game, matchOverActions: const []),
+        ),
+      ),
+    );
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('Ihr gewinnt die Partie'), findsOneWidget);
+    final points = match.honourPoints[winner];
+    expect(find.textContaining(', $points für Honneurs'), findsOneWidget);
+    expect(find.text('+$points'), findsWidgets);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 1));
+  });
+
   testWidgets('Warteraum: Partner wählen und gemeinsam spielen', (
     tester,
   ) async {
@@ -196,7 +264,8 @@ void main() {
     final session = LanSession.host(
       name: 'Johny',
       token: 'gastgeber',
-      tableGame: const WhistSetup().tableGame(),
+      tableGame: const WhistSetup(rules: core.WhistRules(honours: true))
+          .tableGame(),
       size: 4,
       pace: () => 1,
       quickSelect: () => true,
@@ -224,6 +293,7 @@ void main() {
       100,
       scrollable: find.byType(Scrollable).first,
     );
+    expect(find.textContaining('bis 5 Punkte mit Honneurs'), findsOneWidget);
     await tester.tap(find.text('Ben').last);
     await tester.pump();
     await tester.pump();

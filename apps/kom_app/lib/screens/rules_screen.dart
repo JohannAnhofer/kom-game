@@ -47,6 +47,15 @@ class RulesScreen extends StatelessWidget {
           'bekommt das Paar einen Punkt. Wer zuerst die eingestellten Punkte '
           'erreicht (5, 7 oder 10), gewinnt die Partie.',
     ),
+    (
+      'Honneurs',
+      'Auf Wunsch zählen auch die Honneurs: Ass, König, Dame und Bube in '
+          'Trumpf. Hat ein Paar alle vier bekommen, sind das 4 Punkte, bei '
+          'drei sind es 2. Es ist egal, wer sie gespielt oder gestochen hat. '
+          'Zuerst zählen die Stiche: Ist die Partie damit gewonnen, bekommen '
+          'die Gegner nichts mehr für Honneurs. Fehlt einem Paar vor der Runde '
+          'nur noch ein Punkt, muss es ihn mit Stichen holen.',
+    ),
   ];
 
   static const _whistDuel = [
