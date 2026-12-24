@@ -73,6 +73,12 @@ class WhistMatch {
   /// Stiche je Paar in dieser Runde.
   final List<int> tricks = [0, 0];
 
+  /// Punkte für Honneurs je Paar in der letzten abgeschlossenen Runde.
+  final List<int> honourPoints = [0, 0];
+
+  /// Ausgeteilte Honneurs je Paar.
+  final List<int> _honours = [0, 0];
+
   int roundNumber = 0;
   WhistPhase phase = WhistPhase.roundOver;
 
@@ -110,6 +116,12 @@ class WhistMatch {
     }
     trumpCard = deck.last;
     tricks.fillRange(0, 2, 0);
+    honourPoints.fillRange(0, 2, 0);
+    for (var team = 0; team < 2; team++) {
+      _honours[team] = [..._hands[team], ..._hands[team + 2]]
+          .where((c) => isWhistHonour(c, trump))
+          .length;
+    }
     _events.clear();
     _toMove = (_dealer + 1) % whistPlayers;
     phase = WhistPhase.playing;
@@ -147,13 +159,24 @@ class WhistMatch {
     if (_hands[winner].isEmpty) _endRound();
   }
 
+  bool get _isWon => scores.any((s) => s >= rules.target);
+
   void _endRound() {
+    // Wem nur noch ein Punkt fehlt, der muss ihn mit Stichen holen.
+    final mayScoreHonours = [for (final s in scores) s < rules.target - 1];
     for (var team = 0; team < 2; team++) {
       scores[team] += whistPoints(tricks[team]);
     }
-    // Je Runde punktet nur ein Paar, deshalb gibt es kein Unentschieden.
-    phase = scores.any((s) => s >= rules.target)
-        ? WhistPhase.matchOver
-        : WhistPhase.roundOver;
+    // Stiche zählen vor Honneurs: Ist die Partie damit schon gewonnen, gehen
+    // die Gegner leer aus. Honneurs hat nur ein Paar, deshalb gibt es kein
+    // Unentschieden.
+    if (rules.honours && !_isWon) {
+      for (var team = 0; team < 2; team++) {
+        if (!mayScoreHonours[team]) continue;
+        honourPoints[team] = whistHonourPoints(_honours[team]);
+        scores[team] += honourPoints[team];
+      }
+    }
+    phase = _isWon ? WhistPhase.matchOver : WhistPhase.roundOver;
   }
 }

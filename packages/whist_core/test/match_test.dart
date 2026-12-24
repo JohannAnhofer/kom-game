@@ -139,4 +139,113 @@ void main() {
     expect(() => resume(1, 0, [5, 0]), throwsArgumentError);
     expect(() => resume(1, 0, [1]), throwsArgumentError);
   });
+
+  group('Honneurs', () {
+    const ranks = [Rank.ace, Rank.king, Rank.queen, Rank.jack];
+
+    /// Eine Runde, in der Paar 1 die [count] höchsten Honneurs hat und Paar 0
+    /// die übrigen. Jeder legt die erste erlaubte Karte.
+    WhistMatch play(int count, {bool honours = true}) {
+      final match = WhistMatch(rules: WhistRules(honours: honours));
+      // Der Geber 0 sitzt an letzter Stelle und deckt die Pik 2 auf.
+      final own = [for (final r in ranks.take(count)) c(Suit.spades, r)];
+      final last = c(Suit.spades, Rank.two);
+      final rest = [
+        for (final card in whistDeck)
+          if (card != last && !own.contains(card)) card,
+      ];
+      final others = rest.where((c) => isWhistHonour(c, Suit.spades)).toList();
+      final small = rest.where((c) => !isWhistHonour(c, Suit.spades)).toList();
+      final one = [...others, ...small.take(13 - others.length)];
+      final free = small.skip(13 - others.length).toList();
+      match.deal(_stack([
+        one,
+        [...own, ...free.take(13 - own.length)],
+        free.skip(13 - own.length).take(13).toList(),
+        [...free.skip(26 - own.length), last],
+      ]));
+      expect(match.trump, Suit.spades);
+      while (match.toMove != null) {
+        match.play(match.toMove!, match.legalCards().first);
+      }
+      return match;
+    }
+
+    test('vier zählen 4, drei zählen 2, zwei nichts', () {
+      for (final (count, expected) in [
+        (4, [4, 0]),
+        (3, [2, 0]),
+        (2, [0, 0]),
+        (1, [0, 2]),
+        (0, [0, 4]),
+      ]) {
+        final match = play(count);
+        final byTricks = [for (final t in match.tricks) whistPoints(t)];
+        if (byTricks.every((p) => p < 5)) {
+          expect(match.honourPoints, expected);
+        }
+        expect(match.scores, [
+          for (var team = 0; team < 2; team++)
+            byTricks[team] + match.honourPoints[team],
+        ]);
+      }
+    });
+
+    test('ohne die Regel zählen nur Stiche', () {
+      final match = play(4, honours: false);
+      expect(match.honourPoints, [0, 0]);
+      expect(match.scores, [for (final t in match.tricks) whistPoints(t)]);
+    });
+
+    test('viele Partien: Stiche zuerst, mit einem fehlenden Punkt nichts', () {
+      final random = Random(8);
+      final bot = WhistEasyBot(random: random);
+      var wonByHonours = 0;
+      var cutOff = 0;
+      var oneShort = 0;
+      for (var i = 0; i < 400; i++) {
+        final match = WhistMatch(
+          rules: WhistRules(target: WhistRules.targets[i % 3], honours: true),
+          random: random,
+        );
+        final target = match.rules.target;
+        while (match.phase != WhistPhase.matchOver) {
+          final before = [...match.scores];
+          match.startNextRound();
+          final held = [
+            for (var t = 0; t < 2; t++)
+              [...match.hand(t), ...match.hand(t + 2)]
+                  .where((c) => isWhistHonour(c, match.trump))
+                  .length,
+          ];
+          expect(held[0] + held[1], 4);
+          while (match.toMove != null) {
+            final p = match.toMove!;
+            match.play(p, bot.chooseCard(WhistView.of(match, p)));
+          }
+          final byTricks = [
+            for (var t = 0; t < 2; t++) before[t] + whistPoints(match.tricks[t])
+          ];
+          final decided = byTricks.any((s) => s >= target);
+          for (var t = 0; t < 2; t++) {
+            final due = whistHonourPoints(held[t]);
+            final short = before[t] == target - 1;
+            if (due > 0 && decided) cutOff++;
+            if (due > 0 && short && !decided) oneShort++;
+            expect(match.honourPoints[t], decided || short ? 0 : due);
+            expect(match.scores[t], byTricks[t] + match.honourPoints[t]);
+          }
+          if (!decided && match.phase == WhistPhase.matchOver) wonByHonours++;
+        }
+        expect(match.scores.where((s) => s >= target), hasLength(1));
+      }
+      expect([wonByHonours, cutOff, oneShort], everyElement(greaterThan(10)));
+    });
+
+    test('die Regel übersteht Speichern, fehlt sie, ist sie aus', () {
+      const rules = WhistRules(target: 10, honours: true);
+      expect(WhistRules.fromJson(rules.toJson()).honours, isTrue);
+      expect(WhistRules.fromJson(const {'target': 5}).honours, isFalse);
+    });
+  });
 }

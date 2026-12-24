@@ -171,7 +171,10 @@ class _ResultPanel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final over = game.stage == TableStage.matchOver;
-    final won = game.tricks[0] > game.tricks[1];
+    // Wegen der Honneurs gewinnt die Partie nicht immer, wer mehr Stiche hat.
+    final won = over
+        ? game.scores[0] > game.scores[1]
+        : game.tricks[0] > game.tricks[1];
     final heading = switch ((over, won)) {
       (true, true) => 'Ihr gewinnt die Partie',
       (true, false) => 'Die Gegner gewinnen die Partie',
@@ -202,6 +205,7 @@ Widget _scores(WhistController game, {required bool withRound}) => WhistScores(
       '${game.nameOf(team)} und ${game.nameOf(team + 2)}',
   ],
   tricks: withRound ? game.tricks : null,
+  honours: withRound ? game.honourPoints : const [0, 0],
   scores: game.scores,
 );
 
@@ -211,6 +215,7 @@ class WhistScores extends StatelessWidget {
     super.key,
     required this.names,
     required this.tricks,
+    this.honours = const [0, 0],
     required this.scores,
   });
 
@@ -218,6 +223,9 @@ class WhistScores extends StatelessWidget {
 
   /// Stiche der gerade beendeten Runde, sonst `null`.
   final List<int>? tricks;
+
+  /// Punkte für Honneurs in dieser Runde.
+  final List<int> honours;
   final List<int> scores;
 
   @override
@@ -229,7 +237,8 @@ class WhistScores extends StatelessWidget {
   );
 
   Widget _row(int side, String name, int? tricks) {
-    final points = tricks == null ? 0 : core.whistPoints(tricks);
+    final honours = this.honours[side];
+    final points = tricks == null ? 0 : core.whistPoints(tricks) + honours;
     return Container(
       decoration: BoxDecoration(
         color: side == 0 ? KomColors.brass.withValues(alpha: 0.18) : null,
@@ -251,7 +260,10 @@ class WhistScores extends StatelessWidget {
                 ),
                 if (tricks != null)
                   Text(
-                    tricks == 1 ? '1 Stich' : '$tricks Stiche',
+                    [
+                      tricks == 1 ? '1 Stich' : '$tricks Stiche',
+                      if (honours > 0) '$honours für Honneurs',
+                    ].join(', '),
                     style: const TextStyle(fontSize: 15),
                   ),
               ],
