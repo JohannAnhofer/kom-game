@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:praesident_core/praesident_core.dart' as core;
 import 'package:whist_core/whist_core.dart'
-    show WhistRules, knockoutMaxPlayers, knockoutMinPlayers;
+    show SoloRules, WhistRules, knockoutMaxPlayers, knockoutMinPlayers;
 
 import '../app_settings.dart';
 import '../game_setup.dart';
@@ -344,8 +344,8 @@ class _WhistForm extends StatelessWidget {
           selected: setup.level,
           onChanged: (l) => settings.whistSetup = setup.copyWith(level: l),
         ),
-        if (setup.variant == WhistVariant.knockout)
-          ChoiceRow<int>(
+        switch (setup.variant) {
+          WhistVariant.knockout => ChoiceRow<int>(
             label: 'Spieler',
             values: [
               for (var n = knockoutMinPlayers; n <= knockoutMaxPlayers; n++) n,
@@ -354,9 +354,17 @@ class _WhistForm extends StatelessWidget {
             selected: setup.players,
             onChanged: (n) =>
                 settings.whistSetup = setup.copyWith(knockoutPlayers: n),
-          )
-        else
-          ChoiceRow<int>(
+          ),
+          WhistVariant.solo => ChoiceRow<int>(
+            label: 'Runden',
+            values: SoloRules.lengths,
+            text: (n) => '$n',
+            selected: setup.soloRules.rounds,
+            onChanged: (n) => settings.whistSetup = setup.copyWith(
+              soloRules: SoloRules(rounds: n),
+            ),
+          ),
+          WhistVariant.classic || WhistVariant.duel => ChoiceRow<int>(
             label: 'Punkte zum Sieg',
             values: WhistRules.targets,
             text: (n) => '$n',
@@ -365,6 +373,7 @@ class _WhistForm extends StatelessWidget {
               rules: WhistRules(target: n),
             ),
           ),
+        },
         const SizedBox(height: 8),
       ],
     );

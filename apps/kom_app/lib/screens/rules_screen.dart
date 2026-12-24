@@ -2,11 +2,13 @@ import 'package:material_ui/material_ui.dart';
 import 'package:praesident_core/praesident_core.dart' as core;
 import 'package:schnapsen_core/schnapsen_core.dart'
     show Contract, ContractBidder, ContractSeats;
+import 'package:whist_core/whist_core.dart' show SoloCall;
 
 import '../app_settings.dart';
 import '../game_setup.dart';
 import '../theme.dart';
 import '../widgets/contract_table.dart' show contractHint;
+import '../widgets/solo_table.dart' show soloHint, soloName;
 
 /// Kurzfassung der Regeln von [game].
 class RulesScreen extends StatelessWidget {
@@ -131,6 +133,55 @@ class RulesScreen extends StatelessWidget {
           'Stich legen oder aufheben, spätestens im letzten muss sie auf den '
           'Tisch. Macht sie einen Stich, ist man wieder voll dabei. Danach '
           'gibt es in der Partie keine Gnadenkarten mehr.',
+    ),
+  ];
+
+  static final _whistSolo = [
+    (
+      'Ziel',
+      'Vor jeder Runde wird angesagt, wer welches Spiel schafft. Wer am Ende '
+          'die meisten Punkte hat, gewinnt. Du stellst ein, ob die Partie 4, 8 '
+          'oder 12 Runden dauert.',
+    ),
+    (
+      'Austeilen und Trumpf',
+      'Jeder bekommt 13 von 52 Karten. Die letzte Karte wird aufgedeckt und '
+          'gehört dem Geber. Ihre Farbe ist Trumpf, wenn das Spiel nichts '
+          'anderes verlangt.',
+    ),
+    (
+      'Ansagen',
+      'Links vom Geber geht es los. Reihum sagt jeder ein höheres Spiel an '
+          'oder passt. Wer gepasst hat, ist raus. Nur links vom Geber darf '
+          'man danach noch bei einem Vorschlag mitgehen. Passen alle oder '
+          'findet ein Vorschlag keinen Partner, wird neu gegeben, und die '
+          'Runde zählt nicht mit.',
+    ),
+    for (final call in SoloCall.values)
+      if (call != SoloCall.pass && call != SoloCall.cop)
+        (
+          '${soloName(call)}: ${call.units == 1 ? '1 Punkt' : '${call.units} Punkte'}',
+          soloHint(call),
+        ),
+    (
+      'Kartenwerte',
+      'Von niedrig nach hoch: 2, 3, 4, 5, 6, 7, 8, 9, 10, Bube, Dame, König, '
+          'Ass.',
+    ),
+    (
+      'Ein Stich',
+      'Links vom Geber wird angespielt, nur beim Schlemm vom Spieler selbst. '
+          'Die angespielte Farbe muss bedient werden. Wer sie nicht hat, darf '
+          'trumpfen oder eine beliebige Karte abwerfen. Wer den Stich macht, '
+          'spielt den nächsten an. Steht das Ergebnis fest, ist die Runde '
+          'vorbei.',
+    ),
+    (
+      'Punkte',
+      'Wer allein spielt und gewinnt, bekommt die Punkte des Spiels von jedem '
+          'der drei Gegner. Verliert er, zahlt er sie jedem. Beim Vorschlag '
+          'bekommen oder zahlen beide Partner je einen Punkt. Stiche über das '
+          'Ziel hinaus zählen nicht extra.',
     ),
   ];
 
@@ -376,6 +427,7 @@ class RulesScreen extends StatelessWidget {
         WhistVariant.classic => _whist,
         WhistVariant.duel => _whistDuel,
         WhistVariant.knockout => _whistKnockout,
+        WhistVariant.solo => _whistSolo,
       },
       GameKind.schnapsen => _schnapsen,
     };

@@ -51,7 +51,7 @@ class KnockoutTable extends StatelessWidget {
         apart: true,
         highlighted: game.winning?.id,
         corners: [
-          _TrumpCorner(trump: game.board.trump),
+          TrumpCorner(trump: game.board.trump),
           Semantics(
             label: 'Deine Stiche: ${game.board.tricks[_human]}',
             excludeSemantics: true,
@@ -100,10 +100,7 @@ class KnockoutTable extends StatelessWidget {
     if (game.canNameTrump) {
       return [
         for (final suit in core.Suit.values.take(4))
-          _TrumpButton(
-            suit: suit,
-            onPressed: thump(() => game.nameTrump(suit)),
-          ),
+          TrumpButton(suit: suit, onPressed: thump(() => game.nameTrump(suit))),
       ];
     }
     return [
@@ -169,53 +166,6 @@ String tricksText(int count) => switch (count) {
   1 => '1 Stich',
   _ => '$count Stiche',
 };
-
-class _TrumpButton extends StatelessWidget {
-  const _TrumpButton({required this.suit, required this.onPressed});
-  final core.Suit suit;
-  final VoidCallback onPressed;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(left: 6),
-    child: IconButton(
-      tooltip: '${suitName(suit)} ist Trumpf',
-      style: IconButton.styleFrom(
-        backgroundColor: KomColors.paper,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-        fixedSize: const Size.square(44),
-        padding: EdgeInsets.zero,
-      ),
-      onPressed: onPressed,
-      icon: SuitIcon(suit),
-    ),
-  );
-}
-
-class _TrumpCorner extends StatelessWidget {
-  const _TrumpCorner({required this.trump});
-  final core.Suit? trump;
-
-  @override
-  Widget build(BuildContext context) => Semantics(
-    label: switch (trump) {
-      null => 'Trumpf ist noch offen',
-      final suit => 'Trumpf: ${suitName(suit)}',
-    },
-    excludeSemantics: true,
-    child: TableCorner(
-      label: 'Trumpf',
-      child: switch (trump) {
-        null => const Text(
-          '?',
-          textScaler: TextScaler.noScaling,
-          style: TableCorner.numbers,
-        ),
-        final suit => SuitIcon(suit),
-      },
-    ),
-  );
-}
 
 class _ResultPanel extends StatelessWidget {
   const _ResultPanel({required this.game, required this.matchOverActions});
