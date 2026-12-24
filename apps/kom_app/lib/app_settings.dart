@@ -116,7 +116,7 @@ class AppSettings extends ChangeNotifier {
   /// Plätze am gemeinsamen Tisch.
   int get tableSize => switch (game) {
     GameKind.praesident => setup.players,
-    GameKind.whist => whistSetup.variant.players,
+    GameKind.whist => whistSetup.players,
     GameKind.schnapsen => schnapsenSetup.players,
   };
 

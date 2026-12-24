@@ -44,6 +44,24 @@ Future<Card> thinkDuelInBackground(DuelBot bot, DuelView view) async {
   return search.best;
 }
 
+/// Dasselbe für Knock-out-Whist.
+Future<KnockoutMove> thinkKnockoutInBackground(
+  KnockoutBot bot,
+  KnockoutView view,
+) async {
+  if (bot is! KnockoutHardBot) return bot.chooseMove(view);
+  if (!kIsWeb) {
+    return compute(_searchKnockout, (
+      view,
+      bot.deals,
+      Random().nextInt(1 << 31),
+    ));
+  }
+  final search = KnockoutSearch(view, deals: bot.deals);
+  await _inSlices(() => search.isDone, search.step);
+  return search.best;
+}
+
 /// Dasselbe für Schnapsen.
 Future<SchnapsenMove> thinkSchnapsenInBackground(
   SchnapsenBot bot,
@@ -112,6 +130,13 @@ Card _searchWhist((WhistView, int, int) job) {
 Card _searchDuel((DuelView, int, int) job) {
   final (view, deals, seed) = job;
   final search = DuelSearch(view, deals: deals, random: Random(seed));
+  _atOnce(() => search.isDone, search.step);
+  return search.best;
+}
+
+KnockoutMove _searchKnockout((KnockoutView, int, int) job) {
+  final (view, deals, seed) = job;
+  final search = KnockoutSearch(view, deals: deals, random: Random(seed));
   _atOnce(() => search.isDone, search.step);
   return search.best;
 }

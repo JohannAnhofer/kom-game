@@ -26,7 +26,7 @@ class TableView extends StatelessWidget {
   final SeatLook Function(int player) seatLook;
 
   /// Karten liegen einzeln vor ihrem Spieler (Stichspiele) statt als Stapel
-  /// in der Mitte. Nur für zwei bis vier Spieler.
+  /// in der Mitte.
   final bool apart;
 
   /// [TablePlay.id] der hervorgehobenen Karten.
@@ -57,6 +57,8 @@ class TableView extends StatelessWidget {
           // Lücke für die beiden anderen Platz haben.
           if (apart && sideSeats && game.playerCount > 2)
             (size.width / 2 - _seatEdge) / 1.56,
+          // Mehr Karten brauchen auch über- und nebeneinander mehr Platz.
+          if (apart && game.playerCount > 4) size.height * 0.16 + 14,
         ].reduce(min);
         // Bis zu drei ältere Kombinationen schauen oben heraus. Auf niedrigen
         // Tischen rücken sie zusammen, statt unter den oberen Platz zu geraten.
@@ -74,7 +76,7 @@ class TableView extends StatelessWidget {
                 bottom: 20,
                 child: corner,
               ),
-            for (final (i, play) in game.pile.indexed)
+            for (final (i, play) in _paintOrder)
               _PlayOnTable(
                 key: ValueKey(play.id),
                 play: play,
@@ -82,12 +84,20 @@ class TableView extends StatelessWidget {
                 from: places[play.player],
                 centre: apart
                     ? centre +
-                          _apartOffset(
-                            _side(play.player),
-                            size,
-                            centre,
-                            cardWidth,
-                          )
+                          (game.playerCount > 4
+                              ? _ringOffset(
+                                  play.player,
+                                  game.playerCount,
+                                  size,
+                                  centre,
+                                  cardWidth,
+                                )
+                              : _apartOffset(
+                                  _side(play.player),
+                                  size,
+                                  centre,
+                                  cardWidth,
+                                ))
                     : centre,
                 highlighted: play.id == highlighted,
                 sweepTo: game.sweepTo == null ? null : places[game.sweepTo!],
@@ -144,6 +154,62 @@ class TableView extends StatelessWidget {
       _ => Offset(cardWidth * 1.06, 0),
     };
   }
+
+  /// Die gelegten Karten mit ihrer Nummer im Stich, die unterste zuerst. Auf
+  /// dem Ring überlappen sie sich; von links nach rechts gemalt bleibt der
+  /// Wert links oben immer zu sehen.
+  Iterable<(int, TablePlay)> get _paintOrder {
+    final plays = game.pile.indexed;
+    final count = game.playerCount;
+    if (!apart || count <= 4) return plays;
+    return plays.toList()..sort(
+      (a, b) =>
+          _across(a.$2.player, count).compareTo(_across(b.$2.player, count)),
+    );
+  }
+
+  /// Wie weit rechts [player] auf dem Ring sitzt, von -1 bis 1.
+  static double _across(int player, int count) => -sin(2 * pi * player / count);
+
+  /// Platz der Karte von [player] auf einem Ring um die Mitte, wenn mehr als
+  /// vier spielen.
+  static Offset _ringOffset(
+    int player,
+    int count,
+    Size size,
+    Offset centre,
+    double cardWidth,
+  ) {
+    final cardHeight = cardWidth * cardAspect;
+    final up = centre.dy - cardHeight / 2 - (SeatView.height + 6);
+    final down = size.height - centre.dy - cardHeight / 2 - 8;
+    final ry = min(min(up, down), cardHeight * 1.25);
+    if (ry < cardHeight * 0.8) {
+      // Zu niedrig für einen Ring: alle nebeneinander, von links nach rechts
+      // wie die Plätze.
+      final order = [for (var p = 0; p < count; p++) p]
+        ..sort((a, b) => _across(a, count).compareTo(_across(b, count)));
+      final step = min(
+        cardWidth * 1.1,
+        (size.width - 2 * _cornerWidth - cardWidth) / (count - 1),
+      );
+      return Offset(
+        (order.indexOf(player) - (count - 1) / 2) * step,
+        min(0, down),
+      );
+    }
+    final rx = min(
+      size.width / 2 - _seatEdge - 8 - cardWidth / 2,
+      cardWidth * 1.8,
+    );
+    return Offset(
+      _across(player, count) * rx,
+      cos(2 * pi * player / count) * ry,
+    );
+  }
+
+  /// Breite der Anzeigen in den unteren Ecken samt Rand.
+  static const _cornerWidth = 100.0;
 
   /// Verteilt [count] Gegner im Uhrzeigersinn: links hinauf, oben entlang,
   /// rechts hinunter.

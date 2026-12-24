@@ -1,12 +1,19 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:whist_core/whist_core.dart'
-    show DuelSnapshot, WhistPhase, WhistSnapshot;
+    show
+        DuelSnapshot,
+        KnockoutBoard,
+        KnockoutSnapshot,
+        WhistPhase,
+        WhistSnapshot;
 
 import '../app_settings.dart';
 import '../duel_controller.dart';
 import '../game_setup.dart';
+import '../knockout_controller.dart';
 import '../whist_controller.dart';
 import '../widgets/duel_table.dart';
+import '../widgets/knockout_table.dart';
 import '../widgets/whist_table.dart';
 import 'local_table_screen.dart';
 
@@ -22,7 +29,7 @@ class WhistScreen extends StatelessWidget {
     final settings = SettingsScope.of(context);
     return switch (setup.variant) {
       WhistVariant.classic => LocalTableScreen(
-        size: setup.variant.players,
+        size: setup.players,
         firstGame: setup.tableGame(resumeFrom: resumeFrom),
         nextGame: setup.tableGame(),
         createTable: (body, send, onNextRound, pace) => WhistController(
@@ -39,7 +46,7 @@ class WhistScreen extends StatelessWidget {
         ),
       ),
       WhistVariant.duel => LocalTableScreen(
-        size: setup.variant.players,
+        size: setup.players,
         firstGame: setup.tableGame(resumeFrom: resumeFrom),
         nextGame: setup.tableGame(),
         createTable: (body, send, onNextRound, pace) => DuelController(
@@ -52,6 +59,22 @@ class WhistScreen extends StatelessWidget {
         ),
         buildTable: (table, actions) =>
             DuelTable(game: table as DuelController, matchOverActions: actions),
+      ),
+      WhistVariant.knockout => LocalTableScreen(
+        size: setup.players,
+        firstGame: setup.tableGame(resumeFrom: resumeFrom),
+        nextGame: setup.tableGame(),
+        createTable: (body, send, onNextRound, pace) => KnockoutController(
+          first: KnockoutSnapshot.fromJson(body),
+          send: send,
+          onNextRound: onNextRound,
+          onRoundEnd: (t) => _saveKnockout(settings, t),
+          pace: pace,
+        ),
+        buildTable: (table, actions) => KnockoutTable(
+          game: table as KnockoutController,
+          matchOverActions: actions,
+        ),
       ),
     };
   }
@@ -69,5 +92,19 @@ class WhistScreen extends StatelessWidget {
           completedRounds: round,
           lastDealer: dealer,
           scores: scores,
+        );
+
+  void _saveKnockout(AppSettings settings, KnockoutSnapshot table) =>
+      settings.savedWhist = table.phase == WhistPhase.matchOver
+      ? null
+      : SavedWhist(
+          setup: setup,
+          completedRounds: table.roundNumber,
+          lastDealer: table.start.dealer,
+          knockout: KnockoutProgress(
+            standing: table.standing,
+            lastTricks: KnockoutBoard.after(table.start, table.events).tricks,
+            graceUsed: table.graceUsed,
+          ),
         );
 }

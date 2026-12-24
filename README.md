@@ -1,6 +1,6 @@
 # kom-game
 
-Kartenspiele „KoM“ (Arbeitstitel) für Android und iOS: Präsident mit Rommé-Karten (je Päckchen 52 Karten + 3 Joker), Whist zu viert und zu zweit und Schnapsen zu zweit, zu dritt und zu viert.
+Kartenspiele „KoM“ (Arbeitstitel) für Android und iOS: Präsident mit Rommé-Karten (je Päckchen 52 Karten + 3 Joker), Whist zu viert, zu zweit und als Knock-out-Whist und Schnapsen zu zweit, zu dritt und zu viert.
 Gespielt wird gegen KI-Gegner, lokal am Tisch (WLAN, später Bluetooth) oder online.
 
 Konzept: siehe Projektdokument „Kartenspiel KoM – Erstes App-Konzept“.
@@ -11,7 +11,7 @@ Konzept: siehe Projektdokument „Kartenspiel KoM – Erstes App-Konzept“.
 | --- | --- |
 | `packages/card_core` | Gemeinsamer Teil aller Spiele in reinem Dart: Karten, Tischleitung für mehrere Geräte, Nachrichten. Läuft in App und später auf dem Server. |
 | `packages/praesident_core` | Präsident: Regeln, Rundenablauf, Kartentausch, Wertung und KI. |
-| `packages/whist_core` | Whist: das klassische Spiel zu viert (`Whist*`) und das Spiel zu zweit mit Stapel (`Duel*`), je mit Wertung und KI. |
+| `packages/whist_core` | Whist: das klassische Spiel zu viert (`Whist*`), das Spiel zu zweit mit Stapel (`Duel*`) und Knock-out-Whist (`Knockout*`), je mit Wertung und KI. |
 | `packages/schnapsen_core` | Schnapsen: das Spiel zu zweit mit Talon und die Spiele zu dritt und zu viert mit Ansagen, je mit Wertung und KI. |
 | `apps/kom_app` | Flutter-App (Android, iOS, Web): Spielauswahl, Kartentisch mit Animationen, gegen die KI in den Stufen Leicht, Mittel und Schwer oder gemeinsam im WLAN. Einstellungen und Spielstand (nach jeder Runde) bleiben auf dem Gerät. |
 
@@ -36,6 +36,7 @@ cd ../whist_core
 dart test
 dart run bin/simulate.dart 100 1 schwer mittel   # Verteilungen, Seed, Stufen
 dart run bin/simulate_duel.dart 100 1 schwer mittel   # ebenso, zu zweit
+dart run bin/simulate_knockout.dart 400 1 schwer mittel 4   # Partien, Seed, Stufen, Spieler
 
 cd ../schnapsen_core
 dart test
@@ -122,6 +123,14 @@ Auch als „German Whist“ bekannt.
 - Solange der Stapel reicht (13 Stiche), bekommt der Gewinner die offene Karte und der andere die verdeckte darunter. Diese Stiche zählen nicht.
 - Danach werden 13 Stiche ohne Ziehen gespielt. Je Stich über sechs ein Punkt, Partie bis 5, 7 oder 10 Punkte wie zu viert.
 - Die Stufe „Schwer“ merkt sich alle Karten. Ohne Stapel kennt sie damit die Hand des Gegners und rechnet die Runde genau aus.
+
+## Regeln Knock-out-Whist (Stand 24.12.2026)
+
+- 2 bis 7 Spieler, jeder für sich. In der ersten Runde je 7 von 52 Karten, in jeder weiteren eine weniger.
+- Wer in einer Runde keinen Stich macht, scheidet aus. Der Letzte gewinnt; in der Runde mit einer Karte entscheidet der eine Stich.
+- Trumpf ist in der ersten Runde eine aufgedeckte Karte. Danach bestimmt ihn, wer zuletzt die meisten Stiche hatte, nachdem er seine Karten gesehen hat. Bei Gleichstand entscheidet das Los.
+- Links vom Geber wird angespielt, der Geber wechselt reihum. Farbe bedienen ist Pflicht, Trumpfen nicht.
+- Gnadenkarte („dog's life“): Wer als Erster in der Partie ohne Stich bleibt, bekommt in der nächsten Runde eine einzige Karte; bei mehreren zugleich jeder eine. Er legt sie in einem Stich seiner Wahl, spätestens im letzten. Mit einem Stich ist er wieder voll dabei. Danach gibt es keine Gnadenkarten mehr.
 
 ## Regeln Schnapsen zu zweit (Stand 23.12.2026)
 

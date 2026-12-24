@@ -18,7 +18,7 @@ enum GameKind {
   /// Kennung aus den Nachrichten der Tischleitung.
   static GameKind? byId(String id) => switch (id) {
     PraesidentGame.gameId => praesident,
-    WhistGame.gameId || DuelGame.gameId => whist,
+    WhistGame.gameId || DuelGame.gameId || KnockoutGame.gameId => whist,
     SchnapsenGame.gameId ||
     ContractGame.threeId ||
     ContractGame.fourId => schnapsen,
@@ -54,6 +54,12 @@ enum BotLevel {
     BotLevel.easy => DuelEasyBot(),
     BotLevel.medium => DuelMediumBot(),
     BotLevel.hard => DuelHardBot(),
+  };
+
+  KnockoutBot createKnockout() => switch (this) {
+    BotLevel.easy => KnockoutEasyBot(),
+    BotLevel.medium => KnockoutMediumBot(),
+    BotLevel.hard => KnockoutHardBot(),
   };
 
   SchnapsenBot createSchnapsen() => switch (this) {
@@ -170,19 +176,19 @@ class SavedGame {
 
 /// Die Spielarten von Whist.
 enum WhistVariant {
-  classic('Klassisch', 'Klassisches Whist zu viert', whistPlayers),
-  duel('Zu zweit', 'Whist zu zweit mit Stapel', duelPlayers);
+  classic('Klassisch'),
+  duel('Zu zweit'),
+  knockout('Knock-out');
 
-  const WhistVariant(this.label, this.title, this.players);
+  const WhistVariant(this.label);
   final String label;
-  final String title;
-  final int players;
 }
 
 /// Was vor einer Partie Whist gewählt wird.
 class WhistSetup {
   const WhistSetup({
     this.variant = WhistVariant.classic,
+    this.knockoutPlayers = 4,
     this.level = BotLevel.medium,
     this.rules = const WhistRules(),
   });
@@ -193,13 +199,32 @@ class WhistSetup {
       final String name => WhistVariant.values.byName(name),
       _ => WhistVariant.classic,
     },
+    knockoutPlayers: (json['knockoutPlayers'] as int? ?? 4).clamp(
+      knockoutMinPlayers,
+      knockoutMaxPlayers,
+    ),
     level: BotLevel.values.byName(json['level']! as String),
     rules: WhistRules.fromJson(json['rules']! as Map<String, Object?>),
   );
 
   final WhistVariant variant;
+
+  /// Spieler beim Knock-out-Whist. Sonst steht die Zahl fest.
+  final int knockoutPlayers;
   final BotLevel level;
   final WhistRules rules;
+
+  int get players => switch (variant) {
+    WhistVariant.classic => whistPlayers,
+    WhistVariant.duel => duelPlayers,
+    WhistVariant.knockout => knockoutPlayers,
+  };
+
+  String get title => switch (variant) {
+    WhistVariant.classic => 'Klassisches Whist zu viert',
+    WhistVariant.duel => 'Whist zu zweit mit Stapel',
+    WhistVariant.knockout => 'Knock-out-Whist mit $players Spielern',
+  };
 
   /// Das Spiel für die Tischleitung, auf Wunsch ab dem Stand [resumeFrom].
   TableGame tableGame({SavedWhist? resumeFrom}) => switch (variant) {
@@ -215,20 +240,28 @@ class WhistSetup {
       think: thinkDuelInBackground,
       resume: resumeFrom?.toDuelMatch,
     ),
+    WhistVariant.knockout => KnockoutGame(
+      createBot: level.createKnockout,
+      think: thinkKnockoutInBackground,
+      resume: resumeFrom?.toKnockoutMatch,
+    ),
   };
 
   WhistSetup copyWith({
     WhistVariant? variant,
+    int? knockoutPlayers,
     BotLevel? level,
     WhistRules? rules,
   }) => WhistSetup(
     variant: variant ?? this.variant,
+    knockoutPlayers: knockoutPlayers ?? this.knockoutPlayers,
     level: level ?? this.level,
     rules: rules ?? this.rules,
   );
 
   Map<String, Object?> toJson() => {
     'variant': variant.name,
+    'knockoutPlayers': knockoutPlayers,
     'level': level.name,
     'rules': rules.toJson(),
   };
@@ -240,7 +273,8 @@ class SavedWhist {
     required this.setup,
     required this.completedRounds,
     required this.lastDealer,
-    required this.scores,
+    this.scores = const [],
+    this.knockout,
   });
 
   factory SavedWhist.fromJson(Map<String, Object?> json) {
@@ -249,6 +283,10 @@ class SavedWhist {
       completedRounds: json['completedRounds']! as int,
       lastDealer: json['lastDealer']! as int,
       scores: (json['scores']! as List).cast<int>().toList(),
+      knockout: switch (json['knockout']) {
+        final Map<String, Object?> json => KnockoutProgress.fromJson(json),
+        _ => null,
+      },
     );
     // Prüft die Werte.
     switch (saved.setup.variant) {
@@ -256,6 +294,11 @@ class SavedWhist {
         saved.toMatch(Random());
       case WhistVariant.duel:
         saved.toDuelMatch(Random());
+      case WhistVariant.knockout:
+        if (saved.knockout?.standing.length != saved.setup.players) {
+          throw const FormatException('Spielerzahl passt nicht zum Stand');
+        }
+        saved.toKnockoutMatch(Random());
     }
     return saved;
   }
@@ -264,8 +307,16 @@ class SavedWhist {
   final int completedRounds;
   final int lastDealer;
 
-  /// Zuerst die eigenen Punkte, dann die der Gegner.
+  /// Zuerst die eigenen Punkte, dann die der Gegner. Leer beim
+  /// Knock-out-Whist, dort gilt [knockout].
   final List<int> scores;
+  final KnockoutProgress? knockout;
+
+  /// Wie es steht, in wenigen Worten.
+  String get summary => switch (knockout) {
+    null => 'Stand ${scores.join(' : ')}',
+    final k => 'noch ${k.standing.where((s) => s.isIn).length} Spieler',
+  };
 
   WhistMatch toMatch(Random random) => WhistMatch.resume(
     rules: setup.rules,
@@ -284,11 +335,52 @@ class SavedWhist {
     random: random,
   );
 
+  KnockoutMatch toKnockoutMatch(Random random) => KnockoutMatch.resume(
+    completedRounds: completedRounds,
+    lastDealer: lastDealer,
+    standing: knockout!.standing,
+    lastTricks: knockout!.lastTricks,
+    graceUsed: knockout!.graceUsed,
+    random: random,
+  );
+
   Map<String, Object?> toJson() => {
     'setup': setup.toJson(),
     'completedRounds': completedRounds,
     'lastDealer': lastDealer,
     'scores': scores,
+    'knockout': knockout?.toJson(),
+  };
+}
+
+/// Was beim Knock-out-Whist statt Punkten in die nächste Runde mitgeht.
+class KnockoutProgress {
+  const KnockoutProgress({
+    required this.standing,
+    required this.lastTricks,
+    required this.graceUsed,
+  });
+
+  factory KnockoutProgress.fromJson(Map<String, Object?> json) =>
+      KnockoutProgress(
+        standing: [
+          for (final s in json['standing']! as List)
+            KnockoutStanding.values.byName(s as String),
+        ],
+        lastTricks: (json['lastTricks']! as List).cast<int>().toList(),
+        graceUsed: json['graceUsed']! as bool,
+      );
+
+  final List<KnockoutStanding> standing;
+
+  /// Stiche der letzten Runde. Wer die meisten hatte, bestimmt den Trumpf.
+  final List<int> lastTricks;
+  final bool graceUsed;
+
+  Map<String, Object?> toJson() => {
+    'standing': [for (final s in standing) s.name],
+    'lastTricks': lastTricks,
+    'graceUsed': graceUsed,
   };
 }
 
