@@ -10,6 +10,7 @@ import 'package:kom_app/main.dart';
 import 'package:kom_app/screens/lan_table_screen.dart';
 import 'package:kom_app/theme.dart';
 import 'package:kom_app/widgets/duel_table.dart';
+import 'package:kom_app/widgets/hand_view.dart';
 import 'package:kom_app/widgets/playing_card.dart';
 import 'package:kom_app/widgets/seat_view.dart';
 import 'package:kom_app/widgets/table_corner.dart';
@@ -87,11 +88,25 @@ void main() {
 
       var checkedTricks = 0;
       var announced = false;
+      int? rowCount;
       await _playRound(
         tester,
         check: () {
           final game = _game(tester);
           expect(game.hand.toSet(), hasLength(game.handSizes[0]));
+          if (!game.board.counts) {
+            final rows = {
+              for (final e
+                  in find
+                      .descendant(
+                        of: find.byType(HandView),
+                        matching: find.byType(AnimatedPositioned),
+                      )
+                      .evaluate())
+                (e.widget as AnimatedPositioned).top!.round(),
+            };
+            expect(rows, hasLength(rowCount ??= rows.length));
+          }
           announced |= find
               .text('Stapel leer: Ab jetzt zählen die Stiche')
               .evaluate()

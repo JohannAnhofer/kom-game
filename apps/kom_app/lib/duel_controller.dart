@@ -36,6 +36,11 @@ class DuelController extends HostedTableController<DuelSnapshot> {
   @override
   List<Card> get sortedHand => whistSorted(hand);
 
+  /// Solange nach jedem Stich eine Karte dazukommt, springt die Hand nicht
+  /// zwischen einer und zwei Reihen.
+  @override
+  int get handSpace => board.counts ? hand.length : whistTricks;
+
   @override
   Object handGroup(Card card) => card.suit;
 

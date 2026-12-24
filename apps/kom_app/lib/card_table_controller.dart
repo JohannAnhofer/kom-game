@@ -75,6 +75,9 @@ abstract class CardTableController extends ChangeNotifier {
   /// Eigene Handkarten vor dem ersten Zug, bestimmt den Platz für die Hand.
   int dealtHandSize = 0;
 
+  /// Für so viele Karten werden gerade Reihen auf der Hand gebildet.
+  int get handSpace => hand.length;
+
   /// Vom Menschen ausgewählte Karten.
   final Set<Card> selected = {};
 
