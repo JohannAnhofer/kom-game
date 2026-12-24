@@ -182,7 +182,10 @@ enum TauntOccasion {
 
   /// Hat eine Runde zu zweit gewonnen.
   duelWon(0.7, [Taunt.genug, Taunt.bummerl, Taunt.schlaf], always: true),
-  duelLost(0.6, [Taunt.aufgewaermt, Taunt.rache, Taunt.gemischt], always: true);
+  duelLost(0.6, [Taunt.aufgewaermt, Taunt.rache, Taunt.gemischt], always: true),
+
+  /// Hat eine Runde Whist ohne Partner gewonnen.
+  wonAlone(0.7, [Taunt.schlaf, Taunt.krone, Taunt.meister], always: true);
 
   const TauntOccasion(this.chance, this.lines, {this.always = false});
 

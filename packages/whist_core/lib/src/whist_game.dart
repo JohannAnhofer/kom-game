@@ -16,6 +16,17 @@ class WhistPlayMessage extends MoveMessage {
   static const name = 'play';
 }
 
+/// Die Karte aus [hand], die mit [message] gespielt wird. Wirft
+/// [IllegalMoveException], wenn es keine ist.
+Card playedCard(MoveMessage message, List<Card> hand) {
+  if (message.action != WhistPlayMessage.name || message.cards.length != 1) {
+    throw IllegalMoveException('Genau eine Karte ausspielen');
+  }
+  final id = message.cards.single;
+  return hand.where((c) => c.id == id).firstOrNull ??
+      (throw IllegalMoveException('Karte nicht auf der Hand'));
+}
+
 /// Klassisches Whist am gemeinsamen Tisch.
 class WhistGame extends TableGame {
   const WhistGame({
@@ -91,15 +102,8 @@ class _WhistTableMatch extends TableMatch {
   Iterable<int> get awaited => [if (_match.toMove case final p?) p];
 
   @override
-  void move(int seat, MoveMessage message) {
-    if (message.action != WhistPlayMessage.name || message.cards.length != 1) {
-      throw IllegalMoveException('Genau eine Karte ausspielen');
-    }
-    final id = message.cards.single;
-    final card = _match.hand(seat).where((c) => c.id == id).firstOrNull;
-    if (card == null) throw IllegalMoveException('Karte nicht auf der Hand');
-    _match.play(seat, card);
-  }
+  void move(int seat, MoveMessage message) =>
+      _match.play(seat, playedCard(message, _match.hand(seat)));
 
   @override
   Duration displayTime(int from) {

@@ -78,9 +78,9 @@ class HomeScreen extends StatelessWidget {
       case GameKind.whist:
         final saved = settings.savedWhist;
         if (saved == null) return null;
-        final [own, other] = saved.scores;
         return (
-          'Fortsetzen: Runde ${saved.completedRounds + 1}, Stand $own : $other',
+          'Fortsetzen: Runde ${saved.completedRounds + 1}, '
+              'Stand ${saved.scores.join(' : ')}',
           WhistScreen(setup: saved.setup, resumeFrom: saved),
         );
       case GameKind.schnapsen:
@@ -116,7 +116,7 @@ class HomeScreen extends StatelessWidget {
                 compact: box.maxHeight < 700,
                 subtitle: switch (settings.game) {
                   GameKind.praesident => 'Präsident mit Rommé-Karten',
-                  GameKind.whist => 'Klassisches Whist zu viert',
+                  GameKind.whist => settings.whistSetup.variant.title,
                   GameKind.schnapsen =>
                     switch (settings.schnapsenSetup.players) {
                       2 => 'Schnapsen zu zweit',
@@ -330,6 +330,13 @@ class _WhistForm extends StatelessWidget {
     final setup = settings.whistSetup;
     return Column(
       children: [
+        ChoiceRow<WhistVariant>(
+          label: 'Variante',
+          values: WhistVariant.values,
+          text: (v) => v.label,
+          selected: setup.variant,
+          onChanged: (v) => settings.whistSetup = setup.copyWith(variant: v),
+        ),
         ChoiceRow<BotLevel>(
           label: 'Spielstärke',
           values: BotLevel.values,

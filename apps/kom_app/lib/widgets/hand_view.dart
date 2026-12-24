@@ -43,11 +43,12 @@ class HandLayout {
 
   /// Linke obere Ecke jeder Karte der sortierten [hand] in einer Fläche der
   /// Höhe [height]. Karten mit gleichem Schlüssel [groupOf] bleiben in einer
-  /// Reihe.
+  /// Reihe. Die Zahl der Reihen richtet sich nach [size] Karten.
   Map<core.Card, Offset> positions(
     List<core.Card> hand,
     double height, {
     Object Function(core.Card) groupOf = _byRank,
+    int? size,
   }) {
     if (hand.isEmpty) return const {};
     final groups = <List<core.Card>>[];
@@ -57,7 +58,7 @@ class HandLayout {
       }
       groups.last.add(c);
     }
-    final rowCount = rowsFor(hand.length);
+    final rowCount = rowsFor(size ?? hand.length);
     final rows = List.generate(rowCount, (_) => <List<core.Card>>[]);
     var before = 0;
     for (final g in groups) {
@@ -107,7 +108,12 @@ class HandView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final hand = game.sortedHand;
-    final positions = layout.positions(hand, height, groupOf: game.handGroup);
+    final positions = layout.positions(
+      hand,
+      height,
+      groupOf: game.handGroup,
+      size: game.handSpace,
+    );
     final canSelect = game.canSelect;
     final playable = game.playableCards;
     final round = game.roundNumber;

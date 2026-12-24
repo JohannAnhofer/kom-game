@@ -225,24 +225,12 @@ class _ResultPanel extends StatelessWidget {
         const SizedBox(height: 10),
         _ScoreTable(game: game, byScore: over),
         const SizedBox(height: 16),
-        if (over)
-          Wrap(
-            alignment: WrapAlignment.center,
-            spacing: 10,
-            runSpacing: 8,
-            children: matchOverActions,
-          )
-        else if (nextRoundHint case final hint?)
-          Text(
-            hint,
-            textAlign: TextAlign.center,
-            style: const TextStyle(fontSize: 16),
-          )
-        else
-          FilledButton(
-            onPressed: game.nextRound,
-            child: const Text('Nächste Runde'),
-          ),
+        ResultActions(
+          matchOver: over,
+          matchOverActions: matchOverActions,
+          nextRoundHint: nextRoundHint,
+          onNextRound: game.nextRound,
+        ),
       ],
     );
   }

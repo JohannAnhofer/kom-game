@@ -275,3 +275,45 @@ class PanelHeading extends StatelessWidget {
     ),
   );
 }
+
+/// Was unter dem Ergebnis einer Runde steht: die Taste für die nächste, ein
+/// Hinweis darauf oder nach der Partie [matchOverActions].
+class ResultActions extends StatelessWidget {
+  const ResultActions({
+    super.key,
+    required this.matchOver,
+    required this.matchOverActions,
+    required this.nextRoundHint,
+    required this.onNextRound,
+  });
+
+  final bool matchOver;
+  final List<Widget> matchOverActions;
+
+  /// Steht statt der Taste, wenn jemand anderes die nächste Runde startet.
+  final String? nextRoundHint;
+  final VoidCallback onNextRound;
+
+  @override
+  Widget build(BuildContext context) {
+    if (matchOver) {
+      return Wrap(
+        alignment: WrapAlignment.center,
+        spacing: 10,
+        runSpacing: 8,
+        children: matchOverActions,
+      );
+    }
+    if (nextRoundHint case final hint?) {
+      return Text(
+        hint,
+        textAlign: TextAlign.center,
+        style: const TextStyle(fontSize: 16),
+      );
+    }
+    return FilledButton(
+      onPressed: onNextRound,
+      child: const Text('Nächste Runde'),
+    );
+  }
+}

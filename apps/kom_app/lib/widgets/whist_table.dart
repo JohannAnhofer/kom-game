@@ -60,7 +60,7 @@ class WhistTable extends StatelessWidget {
         ),
         _ => null,
       },
-      scores: _ScoreTable(game: game, withRound: false),
+      scores: _scores(game, withRound: false),
       prompt: _prompt,
       actions: [
         FilledButton(
@@ -183,88 +183,95 @@ class _ResultPanel extends StatelessWidget {
       children: [
         PanelHeading(heading),
         const SizedBox(height: 10),
-        _ScoreTable(game: game, withRound: true),
+        _scores(game, withRound: true),
         const SizedBox(height: 16),
-        if (over)
-          Wrap(
-            alignment: WrapAlignment.center,
-            spacing: 10,
-            runSpacing: 8,
-            children: matchOverActions,
-          )
-        else if (nextRoundHint case final hint?)
-          Text(
-            hint,
-            textAlign: TextAlign.center,
-            style: const TextStyle(fontSize: 16),
-          )
-        else
-          FilledButton(
-            onPressed: game.nextRound,
-            child: const Text('Nächste Runde'),
-          ),
+        ResultActions(
+          matchOver: over,
+          matchOverActions: matchOverActions,
+          nextRoundHint: nextRoundHint,
+          onNextRound: game.nextRound,
+        ),
       ],
     );
   }
 }
 
-/// Beide Paare mit Punkten, nach einer Runde auch mit Stichen.
-class _ScoreTable extends StatelessWidget {
-  const _ScoreTable({required this.game, required this.withRound});
+Widget _scores(WhistController game, {required bool withRound}) => WhistScores(
+  names: [
+    for (var team = 0; team < 2; team++)
+      '${game.nameOf(team)} und ${game.nameOf(team + 2)}',
+  ],
+  tricks: withRound ? game.tricks : null,
+  scores: game.scores,
+);
 
-  final WhistController game;
-  final bool withRound;
+/// Beide Seiten mit Punkten, die eigene zuerst.
+class WhistScores extends StatelessWidget {
+  const WhistScores({
+    super.key,
+    required this.names,
+    required this.tricks,
+    required this.scores,
+  });
+
+  final List<String> names;
+
+  /// Stiche der gerade beendeten Runde, sonst `null`.
+  final List<int>? tricks;
+  final List<int> scores;
 
   @override
   Widget build(BuildContext context) => Column(
     mainAxisSize: MainAxisSize.min,
     children: [
-      for (var team = 0; team < 2; team++)
-        Container(
-          decoration: BoxDecoration(
-            color: team == 0 ? KomColors.brass.withValues(alpha: 0.18) : null,
-            borderRadius: BorderRadius.circular(6),
-          ),
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-          child: Row(
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      '${game.nameOf(team)} und ${game.nameOf(team + 2)}',
-                      style: const TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    if (withRound)
-                      Text(
-                        game.tricks[team] == 1
-                            ? '1 Stich'
-                            : '${game.tricks[team]} Stiche',
-                        style: const TextStyle(fontSize: 15),
-                      ),
-                  ],
-                ),
-              ),
-              if (withRound && core.whistPoints(game.tricks[team]) > 0)
-                Text(
-                  '+${core.whistPoints(game.tricks[team])}',
-                  style: const TextStyle(fontSize: 16, color: KomColors.brass),
-                ),
-              SizedBox(
-                width: 62,
-                child: Text(
-                  '${game.scores[team]} Pkt.',
-                  textAlign: TextAlign.right,
-                  style: const TextStyle(fontSize: 16),
-                ),
-              ),
-            ],
-          ),
-        ),
+      for (final (side, name) in names.indexed) _row(side, name, tricks?[side]),
     ],
   );
+
+  Widget _row(int side, String name, int? tricks) {
+    final points = tricks == null ? 0 : core.whistPoints(tricks);
+    return Container(
+      decoration: BoxDecoration(
+        color: side == 0 ? KomColors.brass.withValues(alpha: 0.18) : null,
+        borderRadius: BorderRadius.circular(6),
+      ),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  name,
+                  style: const TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                if (tricks != null)
+                  Text(
+                    tricks == 1 ? '1 Stich' : '$tricks Stiche',
+                    style: const TextStyle(fontSize: 15),
+                  ),
+              ],
+            ),
+          ),
+          if (points > 0)
+            Text(
+              '+$points',
+              style: const TextStyle(fontSize: 16, color: KomColors.brass),
+            ),
+          SizedBox(
+            width: 62,
+            child: Text(
+              '${scores[side]} Pkt.',
+              textAlign: TextAlign.right,
+              style: const TextStyle(fontSize: 16),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }
