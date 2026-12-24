@@ -11,6 +11,7 @@ import '../card_table_controller.dart';
 import '../game_setup.dart';
 import '../contract_controller.dart';
 import '../duel_controller.dart';
+import '../knockout_controller.dart';
 import '../schnapsen_controller.dart';
 import 'lan_controller.dart';
 import 'lan_discovery.dart';
@@ -309,6 +310,12 @@ class LanSession extends ChangeNotifier {
       ),
       GameKind.whist when id == DuelGame.gameId => DuelController(
         first: DuelSnapshot.fromJson(body),
+        send: send,
+        onNextRound: host?.nextRound,
+        pace: () => min(1, pace()),
+      ),
+      GameKind.whist when id == KnockoutGame.gameId => KnockoutController(
+        first: KnockoutSnapshot.fromJson(body),
         send: send,
         onNextRound: host?.nextRound,
         pace: () => min(1, pace()),

@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:praesident_core/praesident_core.dart' as core;
-import 'package:whist_core/whist_core.dart' show WhistRules;
+import 'package:whist_core/whist_core.dart'
+    show WhistRules, knockoutMaxPlayers, knockoutMinPlayers;
 
 import '../app_settings.dart';
 import '../game_setup.dart';
@@ -79,8 +80,7 @@ class HomeScreen extends StatelessWidget {
         final saved = settings.savedWhist;
         if (saved == null) return null;
         return (
-          'Fortsetzen: Runde ${saved.completedRounds + 1}, '
-              'Stand ${saved.scores.join(' : ')}',
+          'Fortsetzen: Runde ${saved.completedRounds + 1}, ${saved.summary}',
           WhistScreen(setup: saved.setup, resumeFrom: saved),
         );
       case GameKind.schnapsen:
@@ -116,7 +116,7 @@ class HomeScreen extends StatelessWidget {
                 compact: box.maxHeight < 700,
                 subtitle: switch (settings.game) {
                   GameKind.praesident => 'Präsident mit Rommé-Karten',
-                  GameKind.whist => settings.whistSetup.variant.title,
+                  GameKind.whist => settings.whistSetup.title,
                   GameKind.schnapsen =>
                     switch (settings.schnapsenSetup.players) {
                       2 => 'Schnapsen zu zweit',
@@ -344,15 +344,27 @@ class _WhistForm extends StatelessWidget {
           selected: setup.level,
           onChanged: (l) => settings.whistSetup = setup.copyWith(level: l),
         ),
-        ChoiceRow<int>(
-          label: 'Punkte zum Sieg',
-          values: WhistRules.targets,
-          text: (n) => '$n',
-          selected: setup.rules.target,
-          onChanged: (n) => settings.whistSetup = setup.copyWith(
-            rules: WhistRules(target: n),
+        if (setup.variant == WhistVariant.knockout)
+          ChoiceRow<int>(
+            label: 'Spieler',
+            values: [
+              for (var n = knockoutMinPlayers; n <= knockoutMaxPlayers; n++) n,
+            ],
+            text: (n) => '$n',
+            selected: setup.players,
+            onChanged: (n) =>
+                settings.whistSetup = setup.copyWith(knockoutPlayers: n),
+          )
+        else
+          ChoiceRow<int>(
+            label: 'Punkte zum Sieg',
+            values: WhistRules.targets,
+            text: (n) => '$n',
+            selected: setup.rules.target,
+            onChanged: (n) => settings.whistSetup = setup.copyWith(
+              rules: WhistRules(target: n),
+            ),
           ),
-        ),
         const SizedBox(height: 8),
       ],
     );

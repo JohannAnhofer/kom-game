@@ -14,6 +14,7 @@ class SeatLook {
     this.active = false,
     this.cards,
     this.passed = false,
+    this.out = false,
     this.place,
     this.sash = const [],
     this.crown = false,
@@ -31,6 +32,9 @@ class SeatLook {
   /// Zahl der Handkarten; `null`, wenn sie nichts aussagt.
   final int? cards;
   final bool passed;
+
+  /// Spielt nicht mehr mit.
+  final bool out;
 
   /// Schon fertig, 0 = erster Platz.
   final int? place;
@@ -66,7 +70,7 @@ class SeatView extends StatelessWidget {
           children: [
             AnimatedOpacity(
               duration: motion(context, 200),
-              opacity: passed || place != null ? 0.55 : 1,
+              opacity: passed || look.out || place != null ? 0.55 : 1,
               child: CustomPaint(
                 size: const Size.square(_disc),
                 painter: _DiscPainter(look),

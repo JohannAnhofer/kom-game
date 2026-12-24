@@ -93,6 +93,47 @@ class RulesScreen extends StatelessWidget {
     ),
   ];
 
+  static const _whistKnockout = [
+    (
+      'Ziel',
+      'Jeder spielt für sich. Wer in einer Runde keinen Stich macht, fliegt '
+          'raus. Wer als Letzter übrig bleibt, gewinnt.',
+    ),
+    (
+      'Runden',
+      'In der ersten Runde bekommt jeder 7 von 52 Karten, in jeder weiteren '
+          'eine weniger. In der letzten hat jeder nur noch eine Karte, und '
+          'dieser eine Stich entscheidet die Partie.',
+    ),
+    (
+      'Trumpf',
+      'In der ersten Runde bestimmt eine aufgedeckte Karte den Trumpf. Danach '
+          'wählt ihn, wer zuletzt die meisten Stiche hatte, und sieht dafür '
+          'zuerst seine Karten an. Bei Gleichstand entscheidet das Los.',
+    ),
+    (
+      'Kartenwerte',
+      'Von niedrig nach hoch: 2, 3, 4, 5, 6, 7, 8, 9, 10, Bube, Dame, König, '
+          'Ass.',
+    ),
+    (
+      'Ein Stich',
+      'Links vom Geber wird angespielt. Die angespielte Farbe muss bedient '
+          'werden. Wer sie nicht hat, darf trumpfen oder eine beliebige Karte '
+          'abwerfen. Der höchste Trumpf gewinnt, sonst die höchste Karte der '
+          'angespielten Farbe. Wer den Stich macht, spielt den nächsten an.',
+    ),
+    (
+      'Gnadenkarte',
+      'Wer als Erster in der Partie ohne Stich bleibt, bekommt noch eine '
+          'Chance: in der nächsten Runde eine einzige Karte. Trifft es dabei '
+          'mehrere, bekommt jeder eine. Die Gnadenkarte darf man in jedem '
+          'Stich legen oder aufheben, spätestens im letzten muss sie auf den '
+          'Tisch. Macht sie einen Stich, ist man wieder voll dabei. Danach '
+          'gibt es in der Partie keine Gnadenkarten mehr.',
+    ),
+  ];
+
   static final _schnapsen = [
     (
       'Zu zweit: Ziel',
@@ -334,6 +375,7 @@ class RulesScreen extends StatelessWidget {
       GameKind.whist => switch (SettingsScope.of(context).whistSetup.variant) {
         WhistVariant.classic => _whist,
         WhistVariant.duel => _whistDuel,
+        WhistVariant.knockout => _whistKnockout,
       },
       GameKind.schnapsen => _schnapsen,
     };

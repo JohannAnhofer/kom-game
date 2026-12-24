@@ -42,7 +42,13 @@ class ChoiceRow<T> extends StatelessWidget {
           ),
           segments: [
             for (final v in values)
-              ButtonSegment(value: v, label: Text(text(v), maxLines: 1)),
+              ButtonSegment(
+                value: v,
+                label: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(text(v), maxLines: 1),
+                ),
+              ),
           ],
           selected: {selected},
           onSelectionChanged: (s) => onChanged(s.first),
