@@ -18,7 +18,10 @@ enum GameKind {
   /// Kennung aus den Nachrichten der Tischleitung.
   static GameKind? byId(String id) => switch (id) {
     PraesidentGame.gameId => praesident,
-    WhistGame.gameId || DuelGame.gameId || KnockoutGame.gameId => whist,
+    WhistGame.gameId ||
+    DuelGame.gameId ||
+    KnockoutGame.gameId ||
+    SoloGame.gameId => whist,
     SchnapsenGame.gameId ||
     ContractGame.threeId ||
     ContractGame.fourId => schnapsen,
@@ -60,6 +63,12 @@ enum BotLevel {
     BotLevel.easy => KnockoutEasyBot(),
     BotLevel.medium => KnockoutMediumBot(),
     BotLevel.hard => KnockoutHardBot(),
+  };
+
+  SoloBot createSolo() => switch (this) {
+    BotLevel.easy => SoloEasyBot(),
+    BotLevel.medium => SoloMediumBot(),
+    BotLevel.hard => SoloHardBot(),
   };
 
   SchnapsenBot createSchnapsen() => switch (this) {
@@ -178,7 +187,8 @@ class SavedGame {
 enum WhistVariant {
   classic('Klassisch'),
   duel('Zu zweit'),
-  knockout('Knock-out');
+  knockout('Knock-out'),
+  solo('Solo');
 
   const WhistVariant(this.label);
   final String label;
@@ -191,6 +201,7 @@ class WhistSetup {
     this.knockoutPlayers = 4,
     this.level = BotLevel.medium,
     this.rules = const WhistRules(),
+    this.soloRules = const SoloRules(),
   });
 
   factory WhistSetup.fromJson(Map<String, Object?> json) => WhistSetup(
@@ -205,6 +216,11 @@ class WhistSetup {
     ),
     level: BotLevel.values.byName(json['level']! as String),
     rules: WhistRules.fromJson(json['rules']! as Map<String, Object?>),
+    // Fehlt in Spielständen vor Version 0.13.
+    soloRules: switch (json['soloRules']) {
+      final Map<String, Object?> json => SoloRules.fromJson(json),
+      _ => const SoloRules(),
+    },
   );
 
   final WhistVariant variant;
@@ -212,10 +228,13 @@ class WhistSetup {
   /// Spieler beim Knock-out-Whist. Sonst steht die Zahl fest.
   final int knockoutPlayers;
   final BotLevel level;
+
+  /// Gelten zu viert und zu zweit.
   final WhistRules rules;
+  final SoloRules soloRules;
 
   int get players => switch (variant) {
-    WhistVariant.classic => whistPlayers,
+    WhistVariant.classic || WhistVariant.solo => whistPlayers,
     WhistVariant.duel => duelPlayers,
     WhistVariant.knockout => knockoutPlayers,
   };
@@ -224,6 +243,7 @@ class WhistSetup {
     WhistVariant.classic => 'Klassisches Whist zu viert',
     WhistVariant.duel => 'Whist zu zweit mit Stapel',
     WhistVariant.knockout => 'Knock-out-Whist mit $players Spielern',
+    WhistVariant.solo => 'Solo-Whist mit Ansagen',
   };
 
   /// Das Spiel für die Tischleitung, auf Wunsch ab dem Stand [resumeFrom].
@@ -245,6 +265,12 @@ class WhistSetup {
       think: thinkKnockoutInBackground,
       resume: resumeFrom?.toKnockoutMatch,
     ),
+    WhistVariant.solo => SoloGame(
+      settings: soloRules,
+      createBot: level.createSolo,
+      think: thinkSoloInBackground,
+      resume: resumeFrom?.toSoloMatch,
+    ),
   };
 
   WhistSetup copyWith({
@@ -252,11 +278,13 @@ class WhistSetup {
     int? knockoutPlayers,
     BotLevel? level,
     WhistRules? rules,
+    SoloRules? soloRules,
   }) => WhistSetup(
     variant: variant ?? this.variant,
     knockoutPlayers: knockoutPlayers ?? this.knockoutPlayers,
     level: level ?? this.level,
     rules: rules ?? this.rules,
+    soloRules: soloRules ?? this.soloRules,
   );
 
   Map<String, Object?> toJson() => {
@@ -264,6 +292,7 @@ class WhistSetup {
     'knockoutPlayers': knockoutPlayers,
     'level': level.name,
     'rules': rules.toJson(),
+    'soloRules': soloRules.toJson(),
   };
 }
 
@@ -299,6 +328,8 @@ class SavedWhist {
           throw const FormatException('Spielerzahl passt nicht zum Stand');
         }
         saved.toKnockoutMatch(Random());
+      case WhistVariant.solo:
+        saved.toSoloMatch(Random());
     }
     return saved;
   }
@@ -307,15 +338,17 @@ class SavedWhist {
   final int completedRounds;
   final int lastDealer;
 
-  /// Zuerst die eigenen Punkte, dann die der Gegner. Leer beim
-  /// Knock-out-Whist, dort gilt [knockout].
+  /// Zuerst die eigenen Punkte, dann die der Gegner, beim Solo-Whist je
+  /// Spieler. Leer beim Knock-out-Whist, dort gilt [knockout].
   final List<int> scores;
   final KnockoutProgress? knockout;
 
   /// Wie es steht, in wenigen Worten.
   String get summary => switch (knockout) {
+    final k? => 'noch ${k.standing.where((s) => s.isIn).length} Spieler',
+    null when setup.variant == WhistVariant.solo =>
+      'du hast ${signed(scores.first)}',
     null => 'Stand ${scores.join(' : ')}',
-    final k => 'noch ${k.standing.where((s) => s.isIn).length} Spieler',
   };
 
   WhistMatch toMatch(Random random) => WhistMatch.resume(
@@ -344,6 +377,14 @@ class SavedWhist {
     random: random,
   );
 
+  SoloMatch toSoloMatch(Random random) => SoloMatch.resume(
+    rules: setup.soloRules,
+    completedRounds: completedRounds,
+    lastDealer: lastDealer,
+    scores: scores,
+    random: random,
+  );
+
   Map<String, Object?> toJson() => {
     'setup': setup.toJson(),
     'completedRounds': completedRounds,
@@ -352,6 +393,13 @@ class SavedWhist {
     'knockout': knockout?.toJson(),
   };
 }
+
+/// Punkte mit Vorzeichen: „+3“, „0“, „−1“.
+String signed(int points) => switch (points) {
+  > 0 => '+$points',
+  < 0 => '−${-points}',
+  _ => '0',
+};
 
 /// Was beim Knock-out-Whist statt Punkten in die nächste Runde mitgeht.
 class KnockoutProgress {

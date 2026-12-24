@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../theme.dart';
 import 'card_symbols.dart';
+import 'playing_card.dart' show suitName;
 
 /// Kleine Tafel in einer unteren Ecke des Tisches.
 class TableCorner extends StatelessWidget {
@@ -95,4 +96,56 @@ class _SuitPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_SuitPainter old) => old.suit != suit;
+}
+
+/// Bestimmt [suit] als Trumpf.
+class TrumpButton extends StatelessWidget {
+  const TrumpButton({super.key, required this.suit, required this.onPressed});
+  final core.Suit suit;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(left: 6),
+    child: IconButton(
+      tooltip: '${suitName(suit)} ist Trumpf',
+      style: IconButton.styleFrom(
+        backgroundColor: KomColors.paper,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+        fixedSize: const Size.square(44),
+        padding: EdgeInsets.zero,
+      ),
+      onPressed: onPressed,
+      icon: SuitIcon(suit),
+    ),
+  );
+}
+
+/// Zeigt die Trumpffarbe.
+class TrumpCorner extends StatelessWidget {
+  const TrumpCorner({super.key, required this.trump});
+
+  /// `null`, solange sie noch offen ist.
+  final core.Suit? trump;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    label: switch (trump) {
+      null => 'Trumpf ist noch offen',
+      core.Suit.none => 'Kein Trumpf',
+      final suit => 'Trumpf: ${suitName(suit)}',
+    },
+    excludeSemantics: true,
+    child: TableCorner(
+      label: 'Trumpf',
+      child: switch (trump) {
+        null || core.Suit.none => Text(
+          trump == null ? '?' : '–',
+          textScaler: TextScaler.noScaling,
+          style: TableCorner.numbers,
+        ),
+        final suit => SuitIcon(suit),
+      },
+    ),
+  );
 }

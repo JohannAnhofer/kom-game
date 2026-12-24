@@ -4,7 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:praesident_core/praesident_core.dart' as core;
 import 'package:wakelock_plus/wakelock_plus.dart';
 import 'package:whist_core/whist_core.dart'
-    show DuelGame, KnockoutGame, WhistRules;
+    show DuelGame, KnockoutGame, SoloGame, SoloRules, WhistRules;
 
 import '../card_table_controller.dart';
 import '../contract_controller.dart';
@@ -14,6 +14,7 @@ import '../lan/lan_session.dart';
 import '../duel_controller.dart';
 import '../knockout_controller.dart';
 import '../schnapsen_controller.dart';
+import '../solo_controller.dart';
 import '../theme.dart';
 import '../whist_controller.dart';
 import '../widgets/contract_table.dart';
@@ -23,6 +24,7 @@ import '../widgets/qr_view.dart';
 import '../widgets/duel_table.dart';
 import '../widgets/knockout_table.dart';
 import '../widgets/schnapsen_table.dart';
+import '../widgets/solo_table.dart';
 import '../widgets/whist_table.dart';
 
 /// Am gemeinsamen Tisch: Warteraum, Partie und Verbindungsprobleme.
@@ -165,6 +167,12 @@ class _LanTableScreenState extends State<LanTableScreen>
       ),
       final KnockoutController knockout => KnockoutTable(
         game: knockout,
+        banner: banner,
+        nextRoundHint: nextRoundHint,
+        matchOverActions: matchOverActions,
+      ),
+      final SoloController solo => SoloTable(
+        game: solo,
         banner: banner,
         nextRoundHint: nextRoundHint,
         matchOverActions: matchOverActions,
@@ -438,6 +446,9 @@ String _describe(core.LobbyView lobby) {
       ].join(', ');
     case GameKind.whist when lobby.game == KnockoutGame.gameId:
       return 'Knock-out-Whist: Wer keinen Stich macht, fliegt raus';
+    case GameKind.whist when lobby.game == SoloGame.gameId:
+      final rounds = SoloRules.fromJson(lobby.rules).rounds;
+      return 'Solo-Whist mit Ansagen, $rounds Runden';
     case GameKind.whist:
       final target = WhistRules.fromJson(lobby.rules).target;
       return lobby.game == DuelGame.gameId

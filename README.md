@@ -1,6 +1,6 @@
 # kom-game
 
-Kartenspiele „KoM“ (Arbeitstitel) für Android und iOS: Präsident mit Rommé-Karten (je Päckchen 52 Karten + 3 Joker), Whist zu viert, zu zweit und als Knock-out-Whist und Schnapsen zu zweit, zu dritt und zu viert.
+Kartenspiele „KoM“ (Arbeitstitel) für Android und iOS: Präsident mit Rommé-Karten (je Päckchen 52 Karten + 3 Joker), Whist zu viert, zu zweit, als Knock-out-Whist und als Solo-Whist und Schnapsen zu zweit, zu dritt und zu viert.
 Gespielt wird gegen KI-Gegner, lokal am Tisch (WLAN, später Bluetooth) oder online.
 
 Konzept: siehe Projektdokument „Kartenspiel KoM – Erstes App-Konzept“.
@@ -11,7 +11,7 @@ Konzept: siehe Projektdokument „Kartenspiel KoM – Erstes App-Konzept“.
 | --- | --- |
 | `packages/card_core` | Gemeinsamer Teil aller Spiele in reinem Dart: Karten, Tischleitung für mehrere Geräte, Nachrichten. Läuft in App und später auf dem Server. |
 | `packages/praesident_core` | Präsident: Regeln, Rundenablauf, Kartentausch, Wertung und KI. |
-| `packages/whist_core` | Whist: das klassische Spiel zu viert (`Whist*`), das Spiel zu zweit mit Stapel (`Duel*`) und Knock-out-Whist (`Knockout*`), je mit Wertung und KI. |
+| `packages/whist_core` | Whist: das klassische Spiel zu viert (`Whist*`), das Spiel zu zweit mit Stapel (`Duel*`), Knock-out-Whist (`Knockout*`) und Solo-Whist (`Solo*`), je mit Wertung und KI. |
 | `packages/schnapsen_core` | Schnapsen: das Spiel zu zweit mit Talon und die Spiele zu dritt und zu viert mit Ansagen, je mit Wertung und KI. |
 | `apps/kom_app` | Flutter-App (Android, iOS, Web): Spielauswahl, Kartentisch mit Animationen, gegen die KI in den Stufen Leicht, Mittel und Schwer oder gemeinsam im WLAN. Einstellungen und Spielstand (nach jeder Runde) bleiben auf dem Gerät. |
 
@@ -37,6 +37,7 @@ dart test
 dart run bin/simulate.dart 100 1 schwer mittel   # Verteilungen, Seed, Stufen
 dart run bin/simulate_duel.dart 100 1 schwer mittel   # ebenso, zu zweit
 dart run bin/simulate_knockout.dart 400 1 schwer mittel 4   # Partien, Seed, Stufen, Spieler
+dart run bin/simulate_solo.dart 400 1 schwer mittel   # Runden, Seed, Stufen
 
 cd ../schnapsen_core
 dart test
@@ -131,6 +132,21 @@ Auch als „German Whist“ bekannt.
 - Trumpf ist in der ersten Runde eine aufgedeckte Karte. Danach bestimmt ihn, wer zuletzt die meisten Stiche hatte, nachdem er seine Karten gesehen hat. Bei Gleichstand entscheidet das Los.
 - Links vom Geber wird angespielt, der Geber wechselt reihum. Farbe bedienen ist Pflicht, Trumpfen nicht.
 - Gnadenkarte („dog's life“): Wer als Erster in der Partie ohne Stich bleibt, bekommt in der nächsten Runde eine einzige Karte; bei mehreren zugleich jeder eine. Er legt sie in einem Stich seiner Wahl, spätestens im letzten. Mit einem Stich ist er wieder voll dabei. Danach gibt es keine Gnadenkarten mehr.
+
+## Regeln Solo-Whist (Stand 24.12.2026)
+
+- 4 Spieler, jeder für sich, je 13 Karten. Die letzte Karte liegt auf, gehört dem Geber und bestimmt den Trumpf, wenn das Spiel nichts anderes verlangt.
+- Spiele in aufsteigender Reihenfolge, in Klammern die Punkte je Gegner:
+  - Vorschlag (1): acht Stiche zusammen mit dem, der mitgeht („Prop and Cop“).
+  - Solo (1): fünf Stiche allein.
+  - Misère (2): ohne Trumpf keinen Stich.
+  - Abondance (3): neun Stiche mit einer eigenen Trumpffarbe, die nach der Ansage genannt wird; Abondance in Trumpf (3) mit der aufgedeckten Farbe.
+  - Offene Misère (4): wie Misère, nach dem ersten Stich liegt die Hand offen.
+  - Schlemm (6): alle 13 Stiche ohne Trumpf, der Spieler spielt aus.
+- Links vom Geber beginnt die Ansage. Jeder sagt höher an oder passt; wer gepasst hat, ist raus, nur links vom Geber darf man noch bei einem Vorschlag mitgehen. Geht niemand mit, darf der Vorschlagende höher ansagen oder es wird zusammengeworfen.
+- Wer allein spielt, bekommt die Punkte von allen drei Gegnern oder zahlt sie ihnen. Beim Vorschlag bekommt oder zahlt jeder der vier einen Punkt. Stiche über das Ziel hinaus zählen nicht.
+- Die Runde endet, sobald das Ergebnis feststeht.
+- Eine Partie dauert 4, 8 oder 12 Runden. Runden, in denen alle passen, zählen nicht.
 
 ## Regeln Schnapsen zu zweit (Stand 23.12.2026)
 

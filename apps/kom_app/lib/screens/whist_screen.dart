@@ -4,6 +4,7 @@ import 'package:whist_core/whist_core.dart'
         DuelSnapshot,
         KnockoutBoard,
         KnockoutSnapshot,
+        SoloSnapshot,
         WhistPhase,
         WhistSnapshot;
 
@@ -11,9 +12,11 @@ import '../app_settings.dart';
 import '../duel_controller.dart';
 import '../game_setup.dart';
 import '../knockout_controller.dart';
+import '../solo_controller.dart';
 import '../whist_controller.dart';
 import '../widgets/duel_table.dart';
 import '../widgets/knockout_table.dart';
+import '../widgets/solo_table.dart';
 import '../widgets/whist_table.dart';
 import 'local_table_screen.dart';
 
@@ -75,6 +78,21 @@ class WhistScreen extends StatelessWidget {
           game: table as KnockoutController,
           matchOverActions: actions,
         ),
+      ),
+      WhistVariant.solo => LocalTableScreen(
+        size: setup.players,
+        firstGame: setup.tableGame(resumeFrom: resumeFrom),
+        nextGame: setup.tableGame(),
+        createTable: (body, send, onNextRound, pace) => SoloController(
+          first: SoloSnapshot.fromJson(body),
+          send: send,
+          onNextRound: onNextRound,
+          onRoundEnd: (t) =>
+              _save(settings, t.phase, t.completedRounds, t.dealer, t.scores),
+          pace: pace,
+        ),
+        buildTable: (table, actions) =>
+            SoloTable(game: table as SoloController, matchOverActions: actions),
       ),
     };
   }
