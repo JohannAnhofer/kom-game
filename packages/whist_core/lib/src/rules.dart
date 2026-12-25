@@ -3,9 +3,13 @@ import 'package:card_core/card_core.dart';
 const int whistPlayers = 4;
 const int whistTricks = 13;
 
+/// So viele gewonnene Partien entscheiden einen Robber.
+const int whistRubberGames = 2;
+
 /// Einstellbare Regeln einer Partie.
 class WhistRules {
-  const WhistRules({this.target = 5, this.honours = false});
+  const WhistRules(
+      {this.target = 5, this.honours = false, this.rubber = false});
 
   factory WhistRules.fromJson(Map<String, Object?> json) {
     final target = json['target']! as int;
@@ -16,6 +20,8 @@ class WhistRules {
       target: target,
       // Fehlt in Spielständen vor Version 0.14.
       honours: json['honours'] as bool? ?? false,
+      // Fehlt in Spielständen vor Version 0.15.
+      rubber: json['rubber'] as bool? ?? false,
     );
   }
 
@@ -28,12 +34,18 @@ class WhistRules {
   /// Ob zu viert die Honneurs zählen, siehe [whistHonourPoints].
   final bool honours;
 
-  WhistRules copyWith({int? target, bool? honours}) => WhistRules(
+  /// Ob zu viert ein Robber gespielt wird: Es gewinnt, wer zuerst
+  /// [whistRubberGames] Partien gewonnen hat.
+  final bool rubber;
+
+  WhistRules copyWith({int? target, bool? honours, bool? rubber}) => WhistRules(
         target: target ?? this.target,
         honours: honours ?? this.honours,
+        rubber: rubber ?? this.rubber,
       );
 
-  Map<String, Object?> toJson() => {'target': target, 'honours': honours};
+  Map<String, Object?> toJson() =>
+      {'target': target, 'honours': honours, 'rubber': rubber};
 }
 
 /// Die 52 Karten eines Whistspiels. Die Ids zählen von 0 bis 51.

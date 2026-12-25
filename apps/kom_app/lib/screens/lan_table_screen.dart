@@ -454,7 +454,7 @@ String _describe(core.LobbyView lobby) {
       final target = rules.target;
       return lobby.game == DuelGame.gameId
           ? 'Whist zu zweit bis $target Punkte'
-          : 'Whist bis $target Punkte${rules.honours ? ' mit Honneurs' : ''}. '
+          : 'Whist${rules.rubber ? ' als Robber' : ''} bis $target Punkte${rules.honours ? ' mit Honneurs' : ''}. '
                 '${_pair(lobby)}';
     case GameKind.schnapsen:
       return switch (lobby.size) {

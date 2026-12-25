@@ -56,6 +56,13 @@ class RulesScreen extends StatelessWidget {
           'die Gegner nichts mehr für Honneurs. Fehlt einem Paar vor der Runde '
           'nur noch ein Punkt, muss es ihn mit Stichen holen.',
     ),
+    (
+      'Robber',
+      'Auf Wunsch spielt ihr mehrere Partien hintereinander. Jede beginnt '
+          'wieder bei null Punkten. Wer zuerst zwei Partien gewonnen hat, '
+          'gewinnt den Robber. Nach zwei Siegen in Folge entfällt die dritte '
+          'Partie.',
+    ),
   ];
 
   static const _whistDuel = [

@@ -39,8 +39,15 @@ class WhistScreen extends StatelessWidget {
           first: WhistSnapshot.fromJson(body),
           send: send,
           onNextRound: onNextRound,
-          onRoundEnd: (t) =>
-              _save(settings, t.phase, t.roundNumber, t.dealer, t.scores),
+          // Nach einer gewonnenen Partie beginnt die nächste bei null.
+          onRoundEnd: (t) => _save(
+            settings,
+            t.phase,
+            t.roundNumber,
+            t.dealer,
+            t.isGameOver ? const [0, 0] : t.scores,
+            games: t.games,
+          ),
           pace: pace,
         ),
         buildTable: (table, actions) => WhistTable(
@@ -102,14 +109,16 @@ class WhistScreen extends StatelessWidget {
     WhistPhase phase,
     int round,
     int dealer,
-    List<int> scores,
-  ) => settings.savedWhist = phase == WhistPhase.matchOver
+    List<int> scores, {
+    List<int> games = const [0, 0],
+  }) => settings.savedWhist = phase == WhistPhase.matchOver
       ? null
       : SavedWhist(
           setup: setup,
           completedRounds: round,
           lastDealer: dealer,
           scores: scores,
+          games: games,
         );
 
   void _saveKnockout(AppSettings settings, KnockoutSnapshot table) =>
