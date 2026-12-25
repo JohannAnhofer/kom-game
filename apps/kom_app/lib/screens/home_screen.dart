@@ -80,7 +80,7 @@ class HomeScreen extends StatelessWidget {
         final saved = settings.savedWhist;
         if (saved == null) return null;
         return (
-          'Fortsetzen: Runde ${saved.completedRounds + 1}, ${saved.summary}',
+          'Fortsetzen: ${saved.next}, ${saved.summary}',
           WhistScreen(setup: saved.setup, resumeFrom: saved),
         );
       case GameKind.schnapsen:
@@ -381,6 +381,15 @@ class _WhistForm extends StatelessWidget {
             value: setup.rules.honours,
             onChanged: (on) => settings.whistSetup = setup.copyWith(
               rules: setup.rules.copyWith(honours: on),
+            ),
+          ),
+        if (setup.variant == WhistVariant.classic)
+          SwitchRow(
+            label: 'Robber',
+            hint: 'Zwei gewonnene Partien entscheiden',
+            value: setup.rules.rubber,
+            onChanged: (on) => settings.whistSetup = setup.copyWith(
+              rules: setup.rules.copyWith(rubber: on),
             ),
           ),
         const SizedBox(height: 8),

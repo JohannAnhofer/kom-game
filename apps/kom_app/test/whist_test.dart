@@ -116,6 +116,8 @@ void main() {
       expect(tester.takeException(), isNull);
       expect(checkedTricks, greaterThan(5));
       expect(find.textContaining('Runde geht an'), findsOneWidget);
+      // Auch im Querformat ohne Scrollen zu erreichen.
+      expect(find.text('Nächste Runde').hitTestable(), findsOneWidget);
       final saved = (await AppSettings.load()).savedWhist!;
       expect(saved.completedRounds, 1);
 
@@ -190,21 +192,24 @@ void main() {
     expect(reloaded.whistSetup.rules.target, 7);
   });
 
-  testWidgets('Honneurs: Schalter bleibt beim Ändern des Ziels an', (
-    tester,
-  ) async {
-    _setSize(tester, const Size(320, 568));
-    await tester.pumpWidget(
-      KomApp(settings: await testSettings({'game': 'whist'})),
-    );
-    await _tapText(tester, 'Honneurs');
-    await _tapText(tester, '10');
-    final rules = (await AppSettings.load()).whistSetup.rules;
-    expect((rules.target, rules.honours), (10, true));
-    await _tapText(tester, WhistVariant.duel.label);
-    expect(find.text('Honneurs'), findsNothing);
-    expect(tester.takeException(), isNull);
-  });
+  testWidgets(
+    'Schalter für Honneurs und Robber bleiben beim Ändern des Ziels an',
+    (tester) async {
+      _setSize(tester, const Size(320, 568));
+      await tester.pumpWidget(
+        KomApp(settings: await testSettings({'game': 'whist'})),
+      );
+      await _tapText(tester, 'Honneurs');
+      await _tapText(tester, 'Robber');
+      await _tapText(tester, '10');
+      final rules = (await AppSettings.load()).whistSetup.rules;
+      expect((rules.target, rules.honours, rules.rubber), (10, true, true));
+      await _tapText(tester, WhistVariant.duel.label);
+      expect(find.text('Honneurs'), findsNothing);
+      expect(find.text('Robber'), findsNothing);
+      expect(tester.takeException(), isNull);
+    },
+  );
 
   testWidgets('Honneurs entscheiden die Partie gegen die Stiche', (
     tester,
@@ -257,6 +262,70 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
   });
 
+  testWidgets('Robber: ganze Partien nacheinander, mit Fortsetzen', (
+    tester,
+  ) async {
+    _setSize(tester, const Size(320, 568));
+    await tester.pumpWidget(
+      KomApp(settings: await testSettings({'game': 'whist', 'pace': 'fast'})),
+    );
+    await _tapText(tester, 'Robber');
+    await _tapText(tester, 'Neue Partie');
+    expect(find.text('Partie 1, bis 5 Punkte'), findsOneWidget);
+
+    var resumed = false;
+    for (var round = 0; round < 40; round++) {
+      await _playRound(tester);
+      expect(tester.takeException(), isNull);
+      final game = _game(tester);
+      final won = game.games[0] + game.games[1];
+      final us = game.scores[0] > game.scores[1];
+      if (game.stage == TableStage.matchOver) {
+        expect(game.games, contains(2));
+        expect(
+          find.text(
+            us ? 'Ihr gewinnt den Robber' : 'Die Gegner gewinnen den Robber',
+          ),
+          findsOneWidget,
+        );
+        expect(find.text('2 Partien'), findsOneWidget);
+        expect((await AppSettings.load()).savedWhist, isNull);
+        expect(resumed, isTrue);
+        await tester.pumpWidget(const SizedBox());
+        await tester.pump(const Duration(seconds: 2));
+        return;
+      }
+      if (!game.isGameOver) {
+        await _tapText(tester, 'Nächste Runde');
+        continue;
+      }
+      expect(find.text('Partie $won, bis 5 Punkte'), findsOneWidget);
+      expect(
+        find.text('Partie $won geht an ${us ? 'euch' : 'die Gegner'}'),
+        findsOneWidget,
+      );
+      final saved = (await AppSettings.load()).savedWhist!;
+      expect(saved.scores, [0, 0]);
+      expect(saved.games, game.games);
+      if (resumed) {
+        await _tapText(tester, 'Nächste Partie');
+      } else {
+        resumed = true;
+        await tester.tap(find.byTooltip('Partie verlassen'));
+        await tester.pump();
+        await tester.pump(const Duration(seconds: 1));
+        await _tapText(tester, 'Verlassen');
+        await tester.pumpAndSettle();
+        await _tapText(tester, 'Fortsetzen: Partie ${won + 1}, Stand 0 : 0');
+      }
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(_game(tester).games, saved.games);
+      expect(_game(tester).scores, [0, 0]);
+      expect(find.text('Partie ${won + 1}, bis 5 Punkte'), findsOneWidget);
+    }
+    fail('Der Robber endet nicht');
+  });
+
   testWidgets('Warteraum: Partner wählen und gemeinsam spielen', (
     tester,
   ) async {
@@ -264,8 +333,9 @@ void main() {
     final session = LanSession.host(
       name: 'Johny',
       token: 'gastgeber',
-      tableGame: const WhistSetup(rules: core.WhistRules(honours: true))
-          .tableGame(),
+      tableGame: const WhistSetup(
+        rules: core.WhistRules(honours: true, rubber: true),
+      ).tableGame(),
       size: 4,
       pace: () => 1,
       quickSelect: () => true,
@@ -293,7 +363,10 @@ void main() {
       100,
       scrollable: find.byType(Scrollable).first,
     );
-    expect(find.textContaining('bis 5 Punkte mit Honneurs'), findsOneWidget);
+    expect(
+      find.textContaining('Whist als Robber bis 5 Punkte mit Honneurs'),
+      findsOneWidget,
+    );
     await tester.tap(find.text('Ben').last);
     await tester.pump();
     await tester.pump();

@@ -303,6 +303,7 @@ class SavedWhist {
     required this.completedRounds,
     required this.lastDealer,
     this.scores = const [],
+    this.games = const [0, 0],
     this.knockout,
   });
 
@@ -312,6 +313,7 @@ class SavedWhist {
       completedRounds: json['completedRounds']! as int,
       lastDealer: json['lastDealer']! as int,
       scores: (json['scores']! as List).cast<int>().toList(),
+      games: (json['games'] as List?)?.cast<int>().toList() ?? const [0, 0],
       knockout: switch (json['knockout']) {
         final Map<String, Object?> json => KnockoutProgress.fromJson(json),
         _ => null,
@@ -341,7 +343,15 @@ class SavedWhist {
   /// Zuerst die eigenen Punkte, dann die der Gegner, beim Solo-Whist je
   /// Spieler. Leer beim Knock-out-Whist, dort gilt [knockout].
   final List<int> scores;
+
+  /// Gewonnene Partien beim Robber, zuerst die eigenen.
+  final List<int> games;
   final KnockoutProgress? knockout;
+
+  /// Womit es weitergeht: der Runde oder beim Robber der Partie.
+  String get next => setup.variant == WhistVariant.classic && setup.rules.rubber
+      ? 'Partie ${games[0] + games[1] + 1}'
+      : 'Runde ${completedRounds + 1}';
 
   /// Wie es steht, in wenigen Worten.
   String get summary => switch (knockout) {
@@ -356,6 +366,7 @@ class SavedWhist {
     completedRounds: completedRounds,
     lastDealer: lastDealer,
     scores: scores,
+    games: games,
     random: random,
   );
 
@@ -390,6 +401,7 @@ class SavedWhist {
     'completedRounds': completedRounds,
     'lastDealer': lastDealer,
     'scores': scores,
+    'games': games,
     'knockout': knockout?.toJson(),
   };
 }

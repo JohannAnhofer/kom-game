@@ -16,6 +16,7 @@ class WhistSnapshot {
     required this.phase,
     required this.scores,
     this.honourPoints = const [0, 0],
+    this.games = const [0, 0],
     required this.dealer,
     required this.trumpCard,
     required this.hand,
@@ -38,6 +39,7 @@ class WhistSnapshot {
         match.honourPoints[seat % 2],
         match.honourPoints[1 - seat % 2],
       ],
+      games: [match.games[seat % 2], match.games[1 - seat % 2]],
       dealer: turned(match.dealer),
       trumpCard: match.trumpCard,
       hand: match.hand(seat),
@@ -66,6 +68,8 @@ class WhistSnapshot {
           // Fehlt bei Gastgebern vor Version 0.14.
           honourPoints: (json['honourPoints'] as List?)?.cast<int>().toList() ??
               const [0, 0],
+          // Fehlt bei Gastgebern vor Version 0.15.
+          games: (json['games'] as List?)?.cast<int>().toList() ?? const [0, 0],
           dealer: json['dealer']! as int,
           trumpCard: whistDeck[json['trump']! as int],
           hand: [for (final id in json['hand']! as List) whistDeck[id as int]],
@@ -93,6 +97,9 @@ class WhistSnapshot {
   /// Punkte für Honneurs in der gerade beendeten Runde, das eigene Paar
   /// zuerst. In [scores] schon enthalten.
   final List<int> honourPoints;
+
+  /// Gewonnene Partien des eigenen und des gegnerischen Paars.
+  final List<int> games;
   final int dealer;
   final Card trumpCard;
   final List<Card> hand;
@@ -100,6 +107,13 @@ class WhistSnapshot {
   /// Alle Ereignisse der laufenden Runde von Anfang an.
   final List<WhistEvent> events;
   final int? toMove;
+
+  /// Mit der gerade beendeten Runde ist auch eine Partie zu Ende.
+  bool get isGameOver =>
+      phase != WhistPhase.playing && scores.any((s) => s >= rules.target);
+
+  /// Die wievielte Partie des Robbers läuft oder gerade zu Ende ist.
+  int get gameNumber => games[0] + games[1] + (isGameOver ? 0 : 1);
 
   /// Erlaubte Karten, wenn der Empfänger dran ist.
   List<Card> get legalCards => toMove == 0
@@ -113,6 +127,7 @@ class WhistSnapshot {
         'phase': phase.name,
         'scores': scores,
         'honourPoints': honourPoints,
+        'games': games,
         'dealer': dealer,
         'trump': trumpCard.id,
         'hand': [for (final c in hand) c.id],

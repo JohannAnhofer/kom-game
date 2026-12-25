@@ -248,4 +248,98 @@ void main() {
       expect(WhistRules.fromJson(const {'target': 5}).honours, isFalse);
     });
   });
+
+  group('Robber', () {
+    test('zwei gewonnene Partien entscheiden, jede beginnt bei null', () {
+      final random = Random(11);
+      final bot = WhistEasyBot(random: random);
+      final lengths = <int>{};
+      for (var i = 0; i < 200; i++) {
+        final match = WhistMatch(
+          rules: WhistRules(
+            target: WhistRules.targets[i % 3],
+            honours: i.isEven,
+            rubber: true,
+          ),
+          random: random,
+        );
+        final target = match.rules.target;
+        final won = [0, 0];
+        var dealer = match.dealer;
+        while (match.phase != WhistPhase.matchOver) {
+          expect(won, everyElement(lessThan(2)));
+          final wasWon = match.scores.any((s) => s >= target);
+          final before = wasWon ? [0, 0] : [...match.scores];
+          match.startNextRound();
+          expect(match.scores, before);
+          expect(match.dealer, (dealer + 1) % 4);
+          dealer = match.dealer;
+          while (match.toMove != null) {
+            final p = match.toMove!;
+            match.play(p, bot.chooseCard(WhistView.of(match, p)));
+          }
+          for (var t = 0; t < 2; t++) {
+            if (match.scores[t] >= target) won[t]++;
+          }
+          expect(match.games, won);
+        }
+        expect(won.where((w) => w == 2), hasLength(1));
+        lengths.add(won[0] + won[1]);
+      }
+      expect(lengths, {2, 3});
+    });
+
+    test('Fortsetzen mit gewonnenen Partien, falsche Werte', () {
+      WhistMatch resume(List<int> games, {bool rubber = true}) =>
+          WhistMatch.resume(
+            rules: WhistRules(rubber: rubber),
+            completedRounds: 4,
+            lastDealer: 0,
+            scores: [3, 0],
+            games: games,
+          );
+      expect(resume([1, 1]).games, [1, 1]);
+      expect(() => resume([2, 0]), throwsArgumentError);
+      expect(() => resume([-1, 0]), throwsArgumentError);
+      expect(() => resume([1]), throwsArgumentError);
+      expect(() => resume([1, 0], rubber: false), throwsArgumentError);
+    });
+
+    test('die Regel übersteht Speichern, fehlt sie, ist sie aus', () {
+      const rules = WhistRules(target: 7, rubber: true);
+      expect(WhistRules.fromJson(rules.toJson()).rubber, isTrue);
+      expect(WhistRules.fromJson(const {'target': 5}).rubber, isFalse);
+    });
+
+    test('Platz 1 sieht seine Partien zuerst, die Nummer der Partie stimmt',
+        () {
+      final match = WhistMatch.resume(
+        rules: const WhistRules(rubber: true),
+        completedRounds: 4,
+        lastDealer: 3,
+        scores: [0, 0],
+        games: [1, 0],
+      );
+      final seats = [
+        for (var i = 0; i < 4; i++) SeatInfo('$i', SeatStatus.bot),
+      ];
+      WhistSnapshot seen() => WhistSnapshot.fromJson(
+            WhistSnapshot.of(match, seats, 1).toJson(),
+          );
+      match.deal(_stack([
+        _suit(Suit.hearts),
+        _suit(Suit.clubs),
+        _suit(Suit.diamonds),
+        _suit(Suit.spades),
+      ]));
+      expect(seen().games, [0, 1]);
+      expect((seen().gameNumber, seen().isGameOver), (2, false));
+      while (match.toMove != null) {
+        match.play(match.toMove!, match.legalCards().first);
+      }
+      expect(match.phase, WhistPhase.matchOver);
+      expect(seen().games, [0, 2]);
+      expect((seen().gameNumber, seen().isGameOver), (2, true));
+    });
+  });
 }

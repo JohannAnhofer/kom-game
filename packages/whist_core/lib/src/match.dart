@@ -27,7 +27,8 @@ List<WhistPlayed> whistCurrentTrick(List<WhistEvent> events) {
 
 enum WhistPhase { playing, roundOver, matchOver }
 
-/// Eine Partie Whist über mehrere Runden.
+/// Eine Partie Whist über mehrere Runden, mit [WhistRules.rubber] auch mehrere
+/// Partien nacheinander.
 ///
 /// Plätze sind 0 bis 3 im Uhrzeigersinn. 0 und 2 bilden Paar 0, 1 und 3
 /// Paar 1.
@@ -46,6 +47,7 @@ class WhistMatch {
     required int completedRounds,
     required int lastDealer,
     required List<int> scores,
+    List<int> games = const [0, 0],
     Random? random,
   }) {
     if (completedRounds < 1) {
@@ -57,18 +59,27 @@ class WhistMatch {
     if (scores.length != 2 || scores.any((s) => s < 0 || s >= rules.target)) {
       throw ArgumentError.value(scores, 'scores');
     }
+    final mostGames = rules.rubber ? whistRubberGames - 1 : 0;
+    if (games.length != 2 || games.any((g) => g < 0 || g > mostGames)) {
+      throw ArgumentError.value(games, 'games');
+    }
     final match = WhistMatch(rules: rules, random: random)
       .._dealer = lastDealer
       ..roundNumber = completedRounds;
     match.scores.setAll(0, scores);
+    match.games.setAll(0, games);
     return match;
   }
 
   final WhistRules rules;
   final Random _random;
 
-  /// Punkte je Paar.
+  /// Punkte je Paar in der laufenden Partie. Nach einer gewonnenen Partie
+  /// bleiben sie bis zum nächsten Austeilen stehen.
   final List<int> scores = [0, 0];
+
+  /// Gewonnene Partien je Paar.
+  final List<int> games = [0, 0];
 
   /// Stiche je Paar in dieser Runde.
   final List<int> tricks = [0, 0];
@@ -108,6 +119,7 @@ class WhistMatch {
 
   /// Wie [startNextRound], aber mit vorgegebenem Stapel [deck].
   void deal(List<Card> deck) {
+    if (_isWon) scores.fillRange(0, 2, 0);
     roundNumber++;
     _dealer = (_dealer + 1) % whistPlayers;
     _hands = List.generate(whistPlayers, (_) => []);
@@ -177,6 +189,12 @@ class WhistMatch {
         scores[team] += honourPoints[team];
       }
     }
-    phase = _isWon ? WhistPhase.matchOver : WhistPhase.roundOver;
+    phase = WhistPhase.roundOver;
+    if (!_isWon) return;
+    final winner = scores[0] >= rules.target ? 0 : 1;
+    games[winner]++;
+    if (!rules.rubber || games[winner] == whistRubberGames) {
+      phase = WhistPhase.matchOver;
+    }
   }
 }

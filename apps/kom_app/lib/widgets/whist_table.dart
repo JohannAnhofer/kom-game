@@ -36,7 +36,9 @@ class WhistTable extends StatelessWidget {
     listenable: game,
     builder: (context, _) => TableScaffold(
       game: game,
-      title: 'Runde ${game.roundNumber}, bis ${game.rules.target} Punkte',
+      title:
+          '${game.rules.rubber ? 'Partie ${game.gameNumber}' : 'Runde ${game.roundNumber}'}, '
+          'bis ${game.rules.target} Punkte',
       banner: banner,
       table: TableView(
         // Neue Partie, neuer Tisch.
@@ -52,31 +54,42 @@ class WhistTable extends StatelessWidget {
       ),
       panel: switch (game.stage) {
         TableStage.roundOver || TableStage.matchOver => TablePanel(
-          child: _ResultPanel(
-            game: game,
-            matchOverActions: matchOverActions,
-            nextRoundHint: nextRoundHint,
-          ),
+          child: _ResultPanel(game: game, matchOverActions: matchOverActions),
         ),
         _ => null,
       },
       scores: _scores(game, withRound: false),
       prompt: _prompt,
-      actions: [
-        FilledButton(
-          onPressed: game.selected.isEmpty
-              ? null
-              : () {
-                  thumpHaptic(context);
-                  game.playSelected();
-                },
-          child: const Text('Legen'),
-        ),
-      ],
+      actions: _actions(context),
     ),
   );
 
+  /// Die nächste Runde startet hier und nicht in der Wertung, damit die Taste
+  /// auch im Querformat ohne Scrollen zu sehen ist.
+  List<Widget> _actions(BuildContext context) => switch (game.stage) {
+    TableStage.matchOver => const [],
+    TableStage.roundOver => [
+      if (nextRoundHint == null)
+        FilledButton(
+          onPressed: game.nextRound,
+          child: Text(game.isGameOver ? 'Nächste Partie' : 'Nächste Runde'),
+        ),
+    ],
+    _ => [
+      FilledButton(
+        onPressed: game.selected.isEmpty
+            ? null
+            : () {
+                thumpHaptic(context);
+                game.playSelected();
+              },
+        child: const Text('Legen'),
+      ),
+    ],
+  };
+
   String get _prompt {
+    if (game.stage == TableStage.roundOver) return nextRoundHint ?? '';
     if (game.stage == TableStage.yourTurn) {
       if (game.selected.isNotEmpty) return 'Noch einmal tippen zum Legen';
       final led = game.led;
@@ -158,42 +171,41 @@ class _TricksCorner extends StatelessWidget {
 }
 
 class _ResultPanel extends StatelessWidget {
-  const _ResultPanel({
-    required this.game,
-    required this.matchOverActions,
-    required this.nextRoundHint,
-  });
+  const _ResultPanel({required this.game, required this.matchOverActions});
 
   final WhistController game;
   final List<Widget> matchOverActions;
-  final String? nextRoundHint;
 
   @override
   Widget build(BuildContext context) {
     final over = game.stage == TableStage.matchOver;
     // Wegen der Honneurs gewinnt die Partie nicht immer, wer mehr Stiche hat.
-    final won = over
+    final won = game.isGameOver
         ? game.scores[0] > game.scores[1]
         : game.tricks[0] > game.tricks[1];
+    final prize = game.rules.rubber ? 'den Robber' : 'die Partie';
+    final part = game.isGameOver ? 'Partie ${game.gameNumber}' : 'Die Runde';
     final heading = switch ((over, won)) {
-      (true, true) => 'Ihr gewinnt die Partie',
-      (true, false) => 'Die Gegner gewinnen die Partie',
-      (false, true) => 'Die Runde geht an euch',
-      (false, false) => 'Die Runde geht an die Gegner',
+      (true, true) => 'Ihr gewinnt $prize',
+      (true, false) => 'Die Gegner gewinnen $prize',
+      (false, true) => '$part geht an euch',
+      (false, false) => '$part geht an die Gegner',
     };
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
         PanelHeading(heading),
         const SizedBox(height: 10),
+        if (over) ...[
+          Wrap(
+            alignment: WrapAlignment.center,
+            spacing: 10,
+            runSpacing: 8,
+            children: matchOverActions,
+          ),
+          const SizedBox(height: 14),
+        ],
         _scores(game, withRound: true),
-        const SizedBox(height: 16),
-        ResultActions(
-          matchOver: over,
-          matchOverActions: matchOverActions,
-          nextRoundHint: nextRoundHint,
-          onNextRound: game.nextRound,
-        ),
       ],
     );
   }
@@ -207,6 +219,7 @@ Widget _scores(WhistController game, {required bool withRound}) => WhistScores(
   tricks: withRound ? game.tricks : null,
   honours: withRound ? game.honourPoints : const [0, 0],
   scores: game.scores,
+  games: game.rules.rubber ? game.games : null,
 );
 
 /// Beide Seiten mit Punkten, die eigene zuerst.
@@ -217,6 +230,7 @@ class WhistScores extends StatelessWidget {
     required this.tricks,
     this.honours = const [0, 0],
     required this.scores,
+    this.games,
   });
 
   final List<String> names;
@@ -227,6 +241,9 @@ class WhistScores extends StatelessWidget {
   /// Punkte für Honneurs in dieser Runde.
   final List<int> honours;
   final List<int> scores;
+
+  /// Gewonnene Partien beim Robber, sonst `null`.
+  final List<int>? games;
 
   @override
   Widget build(BuildContext context) => Column(
@@ -275,11 +292,21 @@ class WhistScores extends StatelessWidget {
               style: const TextStyle(fontSize: 16, color: KomColors.brass),
             ),
           SizedBox(
-            width: 62,
-            child: Text(
-              '${scores[side]} Pkt.',
-              textAlign: TextAlign.right,
-              style: const TextStyle(fontSize: 16),
+            width: games == null ? 62 : 78,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                Text(
+                  '${scores[side]} Pkt.',
+                  style: const TextStyle(fontSize: 16),
+                ),
+                if (games?[side] case final won?)
+                  Text(
+                    won == 1 ? '1 Partie' : '$won Partien',
+                    maxLines: 1,
+                    style: const TextStyle(fontSize: 15),
+                  ),
+              ],
             ),
           ),
         ],
