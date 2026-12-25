@@ -12,11 +12,11 @@ const bool canJoin = true;
 /// So oft prüfen beide Seiten, ob die Verbindung noch lebt.
 const _ping = Duration(seconds: 5);
 
-Future<TableLink> connectTo(String host, int port) async {
+Future<TableLink> connectTo(Uri address, {required Duration timeout}) async {
   final channel = IOWebSocketChannel.connect(
-    Uri(scheme: 'ws', host: host, port: port),
+    address,
     pingInterval: _ping,
-    connectTimeout: const Duration(seconds: 4),
+    connectTimeout: timeout,
   );
   await channel.ready;
   return WebSocketLink(channel);

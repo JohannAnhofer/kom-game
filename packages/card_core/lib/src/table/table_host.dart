@@ -26,8 +26,8 @@ class _Person {
 }
 
 /// Leitet eine Partie für mehrere Geräte: Nur hier liegen alle Karten, und
-/// nur hier werden Züge geprüft. Läuft auf dem Handy des Gastgebers und
-/// kennt den Transportweg nicht.
+/// nur hier werden Züge geprüft. Läuft auf dem Handy des Gastgebers oder auf
+/// dem Online-Server und kennt den Transportweg nicht.
 ///
 /// Der Gastgeber setzt sich mit der ersten [connect]-Verbindung selbst an
 /// den Tisch. Freie Plätze übernimmt die KI.
@@ -37,6 +37,8 @@ class TableHost {
     required TableGame game,
     this.grace = const Duration(seconds: 20),
     this.pace = normalPace,
+    this.hostGrace,
+    this.code,
     Random? random,
   })  : _size = size,
         _game = game,
@@ -64,6 +66,16 @@ class TableHost {
   /// So lange wartet der Tisch auf jemanden ohne Verbindung.
   final Duration grace;
 
+  /// So lange bleibt jemand ohne Verbindung während der Partie Gastgeber,
+  /// bevor der Nächste übernimmt. Im Warteraum gilt das Fünffache: Wer den
+  /// Tischcode gerade in einer anderen App verschickt, soll den Tisch nicht
+  /// verlieren. `null`, wenn der Gastgeber nie wechselt, weil der Tisch auf
+  /// seinem Handy läuft.
+  final Duration? hostGrace;
+
+  /// Code des Tisches auf dem Online-Server.
+  final String? code;
+
   /// Faktor für die Pausen zwischen KI-Zügen, 0 = ohne Pause.
   final double Function() pace;
   final Random _random;
@@ -71,7 +83,8 @@ class TableHost {
   int _size;
   TableGame _game;
 
-  /// Sitzordnung im Uhrzeigersinn, der Gastgeber zuerst.
+  /// Alle Menschen, der Gastgeber zuerst. Vor der Partie zugleich die
+  /// Sitzordnung im Uhrzeigersinn.
   final List<_Person> _people = [];
   TableMatch? _match;
   List<String> _names = const [];
@@ -92,6 +105,10 @@ class TableHost {
   Timer? _graceTimer;
   Timer? _botTimer;
   Timer? _replyTimer;
+  Timer? _hostTimer;
+
+  /// Der Gastgeber ist schon zu lange weg.
+  bool _hostOverdue = false;
 
   /// Zählt Stände, damit ein überholter KI-Zug verworfen wird.
   int _version = 0;
@@ -101,6 +118,12 @@ class TableHost {
   TableGame get game => _game;
   int get peopleCount => _people.length;
   bool get isPlaying => _match != null;
+
+  /// Gerade ist niemand verbunden.
+  bool get isDeserted => _people.every((p) => p.link == null);
+
+  /// Niemand will an den Tisch zurück.
+  bool get isAbandoned => _people.every((p) => p.left);
 
   /// Verbindet ein Gerät mit dem Tisch.
   void connect(TableLink link) {
@@ -196,6 +219,10 @@ class TableHost {
       _changed();
       return;
     }
+    if (message is HostCommand) {
+      if (identical(person, _people.first)) _command(message);
+      return;
+    }
     final match = _match;
     if (match == null) return;
     final seat = _seats.indexOf(person);
@@ -253,6 +280,52 @@ class TableHost {
 
   // --- Tasten des Gastgebers -----------------------------------------------
 
+  void _command(HostCommand command) {
+    switch (command.action) {
+      case HostAction.resize:
+        if (command.value case final size?) resize(size);
+      case HostAction.partner:
+        choosePartner(command.value);
+      case HostAction.start:
+        start();
+      case HostAction.nextRound:
+        nextRound();
+      case HostAction.lobby:
+        backToLobby();
+    }
+  }
+
+  /// Gibt die Rolle des Gastgebers weiter, wenn er gegangen oder zu lange weg
+  /// ist. Sonst könnte niemand die nächste Runde starten.
+  void _checkHost() {
+    final wait = hostGrace;
+    if (wait == null || _people.isEmpty) return;
+    final host = _people.first;
+    if (host.link != null) {
+      _hostTimer?.cancel();
+      _hostTimer = null;
+      _hostOverdue = false;
+      return;
+    }
+    if (!host.left && !_hostOverdue) {
+      _hostTimer ??= Timer(isPlaying ? wait : wait * 5, () {
+        _hostTimer = null;
+        _hostOverdue = true;
+        _changed();
+      });
+      return;
+    }
+    final next = _people.where((p) => p.link != null).firstOrNull;
+    if (next == null) return;
+    _hostTimer?.cancel();
+    _hostTimer = null;
+    _hostOverdue = false;
+    _people
+      ..remove(next)
+      ..insert(0, next);
+    if (!isPlaying) _people.remove(host);
+  }
+
   /// Ändert die Zahl der Plätze, aber nie unter die Zahl der Menschen.
   void resize(int size) {
     if (isPlaying) return;
@@ -274,7 +347,8 @@ class TableHost {
   _Person? get _hostPartner {
     if (!_game.hasPartners || _people.length < 2) return null;
     if (_botPartner && _people.length < _size) return null;
-    return _people.contains(_partner) ? _partner : _people[1];
+    // Nicht der Gastgeber selbst, falls er die Rolle erst übernommen hat.
+    return _people.skip(1).contains(_partner) ? _partner : _people[1];
   }
 
   /// Verteilt die Menschen auf die Plätze. Partner sitzen einander gegenüber.
@@ -328,6 +402,7 @@ class TableHost {
     _graceTimer?.cancel();
     _botTimer?.cancel();
     _replyTimer?.cancel();
+    _hostTimer?.cancel();
     for (final p in _people.toList()) {
       p.link
         ?..send(const ClosedMessage().toJson())
@@ -371,6 +446,7 @@ class TableHost {
   void _changed() {
     if (_closed) return;
     _version++;
+    _checkHost();
     final match = _match;
     if (match == null) {
       _graceTimer?.cancel();
@@ -383,7 +459,11 @@ class TableHost {
     final infos = _seatInfos();
     for (final (seat, person) in _seats.indexed) {
       person?.link?.send(
-        SnapshotMessage(_game.id, match.view(seat, infos)).toJson(),
+        SnapshotMessage(
+          _game.id,
+          match.view(seat, infos),
+          youLead: identical(person, _people.first),
+        ).toJson(),
       );
     }
     _waitForAway(match);
@@ -409,6 +489,10 @@ class TableHost {
             game: _game.id,
             rules: _game.rules,
             partner: partner == null ? null : _people.indexOf(partner),
+            minSize: _game.minSize,
+            maxSize: _game.maxSize,
+            hasPartners: _game.hasPartners,
+            code: code,
           ),
         ).toJson(),
       );

@@ -1,16 +1,18 @@
+import 'package:kom_games/kom_games.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:praesident_core/praesident_core.dart' as core;
 import 'package:whist_core/whist_core.dart'
     show SoloRules, WhistRules, knockoutMaxPlayers, knockoutMinPlayers;
 
 import '../app_settings.dart';
-import '../game_setup.dart';
 import '../lan/lan_network.dart';
+import '../lan/online_server.dart';
 import '../theme.dart';
 import '../widgets/option_row.dart';
 import '../widgets/playing_card.dart';
 import 'game_screen.dart';
 import 'lan_screen.dart';
+import 'online_screen.dart';
 import 'rules_screen.dart';
 import 'schnapsen_screen.dart';
 import 'settings_screen.dart';
@@ -158,6 +160,15 @@ class HomeScreen extends StatelessWidget {
                       onPressed: () => _open(context, const LanScreen()),
                       icon: const Icon(Icons.wifi),
                       label: const Text('Gemeinsam im WLAN'),
+                    ),
+                  ],
+                  if (onlineServer case final server?) ...[
+                    const SizedBox(height: 10),
+                    OutlinedButton.icon(
+                      onPressed: () =>
+                          _open(context, OnlineScreen(server: server)),
+                      icon: const Icon(Icons.public),
+                      label: const Text('Online spielen'),
                     ),
                   ],
                   const SizedBox(height: 8),

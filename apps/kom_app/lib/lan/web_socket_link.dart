@@ -16,19 +16,9 @@ class WebSocketLink implements TableLink {
 
   @override
   late final Stream<Map<String, Object?>> messages = _channel.stream
-      .map(_decode)
+      .map((data) => decodeLinkText(data, maxLength: _maxLength))
       .where((m) => m != null)
       .cast<Map<String, Object?>>();
-
-  static Map<String, Object?>? _decode(Object? data) {
-    if (data is! String || data.length > _maxLength) return null;
-    try {
-      final json = jsonDecode(data);
-      return json is Map<String, Object?> ? json : null;
-    } on FormatException {
-      return null;
-    }
-  }
 
   @override
   void send(Map<String, Object?> message) {

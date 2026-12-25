@@ -1,10 +1,10 @@
+import 'package:kom_games/kom_games.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:schnapsen_core/schnapsen_core.dart'
     show ContractSnapshot, SchnapsenPhase, SchnapsenSnapshot;
 
 import '../app_settings.dart';
 import '../contract_controller.dart';
-import '../game_setup.dart';
 import '../schnapsen_controller.dart';
 import '../widgets/contract_table.dart';
 import '../widgets/schnapsen_table.dart';

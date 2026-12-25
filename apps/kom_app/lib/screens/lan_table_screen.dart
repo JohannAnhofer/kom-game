@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:kom_games/kom_games.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:praesident_core/praesident_core.dart' as core;
 import 'package:wakelock_plus/wakelock_plus.dart';
@@ -8,7 +9,6 @@ import 'package:whist_core/whist_core.dart'
 
 import '../card_table_controller.dart';
 import '../contract_controller.dart';
-import '../game_setup.dart';
 import '../lan/lan_controller.dart';
 import '../lan/lan_session.dart';
 import '../duel_controller.dart';
@@ -123,26 +123,29 @@ class _LanTableScreenState extends State<LanTableScreen>
           if (!popped) _confirmLeave();
         },
         child: switch ((problem, game, lobby)) {
-          (final LanProblem p, _, _) => _ProblemView(problem: p),
+          (final LanProblem p, _, _) => _ProblemView(
+            problem: p,
+            online: _session.isOnline,
+          ),
           (_, final HostedTable g, _) => _table(g),
           (_, _, final core.LobbyView l) => _LobbyBody(
             session: _session,
             lobby: l,
           ),
-          _ => const _Connecting(),
+          _ => _Connecting(online: _session.isOnline),
         },
       );
     },
   );
 
   Widget _table(HostedTable game) {
-    final host = _session.host;
+    final leads = _session.leads;
     final banner = _session.reconnecting ? const _ReconnectBanner() : null;
-    final nextRoundHint = host == null ? 'Gleich geht es weiter' : null;
+    final nextRoundHint = leads ? null : 'Gleich geht es weiter';
     final matchOverActions = [
-      if (host != null)
+      if (leads)
         FilledButton(
-          onPressed: host.backToLobby,
+          onPressed: () => _session.command(core.HostAction.lobby),
           child: const Text('Noch eine Partie'),
         )
       else
@@ -220,11 +223,12 @@ class _ReconnectBanner extends StatelessWidget {
 }
 
 class _Connecting extends StatelessWidget {
-  const _Connecting();
+  const _Connecting({required this.online});
+  final bool online;
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Gemeinsam im WLAN')),
+    appBar: AppBar(title: Text(_title(online))),
     body: const Center(
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -238,13 +242,20 @@ class _Connecting extends StatelessWidget {
   );
 }
 
+String _title(bool online) => online ? 'Online spielen' : 'Gemeinsam im WLAN';
+
 class _ProblemView extends StatelessWidget {
-  const _ProblemView({required this.problem});
+  const _ProblemView({required this.problem, required this.online});
   final LanProblem problem;
+  final bool online;
 
   @override
   Widget build(BuildContext context) {
     final (title, text) = switch (problem) {
+      LanProblem.unreachable when online => (
+        'Server nicht erreichbar',
+        'Prüfe deine Internetverbindung und versuche es noch einmal.',
+      ),
       LanProblem.unreachable => (
         'Tisch nicht erreichbar',
         'Prüfe, ob beide Handys im selben WLAN sind und KoM in den '
@@ -256,9 +267,29 @@ class _ProblemView extends StatelessWidget {
         'Auf diesem Gerät ist vermutlich schon ein Tisch offen. Schließe '
             'KoM ganz und versuche es noch einmal.',
       ),
+      LanProblem.closed when online => (
+        'Der Tisch ist geschlossen',
+        'Hier war lange nichts los, oder der Server wurde neu gestartet. '
+            'Eröffnet einfach einen neuen Tisch.',
+      ),
+      LanProblem.unknownTable => (
+        'Diesen Tisch gibt es nicht',
+        'Vielleicht ist der Code vertippt, oder der Tisch ist schon '
+            'geschlossen.',
+      ),
+      LanProblem.crowded => (
+        'Gerade ist alles besetzt',
+        'Der Server hat keinen Platz für einen weiteren Tisch. Versuche es '
+            'später noch einmal.',
+      ),
       LanProblem.closed => (
         'Der Tisch ist geschlossen',
         'Der Gastgeber hat die Partie beendet.',
+      ),
+      LanProblem.version when online => (
+        'Verschiedene Versionen',
+        'Der Server läuft mit einer anderen Version von KoM. Bring die App '
+            'auf den neuesten Stand.',
       ),
       LanProblem.version => (
         'Verschiedene Versionen',
@@ -279,7 +310,7 @@ class _ProblemView extends StatelessWidget {
       ),
     };
     return Scaffold(
-      appBar: AppBar(title: const Text('Gemeinsam im WLAN')),
+      appBar: AppBar(title: Text(_title(online))),
       body: Center(
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(28),
@@ -327,7 +358,7 @@ class _LobbyBody extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final host = session.host;
+    final leads = session.leads;
     final free = lobby.size - lobby.people.length;
     return Scaffold(
       appBar: AppBar(title: Text('Tisch von ${lobby.people.first.name}')),
@@ -346,7 +377,10 @@ class _LobbyBody extends StatelessWidget {
                       vertical: 12,
                     ),
                     children: [
-                      if (host != null) _Invitation(session: session),
+                      if (session.isOnline)
+                        _OnlineInvitation(code: session.code!)
+                      else if (session.isHost)
+                        _Invitation(session: session),
                       for (final (i, p) in lobby.people.indexed)
                         _SeatRow(
                           icon: Icons.person,
@@ -366,24 +400,19 @@ class _LobbyBody extends StatelessWidget {
                           note: 'sonst KI',
                         ),
                       const SizedBox(height: 12),
-                      if (host != null && host.game.maxSize > host.game.minSize)
+                      if (leads && lobby.maxSize > lobby.minSize)
                         ChoiceRow<int>(
                           label: 'Plätze am Tisch',
                           values: [
-                            for (
-                              var n = host.game.minSize;
-                              n <= host.game.maxSize;
-                              n++
-                            )
+                            for (var n = lobby.minSize; n <= lobby.maxSize; n++)
                               n,
                           ],
                           text: (n) => '$n',
                           selected: lobby.size,
-                          onChanged: host.resize,
+                          onChanged: (n) =>
+                              session.command(core.HostAction.resize, n),
                         ),
-                      if (host != null &&
-                          host.game.hasPartners &&
-                          lobby.people.length > 1)
+                      if (leads && lobby.hasPartners && lobby.people.length > 1)
                         ChoiceRow<int?>(
                           label: 'Dein Partner',
                           values: [
@@ -392,7 +421,8 @@ class _LobbyBody extends StatelessWidget {
                           ],
                           text: (i) => i == null ? 'KI' : lobby.people[i].name,
                           selected: lobby.partner,
-                          onChanged: host.choosePartner,
+                          onChanged: (i) =>
+                              session.command(core.HostAction.partner, i),
                         ),
                       const SizedBox(height: 4),
                       Text(
@@ -404,7 +434,7 @@ class _LobbyBody extends StatelessWidget {
                 ),
                 Padding(
                   padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
-                  child: host == null
+                  child: !leads
                       ? Text(
                           'Warte, bis ${lobby.people.first.name} die Partie '
                           'startet',
@@ -413,7 +443,7 @@ class _LobbyBody extends StatelessWidget {
                         )
                       : FilledButton(
                           onPressed: lobby.people.length > 1
-                              ? host.start
+                              ? () => session.command(core.HostAction.start)
                               : null,
                           child: Text(
                             lobby.people.length > 1
@@ -475,6 +505,61 @@ String _pair(core.LobbyView lobby) {
   return 'Ein Paar sind ${lobby.people.first.name} und $partner.';
 }
 
+/// Der Tischcode, groß zum Vorlesen.
+class _TableCode extends StatelessWidget {
+  const _TableCode(this.code);
+  final String? code;
+
+  @override
+  Widget build(BuildContext context) => Text(
+    code ?? '…',
+    semanticsLabel: code?.split('').join(' '),
+    style: const TextStyle(
+      fontFamily: displayFont,
+      fontWeight: FontWeight.w800,
+      fontSize: 44,
+      letterSpacing: 6,
+      height: 1.1,
+      color: KomColors.brass,
+    ),
+  );
+}
+
+class _InvitationFrame extends StatelessWidget {
+  const _InvitationFrame({required this.children});
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    margin: const EdgeInsets.only(bottom: 12),
+    padding: const EdgeInsets.all(16),
+    decoration: BoxDecoration(
+      borderRadius: BorderRadius.circular(16),
+      border: Border.all(color: KomColors.brass, width: 1.5),
+    ),
+    child: Column(children: children),
+  );
+}
+
+/// Zeigt allen am Online-Tisch, wie noch jemand dazukommt.
+class _OnlineInvitation extends StatelessWidget {
+  const _OnlineInvitation({required this.code});
+  final String code;
+
+  @override
+  Widget build(BuildContext context) => _InvitationFrame(
+    children: [
+      const Text(
+        'Mit diesem Code kommen andere unter „Online spielen“ an den Tisch',
+        textAlign: TextAlign.center,
+        style: TextStyle(fontSize: 16),
+      ),
+      const SizedBox(height: 6),
+      _TableCode(code),
+    ],
+  );
+}
+
 /// Zeigt dem Gastgeber, wie andere an seinen Tisch kommen.
 class _Invitation extends StatelessWidget {
   const _Invitation({required this.session});
@@ -482,71 +567,48 @@ class _Invitation extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final code = session.code;
-    return Container(
-      margin: const EdgeInsets.only(bottom: 12),
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: KomColors.brass, width: 1.5),
-      ),
-      child: Column(
-        children: [
-          if (session.noNetwork) ...[
+    return _InvitationFrame(
+      children: [
+        if (session.noNetwork) ...[
+          const Text(
+            'Dieses Handy ist in keinem WLAN. Verbinde dich mit eurem WLAN '
+            'oder schalte den persönlichen Hotspot ein.',
+            textAlign: TextAlign.center,
+            style: TextStyle(fontSize: 16),
+          ),
+          const SizedBox(height: 10),
+          OutlinedButton(
+            onPressed: session.refreshAddress,
+            child: const Text('Noch einmal prüfen'),
+          ),
+        ] else ...[
+          const Text(
+            'Mit App: Im selben WLAN „Gemeinsam im WLAN“ öffnen und '
+            'deinen Tisch antippen oder den Code eingeben',
+            textAlign: TextAlign.center,
+            style: TextStyle(fontSize: 16),
+          ),
+          const SizedBox(height: 6),
+          _TableCode(session.code),
+          if (session.browserUrl case final url?) ...[
+            const SizedBox(height: 14),
             const Text(
-              'Dieses Handy ist in keinem WLAN. Verbinde dich mit eurem WLAN '
-              'oder schalte den persönlichen Hotspot ein.',
+              'Ohne App: Im selben WLAN den QR-Code scannen oder die '
+              'Adresse im Browser öffnen',
               textAlign: TextAlign.center,
               style: TextStyle(fontSize: 16),
             ),
             const SizedBox(height: 10),
-            OutlinedButton(
-              onPressed: session.refreshAddress,
-              child: const Text('Noch einmal prüfen'),
-            ),
-          ] else ...[
-            const Text(
-              'Mit App: Im selben WLAN „Gemeinsam im WLAN“ öffnen und '
-              'deinen Tisch antippen oder den Code eingeben',
+            QrView(url, size: 148),
+            const SizedBox(height: 8),
+            SelectableText(
+              url,
               textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 16),
+              style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
             ),
-            const SizedBox(height: 6),
-            Text(
-              code ?? '…',
-              semanticsLabel: code?.split('').join(' '),
-              style: const TextStyle(
-                fontFamily: displayFont,
-                fontWeight: FontWeight.w800,
-                fontSize: 44,
-                letterSpacing: 6,
-                height: 1.1,
-                color: KomColors.brass,
-              ),
-            ),
-            if (session.browserUrl case final url?) ...[
-              const SizedBox(height: 14),
-              const Text(
-                'Ohne App: Im selben WLAN den QR-Code scannen oder die '
-                'Adresse im Browser öffnen',
-                textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 16),
-              ),
-              const SizedBox(height: 10),
-              QrView(url, size: 148),
-              const SizedBox(height: 8),
-              SelectableText(
-                url,
-                textAlign: TextAlign.center,
-                style: const TextStyle(
-                  fontSize: 17,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-            ],
           ],
         ],
-      ),
+      ],
     );
   }
 }

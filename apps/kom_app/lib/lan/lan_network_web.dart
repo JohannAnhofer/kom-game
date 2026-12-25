@@ -10,10 +10,9 @@ const bool canHost = false;
 /// aufbauen. Nur eine lokal gestartete Web-Version kann beitreten.
 final bool canJoin = Uri.base.scheme == 'http';
 
-Future<TableLink> connectTo(String host, int port) async {
-  final channel = WebSocketChannel.connect(
-    Uri(scheme: 'ws', host: host, port: port),
-  );
+/// Wie lange der Aufbau dauern darf, bestimmt hier der Browser.
+Future<TableLink> connectTo(Uri address, {required Duration timeout}) async {
+  final channel = WebSocketChannel.connect(address);
   await channel.ready;
   return WebSocketLink(channel);
 }

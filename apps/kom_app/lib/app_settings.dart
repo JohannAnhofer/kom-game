@@ -2,10 +2,10 @@ import 'dart:convert';
 import 'dart:math';
 
 import 'package:flutter/widgets.dart';
+import 'package:kom_games/kom_games.dart';
 import 'package:praesident_core/praesident_core.dart' as core;
 import 'package:shared_preferences/shared_preferences.dart';
 
-import 'game_setup.dart';
 import 'theme.dart';
 
 /// Tempo von Animationen und KI-Zügen.
@@ -83,8 +83,8 @@ class AppSettings extends ChangeNotifier {
   set playerName(String v) =>
       _store('playerName', _playerName = core.cleanName(v));
 
-  /// Zufällige Kennung dieses Geräts für den gemeinsamen Tisch. Nur der
-  /// Gastgeber bekommt sie, damit man nach einem Abbruch seinen Platz
+  /// Zufällige Kennung dieses Geräts für den gemeinsamen Tisch. Nur die
+  /// Tischleitung bekommt sie, damit man nach einem Abbruch seinen Platz
   /// zurückbekommt.
   late final String deviceToken = switch (_prefs.get('deviceToken')) {
     final String token => token,
@@ -107,17 +107,10 @@ class AppSettings extends ChangeNotifier {
   set game(GameKind v) => _store('game', (_game = v).name);
 
   /// Das gewählte Spiel mit seinen Regeln, für einen gemeinsamen Tisch.
-  core.TableGame get tableGame => switch (game) {
-    GameKind.praesident => setup.tableGame,
-    GameKind.whist => whistSetup.tableGame(),
-    GameKind.schnapsen => schnapsenSetup.tableGame(),
-  };
-
-  /// Plätze am gemeinsamen Tisch.
-  int get tableSize => switch (game) {
-    GameKind.praesident => setup.players,
-    GameKind.whist => whistSetup.players,
-    GameKind.schnapsen => schnapsenSetup.players,
+  TableSetup get tableSetup => switch (game) {
+    GameKind.praesident => TableSetup.praesident(setup),
+    GameKind.whist => TableSetup.whist(whistSetup),
+    GameKind.schnapsen => TableSetup.schnapsen(schnapsenSetup),
   };
 
   late WhistSetup _whistSetup;

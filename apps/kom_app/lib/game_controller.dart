@@ -1,10 +1,9 @@
 import 'dart:async';
 import 'dart:math';
 
+import 'package:kom_games/kom_games.dart';
 import 'package:praesident_core/praesident_core.dart';
 
-import 'bot_thinking.dart';
-import 'game_setup.dart';
 import 'table_controller.dart';
 
 /// Eine Partie auf diesem Gerät: Alle Plätze außer dem des Menschen spielt

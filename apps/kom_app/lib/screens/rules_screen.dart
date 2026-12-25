@@ -1,3 +1,4 @@
+import 'package:kom_games/kom_games.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:praesident_core/praesident_core.dart' as core;
 import 'package:schnapsen_core/schnapsen_core.dart'
@@ -5,7 +6,6 @@ import 'package:schnapsen_core/schnapsen_core.dart'
 import 'package:whist_core/whist_core.dart' show SoloCall;
 
 import '../app_settings.dart';
-import '../game_setup.dart';
 import '../theme.dart';
 import '../widgets/contract_table.dart' show contractHint;
 import '../widgets/solo_table.dart' show soloHint, soloName;

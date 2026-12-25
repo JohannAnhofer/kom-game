@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 /// Eine Verbindung zwischen Tischleitung und Spieler, unabhängig vom
 /// Transportweg (WLAN, später Internet oder Bluetooth).
@@ -12,6 +13,18 @@ abstract interface class TableLink {
   void send(Map<String, Object?> message);
 
   void close();
+}
+
+/// Liest eine Nachricht, die als JSON-Text angekommen ist; `null`, wenn sie
+/// keine sein kann oder länger als [maxLength] ist.
+Map<String, Object?>? decodeLinkText(Object? data, {required int maxLength}) {
+  if (data is! String || data.length > maxLength) return null;
+  try {
+    final json = jsonDecode(data);
+    return json is Map<String, Object?> ? json : null;
+  } on FormatException {
+    return null;
+  }
 }
 
 /// Zwei direkt verbundene Enden: So sitzt der Gastgeber am eigenen Tisch,

@@ -5,7 +5,7 @@ import '../lan/lan_discovery.dart';
 import '../lan/lan_network.dart';
 import '../lan/lan_session.dart';
 import '../lan/table_code.dart';
-import '../theme.dart';
+import '../widgets/join_form.dart';
 import 'lan_table_screen.dart';
 
 /// Gemeinsam im WLAN spielen: Tisch eröffnen oder einem beitreten.
@@ -65,12 +65,13 @@ class _LanScreenState extends State<LanScreen> {
   void _host() {
     final settings = SettingsScope.of(context);
     if (!_saveName(settings)) return;
+    final setup = settings.tableSetup;
     _openTable(
       LanSession.host(
         name: settings.playerName,
         token: settings.deviceToken,
-        tableGame: settings.tableGame,
-        size: settings.tableSize,
+        tableGame: setup.game,
+        size: setup.size,
         pace: () => settings.pace.factor,
         quickSelect: () => settings.quickSelect,
       ),
@@ -114,19 +115,9 @@ class _LanScreenState extends State<LanScreen> {
             child: ListView(
               padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
               children: [
-                TextField(
-                  controller: _name,
-                  textCapitalization: TextCapitalization.words,
-                  autocorrect: false,
-                  textInputAction: TextInputAction.done,
-                  decoration: InputDecoration(
-                    labelText: 'Dein Name',
-                    errorText: _nameError,
-                    border: const OutlineInputBorder(),
-                  ),
-                ),
+                NameField(controller: _name, error: _nameError),
                 if (canHost) ...[
-                  const _Section('Tisch eröffnen'),
+                  const SectionTitle('Tisch eröffnen'),
                   Text(
                     'Ihr spielt ${SettingsScope.of(context).game.label} mit '
                     'den Regeln vom Startbildschirm. Freie Plätze übernimmt '
@@ -139,7 +130,7 @@ class _LanScreenState extends State<LanScreen> {
                     child: const Text('Tisch eröffnen'),
                   ),
                 ],
-                const _Section('Mitspielen'),
+                const SectionTitle('Mitspielen'),
                 if (discovery != null)
                   ListenableBuilder(
                     listenable: discovery,
@@ -176,24 +167,6 @@ class _LanScreenState extends State<LanScreen> {
       ),
     );
   }
-}
-
-class _Section extends StatelessWidget {
-  const _Section(this.text);
-  final String text;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(top: 28, bottom: 8),
-    child: Text(
-      text,
-      style: const TextStyle(
-        fontFamily: displayFont,
-        fontWeight: FontWeight.w800,
-        fontSize: 24,
-      ),
-    ),
-  );
 }
 
 class _FoundTables extends StatelessWidget {

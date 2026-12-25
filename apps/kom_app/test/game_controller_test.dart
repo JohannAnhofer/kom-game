@@ -2,8 +2,8 @@ import 'dart:math';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kom_app/game_controller.dart';
-import 'package:kom_app/game_setup.dart';
 import 'package:kom_app/table_controller.dart';
+import 'package:kom_games/kom_games.dart';
 import 'package:praesident_core/praesident_core.dart';
 
 Future<BotMove> _thinkNow(Bot bot, PlayerView view) async =>

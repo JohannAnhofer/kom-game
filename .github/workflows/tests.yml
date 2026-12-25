@@ -11,10 +11,16 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        package: [card_core, praesident_core, whist_core, schnapsen_core]
+        package:
+          - packages/card_core
+          - packages/praesident_core
+          - packages/whist_core
+          - packages/schnapsen_core
+          - packages/kom_games
+          - apps/kom_server
     defaults:
       run:
-        working-directory: packages/${{ matrix.package }}
+        working-directory: ${{ matrix.package }}
     steps:
       - uses: actions/checkout@v4
       - uses: dart-lang/setup-dart@v1
@@ -22,6 +28,13 @@ jobs:
       - run: dart format --output=none --set-exit-if-changed .
       - run: dart analyze --fatal-infos
       - run: dart test
+
+  # Prüft, dass sich der Online-Server als Container bauen lässt.
+  server-image:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -f apps/kom_server/Dockerfile -t kom-server .
 
   app:
     runs-on: ubuntu-latest

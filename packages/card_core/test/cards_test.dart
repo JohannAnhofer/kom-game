@@ -18,7 +18,7 @@ void main() {
     expect((move.at, move.action), ((2, 7), 'play'));
     expect(move.cards, [4, 5]);
     final table = HostMessage.parse(
-      const SnapshotMessage('whist', {'hand': <int>[]}).toJson(),
+      const SnapshotMessage('whist', {'hand': <int>[]}, youLead: true).toJson(),
     ) as SnapshotMessage;
     expect(table.game, 'whist');
     expect(() => HostMessage.parse({'type': 'table'}), throwsFormatException);

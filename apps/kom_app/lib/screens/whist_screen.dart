@@ -1,3 +1,4 @@
+import 'package:kom_games/kom_games.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:whist_core/whist_core.dart'
     show
@@ -10,7 +11,6 @@ import 'package:whist_core/whist_core.dart'
 
 import '../app_settings.dart';
 import '../duel_controller.dart';
-import '../game_setup.dart';
 import '../knockout_controller.dart';
 import '../solo_controller.dart';
 import '../whist_controller.dart';

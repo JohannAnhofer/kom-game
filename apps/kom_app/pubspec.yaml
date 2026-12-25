@@ -1,7 +1,7 @@
 name: kom_app
-description: "Kartenspiel KoM: Präsident mit Rommé-Karten gegen die KI oder gemeinsam im WLAN."
+description: "Kartenspiel KoM: Präsident mit Rommé-Karten gegen die KI oder gemeinsam im WLAN oder online."
 publish_to: 'none'
-version: 0.15.0+18
+version: 0.16.0+19
 
 environment:
   sdk: ^3.14.3
@@ -13,6 +13,8 @@ dependencies:
   flutter:
     sdk: flutter
   material_ui: ^1.1.0
+  kom_games:
+    path: ../../packages/kom_games
   praesident_core:
     path: ../../packages/praesident_core
   qr: ^4.0.1
@@ -28,6 +30,8 @@ dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: ^6.0.0
+  kom_server:
+    path: ../kom_server
 
 flutter:
   uses-material-design: true

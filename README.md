@@ -9,17 +9,19 @@ Konzept: siehe Projektdokument „Kartenspiel KoM – Erstes App-Konzept“.
 
 | Ordner | Inhalt |
 | --- | --- |
-| `packages/card_core` | Gemeinsamer Teil aller Spiele in reinem Dart: Karten, Tischleitung für mehrere Geräte, Nachrichten. Läuft in App und später auf dem Server. |
+| `packages/card_core` | Gemeinsamer Teil aller Spiele in reinem Dart: Karten, Tischleitung für mehrere Geräte, Nachrichten. Läuft in App und Online-Server. |
 | `packages/praesident_core` | Präsident: Regeln, Rundenablauf, Kartentausch, Wertung und KI. |
 | `packages/whist_core` | Whist: das klassische Spiel zu viert (`Whist*`), das Spiel zu zweit mit Stapel (`Duel*`), Knock-out-Whist (`Knockout*`) und Solo-Whist (`Solo*`), je mit Wertung und KI. |
 | `packages/schnapsen_core` | Schnapsen: das Spiel zu zweit mit Talon und die Spiele zu dritt und zu viert mit Ansagen, je mit Wertung und KI. |
-| `apps/kom_app` | Flutter-App (Android, iOS, Web): Spielauswahl, Kartentisch mit Animationen, gegen die KI in den Stufen Leicht, Mittel und Schwer oder gemeinsam im WLAN. Einstellungen und Spielstand (nach jeder Runde) bleiben auf dem Gerät. |
+| `packages/kom_games` | Alle Spiele mit dem, was man vor einer Partie wählt (Spiel, Regeln, Spielstärke). Damit legen App und Server dieselben Partien an. |
+| `apps/kom_server` | Online-Server in reinem Dart: viele Tische zugleich, Beitritt mit Tischcode. |
+| `apps/kom_app` | Flutter-App (Android, iOS, Web): Spielauswahl, Kartentisch mit Animationen, gegen die KI in den Stufen Leicht, Mittel und Schwer oder gemeinsam im WLAN oder online. Einstellungen und Spielstand (nach jeder Runde) bleiben auf dem Gerät. |
 
 ### Ein weiteres Spiel einbauen
 
 1. Neues Paket neben `whist_core` mit Regeln, KI und Tests. Es bindet sich über `TableGame` und `TableMatch` aus `card_core` ein und läuft damit sofort im WLAN.
 2. In der App ein Controller (`HostedTableController`), ein Tisch auf Basis von `TableScaffold` und `TableView` und ein Bildschirm auf Basis von `LocalTableScreen`.
-3. Eintrag in `GameKind` (`game_setup.dart`). Der Compiler zeigt danach jede Stelle, an der das neue Spiel noch fehlt.
+3. Eintrag in `GameKind` (`packages/kom_games`). Der Compiler zeigt danach jede Stelle, an der das neue Spiel noch fehlt.
 
 ## Spielkern testen
 
@@ -73,6 +75,30 @@ Nur der Gastgeber kennt alle Karten und prüft jeden Zug; jedes Gerät bekommt n
 - **Sprüche:** Verschickt wird nur die Kennung eines Spruchs aus `Taunt`, nie freier Text. Der Gastgeber lässt je Person höchstens alle 2 Sekunden einen durch.
 
 Bei Änderungen an den Nachrichten in den `protocol.dart`-Dateien oder `snapshot.dart` die `tableProtocolVersion` erhöhen.
+
+## Online spielen
+
+Der Server (`apps/kom_server`) leitet die Tische mit demselben `TableHost` wie das Handy im WLAN. Noch läuft er nirgends öffentlich, ein Anbieter ist nicht festgelegt. Ohne `KOM_SERVER` beim Bauen zeigt die App deshalb kein Online-Spiel an.
+
+Lokal ausprobieren:
+
+```sh
+cd apps/kom_server
+dart pub get
+dart run bin/kom_server.dart             # Port 8080, sonst PORT=… davor
+
+cd ../kom_app
+flutter run -d chrome --dart-define=KOM_SERVER=ws://localhost:8080
+```
+
+Für ein Handy im selben WLAN statt `localhost` die Adresse des Rechners einsetzen. Als Container: `docker build -f apps/kom_server/Dockerfile -t kom-server .`
+
+- **Tischcode:** Wer einen Tisch eröffnet, bekommt 5 Zeichen. Alle im Warteraum sehen den Code.
+- **Gastgeber:** Verlässt er den Tisch, übernimmt sofort der Nächste. Ist nur die Verbindung weg, nach einer Minute, im Warteraum nach fünf.
+- **Verbindung weg:** wie im WLAN, nach 20 Sekunden spielt die KI bis zur Rückkehr.
+- **Aufräumen:** Ein Tisch verschwindet, wenn 30 Minuten niemand verbunden ist oder 2 Stunden niemand etwas tut.
+- **Schutz:** Grenzen für Tische, Verbindungen, Größe und Häufigkeit der Nachrichten stehen in `ServerLimits`.
+- **Betrieb:** Alles liegt im Speicher. Es darf nur eine Instanz laufen, und ein Neustart beendet alle Partien. Verschlüsselung (`wss`) übernimmt der Anbieter davor; die öffentliche Web-Version braucht sie.
 
 ## Sprüche am Tisch
 

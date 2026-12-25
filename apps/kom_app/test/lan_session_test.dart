@@ -3,7 +3,6 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kom_app/game_setup.dart';
 import 'package:kom_app/lan/lan_controller.dart';
 import 'package:kom_app/lan/lan_network_io.dart';
 import 'package:kom_app/lan/lan_session.dart';
@@ -11,6 +10,7 @@ import 'package:kom_app/lan/table_code.dart';
 import 'package:kom_app/lan/web_bundle.dart';
 import 'package:kom_app/table_controller.dart';
 import 'package:kom_app/whist_controller.dart';
+import 'package:kom_games/kom_games.dart';
 import 'package:praesident_core/praesident_core.dart';
 
 const _setup = GameSetup(settings: RuleSettings(rounds: 2));

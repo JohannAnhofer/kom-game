@@ -3,8 +3,7 @@
 /// 4 Zeichen, alle anderen 7.
 library;
 
-/// Ohne I, L, O und U, die man leicht verwechselt.
-const _alphabet = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
+import 'package:card_core/card_core.dart';
 
 String encodeTableCode(String ipv4) {
   final parts = _parseIpv4(ipv4);
@@ -16,7 +15,7 @@ String encodeTableCode(String ipv4) {
   }
   var code = '';
   for (var i = 0; i < (home ? 4 : 7); i++) {
-    code = _alphabet[value % 32] + code;
+    code = codeAlphabet[value % 32] + code;
     value ~/= 32;
   }
   return code;
@@ -27,15 +26,11 @@ String encodeTableCode(String ipv4) {
 String? decodeTableCode(String input) {
   final direct = _parseIpv4(input.trim());
   if (direct != null) return direct.join('.');
-  final code = input
-      .toUpperCase()
-      .replaceAll(RegExp(r'[\s-]'), '')
-      .replaceAll('O', '0')
-      .replaceAll(RegExp('[IL]'), '1');
+  final code = normalizeCode(input);
   if (code.length != 4 && code.length != 7) return null;
   var value = 0;
   for (final char in code.split('')) {
-    final digit = _alphabet.indexOf(char);
+    final digit = codeAlphabet.indexOf(char);
     if (digit < 0) return null;
     value = value * 32 + digit;
   }
