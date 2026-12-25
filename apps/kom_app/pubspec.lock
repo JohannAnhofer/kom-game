@@ -113,7 +113,7 @@ packages:
     source: hosted
     version: "2.2.0"
   collection:
-    dependency: transitive
+    dependency: "direct main"
     description:
       name: collection
       sha256: "2f5709ae4d3d59dd8f7cd309b4e023046b57d8a6c82130785d2b0e5868084e76"
@@ -263,6 +263,13 @@ packages:
     dependency: "direct dev"
     description:
       path: "../kom_server"
+      relative: true
+    source: path
+    version: "0.1.0"
+  krone_core:
+    dependency: "direct main"
+    description:
+      path: "../../packages/krone_core"
       relative: true
     source: path
     version: "0.1.0"
@@ -590,7 +597,7 @@ packages:
     source: hosted
     version: "1.4.0"
   vector_math:
-    dependency: transitive
+    dependency: "direct main"
     description:
       name: vector_math
       sha256: "92b9910f66ed1057fd4da7b040ae7c74cafacf885bdc81be496928d5049b032d"

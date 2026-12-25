@@ -43,6 +43,8 @@ class AppSettings extends ChangeNotifier {
         _json('schnapsenSetup', SchnapsenSetup.fromJson) ??
         const SchnapsenSetup();
     _savedSchnapsen = _json('savedSchnapsen', SavedSchnapsen.fromJson);
+    _kroneSetup = _json('kroneSetup', KroneSetup.fromJson) ?? KroneSetup();
+    _savedKrone = _json('savedKrone', SavedKrone.fromJson);
   }
 
   static Future<AppSettings> load() async =>
@@ -111,6 +113,7 @@ class AppSettings extends ChangeNotifier {
     GameKind.praesident => TableSetup.praesident(setup),
     GameKind.whist => TableSetup.whist(whistSetup),
     GameKind.schnapsen => TableSetup.schnapsen(schnapsenSetup),
+    GameKind.krone => TableSetup.krone(kroneSetup),
   };
 
   late WhistSetup _whistSetup;
@@ -139,6 +142,20 @@ class AppSettings extends ChangeNotifier {
   set savedSchnapsen(SavedSchnapsen? v) {
     _savedSchnapsen = v;
     _store('savedSchnapsen', v == null ? null : jsonEncode(v.toJson()));
+  }
+
+  late KroneSetup _kroneSetup;
+  KroneSetup get kroneSetup => _kroneSetup;
+  set kroneSetup(KroneSetup v) {
+    _kroneSetup = v;
+    _store('kroneSetup', jsonEncode(v.toJson()));
+  }
+
+  SavedKrone? _savedKrone;
+  SavedKrone? get savedKrone => _savedKrone;
+  set savedKrone(SavedKrone? v) {
+    _savedKrone = v;
+    _store('savedKrone', v == null ? null : jsonEncode(v.toJson()));
   }
 
   late GameSetup _setup;

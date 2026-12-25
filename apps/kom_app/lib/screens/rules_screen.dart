@@ -65,6 +65,59 @@ class RulesScreen extends StatelessWidget {
     ),
   ];
 
+  static const _krone = [
+    (
+      'Ziel',
+      'Wer als Erster alle Karten los ist, wird König. Der Letzte mit Karten '
+          'auf der Hand wird Verstoßener. Gespielt wird zu viert bis zu acht.',
+    ),
+    (
+      'Packs',
+      'Es gibt zehn Packs mit je 52 Karten und 3 Jokern. Ihr sucht aus, '
+          'welche mitspielen. Alle Karten werden reihum verteilt, übrige '
+          'bekommen die Ersten links vom Geber. Eigene Fähigkeiten bekommen '
+          'die Karten der Packs erst nach und nach. Bis dahin unterscheidet '
+          'sich nur Pack 2: Darin steckt die Startkarte.',
+    ),
+    (
+      'Kartenwerte',
+      'Von niedrig nach hoch: 3, 4, 5, 6, 7, 8, 9, 10, Bube, Dame, König, '
+          'Ass, 2, Joker.',
+    ),
+    (
+      'Wer beginnt?',
+      'Die Startkarte ist die Pik-Dame aus Pack 2. Wer sie hat, legt sie ab '
+          'und spielt an. Ist Pack 2 nicht dabei, würfeln alle mit einem '
+          'zwanzigseitigen Würfel. Der höchste Wurf beginnt, bei Gleichstand '
+          'würfeln die Besten noch einmal.',
+    ),
+    (
+      'Ein Stich',
+      'Lege eine oder mehrere Karten gleicher Höhe. Danach ist reihum jeder '
+          'genau einmal dran: Er legt gleich viele Karten einer höheren Höhe '
+          'oder passt. Wer zuletzt gestochen hat, gewinnt den Stich und spielt '
+          'neu an. Ist er schon fertig, spielt sein linker Nachbar an.',
+    ),
+    (
+      'Ränge und Punkte',
+      'Der Erste wird König und bekommt 4 Punkte, der Zweite wird Prinz und '
+          'bekommt 2. Der Vorletzte ist Hofnarr, der Letzte Verstoßener, beide '
+          'gehen leer aus. Alle dazwischen sind Bürger mit 1 Punkt. Nach 3 bis '
+          '5 Runden gewinnt, wer die meisten Punkte hat.',
+    ),
+    (
+      'Tribut',
+      'Ab der zweiten Runde gibt der Verstoßene dem König seine 2 höchsten '
+          'Karten, der Hofnarr dem Prinzen seine höchste.',
+    ),
+    (
+      'Almosen',
+      'Dafür schenkt der König dem Verstoßenen alle seine Karten einer Höhe, '
+          'die er selbst aussucht. Der Prinz macht dasselbe mit dem Hofnarren. '
+          'Erst danach steht fest, wer beginnt.',
+    ),
+  ];
+
   static const _whistDuel = [
     (
       'Ziel',
@@ -446,6 +499,7 @@ class RulesScreen extends StatelessWidget {
         WhistVariant.solo => _whistSolo,
       },
       GameKind.schnapsen => _schnapsen,
+      GameKind.krone => _krone,
     };
     return Scaffold(
       appBar: AppBar(title: Text('Spielregeln: ${game.label}')),

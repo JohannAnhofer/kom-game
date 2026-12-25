@@ -76,6 +76,11 @@ abstract class HostedTableController<S> extends CardTableController
   @protected
   void enqueue(covariant Object event);
 
+  /// Ob die Runde in [table] schon läuft. Wer dann dazukommt, sieht sofort den
+  /// jetzigen Stand statt des ganzen Verlaufs.
+  @protected
+  bool isUnderWay(S table) => eventsOf(table).isNotEmpty;
+
   /// Alles ist abgespielt: Ruft [awaitMove] oder [endRound] auf.
   @protected
   void settle(S table);
@@ -146,7 +151,7 @@ abstract class HostedTableController<S> extends CardTableController
 
   void _beginRound(S table) {
     final events = eventsOf(table);
-    final joinedMidRound = _round == null && events.isNotEmpty;
+    final joinedMidRound = _round == null && isUnderWay(table);
     _round = roundOf(table);
     clearTable();
     shown = table;

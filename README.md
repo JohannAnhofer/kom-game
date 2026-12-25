@@ -1,6 +1,6 @@
 # kom-game
 
-Kartenspiele „KoM“ (Arbeitstitel) für Android und iOS: Präsident mit Rommé-Karten (je Päckchen 52 Karten + 3 Joker), Whist zu viert, zu zweit, als Knock-out-Whist und als Solo-Whist und Schnapsen zu zweit, zu dritt und zu viert.
+Kartenspiele „KoM“ (Arbeitstitel) für Android und iOS: Präsident mit Rommé-Karten (je Päckchen 52 Karten + 3 Joker), Whist zu viert, zu zweit, als Knock-out-Whist und als Solo-Whist, Schnapsen zu zweit, zu dritt und zu viert und Kronenkampf (Arbeitstitel) mit bis zu zehn Packs und Würfeln.
 Gespielt wird gegen KI-Gegner, lokal am Tisch (WLAN, später Bluetooth) oder online.
 
 Konzept: siehe Projektdokument „Kartenspiel KoM – Erstes App-Konzept“.
@@ -13,6 +13,7 @@ Konzept: siehe Projektdokument „Kartenspiel KoM – Erstes App-Konzept“.
 | `packages/praesident_core` | Präsident: Regeln, Rundenablauf, Kartentausch, Wertung und KI. |
 | `packages/whist_core` | Whist: das klassische Spiel zu viert (`Whist*`), das Spiel zu zweit mit Stapel (`Duel*`), Knock-out-Whist (`Knockout*`) und Solo-Whist (`Solo*`), je mit Wertung und KI. |
 | `packages/schnapsen_core` | Schnapsen: das Spiel zu zweit mit Talon und die Spiele zu dritt und zu viert mit Ansagen, je mit Wertung und KI. |
+| `packages/krone_core` | Kronenkampf: Ablegen wie bei Präsident mit zehn verschiedenen Packs, Tribut, Almosen und Würfeln, mit Wertung und KI (bisher Leicht und Mittel). Die Fähigkeiten der einzelnen Karten fehlen noch. |
 | `packages/kom_games` | Alle Spiele mit dem, was man vor einer Partie wählt (Spiel, Regeln, Spielstärke). Damit legen App und Server dieselben Partien an. |
 | `apps/kom_server` | Online-Server in reinem Dart: viele Tische zugleich, Beitritt mit Tischcode. |
 | `apps/kom_app` | Flutter-App (Android, iOS, Web): Spielauswahl, Kartentisch mit Animationen, gegen die KI in den Stufen Leicht, Mittel und Schwer oder gemeinsam im WLAN oder online. Einstellungen und Spielstand (nach jeder Runde) bleiben auf dem Gerät. |
@@ -44,6 +45,10 @@ dart run bin/simulate_solo.dart 400 1 schwer mittel   # Runden, Seed, Stufen
 cd ../schnapsen_core
 dart test
 dart run bin/simulate.dart 100 1 schwer mittel   # ebenso
+
+cd ../krone_core
+dart test
+dart run bin/simulate.dart 2000 1 mittel leicht 4   # Partien, Seed, Stufen, Spieler
 ```
 
 ## App starten
@@ -216,3 +221,15 @@ Auch als „German Whist“ bekannt.
 - Spritzen und 66 melden wie zu dritt. Zurückspritzen darf auch der Partner, außer beim Bettler.
 - Die Punkte bekommt das Paar. Partie bis 24 Punkte, Bummerl wie zu zweit.
 - Nicht enthalten: Mitziehen mit einer gleichwertigen Ansage.
+
+## Regeln Kronenkampf (Stand 25.12.2026)
+
+Der Name ist ein Arbeitstitel. Bisher gibt es das Grundspiel; die Fähigkeiten der Karten kommen Pack für Pack dazu.
+
+- 4 bis 8 Spieler, jeder für sich, Rangfolge wie bei Präsident: 3, 4, …, K, A, 2, Joker.
+- Zehn Packs zu je 55 Karten (`kroneDeck`), vor der Partie wählt man, welche mitspielen. Alle Karten werden reihum verteilt, übrige bekommen die Ersten links vom Geber.
+- Startkarte ist die Pik-Dame aus Pack 2: Wer sie hat, legt sie ab und spielt an. Ist Pack 2 nicht dabei, würfeln alle mit einem W20, der höchste Wurf beginnt, bei Gleichstand würfeln die Besten noch einmal. Das gilt in jeder Runde.
+- Im Stich ist jeder genau einmal dran: gleich viele Karten einer höheren Höhe oder passen. Joker beenden den Stich nicht vorzeitig. Wer gewinnt, spielt neu an; ist er schon fertig, dann sein linker Nachbar.
+- Ränge und Punkte: König 4, Prinz 2, Bürger 1, Hofnarr und Verstoßener 0. Eine Partie dauert 3 bis 5 Runden.
+- Tribut ab der zweiten Runde: Der Verstoßene gibt dem König seine 2 höchsten Karten, der Hofnarr dem Prinzen seine höchste.
+- Almosen danach: Der König gibt dem Verstoßenen alle seine Karten einer Höhe seiner Wahl, dann ebenso der Prinz dem Hofnarren.

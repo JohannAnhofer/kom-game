@@ -167,6 +167,13 @@ packages:
       relative: true
     source: path
     version: "0.1.0"
+  krone_core:
+    dependency: transitive
+    description:
+      path: "../../packages/krone_core"
+      relative: true
+    source: path
+    version: "0.1.0"
   lints:
     dependency: "direct dev"
     description:

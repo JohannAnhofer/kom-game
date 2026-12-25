@@ -9,6 +9,8 @@ environment:
 dependencies:
   card_core:
     path: ../card_core
+  krone_core:
+    path: ../krone_core
   praesident_core:
     path: ../praesident_core
   schnapsen_core:

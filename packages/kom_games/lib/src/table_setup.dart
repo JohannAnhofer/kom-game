@@ -23,6 +23,9 @@ class TableSetup {
         setup.toJson(),
       );
 
+  TableSetup.krone(KroneSetup setup)
+    : this._(GameKind.krone, setup.tableGame(), setup.players, setup.toJson());
+
   TableSetup._(this.kind, this.game, this.size, this._setup);
 
   /// Wirft [FormatException], wenn [json] nicht verständlich ist.
@@ -34,6 +37,7 @@ class TableSetup {
       GameKind.schnapsen => TableSetup.schnapsen(
         SchnapsenSetup.fromJson(setup),
       ),
+      GameKind.krone => TableSetup.krone(KroneSetup.fromJson(setup)),
     };
   });
 
