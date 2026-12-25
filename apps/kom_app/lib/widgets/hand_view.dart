@@ -98,12 +98,21 @@ class HandView extends StatelessWidget {
     required this.layout,
     required this.height,
     required this.onTap,
+    this.onInspect,
   });
 
   final CardTableController game;
   final HandLayout layout;
   final double height;
   final void Function(core.Card) onTap;
+
+  /// Langer Druck auf eine Karte mit Figur.
+  final void Function(core.Card)? onInspect;
+
+  VoidCallback? _inspect(core.Card card) => switch (onInspect) {
+    final inspect? when game.figureOf(card) != null => () => inspect(card),
+    _ => null,
+  };
 
   @override
   Widget build(BuildContext context) {
@@ -137,12 +146,14 @@ class HandView extends StatelessWidget {
                 child: Semantics(
                   button: canSelect,
                   selected: game.selected.contains(c),
-                  label: cardName(c),
+                  label: [cardName(c), ?game.figureOf(c)?.name].join(', '),
                   onTap: canSelect ? () => onTap(c) : null,
+                  onLongPress: _inspect(c),
                   child: GestureDetector(
                     // Schon beim Berühren, nicht erst beim Loslassen: Das
                     // fühlt sich deutlich direkter an.
                     onTapDown: canSelect ? (_) => onTap(c) : null,
+                    onLongPress: _inspect(c),
                     excludeFromSemantics: true,
                     child: PlayingCard(
                       card: c,
@@ -152,6 +163,7 @@ class HandView extends StatelessWidget {
                           game.stage == TableStage.yourTurn &&
                           !playable.contains(c),
                       fresh: game.freshCards.contains(c),
+                      figure: game.figureOf(c),
                     ),
                   ),
                 ),

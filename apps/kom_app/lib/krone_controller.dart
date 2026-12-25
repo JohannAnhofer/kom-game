@@ -4,6 +4,8 @@ import 'package:krone_core/krone_core.dart';
 
 import 'card_table_controller.dart';
 import 'hosted_table_controller.dart';
+import 'widgets/krone_figures.dart';
+import 'widgets/playing_card.dart' show CardFigure, rankName;
 
 /// Ein Tisch mit Kronenkampf.
 class KroneController extends HostedTableController<KroneSnapshot> {
@@ -26,6 +28,23 @@ class KroneController extends HostedTableController<KroneSnapshot> {
   final Set<int> passed = {};
   final Map<int, int> places = {};
 
+  /// Wer in diesem Stich gesperrt oder übersprungen ist.
+  final Set<int> satOut = {};
+
+  /// Was in dieser Runde durch Fähigkeiten geschehen ist, das Neueste zuletzt.
+  final List<String> log = [];
+
+  /// Verschiedene Bedeutungen der gewählten Karten, von denen der Mensch eine
+  /// aussuchen muss.
+  List<KronePlay> readings = const [];
+
+  /// Nummern der gewählten Möglichkeiten in [question].
+  final Set<int> choices = {};
+
+  /// Fähigkeit mit Würfel, die gerade zu sehen ist: [KroneJailed] oder
+  /// [KroneBanned].
+  KroneEvent? effect;
+
   /// In dieser Runde wurde noch nichts gelegt.
   bool opening = true;
 
@@ -46,6 +65,9 @@ class KroneController extends HostedTableController<KroneSnapshot> {
   /// liegen, wenn der höchste hervorgehoben wird.
   Duration get rollTime => scaled(const Duration(milliseconds: _rollMs - 200));
   static const _rollMs = 1300;
+
+  /// Der Zöllner hat gerade mit dem Menschen getauscht.
+  KroneDemanded? demand;
 
   // --- Stand der Partie ----------------------------------------------------
 
@@ -79,7 +101,51 @@ class KroneController extends HostedTableController<KroneSnapshot> {
   @override
   Object handGroup(Card card) => card.rank;
 
-  bool get _yours => stage == TableStage.yourTurn;
+  bool get _yours => stage == TableStage.yourTurn && question == null;
+
+  /// Die Entscheidung über eine Fähigkeit, die beim Menschen liegt.
+  KroneQuestion? get question =>
+      stage == TableStage.yourTurn ? received.question : null;
+
+  /// So viele Stiche muss [player] noch aussetzen.
+  int lockedFor(int player) => shown.lockedFor[player];
+
+  /// Karten, die der Mensch nicht legen darf, und wie viele Stiche noch.
+  Map<Card, int> get bans => shown.bans;
+
+  bool isSpent(Card card) => received.spent.contains(card);
+
+  @override
+  CardFigure? figureOf(Card card) => switch (kroneAbilityOf(card)) {
+    null => null,
+    final ability => CardFigure(
+      name: ability.label,
+      icon: kroneIcon(ability),
+      spent: isSpent(card),
+    ),
+  };
+
+  // Beides ist aufwendig und ändert sich nur mit dem Stand.
+  KroneSnapshot? _known;
+  late KroneSituation _situation;
+  late List<KronePlay> _plays;
+
+  void _learn() {
+    if (identical(_known, received)) return;
+    _known = received;
+    _situation = received.situation;
+    _plays = _situation.plays(hand);
+  }
+
+  KroneSituation get situation {
+    _learn();
+    return _situation;
+  }
+
+  List<KronePlay> get _possible {
+    _learn();
+    return _plays;
+  }
 
   /// Der Mensch sucht aus, welche Höhe er als Almosen verschenkt.
   bool get givesAlms => stage == TableStage.returnCards;
@@ -91,15 +157,11 @@ class KroneController extends HostedTableController<KroneSnapshot> {
   KronePlayed? get toBeat => kroneToBeat(received.events);
 
   @override
-  Set<Card> get playableCards {
-    if (!_yours) return const {};
-    final ranks = {
-      for (final cards in kroneOptions(hand, toBeat)) cards.first.rank,
-    };
-    return hand.where((c) => ranks.contains(c.rank)).toSet();
-  }
+  Set<Card> get playableCards =>
+      _yours ? {for (final play in _possible) ...play.cards} : const {};
 
-  bool get canPlay => _yours && kroneMayPlay(selected.toList(), toBeat);
+  bool get canPlay =>
+      _yours && situation.readings(selected.toList()).isNotEmpty;
 
   bool get canPass => _yours && toBeat != null;
 
@@ -108,34 +170,98 @@ class KroneController extends HostedTableController<KroneSnapshot> {
   @override
   void toggle(Card card) {
     if (!canSelect) return;
-    final group = hand.where((c) => c.rank == card.rank);
-    final needed = givesAlms ? null : toBeat?.size;
-    // Almosen sind immer alle Karten einer Höhe.
-    final whole = givesAlms || (quickSelect() && needed != null);
-    if (selected.contains(card)) {
-      if (whole) {
+    readings = const [];
+    if (givesAlms) {
+      // Almosen sind immer alle Karten einer Höhe.
+      final deselect = selected.contains(card);
+      selected.clear();
+      if (!deselect) selected.addAll(hand.where((c) => c.rank == card.rank));
+    } else if (selected.contains(card)) {
+      if (quickSelect() && toBeat != null) {
         selected.clear();
       } else {
         selected.remove(card);
       }
     } else {
-      selected.removeWhere((c) => c.rank != card.rank);
-      if (selected.isEmpty && (givesAlms || quickSelect())) {
-        final others = group.where((c) => c != card);
-        selected.addAll(needed == null ? others : others.take(needed - 1));
+      // Gauklerin und Gestaltwandler passen auch zu anderen Höhen.
+      if (!situation.isFlexible(card)) {
+        selected.removeWhere(
+          (c) => c.rank != card.rank && !situation.isFlexible(c),
+        );
       }
+      if (selected.isEmpty && quickSelect()) selected.addAll(_partners(card));
       selected.add(card);
     }
     notifyListeners();
   }
 
+  /// Was die Schnellauswahl zu [card] dazunimmt.
+  Iterable<Card> _partners(Card card) {
+    if (toBeat == null) {
+      return hand.where((c) => c.rank == card.rank && !situation.isBanned(c));
+    }
+    int borrowed(KronePlay play) =>
+        play.cards.where((c) => c.rank != card.rank).length +
+        (play.copied == null ? 0 : 1);
+    final plays = _possible.where((p) => p.cards.contains(card)).toList()
+      ..sort((a, b) => borrowed(a).compareTo(borrowed(b)));
+    return plays.firstOrNull?.cards ?? const [];
+  }
+
   void _submit(KroneMove move) {
     selected.clear();
+    readings = const [];
+    choices.clear();
     submit((at) => KroneMoveMessage(at, move));
   }
 
+  /// Legt die gewählten Karten. Können sie Verschiedenes bedeuten, kommt
+  /// zuerst die Frage, was gemeint ist.
   void playSelected() {
-    if (canPlay) _submit(KronePlay(selected.toList()));
+    if (!canPlay) return;
+    final all = situation.readings(selected.toList());
+    if (all.length == 1) {
+      _submit(all.single);
+    } else {
+      readings = all;
+      notifyListeners();
+    }
+  }
+
+  void playAs(KronePlay reading) {
+    if (_yours && readings.contains(reading)) _submit(reading);
+  }
+
+  /// Zurück zur Auswahl der Karten.
+  void rethink() {
+    readings = const [];
+    notifyListeners();
+  }
+
+  /// Tipp auf die Möglichkeit [index] der offenen Frage.
+  void choose(int index) {
+    final question = this.question;
+    if (question == null) return;
+    if (!choices.remove(index)) {
+      if (question.players.isNotEmpty) {
+        choices.clear();
+      } else if (question.single.contains(question.cards[index])) {
+        choices.removeWhere((i) => question.single.contains(question.cards[i]));
+      }
+      choices.add(index);
+    }
+    notifyListeners();
+  }
+
+  void answer() {
+    if (question != null && choices.isNotEmpty) {
+      _submit(KroneAnswer([...choices]..sort()));
+    }
+  }
+
+  /// Die Fähigkeit nicht nutzen.
+  void decline() {
+    if (question != null) _submit(const KroneAnswer([]));
   }
 
   void pass() {
@@ -172,6 +298,12 @@ class KroneController extends HostedTableController<KroneSnapshot> {
   void clearTable() {
     super.clearTable();
     passed.clear();
+    satOut.clear();
+    log.clear();
+    readings = const [];
+    choices.clear();
+    effect = null;
+    demand = null;
     places.clear();
     opening = true;
     tribute = null;
@@ -194,6 +326,23 @@ class KroneController extends HostedTableController<KroneSnapshot> {
       p == human ? 'Du $you' : '${nameOf(p)} $other';
 
   String _whom(int p) => p == human ? 'dir' : nameOf(p);
+
+  /// „dich, Franz und Lisl“.
+  String _them(Iterable<int> players) =>
+      inWords([for (final p in players) p == human ? 'dich' : nameOf(p)]);
+
+  static String inWords(List<String> words) => words.length < 2
+      ? words.join()
+      : '${words.take(words.length - 1).join(', ')} und ${words.last}';
+
+  static String rounds(int count) =>
+      count == 1 ? 'eine Runde' : '$count Runden';
+
+  /// Sagt [text] an und merkt ihn sich für den Verlauf.
+  void _announce(String text) {
+    message = text;
+    log.add(text);
+  }
 
   static String _cards(int count) => count == 1 ? '1 Karte' : '$count Karten';
 
@@ -259,7 +408,7 @@ class KroneController extends HostedTableController<KroneSnapshot> {
         addStep(time, () {
           opening = false;
           active = player;
-          message = null;
+          message = _explain(event);
           addToPile(player, cards);
           _remarkOnPlay(event);
         });
@@ -271,6 +420,76 @@ class KroneController extends HostedTableController<KroneSnapshot> {
           if (!automatic) {
             remark(TauntOccasion.scaredOff, [pile.last.player]);
           }
+        });
+      case KroneSatOut(:final player):
+        addStep(time, () {
+          satOut.add(player);
+          message = _does(player, 'bist gesperrt', 'ist gesperrt');
+        });
+      case KroneIdle():
+        addStep(
+          time,
+          () => _announce('Niemand kann anspielen, eine Runde vergeht'),
+        );
+      case KroneDeclined():
+        addStep(time, () {});
+      case KroneSkipped(:final player, :final skipped):
+        addStep(time, () {
+          satOut.addAll(skipped);
+          _announce(
+            '${_does(player, 'überspringst', 'überspringt')} '
+            '${_them(skipped)}',
+          );
+        });
+      case KroneJailed(:final player, :final target, :final roll):
+        _showEffect(
+          event,
+          time,
+          '${_does(player, 'sperrst', 'sperrt')} ${_them([target])} '
+          'für ${rounds(roll)}',
+        );
+      case KroneBanned(:final player, :final card, :final roll):
+        _showEffect(
+          event,
+          time,
+          '${_does(player, 'verbietest', 'verbietet')} '
+          '${kroneCardName(card)} für ${rounds(roll)}',
+        );
+      case KroneShattered(:final player):
+        addStep(time, () {
+          _announce(
+            player == human
+                ? 'Dein Drache beendet alle Fähigkeiten der anderen'
+                : 'Der Drache von ${nameOf(player)} beendet alle Fähigkeiten',
+          );
+        });
+      case KroneTaken(:final player, :final cards):
+        addStep(time, () {
+          _takeFromPile(player, cards);
+          _announce(
+            '${_does(player, 'nimmst', 'nimmt')} '
+            '${inWords([for (final c in cards) kroneCardName(c)])} zurück',
+          );
+        });
+        if (player == human) addStep(0, () => freshCards = const {});
+      case KroneDemanded(:final from, :final to, :final cards):
+        addStep(time, () {
+          active = to;
+          final involved = event.involves(human);
+          if (involved) {
+            demand = event;
+            freshCards = {to == human ? cards!.single : event.collector};
+          }
+          _announce(
+            '${_does(to, 'schickst', 'schickt')} ${_whom(from)} den Zöllner '
+            'und ${to == human ? 'bekommst' : 'bekommt'} '
+            '${involved ? kroneCardName(cards!.single) : 'eine Karte'}',
+          );
+        });
+        addStep(0, () {
+          demand = null;
+          freshCards = const {};
+          message = null;
         });
       case KroneTrickWon(:final player):
         addStep(time - 600, () => active = null);
@@ -284,6 +503,7 @@ class KroneController extends HostedTableController<KroneSnapshot> {
         addStep(120, () {
           pile.clear();
           passed.clear();
+          satOut.clear();
           sweepTo = null;
           message = null;
         });
@@ -294,6 +514,50 @@ class KroneController extends HostedTableController<KroneSnapshot> {
           _remarkOnFinish(player, place);
         });
     }
+  }
+
+  /// Was gelegte Karten bedeuten, wenn man es ihnen nicht ansieht.
+  static String? _explain(KronePlayed play) {
+    final count = play.size == 1 ? '' : '${play.size} × ';
+    final copied = play.copied;
+    if (copied != null) {
+      final ability = kroneAbilityOf(copied);
+      return 'Der Gestaltwandler zählt als $count${rankName(play.rank)}'
+          '${ability == null ? '' : ' mit ${ability.label}'}';
+    }
+    return play.size == play.cards.length &&
+            play.cards.every((c) => c.rank == play.rank)
+        ? null
+        : 'Zählt als $count${rankName(play.rank)}';
+  }
+
+  /// Der Würfel rollt, dann steht fest, wie lange [event] wirkt.
+  void _showEffect(KroneEvent event, int time, String text) {
+    addStep(_rollMs, () {
+      effect = event;
+      rollSettled = false;
+      message = null;
+    });
+    addStep(time - _rollMs, () {
+      rollSettled = true;
+      _announce(text);
+    });
+    addStep(0, () => effect = null);
+  }
+
+  void _takeFromPile(int player, List<Card> cards) {
+    for (final (i, play) in pile.indexed.toList().reversed) {
+      final left = play.cards.where((c) => !cards.contains(c)).toList();
+      if (left.isEmpty) {
+        pile.removeAt(i);
+      } else {
+        pile[i] = TablePlay(play.id, play.player, left);
+      }
+    }
+    handSizes[player] += cards.length;
+    if (player != human) return;
+    dealtHandSize = max(dealtHandSize, handSizes[human]);
+    freshCards = cards.toSet();
   }
 
   /// Bucht die Karten von [gift] um.
@@ -349,7 +613,9 @@ class KroneController extends HostedTableController<KroneSnapshot> {
     final player = table.toMove!;
     awaitMove(player);
     message = null;
-    if (table.events.last is! KroneGift) return;
+    // Nach den letzten Almosen steht schon fest, wer beginnt.
+    final last = table.events.last;
+    if (last is! KroneTribute && last is! KroneAlms) return;
     if (player == human) {
       stage = TableStage.returnCards;
     } else {

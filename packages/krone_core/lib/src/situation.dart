@@ -165,12 +165,13 @@ class KroneSituation {
   }
 
   int _worth(Card card) => switch (abilityOf(card)) {
-        KroneAbility.dragon when dragonOnly || _needsDragon => 0,
+        KroneAbility.dragon when dragonOnly || needsDragon => 0,
         null => 1,
         _ => 2,
       };
 
-  bool get _needsDragon =>
+  /// Den Stich kann nur noch der Drache gewinnen.
+  bool get needsDragon =>
       toBeat != null && (toBeat!.unbeatable || toBeat!.rank == Rank.joker);
 
   static String _ids(List<Card> cards) => cards.map((c) => c.id).join(',');

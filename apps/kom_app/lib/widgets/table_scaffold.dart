@@ -1,3 +1,4 @@
+import 'package:card_core/card_core.dart' as core;
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -31,6 +32,7 @@ class TableScaffold extends StatelessWidget {
     required this.actions,
     this.panel,
     this.banner,
+    this.onInspect,
   });
 
   final CardTableController game;
@@ -49,6 +51,9 @@ class TableScaffold extends StatelessWidget {
 
   /// Hinweis über dem Tisch, z. B. wenn die Verbindung weg ist.
   final Widget? banner;
+
+  /// Langer Druck auf eine Handkarte mit Figur.
+  final void Function(core.Card)? onInspect;
 
   void _showScores(BuildContext context) => showModalBottomSheet<void>(
     context: context,
@@ -129,6 +134,7 @@ class TableScaffold extends StatelessWidget {
             tickHaptic(context);
             game.toggle(c);
           },
+          onInspect: onInspect,
         ),
         const SizedBox(height: 8),
       ],

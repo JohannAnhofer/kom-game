@@ -10,6 +10,7 @@ import 'package:kom_app/main.dart';
 import 'package:kom_app/screens/lan_table_screen.dart';
 import 'package:kom_app/theme.dart';
 import 'package:kom_app/widgets/die_view.dart';
+import 'package:kom_app/widgets/krone_question.dart';
 import 'package:kom_app/widgets/krone_table.dart';
 import 'package:kom_app/widgets/seat_view.dart';
 import 'package:kom_games/kom_games.dart';
@@ -37,8 +38,14 @@ KroneController _game(WidgetTester tester) =>
 
 /// Spielt über die Oberfläche, bis die Runde vorbei ist.
 Future<void> _playRound(WidgetTester tester) async {
+  // Jede vierte Frage wird verneint. Wer den Wiedergänger immer zurücknimmt,
+  // könnte sonst ewig mit ihm weiterspielen.
+  var questions = 0;
   for (var i = 0; i < 4000; i++) {
     final game = _game(tester);
+    if (game.stage == TableStage.yourTurn) {
+      expect(game.handSizes[0], game.hand.length);
+    }
     switch (game.stage) {
       case TableStage.roundOver || TableStage.matchOver:
         await tester.pump(const Duration(milliseconds: 500));
@@ -53,6 +60,22 @@ Future<void> _playRound(WidgetTester tester) async {
           game.hand.where((c) => c.rank == card.rank).toSet(),
         );
         await tester.tap(find.text('Schenken'));
+      case TableStage.yourTurn when game.question != null:
+        final question = game.question!;
+        expect(find.text(question.ability.label), findsWidgets);
+        final count = max(question.players.length, question.cards.length);
+        if (++questions % 4 == 0) {
+          await tester.tap(find.text('Nein'));
+        } else {
+          game.choose(i % count);
+          await tester.pump();
+          await tester.tap(find.text('Nutzen'));
+        }
+      case TableStage.yourTurn when game.readings.isNotEmpty:
+        final reading = game.readings[i % game.readings.length];
+        final button = find.text(KroneReadingPanel.label(reading));
+        await tester.ensureVisible(button);
+        await tester.tap(button);
       case TableStage.yourTurn:
         if (game.canPass && i % 5 == 0) {
           await tester.tap(find.text('Passen'));
@@ -66,7 +89,12 @@ Future<void> _playRound(WidgetTester tester) async {
     }
     await tester.pump(const Duration(milliseconds: 100));
   }
-  fail('Die Runde endet nicht');
+  final game = _game(tester);
+  fail(
+    'Die Runde endet nicht: ${game.stage}, Hand ${game.hand}, '
+    'Karten ${game.handSizes}, Frage ${game.question?.ability}, '
+    'Verlauf ${game.log.reversed.take(8).toList()}',
+  );
 }
 
 const _seats = [
@@ -128,6 +156,40 @@ core.KroneMatch _afterRound(List<int> order) => core.KroneMatch.resume(
   lastFinishOrder: order,
   random: Random(1),
 )..startNextRound();
+
+/// Eine Karte ohne Fähigkeit, z. B. `_plain('♠5')`.
+core.Card _plain(String name) =>
+    core.kroneDeck.firstWhere((c) => '$c' == name && core.kronePackOf(c) == 3);
+
+core.Card _figure(core.KroneAbility ability) =>
+    core.kroneDeck.firstWhere((c) => core.kroneAbilityOf(c) == ability);
+
+/// Ein Tisch mit festen Karten: Der Mensch hat [figure] und spielt an.
+_FixedTable _tableWith(
+  core.KroneAbility figure, {
+  String mine = '♠3 ♥3 ♦4',
+  List<String> others = const ['♠5 ♥6 ♦7 ♣8', '♥5 ♦6 ♣7 ♠8', '♦5 ♣6 ♠7 ♥8'],
+}) {
+  final hands = [
+    [_figure(figure), ...mine.split(' ').map(_plain)],
+    for (final hand in others) hand.split(' ').map(_plain).toList(),
+  ];
+  final match =
+      core.KroneMatch(
+        players: 4,
+        rules: core.KroneRules(packs: const [1, 2, 3]),
+        firstDealer: 3,
+        random: Random(3),
+      )..deal([
+        for (var i = 0; i < 4; i++)
+          for (final hand in hands) hand[i],
+        core.kroneDeck.firstWhere(core.isStartCard),
+      ]);
+  return _FixedTable(match);
+}
+
+core.Card _figureOnHand(_FixedTable table) =>
+    table.game.hand.firstWhere((c) => table.game.figureOf(c) != null);
 
 void main() {
   for (final size in const [
@@ -278,6 +340,214 @@ void main() {
     await table.close(tester);
   });
 
+  group('Fähigkeiten', () {
+    void expectInStep(_FixedTable table) => expect(table.game.handSizes, [
+      for (var p = 0; p < 4; p++) table.match.round.hand(p).length,
+    ]);
+
+    /// Schickt den letzten Zug des Menschen an die Partie.
+    Future<void> carryOut(WidgetTester tester, _FixedTable table) async {
+      final move = table.sent.last;
+      switch (move.action) {
+        case core.KroneMoveMessage.answerName:
+          table.match.answer(0, move.cards);
+        case core.KroneMoveMessage.playName:
+          final [rank, size, copied, ...ids] = move.cards;
+          table.match.play(
+            0,
+            core.KronePlay(
+              [for (final id in ids) core.kroneDeck[id]],
+              rank: core.Rank.values[rank],
+              size: size,
+              copied: copied < 0 ? null : core.kroneDeck[copied],
+            ),
+          );
+      }
+      table.update();
+      await table.settle(tester);
+    }
+
+    Future<void> lay(WidgetTester tester, _FixedTable table) async {
+      table.game.toggle(_figureOnHand(table));
+      await tester.pump();
+      await tester.tap(find.text('Legen'));
+      await tester.pump();
+    }
+
+    testWidgets('ein Kobold: einfach oder doppelt?', (tester) async {
+      _setSize(tester, const Size(320, 568));
+      final table = _tableWith(core.KroneAbility.goblin);
+      await table.show(tester);
+      await lay(tester, table);
+      expect(table.sent, isEmpty);
+      expect(find.text('Wie legst du?'), findsOneWidget);
+      await tester.tap(find.text('Zurück'));
+      await tester.pump();
+      expect(find.text('Wie legst du?'), findsNothing);
+      await tester.tap(find.text('Legen'));
+      await tester.pump();
+      await tester.tap(find.text('2 × Bube'));
+      await carryOut(tester, table);
+      expect(table.match.round.toBeat, isNull);
+      expect(table.match.round.spent, hasLength(1));
+      expectInStep(table);
+      await table.close(tester);
+    });
+
+    testWidgets('die Gauklerin lässt sich dazuwählen', (tester) async {
+      _setSize(tester, const Size(320, 568));
+      final table = _tableWith(core.KroneAbility.juggler);
+      await table.show(tester);
+      final game = table.game;
+      game.toggle(_plain('♠3'));
+      expect(game.selected, {_plain('♠3'), _plain('♥3')});
+      game.toggle(_figureOnHand(table));
+      expect(game.selected, hasLength(3));
+      expect(game.canPlay, isTrue);
+      game.toggle(_plain('♦4'));
+      expect(game.selected, {_plain('♦4'), _figureOnHand(table)});
+      await tester.pump();
+      await tester.tap(find.text('Legen'));
+      await carryOut(tester, table);
+      expect(
+        table.match.round.events.whereType<core.KronePlayed>().single.size,
+        2,
+      );
+      await table.close(tester);
+    });
+
+    testWidgets('Kerkermeister: Spieler wählen, würfeln, Verlauf', (
+      tester,
+    ) async {
+      _setSize(tester, const Size(320, 568));
+      final table = _tableWith(core.KroneAbility.jailer);
+      await table.show(tester);
+      await lay(tester, table);
+      await carryOut(tester, table);
+      expect(find.text('Wen sperrst du?'), findsOneWidget);
+      expect(
+        tester
+            .widget<FilledButton>(find.widgetWithText(FilledButton, 'Nutzen'))
+            .onPressed,
+        isNull,
+      );
+      await tester.tap(find.text('Franz (4)'));
+      await tester.pump();
+      await tester.tap(find.text('Nutzen'));
+      expect(table.sent.last.cards, [1]);
+      await carryOut(tester, table);
+      final roll = table.match.round.events
+          .whereType<core.KroneJailed>()
+          .single
+          .roll;
+      final left = table.match.round.lockedFor(2);
+      expect(left, roll - 1);
+      expect(left, greaterThan(0));
+      expect(find.text('gesperrt: $left'), findsOneWidget);
+      expect(table.game.log, [
+        'Du sperrst Franz für ${KroneController.rounds(roll)}',
+      ]);
+      await tester.tap(find.byTooltip('Punktestand'));
+      await tester.pumpAndSettle();
+      expect(find.text(table.game.log.single), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await table.close(tester);
+    });
+
+    testWidgets('Richter: Höhe und Karte wählen, dann steht sie am Tisch', (
+      tester,
+    ) async {
+      for (final size in const [Size(320, 568), Size(844, 390)]) {
+        _setSize(tester, size);
+        final table = _tableWith(core.KroneAbility.judge);
+        await table.show(tester);
+        await lay(tester, table);
+        await carryOut(tester, table);
+        expect(find.text('Welche Karte verbietest du?'), findsOneWidget);
+        await tester.ensureVisible(find.widgetWithText(OutlinedButton, '5'));
+        await tester.tap(find.widgetWithText(OutlinedButton, '5'));
+        await tester.pump();
+        final five = find.bySemanticsLabel('Herz 5');
+        await tester.ensureVisible(five);
+        await tester.tap(five);
+        await tester.pump();
+        await tester.tap(find.text('Nutzen'));
+        await carryOut(tester, table);
+        final roll = table.match.round.events
+            .whereType<core.KroneBanned>()
+            .single
+            .roll;
+        expect(find.text('Herz 5: $roll'), findsOneWidget);
+        await table.close(tester);
+      }
+    });
+
+    testWidgets('Diebin: eine Karte aus dem Stich nehmen', (tester) async {
+      _setSize(tester, const Size(320, 568));
+      final table = _tableWith(
+        core.KroneAbility.thief,
+        others: ['♠A ♥6 ♦7 ♣8', '♥5 ♦6 ♣7 ♠8', '♦5 ♣6 ♠7 ♥8'],
+      );
+      await table.show(tester);
+      await lay(tester, table);
+      await carryOut(tester, table);
+      table.match.play(1, core.KronePlay.plain([_plain('♠A')]));
+      table.update();
+      await table.settle(tester);
+      expect(table.game.pile, hasLength(2));
+      // Die gestochene Diebin selbst oder das Ass, aber nicht beides.
+      table.game
+        ..choose(0)
+        ..choose(1);
+      expect(table.game.choices, {1});
+      await tester.pump();
+      await tester.tap(find.text('Nutzen'));
+      table.match.answer(0, table.sent.last.cards);
+      table.update();
+      await tester.pump(const Duration(milliseconds: 10));
+      await table.settle(tester);
+      expect(table.game.hand, contains(_plain('♠A')));
+      expect(table.game.log, ['Du nimmst Pik Ass zurück']);
+      expect(table.game.pile, isEmpty);
+      expectInStep(table);
+      await table.close(tester);
+    });
+
+    testWidgets('Zöllner: tauscht mit dem Mitspieler', (tester) async {
+      _setSize(tester, const Size(320, 568));
+      final table = _tableWith(core.KroneAbility.collector, mine: '♠A ♥3 ♦4');
+      await table.show(tester);
+      table.match.play(0, core.KronePlay.plain([_plain('♠A')]));
+      table.update();
+      await table.settle(tester);
+      expect(find.text('Wem gibst du den Zöllner?'), findsOneWidget);
+      await tester.tap(find.text('Resi (4)'));
+      await tester.pump();
+      await tester.tap(find.text('Nutzen'));
+      await carryOut(tester, table);
+      expect(table.game.log, [
+        'Du schickst Resi den Zöllner und bekommst Kreuz 8',
+      ]);
+      expectInStep(table);
+      // Ein fremder Tausch verrät die Karte nicht.
+      final seen = core.KroneSnapshot.of(table.match, _seats, 2);
+      expect(seen.events.whereType<core.KroneDemanded>().single.cards, isNull);
+      await table.close(tester);
+    });
+
+    testWidgets('langer Druck zeigt die Regel der Karte', (tester) async {
+      _setSize(tester, const Size(320, 568));
+      final table = _tableWith(core.KroneAbility.jailer);
+      await table.show(tester);
+      await tester.longPress(find.bySemanticsLabel('Joker, Kerkermeister'));
+      await tester.pumpAndSettle();
+      expect(find.text(core.KroneAbility.jailer.text), findsOneWidget);
+      expect(find.text('Joker · Angriff'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await table.close(tester);
+    });
+  });
+
   testWidgets('Einstellungen, Regeln und Fortsetzen', (tester) async {
     _setSize(tester, const Size(320, 568));
     await tester.pumpWidget(KomApp(settings: await testSettings()));
@@ -302,7 +572,7 @@ void main() {
 
     await _tapText(tester, 'Spielregeln');
     await tester.pumpAndSettle();
-    await tester.scrollUntilVisible(find.text('Almosen'), 200);
+    await tester.scrollUntilVisible(find.text('Drache (Joker)'), 400);
     await tester.pageBack();
     await tester.pumpAndSettle();
     await tester.pumpWidget(const SizedBox());

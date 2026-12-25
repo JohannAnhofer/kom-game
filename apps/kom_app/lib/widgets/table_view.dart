@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import 'package:card_core/card_core.dart' as core;
 import 'package:material_ui/material_ui.dart';
 
 import '../app_settings.dart';
@@ -80,6 +81,7 @@ class TableView extends StatelessWidget {
               _PlayOnTable(
                 key: ValueKey(play.id),
                 play: play,
+                figureOf: game.figureOf,
                 age: apart ? 0 : game.pile.length - 1 - i,
                 from: places[play.player],
                 centre: apart
@@ -326,6 +328,7 @@ class _PlayOnTable extends StatelessWidget {
   const _PlayOnTable({
     super.key,
     required this.play,
+    required this.figureOf,
     required this.age,
     required this.from,
     required this.centre,
@@ -337,6 +340,7 @@ class _PlayOnTable extends StatelessWidget {
   });
 
   final TablePlay play;
+  final CardFigure? Function(core.Card) figureOf;
 
   /// 0 = oberste Kombination.
   final int age;
@@ -402,6 +406,7 @@ class _PlayOnTable extends StatelessWidget {
                     width: cardWidth,
                     dimmed: age > 0,
                     fresh: highlighted,
+                    figure: figureOf(c),
                   ),
                 ),
             ],

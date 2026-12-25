@@ -1,4 +1,6 @@
 import 'package:kom_games/kom_games.dart';
+import 'package:krone_core/krone_core.dart'
+    show KroneAbility, kroneAbilityOf, kroneDeck;
 import 'package:material_ui/material_ui.dart';
 import 'package:praesident_core/praesident_core.dart' as core;
 import 'package:schnapsen_core/schnapsen_core.dart'
@@ -8,6 +10,7 @@ import 'package:whist_core/whist_core.dart' show SoloCall;
 import '../app_settings.dart';
 import '../theme.dart';
 import '../widgets/contract_table.dart' show contractHint;
+import '../widgets/playing_card.dart' show cardName;
 import '../widgets/solo_table.dart' show soloHint, soloName;
 
 /// Kurzfassung der Regeln von [game].
@@ -65,7 +68,13 @@ class RulesScreen extends StatelessWidget {
     ),
   ];
 
-  static const _krone = [
+  /// „Kreuz Dame“; Kobolde gibt es in jeder Farbe.
+  static String _cardOf(KroneAbility ability) => switch (ability) {
+    KroneAbility.goblin => 'alle Buben',
+    _ => cardName(kroneDeck.firstWhere((c) => kroneAbilityOf(c) == ability)),
+  };
+
+  static final _krone = [
     (
       'Ziel',
       'Wer als Erster alle Karten los ist, wird König. Der Letzte mit Karten '
@@ -76,8 +85,8 @@ class RulesScreen extends StatelessWidget {
       'Es gibt zehn Packs mit je 52 Karten und 3 Jokern. Ihr sucht aus, '
           'welche mitspielen. Alle Karten werden reihum verteilt, übrige '
           'bekommen die Ersten links vom Geber. Eigene Fähigkeiten bekommen '
-          'die Karten der Packs erst nach und nach. Bis dahin unterscheidet '
-          'sich nur Pack 2: Darin steckt die Startkarte.',
+          'die Karten der Packs erst nach und nach, bisher gibt es sie in '
+          'Pack 1. In Pack 2 steckt die Startkarte.',
     ),
     (
       'Kartenwerte',
@@ -116,6 +125,35 @@ class RulesScreen extends StatelessWidget {
           'die er selbst aussucht. Der Prinz macht dasselbe mit dem Hofnarren. '
           'Erst danach steht fest, wer beginnt.',
     ),
+    (
+      'Fähigkeiten',
+      'Bube, Dame, König und Joker aus Pack 1 zeigen eine Figur. Ihre '
+          'Fähigkeit darfst du nutzen, wenn du die Karte legst, du musst aber '
+          'nicht. Jede wirkt nur einmal, danach ist die Figur grau. Halte eine '
+          'Karte auf der Hand gedrückt, um ihre Regel zu lesen.',
+    ),
+    (
+      'Sperren',
+      'Wer gesperrt ist, setzt aus, im Stich und in der Zwischenrunde. War '
+          'er im laufenden Stich noch nicht dran, zählt dieser schon mit. '
+          'Mehrere Sperren zählen nicht zusammen, es gilt die längste.',
+    ),
+    (
+      'Zwischenrunde',
+      'Nach jedem Stich folgt eine Zwischenrunde für besondere Fähigkeiten, '
+          'beginnend beim Gewinner. Bisher gibt es dafür nur den Zöllner. Die '
+          'App fragt nur, wer etwas tun kann.',
+    ),
+    (
+      'Karten zurücknehmen',
+      'Wer keine Karten mehr auf der Hand hat, ist fertig und kann keine mehr '
+          'bekommen, auch nicht durch eine Fähigkeit.',
+    ),
+    for (final ability in KroneAbility.values)
+      (
+        '${ability.label} (${_cardOf(ability)})',
+        '${ability.kind.label}. ${ability.text}',
+      ),
   ];
 
   static const _whistDuel = [

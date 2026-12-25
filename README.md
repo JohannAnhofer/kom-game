@@ -13,7 +13,7 @@ Konzept: siehe Projektdokument „Kartenspiel KoM – Erstes App-Konzept“.
 | `packages/praesident_core` | Präsident: Regeln, Rundenablauf, Kartentausch, Wertung und KI. |
 | `packages/whist_core` | Whist: das klassische Spiel zu viert (`Whist*`), das Spiel zu zweit mit Stapel (`Duel*`), Knock-out-Whist (`Knockout*`) und Solo-Whist (`Solo*`), je mit Wertung und KI. |
 | `packages/schnapsen_core` | Schnapsen: das Spiel zu zweit mit Talon und die Spiele zu dritt und zu viert mit Ansagen, je mit Wertung und KI. |
-| `packages/krone_core` | Kronenkampf: Ablegen wie bei Präsident mit zehn verschiedenen Packs, Tribut, Almosen und Würfeln, mit Wertung und KI (bisher Leicht und Mittel). Die Fähigkeiten der einzelnen Karten fehlen noch. |
+| `packages/krone_core` | Kronenkampf: Ablegen wie bei Präsident mit zehn verschiedenen Packs, Tribut, Almosen und Würfeln, mit Wertung und KI (bisher Leicht und Mittel). Fähigkeiten haben bisher die Karten aus Pack 1 (`abilities.dart`). |
 | `packages/kom_games` | Alle Spiele mit dem, was man vor einer Partie wählt (Spiel, Regeln, Spielstärke). Damit legen App und Server dieselben Partien an. |
 | `apps/kom_server` | Online-Server in reinem Dart: viele Tische zugleich, Beitritt mit Tischcode. |
 | `apps/kom_app` | Flutter-App (Android, iOS, Web): Spielauswahl, Kartentisch mit Animationen, gegen die KI in den Stufen Leicht, Mittel und Schwer oder gemeinsam im WLAN oder online. Einstellungen und Spielstand (nach jeder Runde) bleiben auf dem Gerät. |
@@ -224,7 +224,7 @@ Auch als „German Whist“ bekannt.
 
 ## Regeln Kronenkampf (Stand 25.12.2026)
 
-Der Name ist ein Arbeitstitel. Bisher gibt es das Grundspiel; die Fähigkeiten der Karten kommen Pack für Pack dazu.
+Der Name ist ein Arbeitstitel. Bisher gibt es das Grundspiel und die Fähigkeiten aus Pack 1, die anderen kommen Pack für Pack dazu.
 
 - 4 bis 8 Spieler, jeder für sich, Rangfolge wie bei Präsident: 3, 4, …, K, A, 2, Joker.
 - Zehn Packs zu je 55 Karten (`kroneDeck`), vor der Partie wählt man, welche mitspielen. Alle Karten werden reihum verteilt, übrige bekommen die Ersten links vom Geber.
@@ -233,3 +233,17 @@ Der Name ist ein Arbeitstitel. Bisher gibt es das Grundspiel; die Fähigkeiten d
 - Ränge und Punkte: König 4, Prinz 2, Bürger 1, Hofnarr und Verstoßener 0. Eine Partie dauert 3 bis 5 Runden.
 - Tribut ab der zweiten Runde: Der Verstoßene gibt dem König seine 2 höchsten Karten, der Hofnarr dem Prinzen seine höchste.
 - Almosen danach: Der König gibt dem Verstoßenen alle seine Karten einer Höhe seiner Wahl, dann ebenso der Prinz dem Hofnarren.
+
+### Fähigkeiten
+
+Namen und Texte der Figuren stehen in `KroneAbility`, hier das Zusammenspiel:
+
+- Jede Fähigkeit wirkt nur einmal je Runde (`KroneRound.spent`). Erneuert wird sie nur vom Zöllner, und der Wiedergänger erneuert sich selbst.
+- Dieselben Karten können Verschiedenes bedeuten (Kobold, Gauklerin, Riese, Gestaltwandler). `KroneSituation.readings` liefert alle erlaubten Bedeutungen, ein Zug nennt immer Höhe, Anzahl und Gestalt.
+- Braucht eine Fähigkeit eine Entscheidung, stellt die Runde eine `KroneQuestion`, sofort nach dem Legen oder am Ende des Stichs.
+- Auf jeden Stich folgt eine Zwischenrunde. Eine Sperre von n Runden trifft n Stiche und n Zwischenrunden, ab dem nächsten Mal, wo der Spieler dran wäre. Mehrere Sperren zählen nicht zusammen.
+- Die Jägerin sperrt in der Runde nach dem Überspringen.
+- Der Drache darf auch gesperrt gelegt werden, sticht Joker und die Wächterin und beendet alle laufenden Wirkungen der anderen, auch aus früheren Stichen.
+- Zuerst nimmt die Diebin Karten zurück, dann der Wiedergänger. Wer keine Karten mehr hat, bekommt keine mehr.
+- Den Zöllner darf nur nutzen, wer in der Zwischenrunde als Erster dran ist.
+- Kann niemand anspielen, vergeht eine Runde ohne Stich.
