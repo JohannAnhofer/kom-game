@@ -1,0 +1,43 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../theme.dart';
+
+/// Überschrift eines Abschnitts auf den Seiten zum Beitreten.
+class SectionTitle extends StatelessWidget {
+  const SectionTitle(this.text, {super.key});
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(top: 28, bottom: 8),
+    child: Text(
+      text,
+      style: const TextStyle(
+        fontFamily: displayFont,
+        fontWeight: FontWeight.w800,
+        fontSize: 24,
+      ),
+    ),
+  );
+}
+
+/// Eingabe des Namens, den die anderen am Tisch sehen.
+class NameField extends StatelessWidget {
+  const NameField({super.key, required this.controller, this.error});
+
+  final TextEditingController controller;
+  final String? error;
+
+  @override
+  Widget build(BuildContext context) => TextField(
+    controller: controller,
+    textCapitalization: TextCapitalization.words,
+    autocorrect: false,
+    textInputAction: TextInputAction.done,
+    decoration: InputDecoration(
+      labelText: 'Dein Name',
+      errorText: error,
+      border: const OutlineInputBorder(),
+    ),
+  );
+}

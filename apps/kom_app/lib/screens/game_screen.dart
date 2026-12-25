@@ -1,9 +1,9 @@
+import 'package:kom_games/kom_games.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:praesident_core/praesident_core.dart' as core;
 
 import '../app_settings.dart';
 import '../game_controller.dart';
-import '../game_setup.dart';
 import '../table_controller.dart';
 import '../widgets/game_table.dart';
 import '../widgets/leave_game_dialog.dart';

@@ -1,14 +1,15 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+import 'package:kom_games/kom_games.dart';
 import 'package:praesident_core/praesident_core.dart';
 import 'package:schnapsen_core/schnapsen_core.dart';
 import 'package:whist_core/whist_core.dart';
 
 import '../card_table_controller.dart';
-import '../game_setup.dart';
 import '../contract_controller.dart';
 import '../duel_controller.dart';
 import '../knockout_controller.dart';
@@ -42,10 +43,20 @@ enum LanProblem {
   full,
   running,
   elsewhere,
+
+  /// Nur online: Den Tisch gibt es nicht oder nicht mehr.
+  unknownTable,
+
+  /// Nur online: Der Server hat keinen Platz für einen weiteren Tisch.
+  crowded,
 }
 
-/// Die eigene Teilnahme an einem Tisch im WLAN, als Gastgeber oder Gast:
-/// hält die Verbindung und reicht Stände an die Oberfläche weiter.
+/// Die eigene Teilnahme an einem gemeinsamen Tisch: hält die Verbindung und
+/// reicht Stände an die Oberfläche weiter.
+///
+/// Im WLAN läuft der Tisch auf dem Gerät des Gastgebers, online auf dem
+/// Server. Dort ist auch der Gastgeber nur verbunden, und seine Rolle kann
+/// auf andere übergehen, siehe [leads].
 class LanSession extends ChangeNotifier {
   /// Eröffnet einen Tisch auf diesem Gerät.
   LanSession.host({
@@ -60,6 +71,8 @@ class LanSession extends ChangeNotifier {
     double hostPace = 1,
     this.loadWeb = _loadWebBundle,
   }) : _address = null,
+       _setup = null,
+       isOnline = false,
        joinTimeout = Duration.zero,
        host = TableHost(
          size: size,
@@ -77,12 +90,50 @@ class LanSession extends ChangeNotifier {
   LanSession.join({
     required this.name,
     required this.token,
-    required this._address,
+    required String address,
     required this.pace,
     required this.quickSelect,
     this._port = lanPort,
     this.joinTimeout = const Duration(seconds: 12),
-  }) : loadWeb = _loadWebBundle,
+  }) : _address = Uri(scheme: 'ws', host: address, port: _port),
+       _setup = null,
+       isOnline = false,
+       loadWeb = _loadWebBundle,
+       host = null {
+    unawaited(_connect());
+  }
+
+  /// Eröffnet einen Tisch auf dem Online-Server.
+  LanSession.openOnline({
+    required this.name,
+    required this.token,
+    required Uri server,
+    required TableSetup this._setup,
+    required this.pace,
+    required this.quickSelect,
+    this.joinTimeout = const Duration(seconds: 20),
+  }) : _address = server,
+       _port = 0,
+       isOnline = true,
+       loadWeb = _loadWebBundle,
+       host = null {
+    unawaited(_connect());
+  }
+
+  /// Setzt sich an den Tisch mit dem Code [code] auf dem Online-Server.
+  LanSession.joinOnline({
+    required this.name,
+    required this.token,
+    required Uri server,
+    required String this.code,
+    required this.pace,
+    required this.quickSelect,
+    this.joinTimeout = const Duration(seconds: 20),
+  }) : _address = server,
+       _setup = null,
+       _port = 0,
+       isOnline = true,
+       loadWeb = _loadWebBundle,
        host = null {
     unawaited(_connect());
   }
@@ -92,11 +143,22 @@ class LanSession extends ChangeNotifier {
   final double Function() pace;
   final bool Function() quickSelect;
 
-  /// Nur beim Gastgeber gesetzt.
+  /// Nur gesetzt, wenn der Tisch auf diesem Gerät läuft.
   final TableHost? host;
   bool get isHost => host != null;
 
-  final String? _address;
+  /// Ob der Tisch auf dem Online-Server steht.
+  final bool isOnline;
+
+  /// Ob dieser Spieler gerade der Gastgeber ist und die Partie startet.
+  bool leads = false;
+
+  /// Wohin verbunden wird: im WLAN das Gerät des Gastgebers, sonst der
+  /// Online-Server.
+  final Uri? _address;
+
+  /// Die Partie für einen Online-Tisch, den dieses Gerät eröffnet.
+  final TableSetup? _setup;
   final int _port;
 
   /// So lange wird der erste Verbindungsaufbau wiederholt, z. B. solange
@@ -114,7 +176,7 @@ class LanSession extends ChangeNotifier {
   /// Verbindung gerade weg, wird aber laufend neu versucht.
   bool reconnecting = false;
 
-  /// Code zum Beitreten, sobald der Tisch im WLAN erreichbar ist.
+  /// Code zum Beitreten, sobald der Tisch erreichbar ist.
   String? code;
 
   /// Adresse, unter der man im Browser mitspielen kann.
@@ -203,12 +265,31 @@ class LanSession extends ChangeNotifier {
   final Stopwatch _joining = Stopwatch()..start();
   bool _connecting = false;
 
+  Uri get _target {
+    final address = _address!;
+    if (!isOnline) return address;
+    final code = this.code;
+    return address.replace(
+      pathSegments: [
+        ...address.pathSegments.where((s) => s.isNotEmpty),
+        'tische',
+        ?code,
+      ],
+      queryParameters: code == null
+          ? {'setup': jsonEncode(_setup!.toJson())}
+          : null,
+    );
+  }
+
   Future<void> _connect() async {
     if (_done || _connecting || _link != null) return;
     _retry?.cancel();
     _connecting = true;
     try {
-      final link = await connectTo(_address!, _port);
+      final link = await connectTo(
+        _target,
+        timeout: Duration(seconds: isOnline ? 10 : 4),
+      );
       if (_done) {
         link.close();
         return;
@@ -263,9 +344,13 @@ class LanSession extends ChangeNotifier {
       case LobbyMessage(lobby: final l):
         reconnecting = false;
         lobby = l;
+        leads = l.youLead;
+        // Ab jetzt führt jede neue Verbindung an genau diesen Tisch.
+        if (isOnline) code = l.code;
         _endGame();
-      case SnapshotMessage(game: final id, :final body):
+      case SnapshotMessage(game: final id, :final body, :final youLead):
         reconnecting = false;
+        leads = youLead;
         final running = game;
         if (running != null) {
           running.receive(body);
@@ -286,6 +371,8 @@ class LanSession extends ChangeNotifier {
           Rejection.full => LanProblem.full,
           Rejection.running => LanProblem.running,
           Rejection.elsewhere => LanProblem.elsewhere,
+          Rejection.unknown => LanProblem.unknownTable,
+          Rejection.crowded => LanProblem.crowded,
         });
         return;
       case ClosedMessage():
@@ -295,55 +382,63 @@ class LanSession extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Eine Taste des Gastgebers.
+  void command(HostAction action, [int? value]) =>
+      _link?.send(HostCommand(action, value).toJson());
+
   HostedTable _createTable(
     GameKind kind,
     String id,
     Map<String, Object?> body,
   ) {
     void send(PlayerMessage m) => _link?.send(m.toJson());
+    void nextRound() {
+      if (leads) command(HostAction.nextRound);
+    }
+
     return switch (kind) {
       GameKind.praesident => LanController(
         first: parseMessage(() => TableSnapshot.fromJson(body)),
         send: send,
-        onNextRound: host?.nextRound,
+        onNextRound: nextRound,
         pace: pace,
         quickSelect: quickSelect,
       ),
       GameKind.whist when id == DuelGame.gameId => DuelController(
         first: DuelSnapshot.fromJson(body),
         send: send,
-        onNextRound: host?.nextRound,
+        onNextRound: nextRound,
         pace: () => min(1, pace()),
       ),
       GameKind.whist when id == KnockoutGame.gameId => KnockoutController(
         first: KnockoutSnapshot.fromJson(body),
         send: send,
-        onNextRound: host?.nextRound,
+        onNextRound: nextRound,
         pace: () => min(1, pace()),
       ),
       GameKind.whist when id == SoloGame.gameId => SoloController(
         first: SoloSnapshot.fromJson(body),
         send: send,
-        onNextRound: host?.nextRound,
+        onNextRound: nextRound,
         pace: () => min(1, pace()),
       ),
       GameKind.whist => WhistController(
         first: WhistSnapshot.fromJson(body),
         send: send,
-        onNextRound: host?.nextRound,
+        onNextRound: nextRound,
         // Langsamer als der Gastgeber darf die Anzeige nicht laufen.
         pace: () => min(1, pace()),
       ),
       GameKind.schnapsen when id != SchnapsenGame.gameId => ContractController(
         first: ContractSnapshot.fromJson(body),
         send: send,
-        onNextRound: host?.nextRound,
+        onNextRound: nextRound,
         pace: () => min(1, pace()),
       ),
       GameKind.schnapsen => SchnapsenController(
         first: SchnapsenSnapshot.fromJson(body),
         send: send,
-        onNextRound: host?.nextRound,
+        onNextRound: nextRound,
         pace: () => min(1, pace()),
       ),
     };

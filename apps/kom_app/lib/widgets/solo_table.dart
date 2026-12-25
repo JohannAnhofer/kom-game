@@ -1,8 +1,8 @@
+import 'package:kom_games/kom_games.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:whist_core/whist_core.dart' as core;
 
 import '../card_table_controller.dart';
-import '../game_setup.dart' show signed;
 import '../solo_controller.dart';
 import '../theme.dart';
 import 'playing_card.dart';

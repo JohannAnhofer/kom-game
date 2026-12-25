@@ -2,10 +2,10 @@ import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kom_app/app_settings.dart';
-import 'package:kom_app/game_setup.dart';
 import 'package:kom_app/main.dart';
 import 'package:kom_app/widgets/hand_view.dart';
 import 'package:kom_app/widgets/playing_card.dart';
+import 'package:kom_games/kom_games.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:praesident_core/praesident_core.dart' as core;
 

@@ -4,7 +4,7 @@ import 'taunts.dart';
 
 /// Version der Nachrichten zwischen Tischleitung und Spielern. Bei jeder
 /// unverträglichen Änderung erhöhen.
-const int tableProtocolVersion = 4;
+const int tableProtocolVersion = 5;
 
 /// Längster Name, der am Tisch angezeigt wird.
 const int maxNameLength = 12;
@@ -23,6 +23,12 @@ enum Rejection {
 
   /// Dasselbe Gerät hat sich mit einer neueren Verbindung hingesetzt.
   elsewhere,
+
+  /// Auf dem Online-Server gibt es keinen Tisch mit diesem Code (mehr).
+  unknown,
+
+  /// Der Online-Server hat gerade keinen Platz für einen weiteren Tisch.
+  crowded,
 }
 
 /// Wie ein Platz gerade besetzt ist.
@@ -63,6 +69,10 @@ class LobbyView {
     required this.game,
     required this.rules,
     this.partner,
+    required this.minSize,
+    required this.maxSize,
+    required this.hasPartners,
+    this.code,
   });
 
   factory LobbyView.fromJson(Map<String, Object?> json) => LobbyView(
@@ -75,6 +85,10 @@ class LobbyView {
         game: json['game']! as String,
         rules: (json['rules']! as Map).cast(),
         partner: json['partner'] as int?,
+        minSize: json['minSize']! as int,
+        maxSize: json['maxSize']! as int,
+        hasPartners: json['hasPartners']! as bool,
+        code: json['code'] as String?,
       );
 
   /// Alle Menschen am Tisch, der Gastgeber zuerst.
@@ -94,6 +108,19 @@ class LobbyView {
   /// wenn das die KI ist oder das Spiel keine Partner hat.
   final int? partner;
 
+  /// Wie viele Plätze der Gastgeber einstellen kann.
+  final int minSize;
+  final int maxSize;
+
+  /// Ob je zwei Plätze zusammenspielen.
+  final bool hasPartners;
+
+  /// Code zum Beitreten; nur an Tischen auf dem Online-Server gesetzt.
+  final String? code;
+
+  /// Der Gastgeber sitzt immer vorne.
+  bool get youLead => you == 0;
+
   Map<String, Object?> toJson() => {
         'people': [for (final s in people) s.toJson()],
         'you': you,
@@ -101,6 +128,10 @@ class LobbyView {
         'game': game,
         'rules': rules,
         'partner': partner,
+        'minSize': minSize,
+        'maxSize': maxSize,
+        'hasPartners': hasPartners,
+        'code': code,
       };
 }
 
@@ -116,7 +147,11 @@ sealed class HostMessage {
               Rejection.values.byName(json['reason']! as String),
             ),
           'lobby' => LobbyMessage(LobbyView.fromJson(body!)),
-          'table' => SnapshotMessage(json['game']! as String, body!),
+          'table' => SnapshotMessage(
+              json['game']! as String,
+              body!,
+              youLead: json['youLead']! as bool,
+            ),
           'said' => SaidMessage(
               json['seat']! as int,
               Taunt.values.byName(json['taunt']! as String),
@@ -132,9 +167,10 @@ sealed class HostMessage {
             'reason': reason.name,
           },
         LobbyMessage(:final lobby) => {'type': 'lobby', 'body': lobby.toJson()},
-        SnapshotMessage(:final game, :final body) => {
+        SnapshotMessage(:final game, :final body, :final youLead) => {
             'type': 'table',
             'game': game,
+            'youLead': youLead,
             'body': body,
           },
         SaidMessage(:final seat, :final taunt) => {
@@ -159,9 +195,12 @@ class LobbyMessage extends HostMessage {
 /// Der Stand der Partie. Wie [body] aufgebaut ist, weiß nur das Spiel mit
 /// der Kennung [game].
 class SnapshotMessage extends HostMessage {
-  const SnapshotMessage(this.game, this.body);
+  const SnapshotMessage(this.game, this.body, {required this.youLead});
   final String game;
   final Map<String, Object?> body;
+
+  /// Ob der Empfänger gerade der Gastgeber ist.
+  final bool youLead;
 }
 
 /// Jemand am Tisch hat einen Spruch gebracht.
@@ -201,6 +240,10 @@ sealed class PlayerMessage {
           'taunt' => TauntMessage(
               Taunt.values.byName(json['taunt']! as String),
             ),
+          'host' => HostCommand(
+              HostAction.values.byName(json['action']! as String),
+              json['value'] as int?,
+            ),
           'leave' => const LeaveMessage(),
           final other => throw FormatException('unbekannte Nachricht: $other'),
         };
@@ -221,6 +264,11 @@ sealed class PlayerMessage {
             'cards': cards,
           },
         TauntMessage(:final taunt) => {'type': 'taunt', 'taunt': taunt.name},
+        HostCommand(:final action, :final value) => {
+            'type': 'host',
+            'action': action.name,
+            'value': value,
+          },
         LeaveMessage() => {'type': 'leave'},
       };
 }
@@ -257,6 +305,27 @@ class MoveMessage extends PlayerMessage {
 class TauntMessage extends PlayerMessage {
   const TauntMessage(this.taunt);
   final Taunt taunt;
+}
+
+/// Was nur der Gastgeber darf.
+enum HostAction {
+  /// Ändert die Zahl der Plätze.
+  resize,
+
+  /// Wählt den eigenen Partner: Index in [LobbyView.people], ohne Wert die KI.
+  partner,
+  start,
+  nextRound,
+
+  /// Nach der Partie zurück in den Warteraum.
+  lobby,
+}
+
+/// Eine Taste des Gastgebers. Von allen anderen bleibt sie ohne Wirkung.
+class HostCommand extends PlayerMessage {
+  const HostCommand(this.action, [this.value]);
+  final HostAction action;
+  final int? value;
 }
 
 class LeaveMessage extends PlayerMessage {

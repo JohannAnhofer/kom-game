@@ -3,7 +3,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:kom_app/app_settings.dart';
 import 'package:kom_app/card_table_controller.dart';
 import 'package:kom_app/contract_controller.dart';
-import 'package:kom_app/game_setup.dart';
 import 'package:kom_app/lan/lan_session.dart';
 import 'package:kom_app/main.dart';
 import 'package:kom_app/screens/lan_table_screen.dart';
@@ -12,6 +11,7 @@ import 'package:kom_app/widgets/contract_table.dart';
 import 'package:kom_app/widgets/playing_card.dart';
 import 'package:kom_app/widgets/seat_view.dart';
 import 'package:kom_app/widgets/table_corner.dart';
+import 'package:kom_games/kom_games.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:schnapsen_core/schnapsen_core.dart' as core;
 
@@ -571,9 +571,9 @@ void main() {
     _setSize(tester, const Size(320, 568));
     final settings = await testSettings({'game': 'schnapsen'});
     await tester.pumpWidget(KomApp(settings: settings));
-    expect(settings.tableSize, 2);
+    expect(settings.tableSetup.size, 2);
     await _tapText(tester, '3');
-    expect(settings.tableSize, 3);
+    expect(settings.tableSetup.size, 3);
     await _tapText(tester, '4');
     expect(find.text('Bauernschnapsen zu viert'), findsOneWidget);
     await _tapText(tester, 'Spielregeln');

@@ -3,7 +3,6 @@ import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kom_app/app_settings.dart';
 import 'package:kom_app/card_table_controller.dart';
-import 'package:kom_app/game_setup.dart';
 import 'package:kom_app/knockout_controller.dart';
 import 'package:kom_app/lan/lan_session.dart';
 import 'package:kom_app/main.dart';
@@ -13,6 +12,7 @@ import 'package:kom_app/widgets/knockout_table.dart';
 import 'package:kom_app/widgets/playing_card.dart';
 import 'package:kom_app/widgets/seat_view.dart';
 import 'package:kom_app/widgets/table_corner.dart';
+import 'package:kom_games/kom_games.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:whist_core/whist_core.dart' as core;
 
@@ -278,7 +278,7 @@ void main() {
     await _tapText(tester, 'Knock-out');
     await _tapText(tester, '6');
     expect(find.text('Knock-out-Whist mit 6 Spielern'), findsOneWidget);
-    expect((await AppSettings.load()).tableSize, 6);
+    expect((await AppSettings.load()).tableSetup.size, 6);
     await _tapText(tester, 'Spielregeln');
     await tester.pumpAndSettle();
     await tester.scrollUntilVisible(find.text('Gnadenkarte'), 200);

@@ -1,0 +1,19 @@
+name: kom_server
+description: Online-Server für gemeinsame Tische übers Internet.
+version: 0.1.0
+publish_to: none
+
+environment:
+  sdk: ^3.14.0
+
+dependencies:
+  card_core:
+    path: ../../packages/card_core
+  kom_games:
+    path: ../../packages/kom_games
+
+dev_dependencies:
+  lints: ^5.0.0
+  praesident_core:
+    path: ../../packages/praesident_core
+  test: ^1.25.0

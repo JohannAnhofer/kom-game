@@ -4,7 +4,6 @@ import 'dart:math';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kom_app/app_settings.dart';
 import 'package:kom_app/card_table_controller.dart';
-import 'package:kom_app/game_setup.dart';
 import 'package:kom_app/lan/lan_session.dart';
 import 'package:kom_app/main.dart';
 import 'package:kom_app/screens/lan_table_screen.dart';
@@ -14,6 +13,7 @@ import 'package:kom_app/widgets/hand_view.dart';
 import 'package:kom_app/widgets/playing_card.dart';
 import 'package:kom_app/widgets/seat_view.dart';
 import 'package:kom_app/widgets/whist_table.dart';
+import 'package:kom_games/kom_games.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:whist_core/whist_core.dart' as core;
 
