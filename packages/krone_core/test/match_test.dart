@@ -70,14 +70,21 @@ void main() {
         expect(match.round.awaitsAlms, king != null);
         if (king != null) expect(match.toMove, king);
         playRound(match, bot, check: () {
+          final gone = <Card>[];
+          for (final e in match.round.events) {
+            switch (e) {
+              case KronePlayed(:final cards):
+                gone.addAll(cards);
+              case KroneStartCard(:final card):
+                gone.add(card);
+              case KroneTaken(:final cards):
+                gone.removeWhere(cards.contains);
+              default:
+            }
+          }
           final cards = [
             for (var p = 0; p < players; p++) ...match.round.hand(p),
-            for (final e in match.round.events)
-              ...switch (e) {
-                KronePlayed(:final cards) => cards,
-                KroneStartCard(:final card) => [card],
-                _ => const <Card>[],
-              },
+            ...gone,
           ];
           expect(cards, hasLength(rules.deck.length));
           expect(cards.toSet(), hasLength(rules.deck.length));

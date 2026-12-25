@@ -5,10 +5,13 @@ import 'package:card_core/card_core.dart';
 import 'bots.dart';
 import 'events.dart';
 import 'match.dart';
+import 'moves.dart';
 import 'rules.dart';
 import 'snapshot.dart';
 
-/// Ein Zug als Nachricht. Bei Almosen steht statt der Karten die Höhe.
+/// Ein Zug als Nachricht. Beim Legen stehen vor den Karten die Höhe, die
+/// Anzahl und die Gestalt (oder -1), bei Almosen nur die Höhe, bei einer
+/// Antwort die Nummern.
 class KroneMoveMessage extends MoveMessage {
   KroneMoveMessage(MoveTime at, KroneMove move)
       : super(
@@ -17,17 +20,26 @@ class KroneMoveMessage extends MoveMessage {
             KronePlay() => playName,
             KronePass() => passName,
             KroneGiveAlms() => almsName,
+            KroneAnswer() => answerName,
           },
           switch (move) {
-            KronePlay(:final cards) => [for (final c in cards) c.id],
+            KronePlay(:final cards, :final rank, :final size, :final copied) =>
+              [
+                rank.index,
+                size,
+                copied?.id ?? -1,
+                for (final c in cards) c.id,
+              ],
             KronePass() => const [],
             KroneGiveAlms(:final rank) => [rank.index],
+            KroneAnswer(:final choices) => choices,
           },
         );
 
   static const playName = 'play';
   static const passName = 'pass';
   static const almsName = 'alms';
+  static const answerName = 'answer';
 }
 
 /// Kronenkampf am gemeinsamen Tisch.
@@ -38,7 +50,9 @@ class KroneGame extends TableGame {
     this.resume,
   });
 
-  static const gameId = 'krone';
+  /// Die Zahl steigt, wenn sich die Nachrichten ändern: Ältere Apps erkennen
+  /// das Spiel dann nicht, statt am Tisch zu scheitern.
+  static const gameId = 'krone2';
 
   final KroneRules settings;
   final KroneBot Function() createBot;
@@ -95,23 +109,41 @@ class _KroneTableMatch extends TableMatch {
     switch (message.action) {
       case KroneMoveMessage.passName:
         _match.pass(seat);
+      case KroneMoveMessage.answerName:
+        _match.answer(seat, message.cards);
       case KroneMoveMessage.almsName:
-        final index = message.cards.singleOrNull ?? -1;
-        if (index < 0 || index >= Rank.values.length) {
-          throw IllegalMoveException('Genau eine Höhe nennen');
-        }
-        _match.giveAlms(seat, Rank.values[index]);
+        _match.giveAlms(seat, _rank(message.cards.singleOrNull ?? -1));
       case KroneMoveMessage.playName:
+        final [rank, size, copied, ...ids] = _playNumbers(message.cards);
         final hand = {for (final c in _match.round.hand(seat)) c.id: c};
-        _match.play(seat, [
-          for (final id in message.cards)
-            hand[id] ??
-                (throw IllegalMoveException('Karte $id nicht auf der Hand')),
-        ]);
+        _match.play(
+          seat,
+          KronePlay(
+            [
+              for (final id in ids)
+                hand[id] ??
+                    (throw IllegalMoveException(
+                        'Karte $id nicht auf der Hand')),
+            ],
+            rank: _rank(rank),
+            size: size,
+            copied: copied < 0 || copied >= kroneDeck.length
+                ? null
+                : kroneDeck[copied],
+          ),
+        );
       default:
         throw IllegalMoveException('unbekannter Zug: ${message.action}');
     }
   }
+
+  static List<int> _playNumbers(List<int> numbers) => numbers.length > 3
+      ? numbers
+      : throw IllegalMoveException('unvollständiger Zug: $numbers');
+
+  static Rank _rank(int index) => index >= 0 && index < Rank.values.length
+      ? Rank.values[index]
+      : throw IllegalMoveException('unbekannte Höhe: $index');
 
   @override
   Duration displayTime(int from) => _match.round.events
@@ -137,8 +169,16 @@ Duration kroneShowTime(KroneEvent event) => Duration(
         KroneAlms() => 2600,
         KroneRolled() => 2800,
         KroneStartCard() => 1700,
-        KronePlayed() => 650,
+        KronePlayed(:final copied) => copied == null ? 650 : 1100,
         KronePassed(:final automatic) => automatic ? 380 : 480,
+        KroneSatOut() => 700,
+        KroneIdle() => 1500,
+        KroneDeclined() => 100,
+        KroneSkipped() => 1700,
+        KroneJailed() || KroneBanned() => 3200,
+        KroneShattered() => 1700,
+        KroneTaken() => 1700,
+        KroneDemanded() => 2600,
         KroneTrickWon() => 1150,
         KroneFinished() => 500,
       },

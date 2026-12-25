@@ -52,7 +52,7 @@ void main() {
     final card = match.round.hand(leader).first;
     expect(() => send(leader, 'play', [9999]), illegal);
     expect(() => send((leader + 1) % 4, 'play', [card.id]), illegal);
-    table.move(leader, KroneMoveMessage(table.time, KronePlay([card])));
+    table.move(leader, KroneMoveMessage(table.time, KronePlay.plain([card])));
     expect(match.round.hand(leader), isNot(contains(card)));
   });
 
