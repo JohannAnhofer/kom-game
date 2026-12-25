@@ -60,9 +60,16 @@ Future<void> _playRound(WidgetTester tester) async {
           game.hand.where((c) => c.rank == card.rank).toSet(),
         );
         await tester.tap(find.text('Schenken'));
+      case TableStage.yourTurn when game.question?.isGift ?? false:
+        for (var i = 0; i < game.question!.count; i++) {
+          expect(game.canAnswer, isFalse);
+          game.choose(i);
+        }
+        await tester.pump();
+        await tester.tap(find.text('Geben'));
       case TableStage.yourTurn when game.question != null:
         final question = game.question!;
-        expect(find.text(question.ability.label), findsWidgets);
+        expect(find.text(question.ability!.label), findsWidgets);
         final count = max(question.players.length, question.cards.length);
         if (++questions % 4 == 0) {
           await tester.tap(find.text('Nein'));
@@ -148,14 +155,24 @@ class _FixedTable {
   }
 }
 
-core.KroneMatch _afterRound(List<int> order) => core.KroneMatch.resume(
+core.KroneMatch _resumed(List<int> order) => core.KroneMatch.resume(
   rules: core.KroneRules(packs: const [2]),
   completedRounds: 1,
   lastDealer: 3,
   scores: const [0, 0, 0, 0],
   lastFinishOrder: order,
   random: Random(1),
-)..startNextRound();
+);
+
+/// Eine neue Runde, in der der Tribut schon bezahlt ist.
+core.KroneMatch _afterRound(List<int> order) {
+  final match = _resumed(order)..startNextRound();
+  while (match.round.question != null) {
+    final count = match.round.question!.count;
+    match.answer(match.toMove!, [for (var i = 0; i < count; i++) i]);
+  }
+  return match;
+}
 
 /// Eine Karte ohne Fähigkeit, z. B. `_plain('♠5')`.
 core.Card _plain(String name) =>
@@ -169,11 +186,14 @@ _FixedTable _tableWith(
   core.KroneAbility figure, {
   String mine = '♠3 ♥3 ♦4',
   List<String> others = const ['♠5 ♥6 ♦7 ♣8', '♥5 ♦6 ♣7 ♠8', '♦5 ♣6 ♠7 ♥8'],
+  bool collector = false,
 }) {
   final hands = [
     [_figure(figure), ...mine.split(' ').map(_plain)],
     for (final hand in others) hand.split(' ').map(_plain).toList(),
   ];
+  // Resi bekommt den Zöllner statt ihrer letzten Karte.
+  if (collector) hands[1].last = _figure(core.KroneAbility.collector);
   final match =
       core.KroneMatch(
         players: 4,
@@ -313,6 +333,55 @@ void main() {
     ).events.whereType<core.KroneGift>().where((e) => !e.involves(0));
     expect(others, hasLength(2));
     expect(others.map((e) => e.cards), everyElement(isNull));
+    await table.close(tester);
+  });
+
+  testWidgets('Tribut: Unter gleich hohen Karten sucht man selbst aus', (
+    tester,
+  ) async {
+    _setSize(tester, const Size(320, 568));
+    // Der Mensch ist Verstoßener, Lisl ist Hofnarr.
+    final match = _resumed([1, 2, 3, 0]);
+    final hands = [
+      ['♠2', '♥A', '♠A', '♦A', '♠3'],
+      ['♠4', '♥4', '♦4', '♣4', '♥3'],
+      ['♠5', '♥5', '♦5', '♣5', '♦3'],
+      ['♠K', '♥K', '♦6', '♣6', '♣3'],
+    ];
+    // Ausgeteilt wird ab dem linken Nachbarn des nächsten Gebers.
+    match.deal([
+      for (var i = 0; i < 5; i++)
+        for (var p = 0; p < 4; p++)
+          _plain(hands[(match.dealer + 2 + p) % 4][i]),
+    ]);
+    final table = _FixedTable(match);
+    await table.show(tester);
+    final game = table.game;
+    expect(find.text('Dein Tribut'), findsOneWidget);
+    expect(find.text('Welche Karte gibst du?'), findsOneWidget);
+    expect(find.textContaining('Pik 2 ist dabei'), findsOneWidget);
+    expect(find.text('Nein'), findsNothing);
+    expect(game.canAnswer, isFalse);
+    await tester.tap(find.bySemanticsLabel('Pik Ass').first);
+    await tester.pump();
+    final diamond = game.question!.cards.indexOf(_plain('♦A'));
+    game.choose(diamond);
+    expect(game.choices, {diamond});
+    await tester.pump();
+    await tester.tap(find.text('Geben'));
+    expect(table.sent.last.cards, [diamond]);
+    match.answer(0, table.sent.last.cards);
+    table.update();
+    await table.settle(tester);
+    expect(game.tribute!.cards!.toSet(), {_plain('♠2'), _plain('♦A')});
+    expect(find.text('Lisl sucht den Tribut aus'), findsOneWidget);
+    match.answer(3, [0]);
+    table.update();
+    await table.settle(tester);
+    expect(find.text('Resi sucht Almosen aus'), findsOneWidget);
+    expect(find.text('Dein Tribut an Resi (König):'), findsOneWidget);
+    expect(game.handSizes, [3, 7, 6, 4]);
+    expect(tester.takeException(), isNull);
     await table.close(tester);
   });
 
@@ -532,6 +601,37 @@ void main() {
       // Ein fremder Tausch verrät die Karte nicht.
       final seen = core.KroneSnapshot.of(table.match, _seats, 2);
       expect(seen.events.whereType<core.KroneDemanded>().single.cards, isNull);
+      await table.close(tester);
+    });
+
+    testWidgets('Zöllner: Der Mensch sucht aus, was er abgibt', (tester) async {
+      _setSize(tester, const Size(320, 568));
+      final table = _tableWith(
+        core.KroneAbility.jailer,
+        mine: 'Joker ♥3 ♦4',
+        others: ['♠A ♥6 ♦7 ♣8', '♥5 ♦6 ♣7 ♠8', '♦5 ♣6 ♠7 ♥8'],
+        collector: true,
+      );
+      table.match.play(0, core.KronePlay.plain([_plain('♥3')]));
+      table.match.play(1, core.KronePlay.plain([_plain('♠A')]));
+      while (table.match.round.question == null) {
+        table.match.pass(table.match.toMove!);
+      }
+      await table.show(tester);
+      table.match.answer(1, [table.match.round.question!.players.indexOf(0)]);
+      table.update();
+      await table.settle(tester);
+      expect(
+        find.textContaining('Resi schickt ihn dir und bekommt'),
+        findsOneWidget,
+      );
+      await tester.tap(find.bySemanticsLabel('Joker, Kerkermeister').first);
+      await tester.pump();
+      await tester.tap(find.text('Geben'));
+      await carryOut(tester, table);
+      expect(table.game.log.last, contains('Kerkermeister'));
+      expect(table.game.hand, contains(_plain('Joker')));
+      expectInStep(table);
       await table.close(tester);
     });
 

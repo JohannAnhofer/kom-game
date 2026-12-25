@@ -84,7 +84,7 @@ void main() {
       expect(as(over(cs('♠9 ♥9 ♦9')), [giant, c('♠K')]), isEmpty);
     });
 
-    test('nur der Drache sticht Joker und kommt an der Wächterin vorbei', () {
+    test('nur der Drache sticht Joker, aber auch er nicht die Wächterin', () {
       final joker = over([jailer]);
       expect(as(joker, [shifter]), isEmpty);
       expect(as(joker, [dragon]), [(Rank.joker, 1)]);
@@ -94,7 +94,9 @@ void main() {
           KroneSituation(toBeat: KronePlayed(1, [guard], unbeatable: true));
       expect(as(guarded, [c('♠2')]), isEmpty);
       expect(as(guarded, [giant]), isEmpty);
-      expect(as(guarded, [dragon]), [(Rank.joker, 1)]);
+      expect(as(guarded, [dragon]), isEmpty);
+      expect(guarded.needsDragon, isFalse);
+      expect(joker.needsDragon, isTrue);
       expect(
         as(KroneSituation(spent: {dragon}, toBeat: joker.toBeat), [dragon]),
         isEmpty,
@@ -381,6 +383,34 @@ void main() {
     expect(r.question, isNull);
   });
 
+  test('Zöllner: Bei gleich hohen Karten wählt, wer sie abgibt', () {
+    final r = _round([
+      [collector, ...cs('♠A ♠3')],
+      [jailer, c('Joker'), ...cs('♠4 ♥4')],
+      cs('♠5 ♥5'),
+      cs('♦5 ♣5'),
+    ]);
+    _trick(r, 0, c('♠A'));
+    r.choose([1]);
+    expect(r.toMove, 1);
+    final question = r.question!;
+    expect(question.isGift, isTrue);
+    expect((question.to, question.count), (0, 1));
+    expect(question.cards, unorderedEquals([jailer, c('Joker')]));
+    expect(() => r.answer(1, []), illegal);
+    expect(() => r.answer(1, [0, 1]), illegal);
+    expect(() => r.answer(0, [0]), illegal);
+    final seen = KroneQuestion.fromJson(question.seenBy(1, 4).toJson());
+    expect((seen.player, seen.to, seen.count), (0, 3, 1));
+    expect(seen.ability, KroneAbility.collector);
+    expect(seen.cards, question.cards);
+    r.choose([c('Joker')]);
+    expect(r.hand(0), contains(c('Joker')));
+    expect(r.hand(1), containsAll([jailer, collector]));
+    expect(r.spent, {collector});
+    expect(r.toMove, 0);
+  });
+
   test('Zöllner: Wer den Stich verloren hat, wird nicht gefragt', () {
     final r = _round([
       cs('♠A ♠3'),
@@ -393,7 +423,7 @@ void main() {
     expect(r.toMove, 0);
   });
 
-  test('Drache: hebt Sperren auf, auch die eigene', () {
+  test('Drache: hebt nur auf, was in diesem Stich bewirkt wurde', () {
     final r = _round([
       [jailer, judge, ...cs('♠3 ♥3')],
       cs('♠A ♥A ♠4'),
@@ -404,7 +434,8 @@ void main() {
       ..choose([a('♠A')])
       ..pass(1)
       ..pass(2);
-    expect(r.bansFor(1), isNotEmpty);
+    final banned = r.bansFor(1);
+    expect(banned, isNotEmpty);
     r
       ..lay(0, [jailer])
       ..choose([2]);
@@ -414,8 +445,32 @@ void main() {
     r.lay(2, [dragon]);
     expect(r.events.whereType<KroneShattered>().single.player, 2);
     expect(r.lockedFor(2), 0);
-    expect(r.bansFor(1), isEmpty);
+    // Das Verbot ist aus dem vorigen Stich und läuft weiter.
+    expect(r.bansFor(1), {a('♠A'): banned.values.single - 1});
     expect(r.toMove, 2);
+  });
+
+  test('Drache: beendet eine Sperre aus einem früheren Stich nicht', () {
+    KroneRound? long;
+    for (var seed = 0; long == null || long.lockedFor(2) < 2; seed++) {
+      long = _round([
+        [jailer, ...cs('♠3 ♥3')],
+        cs('♠A ♥A ♠4'),
+        [dragon, ...cs('♠5 ♥5')],
+        cs('♦5 ♣5 ♠6'),
+      ], seed: seed)
+        ..lay(0, [jailer])
+        ..choose([2])
+        ..pass(2)
+        ..lay(0, cs('♠3'))
+        ..pass(1);
+    }
+    final left = long.lockedFor(2);
+    long.lay(2, [dragon]);
+    expect(long.lockedFor(2), left - 1);
+    expect(long.events.whereType<KroneShattered>(), isEmpty);
+    // Er gewinnt den Stich, ist aber weiter gesperrt.
+    expect(long.toMove, 3);
   });
 
   test('Drache: Die Zurücknahme der anderen fällt aus', () {

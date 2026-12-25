@@ -39,7 +39,7 @@ enum KroneAbility {
     'Wächterin',
     KroneKind.counter,
     'Die Wächterin und alle Karten, die du mit ihr legst, können nicht '
-        'gestochen werden. Nur der Drache kommt an ihr vorbei.',
+        'gestochen werden, auch nicht vom Drachen.',
   ),
   thief(
     'Diebin',
@@ -89,9 +89,9 @@ enum KroneAbility {
   dragon(
     'Drache',
     KroneKind.counter,
-    'Der Drache und die Joker, die du mit ihm legst, stechen auch Joker. Alle '
-        'laufenden Fähigkeiten der anderen enden sofort. Du darfst ihn auch '
-        'legen, wenn du gesperrt bist.',
+    'Der Drache und die Joker, die du mit ihm legst, stechen auch Joker. Was '
+        'die anderen in diesem Stich mit Fähigkeiten bewirkt haben, endet '
+        'sofort. Du darfst ihn auch legen, wenn du gesperrt bist.',
   );
 
   const KroneAbility(this.label, this.kind, this.text);

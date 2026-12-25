@@ -16,6 +16,14 @@ void playRound(KroneMatch match, KroneBot bot, {void Function()? check}) {
   }
 }
 
+/// Beantwortet offene Fragen zum Tribut mit den ersten Karten.
+void payTribute(KroneMatch match) {
+  while (match.round.question?.isGift ?? false) {
+    final count = match.round.question!.count;
+    match.answer(match.toMove!, [for (var i = 0; i < count; i++) i]);
+  }
+}
+
 /// Kürzere Züge für Tests: Karten ohne Fähigkeit oder in der einzigen
 /// Bedeutung, die sie gerade haben.
 extension Moves on KroneRound {

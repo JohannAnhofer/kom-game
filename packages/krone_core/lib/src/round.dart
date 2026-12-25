@@ -29,9 +29,13 @@ class KroneRound {
   })  : _hands = [for (final h in hands) sortedCards(h)],
         _random = random {
     if (lastFinishOrder case final order?) {
-      _payTribute(from: order.last, to: order[0], count: 2);
-      _payTribute(from: order[order.length - 2], to: order[1], count: 1);
-      _toMove = order[0];
+      final [king, prince, ..., jester, outcast] = order;
+      _payTribute(from: outcast, to: king, count: 2);
+      _payTribute(from: jester, to: prince, count: 1);
+      _proceed(() {
+        _almsDue.addAll([(king, outcast), (prince, jester)]);
+        _toMove = king;
+      });
     } else {
       _begin();
     }
@@ -67,7 +71,9 @@ class KroneRound {
 
   /// Wer am Ende des Stichs Karten zurücknehmen darf.
   final List<_Claim> _claims = [];
-  final List<(KroneQuestion, Card)> _questions = [];
+
+  /// Offene Fragen und was die Antwort bewirkt.
+  final List<(KroneQuestion, void Function(List<int> choices))> _questions = [];
 
   /// Geht weiter, sobald keine Frage mehr offen ist.
   late void Function() _resume;
@@ -114,7 +120,7 @@ class KroneRound {
     }
   }
 
-  /// Die offene Entscheidung über eine Fähigkeit.
+  /// Die offene Entscheidung, meist über eine Fähigkeit.
   KroneQuestion? get question => _questions.firstOrNull?.$1;
 
   /// Karten, deren Fähigkeit verbraucht ist.
@@ -197,7 +203,7 @@ class KroneRound {
           _claims.add(_Claim(ability, card, played));
         case KroneAbility.huntress || KroneAbility.jailer || KroneAbility.judge:
           if (_ask(player, ability) case final question?) {
-            _questions.add((question, card));
+            _enqueue(question, card);
           }
         default:
       }
@@ -223,14 +229,18 @@ class KroneRound {
     if (!question.allows(choices)) {
       throw IllegalMoveException('$choices steht nicht zur Wahl');
     }
-    final (_, card) = _questions.removeAt(0);
+    final (_, carryOut) = _questions.removeAt(0);
     if (choices.isEmpty) {
       _events.add(KroneDeclined(player));
     } else {
-      _use(question, card, choices);
+      carryOut(choices);
     }
     _proceed(_resume);
   }
+
+  /// Reiht die [question] zur Fähigkeit von [card] ein.
+  void _enqueue(KroneQuestion question, Card card) => _questions
+      .add((question, (List<int> choices) => _use(question, card, choices)));
 
   /// Stellt die nächste offene Frage oder macht mit [then] weiter.
   void _proceed(void Function() then) {
@@ -280,15 +290,15 @@ class KroneRound {
     return effects;
   }
 
-  /// Der Drache von [player] beendet, was die anderen bewirkt haben.
+  /// Der Drache von [player] beendet, was die anderen in diesem Stich bewirkt
+  /// haben.
   void _shatter(int player) {
     final before = _locks.length + _bans.length + _claims.length;
-    _locks.removeWhere((l) => l.owner != player);
-    _bans.removeWhere((b) => b.owner != player);
+    _locks.removeWhere((l) => l.owner != player && l.start == _time);
+    _bans.removeWhere((b) => b.owner != player && b.start == _time);
     _claims.removeWhere((c) => c.owner != player);
     final after = _locks.length + _bans.length + _claims.length;
-    final guarded = _trick.lastOrNull?.unbeatable ?? false;
-    if (after < before || _skipped.isNotEmpty || guarded) {
+    if (after < before || _skipped.isNotEmpty) {
       _events.add(KroneShattered(player));
     }
     _skipped.clear();
@@ -348,14 +358,18 @@ class KroneRound {
         final skipped = question.players.sublist(0, choices.single + 1);
         _skipped.addAll(skipped);
         for (final p in skipped) {
-          _locks.add(_Lock(player, p, _time + 2, _time + 4, jailed: false));
+          _locks.add(
+            _Lock(player, p, _time, _time + 2, _time + 4, jailed: false),
+          );
         }
         _events.add(KroneSkipped(player, skipped));
       case KroneAbility.jailer:
         final target = question.players[choices.single];
         final roll = Die.d6.roll(_random);
         final from = _time + (hasActed(target) ? 1 : 0);
-        _locks.add(_Lock(player, target, from, from + 2 * roll, jailed: true));
+        _locks.add(
+          _Lock(player, target, _time, from, from + 2 * roll, jailed: true),
+        );
         _events.add(KroneJailed(player, target, roll));
       case KroneAbility.judge:
         final roll = Die.d8.roll(_random);
@@ -364,16 +378,17 @@ class KroneRound {
       case KroneAbility.thief || KroneAbility.revenant:
         _table.removeWhere(chosen.contains);
         _hands[player] = sortedCards([..._hands[player], ...chosen]);
-        _events.add(KroneTaken(player, question.ability, chosen));
+        _events.add(KroneTaken(player, question.ability!, chosen));
         // Der Wiedergänger erneuert sich selbst.
         if (question.ability == KroneAbility.revenant) return;
       case KroneAbility.collector:
         final victim = question.players[choices.single];
-        final best = _highest(_hands[victim], 1);
-        _move(best, victim, player);
-        _move([card], player, victim);
-        _spent.removeAll(best);
-        _events.add(KroneDemanded(victim, player, 1, best, card));
+        _demandHighest(KroneAbility.collector, victim, player, 1, (best) {
+          _move(best, victim, player);
+          _move([card], player, victim);
+          _spent.removeAll(best);
+          _events.add(KroneDemanded(victim, player, 1, best, card));
+        });
       default:
         throw ArgumentError.value(question.ability);
     }
@@ -394,29 +409,34 @@ class KroneRound {
     }
   }
 
-  void _payTribute({required int from, required int to, required int count}) {
-    final cards = _highest(_hands[from], count);
-    _move(cards, from, to);
-    _events.add(KroneTribute(from, to, count, cards));
-    _almsDue.add((to, from));
-  }
+  void _payTribute({required int from, required int to, required int count}) =>
+      _demandHighest(null, from, to, count, (cards) {
+        _move(cards, from, to);
+        _events.add(KroneTribute(from, to, count, cards));
+      });
 
-  /// Die [count] höchsten Karten aus [hand]. Unter gleich hohen gehen zuerst
-  /// die ohne Fähigkeit weg, sonst entscheidet der Zufall.
-  List<Card> _highest(List<Card> hand, int count) {
-    bool isGifted(Card c) => kroneAbilityOf(c) != null && !_spent.contains(c);
-    final mixed = shuffled(hand, _random);
-    return ([
-      ...mixed.where((c) => !isGifted(c)),
-      ...mixed.where(isGifted),
-    ].indexed.toList()
-          ..sort((a, b) {
-            final byRank = b.$2.rank.index.compareTo(a.$2.rank.index);
-            return byRank != 0 ? byRank : a.$1.compareTo(b.$1);
-          }))
-        .take(count)
-        .map((e) => e.$2)
-        .toList();
+  /// Ruft [then] mit den [count] höchsten Karten von [from] auf. Stehen gleich
+  /// hohe zur Wahl, entscheidet vorher [from].
+  void _demandHighest(
+    KroneAbility? ability,
+    int from,
+    int to,
+    int count,
+    void Function(List<Card>) then,
+  ) {
+    final hand = sortedCards(_hands[from]).reversed.toList();
+    if (hand.length <= count) return then(hand);
+    final rank = hand[count - 1].rank;
+    final sure = hand.where((c) => c.rank > rank).toList();
+    final tied = hand.where((c) => c.rank == rank).toList();
+    final open = count - sure.length;
+    if (tied.length == open || tied.every((c) => kroneSameCard(tied[0], c))) {
+      return then([...sure, ...tied.take(open)]);
+    }
+    _questions.add((
+      KroneQuestion.gift(from, ability, tied, to: to, count: open),
+      (choices) => then([...sure, for (final i in choices) tied[i]]),
+    ));
   }
 
   void _move(List<Card> cards, int from, int to) {
@@ -480,7 +500,7 @@ class KroneRound {
       final claim = _claims.removeAt(0);
       if (hasFinished(claim.owner)) continue;
       if (_claimable(claim) case final question?) {
-        _questions.add((question, claim.card));
+        _enqueue(question, claim.card);
         _proceed(_endTrick);
         return;
       }
@@ -540,7 +560,7 @@ class KroneRound {
           )
           .firstOrNull;
       if (collector != null) {
-        _questions.add((_ask(p, KroneAbility.collector)!, collector));
+        _enqueue(_ask(p, KroneAbility.collector)!, collector);
       }
       break;
     }
@@ -573,11 +593,13 @@ class KroneRound {
   }
 }
 
-/// [target] ist von [from] bis vor [until] gesperrt.
+/// [target] ist von [from] bis vor [until] gesperrt. Verhängt wurde das zur
+/// Zeit [start].
 class _Lock {
   const _Lock(
     this.owner,
     this.target,
+    this.start,
     this.from,
     this.until, {
     required this.jailed,
@@ -585,6 +607,7 @@ class _Lock {
 
   final int owner;
   final int target;
+  final int start;
   final int from;
   final int until;
 

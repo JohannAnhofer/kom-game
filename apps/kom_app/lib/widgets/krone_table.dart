@@ -111,24 +111,26 @@ class KroneTable extends StatelessWidget {
         ),
       ];
     }
-    if (game.question != null) {
+    if (game.question case final question?) {
       return [
-        OutlinedButton(
-          onPressed: () {
-            tickHaptic(context);
-            game.decline();
-          },
-          child: const Text('Nein'),
-        ),
-        const SizedBox(width: 10),
+        if (!question.isGift) ...[
+          OutlinedButton(
+            onPressed: () {
+              tickHaptic(context);
+              game.decline();
+            },
+            child: const Text('Nein'),
+          ),
+          const SizedBox(width: 10),
+        ],
         FilledButton(
-          onPressed: game.choices.isEmpty
-              ? null
-              : () {
+          onPressed: game.canAnswer
+              ? () {
                   thumpHaptic(context);
                   game.answer();
-                },
-          child: const Text('Nutzen'),
+                }
+              : null,
+          child: Text(question.isGift ? 'Geben' : 'Nutzen'),
         ),
       ];
     }

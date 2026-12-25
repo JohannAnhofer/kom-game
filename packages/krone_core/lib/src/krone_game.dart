@@ -52,7 +52,7 @@ class KroneGame extends TableGame {
 
   /// Die Zahl steigt, wenn sich die Nachrichten ändern: Ältere Apps erkennen
   /// das Spiel dann nicht, statt am Tisch zu scheitern.
-  static const gameId = 'krone2';
+  static const gameId = 'krone3';
 
   final KroneRules settings;
   final KroneBot Function() createBot;

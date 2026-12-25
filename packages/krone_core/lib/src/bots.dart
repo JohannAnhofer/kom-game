@@ -46,7 +46,7 @@ class KroneView {
   /// Es sind Almosen zu geben, statt zu spielen.
   final bool awaitsAlms;
 
-  /// Es ist über eine Fähigkeit zu entscheiden, statt zu spielen.
+  /// Es ist etwas zu entscheiden, statt zu spielen.
   final KroneQuestion? question;
   final KroneSituation situation;
 
@@ -77,6 +77,10 @@ class KroneEasyBot extends KroneBot {
     }
     if (view.question case final question?) {
       final count = max(question.players.length, question.cards.length);
+      if (question.isGift) {
+        final all = [for (var i = 0; i < count; i++) i]..shuffle(_random);
+        return KroneAnswer(all.sublist(0, question.count));
+      }
       return KroneAnswer([
         if (_random.nextDouble() < 0.6) _random.nextInt(count),
       ]);
@@ -156,6 +160,14 @@ class KroneMediumBot extends KroneBot {
         c.rank.index * 2 + (situation.abilityOf(c) == null ? 0 : 1);
     int indexOfBest(Iterable<int> all, int Function(int) value) =>
         all.reduce((a, b) => value(b) > value(a) ? b : a);
+    if (question.isGift) {
+      // Karten mit Fähigkeit behält man lieber.
+      final all = [for (var i = 0; i < question.cards.length; i++) i]..sort(
+          (a, b) =>
+              worth(question.cards[a]).compareTo(worth(question.cards[b])),
+        );
+      return all.sublist(0, question.count);
+    }
     final players = question.players;
     switch (question.ability) {
       case KroneAbility.huntress:

@@ -355,7 +355,7 @@ class KroneBanned extends KroneEvent {
   List<Object?> toJson() => ['ban', player, card.id, roll];
 }
 
-/// Drache: Alle laufenden Wirkungen der anderen sind vorbei.
+/// Drache: Was die anderen in diesem Stich bewirkt haben, ist vorbei.
 class KroneShattered extends KroneEvent {
   const KroneShattered(this.player);
   final int player;

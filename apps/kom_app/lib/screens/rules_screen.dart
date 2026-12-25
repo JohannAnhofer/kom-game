@@ -117,7 +117,8 @@ class RulesScreen extends StatelessWidget {
     (
       'Tribut',
       'Ab der zweiten Runde gibt der Verstoßene dem König seine 2 höchsten '
-          'Karten, der Hofnarr dem Prinzen seine höchste.',
+          'Karten, der Hofnarr dem Prinzen seine höchste. Sind mehrere gleich '
+          'hoch, sucht sich aus, wer sie abgibt, welche er hergibt.',
     ),
     (
       'Almosen',

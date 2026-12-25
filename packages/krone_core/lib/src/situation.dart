@@ -110,8 +110,7 @@ class KroneSituation {
   bool _isHigher(Rank rank, bool hasDragon) {
     final beat = toBeat;
     if (beat == null) return true;
-    if (hasDragon) return true;
-    return !beat.unbeatable && rank > beat.rank;
+    return !beat.unbeatable && (hasDragon || rank > beat.rank);
   }
 
   /// Ob [play] erlaubt ist.
@@ -172,7 +171,7 @@ class KroneSituation {
 
   /// Den Stich kann nur noch der Drache gewinnen.
   bool get needsDragon =>
-      toBeat != null && (toBeat!.unbeatable || toBeat!.rank == Rank.joker);
+      toBeat != null && !toBeat!.unbeatable && toBeat!.rank == Rank.joker;
 
   static String _ids(List<Card> cards) => cards.map((c) => c.id).join(',');
 }

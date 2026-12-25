@@ -8,6 +8,10 @@ import 'table_scaffold.dart';
 
 /// Die Frage in einer Zeile.
 String kroneAsk(core.KroneQuestion question) => switch (question.ability) {
+  _ when question.isGift =>
+    question.count == 1
+        ? 'Welche Karte gibst du?'
+        : 'Welche ${question.count} Karten gibst du?',
   core.KroneAbility.huntress => 'Wen überspringst du?',
   core.KroneAbility.jailer => 'Wen sperrst du?',
   core.KroneAbility.collector => 'Wem gibst du den Zöllner?',
@@ -17,7 +21,8 @@ String kroneAsk(core.KroneQuestion question) => switch (question.ability) {
   _ => 'Nutzt du die Fähigkeit?',
 };
 
-/// Eine Fähigkeit fragt, wen oder welche Karte sie treffen soll.
+/// Der Mensch muss etwas entscheiden: wen oder was eine Fähigkeit trifft oder
+/// welche von gleich hohen Karten er abgibt.
 class KroneQuestionPanel extends StatelessWidget {
   const KroneQuestionPanel({
     super.key,
@@ -44,14 +49,35 @@ class KroneQuestionPanel extends StatelessWidget {
         _ => 'Du darfst eine Karte aus dem Stich nehmen.',
       };
 
+  /// Was [to] bekommt.
+  String _demand(int to) {
+    final tied = question.cards.first.rank;
+    final sure = [
+      if (question.ability == null)
+        for (final c in game.sortedHand.reversed)
+          if (c.rank > tied) core.kroneAbilityOf(c)?.label ?? cardName(c),
+    ];
+    final count = question.count == 1 ? 'eine' : '${question.count}';
+    return [
+      if (question.ability == null)
+        '${game.nameOf(to)} bekommt deine höchsten Karten.'
+      else
+        '${game.nameOf(to)} schickt ihn dir und bekommt deine höchste Karte.',
+      if (sure.isEmpty)
+        'Wähle $count von den gleich hohen.'
+      else
+        '${KroneController.inWords(sure)} ist dabei, wähle noch $count.',
+    ].join(' ');
+  }
+
   @override
   Widget build(BuildContext context) => Column(
     mainAxisSize: MainAxisSize.min,
     children: [
-      PanelHeading(question.ability.label),
+      PanelHeading(question.ability?.label ?? 'Dein Tribut'),
       const SizedBox(height: 6),
       Text(
-        _hint(question),
+        question.to == null ? _hint(question) : _demand(question.to!),
         textAlign: TextAlign.center,
         style: const TextStyle(fontSize: 16, height: 1.25),
       ),

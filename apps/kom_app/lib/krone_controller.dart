@@ -103,7 +103,7 @@ class KroneController extends HostedTableController<KroneSnapshot> {
 
   bool get _yours => stage == TableStage.yourTurn && question == null;
 
-  /// Die Entscheidung über eine Fähigkeit, die beim Menschen liegt.
+  /// Die Entscheidung, die beim Menschen liegt, meist über eine Fähigkeit.
   KroneQuestion? get question =>
       stage == TableStage.yourTurn ? received.question : null;
 
@@ -247,21 +247,24 @@ class KroneController extends HostedTableController<KroneSnapshot> {
         choices.clear();
       } else if (question.single.contains(question.cards[index])) {
         choices.removeWhere((i) => question.single.contains(question.cards[i]));
+      } else if (question.isGift && choices.length == question.count) {
+        choices.remove(choices.first);
       }
       choices.add(index);
     }
     notifyListeners();
   }
 
+  bool get canAnswer =>
+      choices.isNotEmpty && (question?.allows(choices.toList()) ?? false);
+
   void answer() {
-    if (question != null && choices.isNotEmpty) {
-      _submit(KroneAnswer([...choices]..sort()));
-    }
+    if (canAnswer) _submit(KroneAnswer([...choices]..sort()));
   }
 
   /// Die Fähigkeit nicht nutzen.
   void decline() {
-    if (question != null) _submit(const KroneAnswer([]));
+    if (question?.isGift == false) _submit(const KroneAnswer([]));
   }
 
   void pass() {
@@ -459,8 +462,9 @@ class KroneController extends HostedTableController<KroneSnapshot> {
         addStep(time, () {
           _announce(
             player == human
-                ? 'Dein Drache beendet alle Fähigkeiten der anderen'
-                : 'Der Drache von ${nameOf(player)} beendet alle Fähigkeiten',
+                ? 'Dein Drache beendet die Fähigkeiten in diesem Stich'
+                : 'Der Drache von ${nameOf(player)} beendet die Fähigkeiten in '
+                      'diesem Stich',
           );
         });
       case KroneTaken(:final player, :final cards):
@@ -613,6 +617,10 @@ class KroneController extends HostedTableController<KroneSnapshot> {
     final player = table.toMove!;
     awaitMove(player);
     message = null;
+    if (_awaitsTribute(table)) {
+      if (player != human) message = '${nameOf(player)} sucht den Tribut aus';
+      return;
+    }
     // Nach den letzten Almosen steht schon fest, wer beginnt.
     final last = table.events.last;
     if (last is! KroneTribute && last is! KroneAlms) return;
@@ -623,6 +631,11 @@ class KroneController extends HostedTableController<KroneSnapshot> {
       message = '${nameOf(player)} sucht Almosen aus';
     }
   }
+
+  /// Jemand sucht noch aus, welche von gleich hohen Karten er abgibt.
+  static bool _awaitsTribute(KroneSnapshot table) =>
+      table.lastFinishOrder != null &&
+      table.events.whereType<KroneTribute>().length < 2;
 
   @override
   Duration scaled(Duration d) =>

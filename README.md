@@ -231,7 +231,7 @@ Der Name ist ein Arbeitstitel. Bisher gibt es das Grundspiel und die Fähigkeite
 - Startkarte ist die Pik-Dame aus Pack 2: Wer sie hat, legt sie ab und spielt an. Ist Pack 2 nicht dabei, würfeln alle mit einem W20, der höchste Wurf beginnt, bei Gleichstand würfeln die Besten noch einmal. Das gilt in jeder Runde.
 - Im Stich ist jeder genau einmal dran: gleich viele Karten einer höheren Höhe oder passen. Joker beenden den Stich nicht vorzeitig. Wer gewinnt, spielt neu an; ist er schon fertig, dann sein linker Nachbar.
 - Ränge und Punkte: König 4, Prinz 2, Bürger 1, Hofnarr und Verstoßener 0. Eine Partie dauert 3 bis 5 Runden.
-- Tribut ab der zweiten Runde: Der Verstoßene gibt dem König seine 2 höchsten Karten, der Hofnarr dem Prinzen seine höchste.
+- Tribut ab der zweiten Runde: Der Verstoßene gibt dem König seine 2 höchsten Karten, der Hofnarr dem Prinzen seine höchste. Stehen gleich hohe Karten zur Wahl, entscheidet, wer sie abgibt, ebenso beim Zöllner.
 - Almosen danach: Der König gibt dem Verstoßenen alle seine Karten einer Höhe seiner Wahl, dann ebenso der Prinz dem Hofnarren.
 
 ### Fähigkeiten
@@ -243,7 +243,7 @@ Namen und Texte der Figuren stehen in `KroneAbility`, hier das Zusammenspiel:
 - Braucht eine Fähigkeit eine Entscheidung, stellt die Runde eine `KroneQuestion`, sofort nach dem Legen oder am Ende des Stichs.
 - Auf jeden Stich folgt eine Zwischenrunde. Eine Sperre von n Runden trifft n Stiche und n Zwischenrunden, ab dem nächsten Mal, wo der Spieler dran wäre. Mehrere Sperren zählen nicht zusammen.
 - Die Jägerin sperrt in der Runde nach dem Überspringen.
-- Der Drache darf auch gesperrt gelegt werden, sticht Joker und die Wächterin und beendet alle laufenden Wirkungen der anderen, auch aus früheren Stichen.
+- Der Drache darf auch gesperrt gelegt werden und sticht Joker, aber nicht die Wächterin. Er beendet, was die anderen zuvor in diesem Stich bewirkt haben; Wirkungen aus früheren Stichen laufen weiter.
 - Zuerst nimmt die Diebin Karten zurück, dann der Wiedergänger. Wer keine Karten mehr hat, bekommt keine mehr.
 - Den Zöllner darf nur nutzen, wer in der Zwischenrunde als Erster dran ist.
 - Kann niemand anspielen, vergeht eine Runde ohne Stich.

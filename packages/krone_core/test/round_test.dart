@@ -124,6 +124,51 @@ void main() {
     expect(() => r.giveAlms(3, Rank.five), illegal);
   });
 
+  test('Tribut: Unter gleich hohen Karten wählt, wer ihn zahlt', () {
+    final r = _round(
+      ['♠4 ♥5 ♦5', '♠2 ♥A ♠A ♦A ♠3', '♦4 ♥6 ♦6', '♠K ♥K ♥7'],
+      starter: 3,
+      lastFinishOrder: [2, 0, 3, 1],
+    );
+    // Die 2 geht auf jeden Fall weg, zur Wahl steht nur ein Ass.
+    expect(r.events, isEmpty);
+    expect(r.awaitsAlms, isFalse);
+    expect(r.toMove, 1);
+    final question = r.question!;
+    expect(question.ability, isNull);
+    expect((question.to, question.count), (2, 1));
+    expect(question.cards, unorderedEquals(cs('♥A ♠A ♦A')));
+    final seen = KroneQuestion.fromJson(question.toJson());
+    expect(seen.toJson(), question.toJson());
+    expect(() => r.answer(1, []), illegal);
+    expect(() => r.lay(1, cs('♠3')), illegal);
+    r.choose(cs('♦A'));
+    expect(r.hand(1), unorderedEquals(cs('♥A ♠A ♠3')));
+    expect(r.hand(2), containsAll(cs('♠2 ♦A')));
+    // Dann der Hofnarr, erst danach die Almosen.
+    expect(r.toMove, 3);
+    r.choose(cs('♥K'));
+    expect(r.hand(0), contains(c('♥K')));
+    expect(r.awaitsAlms, isTrue);
+    expect(r.toMove, 2);
+  });
+
+  test('Tribut: Ohne echte Wahl wird nicht gefragt', () {
+    final r = KroneRound(
+      hands: [
+        cs('♠4 ♥5'),
+        [c('♠A'), c('♠A', pack: 4), c('♠A', pack: 5), c('♠3')],
+        cs('♦4 ♥6'),
+        cs('♠K ♥7'),
+      ],
+      lastFinishOrder: [2, 0, 3, 1],
+      random: Random(1),
+    );
+    expect(r.question, isNull);
+    expect(r.hand(1), hasLength(2));
+    expect(r.awaitsAlms, isTrue);
+  });
+
   test('auch die Startkarte kann verschenkt werden', () {
     final r = _round(
       ['♠4 ♥5', '♠2 ♥A ♠3', '♥4 ♥D', '♠K ♥7'],
