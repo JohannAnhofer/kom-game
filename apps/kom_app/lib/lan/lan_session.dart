@@ -152,6 +152,9 @@ class LanSession extends ChangeNotifier {
   /// Ob der Tisch auf dem Online-Server steht.
   final bool isOnline;
 
+  /// Der Online-Server; `null` im WLAN.
+  Uri? get server => isOnline ? _address : null;
+
   /// Ob dieser Spieler gerade der Gastgeber ist und die Partie startet.
   bool leads = false;
 

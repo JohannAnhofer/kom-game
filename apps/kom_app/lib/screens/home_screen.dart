@@ -152,6 +152,8 @@ class HomeScreen extends StatelessWidget {
               final form = Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
+                  if (onlineServer case final server?)
+                    RejoinButton(server: server),
                   if (resume case (final label, final screen)) ...[
                     FilledButton(
                       onPressed: () => _open(context, screen),

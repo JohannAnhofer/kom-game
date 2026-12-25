@@ -7,6 +7,7 @@ import '../card_table_controller.dart';
 import '../screens/settings_screen.dart';
 import '../theme.dart';
 import 'hand_view.dart';
+import 'table_code.dart';
 import 'taunts.dart';
 
 /// Kurze Vibration beim Auswählen.
@@ -172,14 +173,20 @@ class _TopBar extends StatelessWidget {
         Expanded(
           child: FittedBox(
             fit: BoxFit.scaleDown,
-            child: Text(
-              title,
-              maxLines: 1,
-              style: const TextStyle(
-                fontFamily: displayFont,
-                fontWeight: FontWeight.w600,
-                fontSize: 20,
-              ),
+            child: Column(
+              children: [
+                Text(
+                  title,
+                  maxLines: 1,
+                  style: const TextStyle(
+                    fontFamily: displayFont,
+                    fontWeight: FontWeight.w600,
+                    fontSize: 20,
+                  ),
+                ),
+                if (TableCodeScope.of(context) case final code?)
+                  SmallTableCode(code),
+              ],
             ),
           ),
         ),

@@ -6,6 +6,47 @@ import '../lan/lan_session.dart';
 import '../widgets/join_form.dart';
 import 'lan_table_screen.dart';
 
+void _openTable(BuildContext context, LanSession session) =>
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => LanTableScreen(session: session)),
+    );
+
+void _joinTable(BuildContext context, Uri server, String code) {
+  final settings = SettingsScope.of(context);
+  _openTable(
+    context,
+    LanSession.joinOnline(
+      name: settings.playerName,
+      token: settings.deviceToken,
+      server: server,
+      code: code,
+      pace: () => settings.pace.factor,
+      quickSelect: () => settings.quickSelect,
+    ),
+  );
+}
+
+/// Führt nach einem Abbruch zurück an den letzten Online-Tisch. Nimmt keinen
+/// Platz ein, wenn es keinen gibt.
+class RejoinButton extends StatelessWidget {
+  const RejoinButton({super.key, required this.server});
+  final Uri server;
+
+  @override
+  Widget build(BuildContext context) {
+    final code = SettingsScope.of(context).tableToRejoin(server);
+    if (code == null) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 16),
+      child: FilledButton.icon(
+        onPressed: () => _joinTable(context, server, code),
+        icon: const Icon(Icons.login),
+        label: Text('Zurück an den Tisch $code', textAlign: TextAlign.center),
+      ),
+    );
+  }
+}
+
 /// Übers Internet spielen: Tisch eröffnen oder einem mit Code beitreten.
 class OnlineScreen extends StatefulWidget {
   const OnlineScreen({super.key, required this.server});
@@ -47,17 +88,12 @@ class _OnlineScreenState extends State<OnlineScreen> {
     return !missing;
   }
 
-  void _openTable(LanSession session) {
-    FocusScope.of(context).unfocus();
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(builder: (_) => LanTableScreen(session: session)),
-    );
-  }
-
   void _host() {
     final settings = SettingsScope.of(context);
     if (!_saveName(settings)) return;
+    FocusScope.of(context).unfocus();
     _openTable(
+      context,
       LanSession.openOnline(
         name: settings.playerName,
         token: settings.deviceToken,
@@ -78,16 +114,8 @@ class _OnlineScreenState extends State<OnlineScreen> {
     );
     final settings = SettingsScope.of(context);
     if (!_saveName(settings) || code == null) return;
-    _openTable(
-      LanSession.joinOnline(
-        name: settings.playerName,
-        token: settings.deviceToken,
-        server: widget.server,
-        code: code,
-        pace: () => settings.pace.factor,
-        quickSelect: () => settings.quickSelect,
-      ),
-    );
+    FocusScope.of(context).unfocus();
+    _joinTable(context, widget.server, code);
   }
 
   @override
@@ -100,6 +128,7 @@ class _OnlineScreenState extends State<OnlineScreen> {
           child: ListView(
             padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
             children: [
+              RejoinButton(server: widget.server),
               NameField(controller: _name, error: _nameError),
               const SectionTitle('Tisch eröffnen'),
               Text(

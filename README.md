@@ -98,7 +98,8 @@ flutter run -d chrome --dart-define=KOM_SERVER=ws://localhost:8080
 
 Für ein Handy im selben WLAN statt `localhost` die Adresse des Rechners einsetzen. Als Container: `docker build -f apps/kom_server/Dockerfile -t kom-server .`
 
-- **Tischcode:** Wer einen Tisch eröffnet, bekommt 5 Zeichen. Alle im Warteraum sehen den Code.
+- **Tischcode:** Wer einen Tisch eröffnet, bekommt 5 Zeichen. Alle am Tisch sehen den Code, im Warteraum groß und während der Partie in der Kopfzeile.
+- **Zurück an den Tisch:** Die App merkt sich den letzten Tisch 12 Stunden lang, auch wenn sie ganz beendet wird, und bietet auf dem Startbildschirm und unter „Online spielen“ die Rückkehr an. Der Server erkennt das Gerät und gibt ihm seinen Platz wieder.
 - **Gastgeber:** Verlässt er den Tisch, übernimmt sofort der Nächste. Ist nur die Verbindung weg, nach einer Minute, im Warteraum nach fünf.
 - **Verbindung weg:** wie im WLAN, nach 20 Sekunden spielt die KI bis zur Rückkehr.
 - **Aufräumen:** Ein Tisch verschwindet, wenn 30 Minuten niemand verbunden ist oder 2 Stunden niemand etwas tut.
