@@ -7,6 +7,7 @@ import 'package:whist_core/whist_core.dart'
     show SoloRules, WhistRules, knockoutMaxPlayers, knockoutMinPlayers;
 
 import '../app_settings.dart';
+import '../app_version.dart';
 import '../lan/lan_network.dart';
 import '../lan/online_server.dart';
 import '../theme.dart';
@@ -320,6 +321,14 @@ class KomIntro extends StatelessWidget {
           ),
         ),
         Text(subtitle, style: const TextStyle(fontSize: 17)),
+        const SizedBox(height: 2),
+        Text(
+          'Version $appVersion ($appBuild)',
+          style: TextStyle(
+            fontSize: 14,
+            color: KomColors.paper.withValues(alpha: 0.75),
+          ),
+        ),
       ],
     );
   }

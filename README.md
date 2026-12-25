@@ -64,6 +64,8 @@ flutter run -d chrome    # im Browser
 flutter test
 ```
 
+Die Version steht in `pubspec.yaml` und für den Startbildschirm noch einmal in `lib/app_version.dart`. Ein Test prüft, dass beide gleich sind.
+
 ## Gemeinsam im WLAN
 
 Ein Handy eröffnet den Tisch und leitet die Partie (`TableHost`), die anderen verbinden sich per WebSocket (Port 47155).
