@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import 'package:krone_core/krone_core.dart';
 import 'package:praesident_core/praesident_core.dart';
 import 'package:schnapsen_core/schnapsen_core.dart';
 import 'package:whist_core/whist_core.dart';
@@ -10,7 +11,8 @@ import 'bot_thinking.dart';
 enum GameKind {
   praesident('Präsident'),
   whist('Whist'),
-  schnapsen('Schnapsen');
+  schnapsen('Schnapsen'),
+  krone('Kronenkampf');
 
   const GameKind(this.label);
   final String label;
@@ -25,6 +27,7 @@ enum GameKind {
     SchnapsenGame.gameId ||
     ContractGame.threeId ||
     ContractGame.fourId => schnapsen,
+    KroneGame.gameId => krone,
     _ => null,
   };
 }
@@ -82,6 +85,12 @@ enum BotLevel {
     BotLevel.easy => ContractBot.easy(),
     BotLevel.medium => ContractBot.medium(),
     BotLevel.hard => ContractBot.hard(),
+  };
+
+  /// Kronenkampf kennt noch kein „Schwer“, siehe [KroneSetup.levels].
+  KroneBot createKrone() => switch (this) {
+    BotLevel.easy => KroneEasyBot(),
+    BotLevel.medium || BotLevel.hard => KroneMediumBot(),
   };
 }
 
@@ -546,5 +555,100 @@ class SavedSchnapsen {
     'completedRounds': completedRounds,
     'lastDealer': lastDealer,
     'scores': scores,
+  };
+}
+
+/// Was vor einer Partie Kronenkampf gewählt wird.
+class KroneSetup {
+  KroneSetup({
+    this.players = 4,
+    this.level = BotLevel.medium,
+    KroneRules? rules,
+  }) : rules = rules ?? KroneRules();
+
+  factory KroneSetup.fromJson(Map<String, Object?> json) => KroneSetup(
+    players: (json['players']! as int).clamp(kroneMinPlayers, kroneMaxPlayers),
+    level: BotLevel.values.byName(json['level']! as String),
+    rules: KroneRules.fromJson(json['rules']! as Map<String, Object?>),
+  );
+
+  /// Die Stufen, die es für dieses Spiel gibt.
+  static const levels = [BotLevel.easy, BotLevel.medium];
+
+  final int players;
+  final BotLevel level;
+  final KroneRules rules;
+
+  /// So viele Karten bekommt jeder höchstens.
+  int get cardsEach => (rules.packs.length * cardsPerPack / players).ceil();
+
+  /// Das Spiel für die Tischleitung, auf Wunsch ab dem Stand [resumeFrom].
+  TableGame tableGame({SavedKrone? resumeFrom}) => KroneGame(
+    settings: rules,
+    createBot: level.createKrone,
+    resume: resumeFrom?.toMatch,
+  );
+
+  KroneSetup copyWith({int? players, BotLevel? level, KroneRules? rules}) =>
+      KroneSetup(
+        players: players ?? this.players,
+        level: level ?? this.level,
+        rules: rules ?? this.rules,
+      );
+
+  Map<String, Object?> toJson() => {
+    'players': players,
+    'level': level.name,
+    'rules': rules.toJson(),
+  };
+}
+
+/// Spielstand von Kronenkampf zwischen zwei Runden. Der Mensch sitzt auf
+/// Platz 0.
+class SavedKrone {
+  const SavedKrone({
+    required this.setup,
+    required this.completedRounds,
+    required this.lastDealer,
+    required this.scores,
+    required this.lastFinishOrder,
+  });
+
+  factory SavedKrone.fromJson(Map<String, Object?> json) {
+    final saved = SavedKrone(
+      setup: KroneSetup.fromJson(json['setup']! as Map<String, Object?>),
+      completedRounds: json['completedRounds']! as int,
+      lastDealer: json['lastDealer']! as int,
+      scores: (json['scores']! as List).cast<int>().toList(),
+      lastFinishOrder: (json['lastFinishOrder']! as List).cast<int>().toList(),
+    );
+    if (saved.scores.length != saved.setup.players) {
+      throw const FormatException('Spielerzahl passt nicht zum Punktestand');
+    }
+    saved.toMatch(Random()); // prüft den Rest
+    return saved;
+  }
+
+  final KroneSetup setup;
+  final int completedRounds;
+  final int lastDealer;
+  final List<int> scores;
+  final List<int> lastFinishOrder;
+
+  KroneMatch toMatch(Random random) => KroneMatch.resume(
+    rules: setup.rules,
+    completedRounds: completedRounds,
+    lastDealer: lastDealer,
+    scores: scores,
+    lastFinishOrder: lastFinishOrder,
+    random: random,
+  );
+
+  Map<String, Object?> toJson() => {
+    'setup': setup.toJson(),
+    'completedRounds': completedRounds,
+    'lastDealer': lastDealer,
+    'scores': scores,
+    'lastFinishOrder': lastFinishOrder,
   };
 }

@@ -1,3 +1,4 @@
+import 'package:collection/collection.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../theme.dart';
@@ -11,6 +12,7 @@ class ChoiceRow<T> extends StatelessWidget {
     required this.text,
     required this.selected,
     required this.onChanged,
+    this.perRow,
   });
 
   final String label;
@@ -19,6 +21,83 @@ class ChoiceRow<T> extends StatelessWidget {
   final T selected;
   final ValueChanged<T> onChanged;
 
+  /// So viele stehen höchstens nebeneinander, sonst alle.
+  final int? perRow;
+
+  @override
+  Widget build(BuildContext context) => _Choices(
+    label: label,
+    values: values,
+    text: text,
+    perRow: perRow,
+    multiple: false,
+    selected: {selected},
+    onTap: onChanged,
+  );
+}
+
+/// Dasselbe, aber es dürfen mehrere gewählt sein. Eine bleibt immer.
+class MultiChoiceRow<T> extends StatelessWidget {
+  const MultiChoiceRow({
+    super.key,
+    required this.label,
+    required this.values,
+    required this.text,
+    required this.selected,
+    required this.onChanged,
+    this.hint,
+    this.perRow,
+  });
+
+  final String label;
+  final String? hint;
+  final List<T> values;
+  final String Function(T) text;
+  final Set<T> selected;
+  final ValueChanged<Set<T>> onChanged;
+  final int? perRow;
+
+  @override
+  Widget build(BuildContext context) => _Choices(
+    label: label,
+    hint: hint,
+    values: values,
+    text: text,
+    perRow: perRow,
+    multiple: true,
+    selected: selected,
+    onTap: (v) {
+      final next = {...selected};
+      if (!next.remove(v)) next.add(v);
+      if (next.isNotEmpty) onChanged(next);
+    },
+  );
+}
+
+class _Choices<T> extends StatelessWidget {
+  const _Choices({
+    required this.label,
+    this.hint,
+    required this.values,
+    required this.text,
+    required this.perRow,
+    required this.multiple,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final String? hint;
+  final List<T> values;
+  final String Function(T) text;
+  final int? perRow;
+  final bool multiple;
+  final Set<T> selected;
+
+  /// Meldet, welche angetippt wurde. Bei einer einfachen Auswahl nur, wenn sie
+  /// nicht schon gewählt ist.
+  final ValueChanged<T> onTap;
+
   @override
   Widget build(BuildContext context) => Padding(
     padding: const EdgeInsets.symmetric(vertical: 8),
@@ -26,36 +105,58 @@ class ChoiceRow<T> extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Text(label, style: const TextStyle(fontSize: 16)),
-        const SizedBox(height: 6),
-        SegmentedButton<T>(
-          showSelectedIcon: false,
-          style: const ButtonStyle(
-            padding: WidgetStatePropertyAll(
-              EdgeInsets.symmetric(horizontal: 4),
-            ),
-            minimumSize: WidgetStatePropertyAll(Size(0, 46)),
-            shape: WidgetStatePropertyAll(
-              RoundedRectangleBorder(
-                borderRadius: BorderRadius.all(Radius.circular(10)),
-              ),
+        if (hint case final hint?)
+          Text(
+            hint,
+            style: TextStyle(
+              fontSize: 14,
+              color: KomColors.paper.withValues(alpha: 0.75),
             ),
           ),
-          segments: [
-            for (final v in values)
-              ButtonSegment(
-                value: v,
-                label: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text(text(v), maxLines: 1),
-                ),
-              ),
-          ],
-          selected: {selected},
-          onSelectionChanged: (s) => onChanged(s.first),
-        ),
+        for (final row in values.slices(perRow ?? values.length)) ...[
+          const SizedBox(height: 6),
+          _segments(row),
+        ],
       ],
     ),
   );
+
+  Widget _segments(List<T> row) {
+    final chosen = selected.intersection(row.toSet());
+    return SegmentedButton<T>(
+      showSelectedIcon: false,
+      multiSelectionEnabled: multiple,
+      emptySelectionAllowed: true,
+      style: const ButtonStyle(
+        padding: WidgetStatePropertyAll(EdgeInsets.symmetric(horizontal: 4)),
+        minimumSize: WidgetStatePropertyAll(Size(0, 46)),
+        shape: WidgetStatePropertyAll(
+          RoundedRectangleBorder(
+            borderRadius: BorderRadius.all(Radius.circular(10)),
+          ),
+        ),
+      ),
+      segments: [
+        for (final v in row)
+          ButtonSegment(
+            value: v,
+            label: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(text(v), maxLines: 1),
+            ),
+          ),
+      ],
+      selected: chosen,
+      onSelectionChanged: (now) {
+        final added = now.difference(chosen);
+        if (added.isNotEmpty) {
+          onTap(added.single);
+        } else if (multiple) {
+          onTap(chosen.difference(now).single);
+        }
+      },
+    );
+  }
 }
 
 /// Zahl mit Minus- und Plustaste.

@@ -5,6 +5,7 @@ import 'dart:math';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:kom_games/kom_games.dart';
+import 'package:krone_core/krone_core.dart';
 import 'package:praesident_core/praesident_core.dart';
 import 'package:schnapsen_core/schnapsen_core.dart';
 import 'package:whist_core/whist_core.dart';
@@ -13,6 +14,7 @@ import '../card_table_controller.dart';
 import '../contract_controller.dart';
 import '../duel_controller.dart';
 import '../knockout_controller.dart';
+import '../krone_controller.dart';
 import '../schnapsen_controller.dart';
 import '../solo_controller.dart';
 import 'lan_controller.dart';
@@ -440,6 +442,13 @@ class LanSession extends ChangeNotifier {
         send: send,
         onNextRound: nextRound,
         pace: () => min(1, pace()),
+      ),
+      GameKind.krone => KroneController(
+        first: KroneSnapshot.fromJson(body),
+        send: send,
+        onNextRound: nextRound,
+        pace: () => min(1, pace()),
+        quickSelect: quickSelect,
       ),
     };
   }

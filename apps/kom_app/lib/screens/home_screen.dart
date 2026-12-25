@@ -1,4 +1,6 @@
 import 'package:kom_games/kom_games.dart';
+import 'package:krone_core/krone_core.dart'
+    show KroneRules, kroneMaxPlayers, kroneMinPlayers, kronePackCount;
 import 'package:material_ui/material_ui.dart';
 import 'package:praesident_core/praesident_core.dart' as core;
 import 'package:whist_core/whist_core.dart'
@@ -11,6 +13,7 @@ import '../theme.dart';
 import '../widgets/option_row.dart';
 import '../widgets/playing_card.dart';
 import 'game_screen.dart';
+import 'krone_screen.dart';
 import 'lan_screen.dart';
 import 'online_screen.dart';
 import 'rules_screen.dart';
@@ -32,6 +35,7 @@ class HomeScreen extends StatelessWidget {
       GameKind.praesident => settings.savedGame != null,
       GameKind.whist => settings.savedWhist != null,
       GameKind.schnapsen => settings.savedSchnapsen != null,
+      GameKind.krone => settings.savedKrone != null,
     };
     if (hasSaved) {
       final sure = await showDialog<bool>(
@@ -63,6 +67,9 @@ class HomeScreen extends StatelessWidget {
       case GameKind.schnapsen:
         settings.savedSchnapsen = null;
         _open(context, SchnapsenScreen(setup: settings.schnapsenSetup));
+      case GameKind.krone:
+        settings.savedKrone = null;
+        _open(context, KroneScreen(setup: settings.kroneSetup));
     }
   }
 
@@ -92,6 +99,14 @@ class HomeScreen extends StatelessWidget {
           'Fortsetzen: Runde ${saved.completedRounds + 1}, '
               'Stand ${saved.standing}',
           SchnapsenScreen(setup: saved.setup, resumeFrom: saved),
+        );
+      case GameKind.krone:
+        final saved = settings.savedKrone;
+        if (saved == null) return null;
+        return (
+          'Fortsetzen: Runde ${saved.completedRounds + 1} '
+              'von ${saved.setup.rules.rounds}',
+          KroneScreen(setup: saved.setup, resumeFrom: saved),
         );
     }
   }
@@ -125,11 +140,13 @@ class HomeScreen extends StatelessWidget {
                       3 => 'Schnapsen zu dritt mit Ansagen',
                       _ => 'Bauernschnapsen zu viert',
                     },
+                  GameKind.krone => '${GameKind.krone.label}: Wer wird König?',
                 },
                 fan: switch (settings.game) {
                   GameKind.praesident => KomIntro.praesidentFan,
                   GameKind.whist => KomIntro.whistFan,
                   GameKind.schnapsen => KomIntro.schnapsenFan,
+                  GameKind.krone => KomIntro.kroneFan,
                 },
               );
               final form = Column(
@@ -258,6 +275,13 @@ class KomIntro extends StatelessWidget {
     core.Card(3, core.Rank.ace, core.Suit.hearts),
   ];
 
+  static const kroneFan = [
+    core.Card(0, core.Rank.queen, core.Suit.spades),
+    core.Card(1, core.Rank.king, core.Suit.hearts),
+    core.Card(2, core.Rank.two, core.Suit.clubs),
+    core.Card(3, core.Rank.joker, core.Suit.none),
+  ];
+
   @override
   Widget build(BuildContext context) {
     final cardWidth = compact ? 64.0 : 88.0;
@@ -317,6 +341,7 @@ class _SetupForm extends StatelessWidget {
               label: 'Spiel',
               values: GameKind.values,
               text: (g) => g.label,
+              perRow: 2,
               selected: settings.game,
               onChanged: (g) => settings.game = g,
             ),
@@ -324,6 +349,7 @@ class _SetupForm extends StatelessWidget {
               GameKind.praesident => _PraesidentForm(settings: settings),
               GameKind.whist => _WhistForm(settings: settings),
               GameKind.schnapsen => _SchnapsenForm(settings: settings),
+              GameKind.krone => _KroneForm(settings: settings),
             },
           ],
         ),
@@ -439,6 +465,59 @@ class _SchnapsenForm extends StatelessWidget {
           text: (l) => l.label,
           selected: setup.level,
           onChanged: (l) => settings.schnapsenSetup = setup.copyWith(level: l),
+        ),
+        const SizedBox(height: 8),
+      ],
+    );
+  }
+}
+
+class _KroneForm extends StatelessWidget {
+  const _KroneForm({required this.settings});
+  final AppSettings settings;
+
+  /// Mehr Karten sind auf einem Handy kaum noch zu lesen.
+  static const _roomyHand = 45;
+
+  @override
+  Widget build(BuildContext context) {
+    final setup = settings.kroneSetup;
+    void changeRules(KroneRules rules) =>
+        settings.kroneSetup = setup.copyWith(rules: rules);
+    final cards = setup.cardsEach;
+    return Column(
+      children: [
+        ChoiceRow<int>(
+          label: 'Spieler',
+          values: [for (var n = kroneMinPlayers; n <= kroneMaxPlayers; n++) n],
+          text: (n) => '$n',
+          selected: setup.players,
+          onChanged: (n) => settings.kroneSetup = setup.copyWith(players: n),
+        ),
+        ChoiceRow<BotLevel>(
+          label: 'Spielstärke',
+          values: KroneSetup.levels,
+          text: (l) => l.label,
+          selected: setup.level,
+          onChanged: (l) => settings.kroneSetup = setup.copyWith(level: l),
+        ),
+        ChoiceRow<int>(
+          label: 'Runden',
+          values: KroneRules.lengths,
+          text: (n) => '$n',
+          selected: setup.rules.rounds,
+          onChanged: (n) => changeRules(setup.rules.copyWith(rounds: n)),
+        ),
+        MultiChoiceRow<int>(
+          label: 'Packs zu 55 Karten',
+          hint: cards > _roomyHand
+              ? 'Etwa $cards Karten für jeden. Auf dem Handy wird das eng.'
+              : 'Etwa $cards Karten für jeden',
+          values: [for (var n = 1; n <= kronePackCount; n++) n],
+          text: (n) => '$n',
+          perRow: 5,
+          selected: setup.rules.packs.toSet(),
+          onChanged: (packs) => changeRules(setup.rules.copyWith(packs: packs)),
         ),
         const SizedBox(height: 8),
       ],

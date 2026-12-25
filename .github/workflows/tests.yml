@@ -16,6 +16,7 @@ jobs:
           - packages/praesident_core
           - packages/whist_core
           - packages/schnapsen_core
+          - packages/krone_core
           - packages/kom_games
           - apps/kom_server
     defaults:

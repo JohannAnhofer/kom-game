@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:kom_games/kom_games.dart';
+import 'package:krone_core/krone_core.dart' show KroneRules;
 import 'package:material_ui/material_ui.dart';
 import 'package:praesident_core/praesident_core.dart' as core;
 import 'package:wakelock_plus/wakelock_plus.dart';
@@ -13,6 +14,7 @@ import '../lan/lan_controller.dart';
 import '../lan/lan_session.dart';
 import '../duel_controller.dart';
 import '../knockout_controller.dart';
+import '../krone_controller.dart';
 import '../schnapsen_controller.dart';
 import '../solo_controller.dart';
 import '../theme.dart';
@@ -23,6 +25,7 @@ import '../widgets/option_row.dart';
 import '../widgets/qr_view.dart';
 import '../widgets/duel_table.dart';
 import '../widgets/knockout_table.dart';
+import '../widgets/krone_table.dart';
 import '../widgets/schnapsen_table.dart';
 import '../widgets/solo_table.dart';
 import '../widgets/whist_table.dart';
@@ -188,6 +191,12 @@ class _LanTableScreenState extends State<LanTableScreen>
       ),
       final ContractController schnapsen => ContractTable(
         game: schnapsen,
+        banner: banner,
+        nextRoundHint: nextRoundHint,
+        matchOverActions: matchOverActions,
+      ),
+      final KroneController krone => KroneTable(
+        game: krone,
         banner: banner,
         nextRoundHint: nextRoundHint,
         matchOverActions: matchOverActions,
@@ -492,6 +501,10 @@ String _describe(core.LobbyView lobby) {
         3 => 'Schnapsen zu dritt mit Ansagen bis 24 Punkte',
         _ => 'Bauernschnapsen bis 24 Punkte. ${_pair(lobby)}',
       };
+    case GameKind.krone:
+      final rules = KroneRules.fromJson(lobby.rules);
+      return '${GameKind.krone.label}: ${rules.rounds} Runden mit '
+          '${packsInWords(rules.packs)}';
     case null:
       return '';
   }
