@@ -94,6 +94,8 @@ class KroneTable extends StatelessWidget {
         ),
       ];
     }
+    // Bis jemand anspielt, braucht der Hinweis die ganze Zeile.
+    if (game.opening && game.stage != TableStage.yourTurn) return const [];
     return [
       OutlinedButton(
         onPressed: game.canPass

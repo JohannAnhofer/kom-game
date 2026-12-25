@@ -384,6 +384,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 50));
     }
     expect(_game(tester).rollSettled, isTrue);
+    expect(find.text('Passen'), findsNothing);
     final dice = tester.stateList(find.byType(DieView)).toList();
     await tester.pump(const Duration(milliseconds: 50));
     // Dieselben Würfel wie vorher, keiner rollt von vorne los.

@@ -26,6 +26,9 @@ class KroneController extends HostedTableController<KroneSnapshot> {
   final Set<int> passed = {};
   final Map<int, int> places = {};
 
+  /// In dieser Runde wurde noch nichts gelegt.
+  bool opening = true;
+
   /// Tribut und Almosen, an denen der Mensch in dieser Runde beteiligt ist.
   KroneTribute? tribute;
   KroneAlms? alms;
@@ -170,6 +173,7 @@ class KroneController extends HostedTableController<KroneSnapshot> {
     super.clearTable();
     passed.clear();
     places.clear();
+    opening = true;
     tribute = null;
     alms = null;
     showsExchange = false;
@@ -228,7 +232,7 @@ class KroneController extends HostedTableController<KroneSnapshot> {
         addStep(time - _rollMs - 100, () {
           rollSettled = true;
           if (best.length > 1) {
-            message = 'Gleichstand, es wird noch einmal gewürfelt';
+            message = 'Gleichstand, die Besten würfeln noch einmal';
           } else {
             active = best.single;
             message = _does(best.single, 'beginnst', 'beginnt');
@@ -253,6 +257,7 @@ class KroneController extends HostedTableController<KroneSnapshot> {
         });
       case KronePlayed(:final player, :final cards):
         addStep(time, () {
+          opening = false;
           active = player;
           message = null;
           addToPile(player, cards);
