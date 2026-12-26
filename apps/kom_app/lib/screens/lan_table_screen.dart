@@ -9,6 +9,7 @@ import 'package:whist_core/whist_core.dart'
     show DuelGame, KnockoutGame, SoloGame, SoloRules, WhistRules;
 
 import '../app_settings.dart';
+import '../app_version.dart';
 import '../card_table_controller.dart';
 import '../contract_controller.dart';
 import '../lan/lan_controller.dart';
@@ -301,14 +302,14 @@ class _ProblemView extends StatelessWidget {
       ),
       LanProblem.unreachable => (
         'Tisch nicht erreichbar',
-        'Prüfe, ob beide Handys im selben WLAN sind und KoM in den '
+        'Prüfe, ob beide Handys im selben WLAN sind und „$appName“ in den '
             'Einstellungen auf das lokale Netzwerk zugreifen darf. In '
             'Gäste-WLANs sind Geräte oft voneinander getrennt.',
       ),
       LanProblem.portBusy => (
         'Tisch lässt sich nicht eröffnen',
         'Auf diesem Gerät ist vermutlich schon ein Tisch offen. Schließe '
-            'KoM ganz und versuche es noch einmal.',
+            '„$appName“ ganz und versuche es noch einmal.',
       ),
       LanProblem.closed when online => (
         'Der Tisch ist geschlossen',
@@ -331,12 +332,12 @@ class _ProblemView extends StatelessWidget {
       ),
       LanProblem.version when online => (
         'Verschiedene Versionen',
-        'Der Server läuft mit einer anderen Version von KoM. Bring die App '
+        'Der Server läuft mit einer anderen Version von „$appName“. Bring die App '
             'auf den neuesten Stand.',
       ),
       LanProblem.version => (
         'Verschiedene Versionen',
-        'Dieser Tisch läuft mit einer anderen Version von KoM. Bringt die '
+        'Dieser Tisch läuft mit einer anderen Version von „$appName“. Bringt die '
             'App auf allen Handys auf denselben Stand.',
       ),
       LanProblem.full => (

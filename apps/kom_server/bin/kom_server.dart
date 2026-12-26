@@ -16,7 +16,7 @@ Future<void> main() async {
         stderr.writeln('Port $port lässt sich nicht öffnen: $e');
         exit(1);
       }
-      print('KoM-Server läuft auf Port ${server.port}');
+      print('A Card of Magic: Server läuft auf Port ${server.port}');
       for (final signal in [ProcessSignal.sigint, ProcessSignal.sigterm]) {
         signal.watch().listen((_) async {
           await server.close();
