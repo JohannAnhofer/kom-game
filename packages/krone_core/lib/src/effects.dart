@@ -12,6 +12,14 @@ enum KroneMark {
   immune('gegen Negatives geschützt'),
   shielded('geschützt'),
   resting('setzt aus'),
+  more('mehr Karten'),
+  fewer('weniger Karten'),
+
+  /// Bei diesen beiden sagt die Stärke, welche Farbe oder Höhe gemeint ist.
+  muted('Farbe zählt nicht'),
+  sealed('Höhe verboten'),
+  shackled('gefesselt'),
+  trapping('Falle gestellt'),
   banned('verboten');
 
   const KroneMark(this.label);
@@ -32,10 +40,11 @@ class KroneStatus {
   final int player;
   final KroneMark mark;
 
-  /// So viele Stiche dauert sie noch.
+  /// So viele Stiche dauert sie noch; 0, wenn das offen ist.
   final int rounds;
 
-  /// Um so viel höher oder niedriger.
+  /// Um so viel höher oder niedriger. Bei [KroneMark.muted] und
+  /// [KroneMark.sealed] die Nummer der Farbe oder Höhe.
   final int amount;
 
   KroneStatus seenBy(int viewer, int players) =>
@@ -70,10 +79,10 @@ class Effect {
   final int from;
   final int until;
 
-  /// Um so viel höher oder niedriger.
+  /// Wie bei [KroneStatus.amount].
   final int amount;
 
-  /// Diese Karte ist verboten.
+  /// Diese Karte ist verboten oder gefesselt.
   final Card? card;
 
   /// Vom Kerkermeister: endet, sobald [owner] keine Karten mehr hat.
@@ -100,21 +109,86 @@ class Frost {
 
 /// Eine Karte, die offen vor [player] liegen bleibt.
 class Laid {
-  const Laid(this.player, this.card, this.ability, this.start);
+  Laid(this.player, this.card, this.ability, this.start) : uses = ability.uses;
 
   final int player;
   final Card card;
   final KroneAbility ability;
   final int start;
+
+  /// So oft lässt sie sich noch nutzen.
+  int uses;
+
+  /// Beim Drahtzieher: Wie viele Fähigkeiten der Mitspieler zum Lenken er sich
+  /// noch ansehen kann.
+  final Map<int, int> strings = {};
+}
+
+/// Eine Falle der Fallenstellerin [source] für den Nächsten, der [owner]
+/// sticht.
+class Trap {
+  const Trap(this.source, this.owner, this.start, this.rounds);
+
+  final Card source;
+  final int owner;
+  final int start;
+  final int rounds;
+}
+
+/// Das Goldzepter [source] hat eine Karte um [amount] erhöht.
+class Lift {
+  const Lift(this.source, this.owner, this.start, this.amount);
+
+  final Card source;
+  final int owner;
+  final int start;
+  final int amount;
+}
+
+/// Der Unglücksring von [player]: Bis [free] kann er ihn ausspielen, dann ist er
+/// bis [until] gesperrt. Beides in halben Runden.
+class Ring {
+  Ring(this.card, this.player, this.rounds, int now)
+      : free = now + 2 * rounds,
+        until = now + 4 * rounds;
+
+  final Card card;
+  final int player;
+  final int rounds;
+  final int free;
+  final int until;
+  bool struck = false;
+}
+
+/// [player] nutzt gerade [ability] mit [card]. Alles, was sie bewirkt, geschieht,
+/// bevor die nächste an der Reihe ist.
+class Acting {
+  Acting(this.player, this.card, this.ability, {this.puller, this.prevented});
+
+  final int player;
+  final Card card;
+  final KroneAbility ability;
+
+  /// Der Drahtzieher, der statt [player] entscheidet.
+  final int? puller;
+
+  /// Was noch zu tun ist, wenn der Runenschild sie verhindert.
+  final void Function()? prevented;
+
+  /// Der Runenschild hatte seine Gelegenheit.
+  bool announced = false;
 }
 
 /// Durch [card] wirkt nach dem Stich noch etwas.
 class Claim {
-  const Claim(this.ability, this.card, this.play);
+  const Claim(this.ability, this.card, this.play, this.puller);
 
   final KroneAbility ability;
   final Card card;
   final KronePlayed play;
+
+  /// Siehe [Acting.puller].
+  final int? puller;
 
   int get owner => play.player;
 }

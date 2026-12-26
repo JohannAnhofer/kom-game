@@ -5,17 +5,23 @@ extension _Abilities on KroneRound {
   // --- Gemeinsames ---------------------------------------------------------
 
   /// Wer für [player] entscheidet, was seine Fähigkeiten tun.
-  int _decider(int player) =>
-      _puppet?.target == player ? _puppet!.owner : player;
+  int _decider(int player) {
+    if (_acting case Acting(player: final p, :final puller?) when p == player) {
+      return puller;
+    }
+    return _puppet?.target == player ? _puppet!.owner : player;
+  }
 
-  bool _isKlabauter(Card card) => kroneLiesOpen(card) && !_spent.contains(card);
+  bool _isKlabauter(Card card) =>
+      kroneAbilityOf(card) == KroneAbility.klabauter && !_spent.contains(card);
 
   bool _isBurden(Card card) =>
       kronePurelyNegative(card) && !_spent.contains(card);
 
   /// Handkarten von [player], die er hergeben kann, wenn er muss.
-  List<Card> _loose(int player) =>
-      _hands[player].where((c) => !_isKlabauter(c)).toList();
+  List<Card> _loose(int player) => _hands[player]
+      .where((c) => !kroneLiesOpen(c) || _spent.contains(c))
+      .toList();
 
   /// Handkarten, von denen sich [player] freiwillig trennen darf.
   List<Card> _spare(int player) {
@@ -29,17 +35,12 @@ extension _Abilities on KroneRound {
   int _factor(int player, KroneAbility ability) =>
       ability.doubles && _darkMageOf(player) != null ? 2 : 1;
 
-  Laid? _darkMageOf(int player) => _has(player, KroneMark.silenced)
-      ? null
-      : _laid
-          .where(
-            (l) => l.player == player && l.ability == KroneAbility.darkMage,
-          )
-          .firstOrNull;
+  Laid? _darkMageOf(int player) =>
+      _ready(player, KroneAbility.darkMage).firstOrNull;
 
   /// [card] hat mit [ability] gewirkt.
   void _useUp(Card card, KroneAbility ability) {
-    if (kroneAbilityOf(card) != KroneAbility.doppelganger) _spent.add(card);
+    if (_own(card) != KroneAbility.doppelganger) _spent.add(card);
     _note(card, ability);
   }
 
@@ -54,7 +55,7 @@ extension _Abilities on KroneRound {
 
   /// Die Fähigkeit von [card] ist wieder da, wenn sie erneuert werden kann.
   void _renew(Card card) {
-    final ability = kroneAbilityOf(card);
+    final ability = _own(card);
     if (ability == null || ability.once) return;
     _spent.remove(card);
     if (ability == KroneAbility.necromancer) _necromancerUses = 0;
@@ -78,13 +79,9 @@ extension _Abilities on KroneRound {
       blocked?.call();
       return;
     }
-    final maid = _has(victim, KroneMark.silenced) || _isShielded(victim)
+    final maid = _isShielded(victim)
         ? null
-        : _laid
-            .where(
-              (l) => l.player == victim && l.ability == KroneAbility.figurehead,
-            )
-            .firstOrNull;
+        : _ready(victim, KroneAbility.figurehead).firstOrNull;
     if (maid == null) return hit();
     _ask(
       KroneQuestion(
@@ -169,7 +166,7 @@ extension _Abilities on KroneRound {
         for (final c in _loose(from))
           if (asked.contains(c) ||
               _spent.contains(c) ||
-              !(kroneAbilityOf(c)?.isNegative ?? false))
+              !(_own(c)?.isNegative ?? false))
             c,
       ];
       count += sure.length;
@@ -304,6 +301,321 @@ extension _Abilities on KroneRound {
     return result;
   }
 
+  /// Alle Karten auf den Händen von [players], die noch eine Fähigkeit haben,
+  /// die sich beeinflussen lässt.
+  List<Card> _gifted(Iterable<int> players) {
+    final gone = spent;
+    return sortedCards([
+      for (final p in players)
+        for (final c in _hands[p])
+          if (_own(c) != null && !gone.contains(c) && !kronePurelyNegative(c))
+            c,
+    ]);
+  }
+
+  void _take(int player, KroneAbility ability, List<Card> cards) {
+    _hands[player] = [..._hands[player], ...cards]..sort(_byRank);
+    _events.add(KroneTaken(player, ability, cards));
+  }
+
+  /// [card] bleibt mit [ability] vor [player] liegen.
+  void _layOpen(int player, Card card, KroneAbility ability) {
+    _table.remove(card);
+    _note(card, ability);
+    final laid = Laid(player, card, ability, _time);
+    if (ability == KroneAbility.stringPuller) {
+      laid.strings.addAll({for (final p in _rivals(player)) p: 2});
+    }
+    _laid.add(laid);
+    _events.add(KroneLaid(player, card));
+  }
+
+  void _useItem(Laid item, [int times = 1]) {
+    item.uses -= times;
+    if (item.uses <= 0) _laid.remove(item);
+    _events.add(KroneItemUsed(item.player, item.card, item.uses));
+  }
+
+  // --- Eingreifen ----------------------------------------------------------
+
+  /// Hier beginnt die Fähigkeit mit einer Frage an den, der sie nutzt. Erst
+  /// seine Antwort lässt sie wirken.
+  static const _asksFirst = {
+    KroneAbility.huntress,
+    KroneAbility.jailer,
+    KroneAbility.judge,
+    KroneAbility.fishmonger,
+    KroneAbility.breakwater,
+    KroneAbility.loadmaster,
+    KroneAbility.messageBottle,
+    KroneAbility.siren,
+    KroneAbility.curseWeaver,
+    KroneAbility.poltergeist,
+    KroneAbility.ward,
+    KroneAbility.shellGamer,
+    KroneAbility.coiner,
+    KroneAbility.graveRobber,
+    KroneAbility.shackle,
+    KroneAbility.goldenScepter,
+    KroneAbility.banSeal,
+    KroneAbility.twinBlade,
+  };
+
+  /// Sie wirken erst am Ende des Stichs.
+  static const _claiming = {
+    KroneAbility.thief,
+    KroneAbility.revenant,
+    KroneAbility.darkMage,
+    KroneAbility.fence,
+  };
+
+  /// Sie haben schon beim Legen gewirkt.
+  static const _done = {
+    KroneAbility.guard,
+    KroneAbility.dragon,
+    KroneAbility.willOWisp,
+  };
+
+  /// Außer den [_asksFirst] gibt es auch bei ihnen etwas zu bestimmen.
+  static const _alsoSteerable = {
+    KroneAbility.thief,
+    KroneAbility.revenant,
+    KroneAbility.fence,
+    KroneAbility.willOWisp,
+    KroneAbility.gambler,
+    KroneAbility.kraken,
+    KroneAbility.maelstrom,
+    KroneAbility.warlock,
+    KroneAbility.reaper,
+    KroneAbility.cornucopia,
+    KroneAbility.lodestone,
+  };
+
+  /// Ohne Karten auf der Hand bringen sie nichts mehr.
+  static const _needsHand = {
+    KroneAbility.figurehead,
+    KroneAbility.wingedShoes,
+    KroneAbility.magicMirror,
+    KroneAbility.strengthBelt,
+    KroneAbility.snakeDagger,
+    KroneAbility.worldKey,
+    KroneAbility.stringPuller,
+    KroneAbility.warlock,
+    KroneAbility.warBanner,
+    KroneAbility.berserkerAxe,
+    KroneAbility.kraken,
+    KroneAbility.maelstrom,
+    KroneAbility.cornucopia,
+    KroneAbility.lodestone,
+    KroneAbility.graveRobber,
+    KroneAbility.goldenScepter,
+    KroneAbility.spy,
+  };
+
+  /// Lässt [ability] wirken, wenn der Runenschild sie nicht verhindert.
+  void _perform(KronePlayed played, Card card, KroneAbility ability) {
+    final player = played.player;
+    if (_needsHand.contains(ability) && !isPlaying(player)) return;
+    final acting = _acting = Acting(
+      player,
+      card,
+      ability,
+      puller: _pulled[card],
+    );
+    void act() => _act(played, card, ability);
+    _first([
+      () {
+        if (_done.contains(ability) || _claiming.contains(ability)) {
+          acting.announced = true;
+          act();
+        } else if (_asksFirst.contains(ability)) {
+          act();
+        } else {
+          _announce(acting, act);
+        }
+      },
+      () => _acting = null,
+    ]);
+  }
+
+  /// Hat jemand den Runenschild, sehen alle, was gleich geschieht. Nur ihn
+  /// selbst fragt der Tisch, ob er es verhindert, sonst folgt [then].
+  void _announce(Acting acting, _Step then, [int? target]) {
+    acting.announced = true;
+    final gone = spent;
+    final (holder, shield) = [
+          for (final (p, hand) in _hands.indexed)
+            for (final c in hand)
+              if (_own(c) == KroneAbility.runeShield && !gone.contains(c))
+                (p, c),
+        ].firstOrNull ??
+        (null, null);
+    if (holder == null || shield == null) return then();
+    _events.add(KroneAnnounced(acting.player, acting.ability, target));
+    // Sich selbst hilft man damit nur gegen Negatives.
+    if (_isLocked(holder) ||
+        situation(holder).abilityOf(shield) == null ||
+        holder == acting.player && !acting.ability.isNegative) {
+      return then();
+    }
+    _ask(
+      KroneQuestion(
+        holder,
+        KroneAsk.option,
+        KroneAbility.runeShield,
+        options: const [
+          [1],
+        ],
+        players: [if (target != null) target],
+        to: acting.player,
+        cause: acting.ability,
+      ),
+      (choices) {
+        if (choices.isEmpty) return then();
+        _spent.add(shield);
+        _discard(holder, KroneAbility.runeShield, [shield]);
+        _events.add(
+          KroneFeat(
+            holder,
+            KroneAbility.runeShield,
+            target: acting.player,
+            other: acting.ability,
+          ),
+        );
+        if (acting.prevented case final prevented?) {
+          prevented();
+        } else {
+          _useUp(acting.card, acting.ability);
+        }
+        _first([() => _settle(holder)]);
+      },
+    );
+  }
+
+  /// Wer den Drahtzieher vor sich hat, darf eine der [effects] lenken, die
+  /// [player] gerade ausgespielt hat.
+  void _pull(int player, List<(Card, KroneAbility)> effects) {
+    _pulled.clear();
+    if (!isPlaying(player) || _isShielded(player)) return;
+    final some = [
+      for (final e in effects)
+        if (_asksFirst.contains(e.$2) || _alsoSteerable.contains(e.$2)) e,
+    ];
+    if (some.isEmpty) return;
+    for (final owner in _rivals(player)) {
+      final laid = _ready(owner, KroneAbility.stringPuller)
+          .where((l) => (l.strings[player] ?? 0) > 0)
+          .firstOrNull;
+      if (laid == null) continue;
+      _ask(
+        KroneQuestion(
+          owner,
+          KroneAsk.cards,
+          KroneAbility.stringPuller,
+          to: player,
+          cards: [for (final (c, _) in some) c],
+          single: {for (final (c, _) in some) c},
+          options: [
+            for (final (_, ability) in some) [ability.index],
+          ],
+        ),
+        (choices) {
+          laid.strings[player] =
+              choices.isEmpty ? laid.strings[player]! - 1 : 0;
+          if (laid.strings.values.every((n) => n == 0)) {
+            _laid.remove(laid);
+            _events.add(KroneGone(owner, laid.card));
+          }
+          if (choices.isEmpty) return;
+          final (card, ability) = some[choices.single];
+          _strike(player, KroneAbility.stringPuller, owner, () {
+            _pulled[card] = owner;
+            _events.add(
+              KroneFeat(
+                owner,
+                KroneAbility.stringPuller,
+                target: player,
+                other: ability,
+              ),
+            );
+          });
+        },
+      );
+      return;
+    }
+  }
+
+  /// [player] hat [owner] gestochen und tappt vielleicht in dessen Falle.
+  void _spring(int owner, int player) {
+    final trap = _traps.where((t) => t.owner == owner).firstOrNull;
+    if (trap == null) return;
+    _traps.remove(trap);
+    _strike(
+      player,
+      KroneAbility.trapper,
+      owner,
+      lasting: true,
+      () => _lock(
+        trap.source,
+        KroneAbility.trapper,
+        owner,
+        player,
+        trap.rounds,
+      ),
+    );
+  }
+
+  /// [player] hat [victim] gestochen und kann den Schlangendolch nutzen.
+  void _stab(int player, int victim) {
+    if (!isPlaying(player) || !isPlaying(victim)) return;
+    final dagger = _ready(player, KroneAbility.snakeDagger).firstOrNull;
+    if (dagger == null) return;
+    _ask(
+      KroneQuestion(
+        _decider(player),
+        KroneAsk.option,
+        KroneAbility.snakeDagger,
+        on: player,
+        to: victim,
+        options: [
+          for (var n = 1; n <= dagger.uses; n++) [n],
+        ],
+      ),
+      (choices) {
+        if (choices.isEmpty) return;
+        final times = choices.single + 1;
+        _useItem(dagger, times);
+        _strike(
+          victim,
+          KroneAbility.snakeDagger,
+          player,
+          lasting: true,
+          () => _lock(
+            dagger.card,
+            KroneAbility.snakeDagger,
+            player,
+            victim,
+            times,
+          ),
+        );
+      },
+    );
+  }
+
+  /// [target] ist ab dem nächsten Mal [rounds] Runden gesperrt.
+  void _lock(
+    Card card,
+    KroneAbility ability,
+    int owner,
+    int target,
+    int rounds,
+  ) {
+    _impose(KroneMark.locked, card, owner, target, rounds);
+    _events.add(
+      KroneJailed(owner, target, 0, ability: ability, rounds: rounds),
+    );
+  }
+
   // --- Beim Ausspielen -----------------------------------------------------
 
   /// [ability] von [card] wirkt, die gerade mit [played] gelegt wurde.
@@ -315,8 +627,11 @@ extension _Abilities on KroneRound {
     switch (ability) {
       case KroneAbility.guard || KroneAbility.dragon:
         used();
-      case KroneAbility.thief || KroneAbility.revenant || KroneAbility.darkMage:
-        _claims.add(Claim(ability, card, played));
+      case KroneAbility.thief ||
+            KroneAbility.revenant ||
+            KroneAbility.darkMage ||
+            KroneAbility.fence:
+        _claims.add(Claim(ability, card, played, _pulled[card]));
       case KroneAbility.huntress:
         _hunt(player, card, factor, used);
       case KroneAbility.jailer:
@@ -344,12 +659,14 @@ extension _Abilities on KroneRound {
         _judge(player, card, factor, used);
       case KroneAbility.fishmonger:
         _barter(player, card, factor, used);
-      case KroneAbility.figurehead:
-        if (!isPlaying(player)) return;
-        _table.remove(card);
-        _note(card, ability);
-        _laid.add(Laid(player, card, ability, _time));
-        _events.add(KroneLaid(player, card));
+      case KroneAbility.figurehead ||
+            KroneAbility.wingedShoes ||
+            KroneAbility.magicMirror ||
+            KroneAbility.strengthBelt ||
+            KroneAbility.snakeDagger ||
+            KroneAbility.worldKey ||
+            KroneAbility.stringPuller:
+        _layOpen(player, card, ability);
       case KroneAbility.breakwater:
         _break(player, card, factor, used);
       case KroneAbility.loadmaster:
@@ -408,7 +725,6 @@ extension _Abilities on KroneRound {
           );
         });
       case KroneAbility.warlock:
-        if (!isPlaying(player)) return;
         used();
         drain();
         _throwTwo(player, ability, factor, (amount, rounds) {
@@ -444,9 +760,485 @@ extension _Abilities on KroneRound {
         _ward(player, card, factor, used);
       case KroneAbility.reaper:
         _devour(player, factor, used);
+      case KroneAbility.spy:
+        _spyOut(player, used);
+      case KroneAbility.gambler:
+        _gamble(player, card, factor, used);
+      case KroneAbility.trapper:
+        used();
+        drain();
+        _traps.add(Trap(card, player, _time, 2 * factor));
+        _events.add(KroneFeat(player, ability));
+      case KroneAbility.shellGamer:
+        _swap(player, used);
+      case KroneAbility.coiner:
+        _askOption(
+          player,
+          ability,
+          [
+            for (final s in Suit.values)
+              if (s != Suit.none) [s.index],
+          ],
+          (choice) {
+            used();
+            drain();
+            final roll = Die.d4.roll(_random);
+            _hamper(KroneMark.muted, card, player, roll * factor, choice);
+            _events.add(
+              KroneCast(
+                player,
+                ability,
+                roll,
+                rounds: roll * factor,
+                value: choice,
+              ),
+            );
+          },
+          optional: true,
+        );
+      case KroneAbility.banSeal:
+        _askOption(
+          player,
+          ability,
+          [
+            for (final r in Rank.values) [r.index],
+          ],
+          (choice) {
+            used();
+            drain();
+            final roll = Die.d4.roll(_random);
+            final rounds = kroneOneAsFive(roll) * factor;
+            _hamper(KroneMark.sealed, card, player, rounds, choice);
+            _events.add(
+              KroneCast(player, ability, roll, rounds: rounds, value: choice),
+            );
+          },
+          optional: true,
+        );
+      case KroneAbility.graveRobber:
+        _dig(player, factor, used);
+      case KroneAbility.cornucopia:
+        _collectGifts(player, factor, used);
+      case KroneAbility.shackle:
+        _shackle(player, card, factor, used);
+      case KroneAbility.goldenScepter:
+        final cards = hand(player);
+        _ask(
+          KroneQuestion(
+            _decider(player),
+            KroneAsk.cards,
+            ability,
+            on: player,
+            cards: cards,
+            single: cards.toSet(),
+          ),
+          (choices) {
+            if (choices.isEmpty) return;
+            used();
+            final chosen = cards[choices.single];
+            final roll = Die.d4.roll(_random);
+            _lifts[chosen] = Lift(card, player, _time, kroneOneAsFive(roll));
+            _events.add(KroneCast(player, ability, roll, card: chosen));
+          },
+        );
+      case KroneAbility.lodestone:
+        _attract(player, factor, used);
+      case KroneAbility.warBanner || KroneAbility.berserkerAxe:
+        used();
+        drain();
+        final roll = Die.d4.roll(_random);
+        final rounds = roll * factor;
+        final (better, much, worse, less) = ability == KroneAbility.warBanner
+            ? (KroneMark.more, 2, KroneMark.fewer, 1)
+            : (KroneMark.raised, 4, KroneMark.lowered, 2);
+        final first =
+            _impose(better, card, player, player, rounds, amount: much);
+        if (rounds > 1) {
+          _impose(
+            worse,
+            card,
+            player,
+            player,
+            rounds ~/ 2,
+            from: first.until,
+            amount: less,
+          );
+        }
+        _events.add(KroneCast(player, ability, roll, rounds: rounds));
+      case KroneAbility.twinBlade:
+        _slash(player, factor, used);
       default:
         throw ArgumentError.value(ability);
     }
+  }
+
+  /// Falschmünzer und Bannsiegel treffen alle außer [player] und dem, der ihn
+  /// dabei lenkt.
+  void _hamper(KroneMark mark, Card card, int player, int rounds, int amount) {
+    for (final p in _rivals(player)) {
+      if (p == _acting?.puller) continue;
+      _impose(mark, card, player, p, rounds, amount: amount);
+    }
+  }
+
+  void _spyOut(int player, _Step used) {
+    used();
+    _events.add(KroneFeat(player, KroneAbility.spy));
+    final cards = <Card>[];
+    final owners = <int>[];
+    _first([
+      for (final p in _rivals(player))
+        () => _strike(p, KroneAbility.spy, player, () {
+              cards.addAll(_hands[p]);
+              owners.addAll(List.filled(_hands[p].length, p));
+            }),
+      () {
+        if (cards.isEmpty) return;
+        _ask(
+          KroneQuestion(
+            player,
+            KroneAsk.look,
+            KroneAbility.spy,
+            cards: cards,
+            owners: owners,
+          ),
+          (_) {},
+        );
+      },
+    ]);
+  }
+
+  void _gamble(int player, Card card, int factor, _Step used) {
+    used();
+    const ability = KroneAbility.gambler;
+    final roll = Die.d6.roll(_random);
+    // Was einem selbst schadet, verdoppelt die Schwarzmagierin nicht.
+    final self = roll <= 2;
+    if (!self) _drain(player, ability);
+    final rounds = (roll.isOdd ? 1 : 2) * (self ? 1 : factor);
+    _events.add(KroneCast(player, ability, roll, rounds: rounds));
+    void lock(int target) => _lock(card, ability, player, target, rounds);
+    void strike(int target) =>
+        _strike(target, ability, player, lasting: true, () => lock(target));
+    if (self) {
+      // Auch ohne Karten muss man die Sperre noch abwarten.
+      isPlaying(player) ? strike(player) : lock(player);
+    } else if (roll <= 4) {
+      _askPlayer(player, ability, _rivals(player), strike);
+    } else {
+      _first([for (final p in _rivals(player)) () => strike(p)]);
+    }
+  }
+
+  void _swap(int player, _Step used) {
+    final all = _gifted([for (var p = 0; p < playerCount; p++) p]);
+    final cards = [
+      for (final c in all)
+        if (all.where((o) => o.rank == c.rank).length > 1) c,
+    ];
+    if (cards.isEmpty) return;
+    _ask(
+      KroneQuestion(
+        _decider(player),
+        KroneAsk.pair,
+        KroneAbility.shellGamer,
+        on: player,
+        cards: cards,
+        limit: 2,
+      ),
+      (choices) {
+        if (choices.isEmpty) return;
+        used();
+        final [one, two] = [for (final i in choices) cards[i]];
+        final (first, second) = (_own(one)!, _own(two)!);
+        _swaps[one] = (second, player, _time);
+        _swaps[two] = (first, player, _time);
+        _events.add(
+          KroneFeat(player, KroneAbility.shellGamer, cards: [one, two]),
+        );
+      },
+    );
+  }
+
+  /// Der Grabräuber holt Karten aus früheren Stichen.
+  void _dig(int player, int factor, _Step used) {
+    final cards = <Card>[];
+    for (final c in sortedCards(_pile)) {
+      if (!cards.any((o) => kroneSameCard(o, c))) cards.add(c);
+    }
+    if (cards.isEmpty) return;
+    _ask(
+      KroneQuestion(
+        _decider(player),
+        KroneAsk.cards,
+        KroneAbility.graveRobber,
+        on: player,
+        cards: cards,
+        single: cards.toSet(),
+        limit: factor,
+      ),
+      (choices) {
+        if (choices.isEmpty) return;
+        used();
+        final chosen = [for (final i in choices) cards[i]];
+        _drain(player, KroneAbility.graveRobber, when: chosen.length > 1);
+        _pile.removeWhere(chosen.contains);
+        _necromancerLeaves(chosen);
+        chosen.forEach(_renew);
+        _take(player, KroneAbility.graveRobber, chosen);
+      },
+    );
+  }
+
+  /// Füllhorn: Jeder Mitspieler schenkt so viele Karten ab Bube, wie er würfelt.
+  void _collectGifts(int player, int factor, _Step used) {
+    const ability = KroneAbility.cornucopia;
+    final rivals = _rivals(player);
+    used();
+    _drain(player, ability);
+    final rolls = {for (final p in rivals) p: Die.d4.roll(_random)};
+    _events.add(KroneGiftsRolled(player, rolls));
+    final cards = <Card>[];
+    final owners = <int>[];
+    _first([
+      for (final p in rivals)
+        () => _strike(p, ability, player, () {
+              final gone = spent;
+              final pool = [
+                for (final c in _court(p))
+                  if (gone.contains(c) || !(_own(c)?.isNegative ?? false)) c,
+              ];
+              _surrender(ability, p, player, pool, rolls[p]! * factor, (some) {
+                cards.addAll(some);
+                owners.addAll(List.filled(some.length, p));
+              });
+            }),
+      () {
+        if (cards.isEmpty) return;
+        _ask(
+          KroneQuestion(
+            _decider(player),
+            KroneAsk.loot,
+            ability,
+            on: player,
+            cards: cards,
+            owners: owners,
+            limit: cards.length,
+          ),
+          (choices) {
+            for (final p in rivals) {
+              final some = [
+                for (final i in choices)
+                  if (owners[i] == p) cards[i],
+              ];
+              if (some.isNotEmpty) _give(some, p, player, ability);
+            }
+          },
+        );
+      },
+    ]);
+  }
+
+  void _shackle(int player, Card card, int factor, _Step used) {
+    const ability = KroneAbility.shackle;
+    final cards = _gifted(_rivals(player));
+    if (cards.isEmpty) return;
+    _ask(
+      KroneQuestion(
+        _decider(player),
+        KroneAsk.cards,
+        ability,
+        on: player,
+        cards: cards,
+        single: cards.toSet(),
+      ),
+      (choices) {
+        if (choices.isEmpty) return;
+        used();
+        final chosen = cards[choices.single];
+        final target = _hands.indexWhere((h) => h.contains(chosen));
+        _strike(target, ability, player, lasting: true, () {
+          _drain(player, ability);
+          final roll = Die.d4.roll(_random);
+          final rounds = roll * factor;
+          _impose(
+            KroneMark.shackled,
+            card,
+            player,
+            target,
+            rounds,
+            card: chosen,
+          );
+          _events.add(
+            KroneCast(
+              player,
+              ability,
+              roll,
+              rounds: rounds,
+              target: target,
+              card: chosen,
+            ),
+          );
+        });
+      },
+    );
+  }
+
+  /// Magnetstein: Alle zeigen eine Karte, auf Wunsch einmal eine andere.
+  void _attract(int player, int factor, _Step used) {
+    const ability = KroneAbility.lodestone;
+    used();
+    final shown = <int, Card>{};
+    List<Card> pool(int p) => _gifted([p])
+        .where(
+          (c) => c.rank != Rank.jack && !_own(c)!.isNegative && c != shown[p],
+        )
+        .toList();
+    void show(int p) {
+      final cards = pool(p);
+      if (cards.isEmpty) return;
+      _surrender(
+        ability,
+        p,
+        player,
+        cards,
+        1,
+        (some) => shown[p] = some.single,
+      );
+    }
+
+    /// Fragt [player] nach den gezeigten Karten der [players].
+    void ask(
+      List<int> players,
+      void Function(List<int> chosen) then, {
+      int? limit,
+    }) {
+      if (players.isEmpty) return;
+      final cards = [for (final p in players) shown[p]!];
+      _ask(
+        KroneQuestion(
+          _decider(player),
+          KroneAsk.cards,
+          ability,
+          on: player,
+          cards: cards,
+          owners: players,
+          single: limit == null ? const {} : cards.toSet(),
+          limit: limit ?? cards.length,
+        ),
+        (choices) => then([for (final i in choices) players[i]]),
+      );
+    }
+
+    _first([
+      for (final p in _rivals(player))
+        () => _strike(p, ability, player, () => show(p)),
+      () => ask(
+            [
+              for (final p in shown.keys)
+                if (pool(p).isNotEmpty) p,
+            ],
+            (chosen) => _first([for (final p in chosen) () => show(p)]),
+          ),
+      () => ask(
+            shown.keys.toList(),
+            limit: 2 * factor,
+            (chosen) {
+              _drain(player, ability, when: chosen.length > 2);
+              for (final p in chosen) {
+                _give([shown[p]!], p, player, ability);
+              }
+            },
+          ),
+    ]);
+  }
+
+  void _slash(int player, int factor, _Step used) {
+    const ability = KroneAbility.twinBlade;
+    final cards = _distinct(
+      _rivals(player).expand(_loose).where((c) => !_isBurden(c)),
+    );
+    if (cards.isEmpty) return;
+    _ask(
+      KroneQuestion(
+        _decider(player),
+        KroneAsk.cards,
+        ability,
+        on: player,
+        cards: cards,
+        single: cards.toSet(),
+        limit: 3 * factor,
+      ),
+      (choices) {
+        if (choices.isEmpty) return;
+        used();
+        _drain(player, ability, when: choices.length > 3);
+        final lost = <int, int>{};
+        for (final p in _rivals(player)) {
+          final hit = [
+            for (final c in _loose(p))
+              if (choices.any((i) => kroneSameCard(cards[i], c))) c,
+          ];
+          lost[p] = 0;
+          if (hit.isEmpty) continue;
+          if (_isShielded(p)) {
+            _events.add(KroneBlocked(p, ability));
+            continue;
+          }
+          _discard(p, ability, hit);
+          lost[p] = hit.length;
+        }
+        final order = lost.keys.toList();
+        final place = {for (final (i, p) in order.indexed) p: i};
+        order.sort((a, b) {
+          final byLoss = lost[b]!.compareTo(lost[a]!);
+          return byLoss != 0 ? byLoss : place[a]!.compareTo(place[b]!);
+        });
+        _first([() => _settle(player), () => _revenge(player, order)]);
+      },
+    );
+  }
+
+  /// Nach der Doppelklinge nennen die [others] der Reihe nach eine Karte, bis
+  /// [player] eine davon hat. Sonst verliert er seine höchste.
+  void _revenge(int player, List<int> others) {
+    const ability = KroneAbility.twinBlade;
+    final mine = _loose(player);
+    if (mine.isEmpty) return;
+    void highest() => _highest(
+          ability,
+          player,
+          player,
+          mine,
+          1,
+          (cards) => _discard(player, ability, cards),
+        );
+    final next = others.where(isPlaying).firstOrNull;
+    if (next == null) return highest();
+    final cards = _distinct(_rivals(next).expand(_loose));
+    _ask(
+      KroneQuestion(
+        next,
+        KroneAsk.cards,
+        ability,
+        cards: cards,
+        single: cards.toSet(),
+        to: player,
+      ),
+      (choices) {
+        if (choices.isEmpty) return highest();
+        final named = cards[choices.single];
+        final hit = mine.where((c) => kroneSameCard(named, c)).firstOrNull;
+        _events.add(
+          KroneClaimed(next, player, named, hit: hit != null, ability: ability),
+        );
+        if (hit != null) return _discard(player, ability, [hit]);
+        _first([
+          () => _revenge(
+              player, others.skipWhile((p) => p != next).skip(1).toList()),
+        ]);
+      },
+    );
   }
 
   /// Zwei Vierer-Würfel: Der eine ist die Stärke, der andere die Dauer.
@@ -486,6 +1278,9 @@ extension _Abilities on KroneRound {
     _frosts.removeWhere((f) => fresh(f.owner, f.start));
     _claims.removeWhere((c) => fresh(c.owner, _time));
     _stripped.removeWhere((_, by) => fresh(by.$1, by.$2));
+    _swaps.removeWhere((_, by) => fresh(by.$2, by.$3));
+    _lifts.removeWhere((_, lift) => fresh(lift.owner, lift.start));
+    _traps.removeWhere((t) => fresh(t.owner, t.start));
     if (_puppet case final p? when fresh(p.owner, p.start)) _puppet = null;
     if (_forced case final f? when fresh(f.$1, f.$2)) _forced = null;
     final laid = _laid.where((l) => fresh(l.player, l.start)).toList();
@@ -637,11 +1432,15 @@ extension _Abilities on KroneRound {
         if (e.owner != player) e.source,
       for (final f in _frosts)
         if (f.owner != player) f.source,
+      for (final t in _traps)
+        if (t.owner != player) t.source,
+      for (final l in _lifts.values)
+        if (l.owner != player) l.source,
       if (_puppet case final p?) p.source,
     }.where(
       (c) =>
           !const {null, KroneAbility.pilot, KroneAbility.breakwater}
-              .contains(kroneAbilityOf(c)) &&
+              .contains(_own(c)) &&
           !kronePurelyNegative(c) &&
           !_stripped.containsKey(c),
     );
@@ -680,6 +1479,8 @@ extension _Abilities on KroneRound {
       _stripped[card] = (player, _time);
       _effects.removeWhere((e) => e.source == card);
       _frosts.removeWhere((f) => f.source == card);
+      _traps.removeWhere((t) => t.source == card);
+      _lifts.removeWhere((_, lift) => lift.source == card);
       _rising.remove(card);
       if (_puppet?.source == card) _puppet = null;
       final laid = _laid.where((l) => l.card == card).firstOrNull;
@@ -887,7 +1688,7 @@ extension _Abilities on KroneRound {
               choose(p, _court(p), {
                 for (final c in _court(p))
                   if (!gone.contains(c) &&
-                      kroneAbilityOf(c) != null &&
+                      _own(c) != null &&
                       c.rank != Rank.jack &&
                       !kronePurelyNegative(c))
                     c,
@@ -1076,17 +1877,71 @@ extension _Abilities on KroneRound {
 
   // --- Am Ende des Stichs --------------------------------------------------
 
-  /// Diebin und Wiedergänger holen Karten zurück, die Schwarzmagierin bleibt.
+  /// Diebin und Wiedergänger holen Karten zurück, die Schwarzmagierin bleibt,
+  /// und der Hehler verteilt den Rest.
   void _redeem(Claim claim) {
-    final Claim(:owner, :ability, :card, :play) = claim;
+    final Claim(:owner, :ability, :card) = claim;
     if (!isPlaying(owner)) return;
-    if (ability == KroneAbility.darkMage) {
-      if (!_table.remove(card)) return;
-      _useUp(card, ability);
-      _laid.add(Laid(owner, card, ability, _time));
-      _events.add(KroneLaid(owner, card));
-      return;
-    }
+    final acting = _acting = Acting(owner, card, ability, puller: claim.puller);
+    _first([
+      () {
+        if (ability == KroneAbility.darkMage) {
+          if (!_table.contains(card)) return;
+          _announce(acting, () {
+            _table.remove(card);
+            _useUp(card, ability);
+            _laid.add(Laid(owner, card, ability, _time));
+            _events.add(KroneLaid(owner, card));
+          });
+        } else if (ability == KroneAbility.fence) {
+          _handOut(owner, card);
+        } else {
+          _takeBack(claim);
+        }
+      },
+      () => _acting = null,
+    ]);
+  }
+
+  /// Der Hehler von [owner] verteilt Karten aus dem Stich.
+  void _handOut(int owner, Card card) {
+    const ability = KroneAbility.fence;
+    final cards = List.of(_table);
+    if (cards.isEmpty) return;
+    // Was bei ihm selbst steht, bleibt liegen.
+    final players = [owner, ..._rivals(owner)];
+    final owners = List.filled(cards.length, owner);
+    _ask(
+      KroneQuestion(
+        _decider(owner),
+        KroneAsk.deal,
+        ability,
+        on: owner,
+        players: players,
+        cards: cards,
+        owners: owners,
+        limit: 0,
+      ),
+      (choices) {
+        if (choices.isEmpty) return;
+        final moves = _dealt(cards, owners, players, choices);
+        if (moves.isEmpty) return;
+        _useUp(card, ability);
+        _first([
+          for (final MapEntry(key: (_, to), value: some) in moves.entries)
+            () => _strike(to, ability, owner, () {
+                  _table.removeWhere(some.contains);
+                  _necromancerLeaves(some);
+                  some.forEach(_renew);
+                  _take(to, ability, some);
+                }),
+        ]);
+      },
+    );
+  }
+
+  void _takeBack(Claim claim) {
+    final Claim(:owner, :ability, :card, :play) = claim;
     final factor = _factor(owner, ability);
     final beaten = play != _trick.last;
     final own = [
@@ -1127,13 +1982,12 @@ extension _Abilities on KroneRound {
         if (choices.isEmpty) return;
         final chosen = [for (final i in choices) cards[i]];
         _table.removeWhere(chosen.contains);
-        _hands[owner] = [..._hands[owner], ...chosen]..sort(_byRank);
         _necromancerLeaves(chosen.where((c) => !own.contains(c)));
         _useUp(card, ability);
         _drain(owner, ability, when: chosen.where(single.contains).length > 1);
         // Der Wiedergänger erneuert sich selbst.
         if (ability == KroneAbility.revenant) _spent.remove(card);
-        _events.add(KroneTaken(owner, ability, chosen));
+        _take(owner, ability, chosen);
       },
     );
   }
@@ -1149,7 +2003,7 @@ extension _Abilities on KroneRound {
     bool works(Card c, KroneAbility? ability) => switch (ability) {
           KroneAbility.collector => first,
           KroneAbility.necromancer =>
-            first && (kroneAbilityOf(c) != ability || _necromancerClaims),
+            first && (_own(c) != ability || _necromancerClaims),
           KroneAbility.loadmaster => true,
           KroneAbility.vampire =>
             !_risen.contains(c) && !_rising.containsKey(c),
@@ -1185,6 +2039,17 @@ extension _Abilities on KroneRound {
       _useUp(card, ability);
     }
 
+    _acting = Acting(
+      player,
+      card,
+      ability,
+      prevented: ability == KroneAbility.necromancer
+          ? () {
+              done();
+              _useNecromancer(card);
+            }
+          : used,
+    );
     final partners =
         _rivals(player).where((p) => _loose(p).isNotEmpty).toList();
     switch (ability) {
@@ -1242,6 +2107,12 @@ extension _Abilities on KroneRound {
     }
   }
 
+  void _useNecromancer(Card card) {
+    _note(card, KroneAbility.necromancer);
+    final own = _own(card) == KroneAbility.necromancer;
+    if (own && _forNecromancer()) _spent.add(card);
+  }
+
   /// Der Totenbeschwörer fordert von [victim] höchstens [count] Karten.
   void _claim(int player, Card card, int victim, int count, _Step done) {
     final cards = _distinct(_rivals(player).expand(_loose));
@@ -1259,9 +2130,7 @@ extension _Abilities on KroneRound {
       (choices) {
         if (choices.isEmpty) return;
         done();
-        _note(card, KroneAbility.necromancer);
-        final own = kroneAbilityOf(card) == KroneAbility.necromancer;
-        if (own && _forNecromancer()) _spent.add(card);
+        _useNecromancer(card);
         _strike(victim, KroneAbility.necromancer, player, () {
           final match = <Card>[];
           for (final i in choices) {

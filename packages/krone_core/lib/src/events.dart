@@ -107,8 +107,62 @@ sealed class KroneEvent {
           cards(c),
           KroneAbility.values.byName(ability),
         ),
-      ['claim', final int p, final int target, final int id, final bool hit] =>
-        KroneClaimed(p, target, kroneDeck[id], hit: hit),
+      [
+        'claim',
+        final int p,
+        final int target,
+        final int id,
+        final bool hit,
+        final String ability,
+      ] =>
+        KroneClaimed(
+          p,
+          target,
+          kroneDeck[id],
+          hit: hit,
+          ability: KroneAbility.values.byName(ability),
+        ),
+      [
+        'cast',
+        final int p,
+        final String ability,
+        final int roll,
+        final int rounds,
+        final int? target,
+        final int? id,
+        final int? value,
+      ] =>
+        KroneCast(
+          p,
+          KroneAbility.values.byName(ability),
+          roll,
+          rounds: rounds,
+          target: target,
+          card: id == null ? null : kroneDeck[id],
+          value: value,
+        ),
+      ['gifts', final int p, final List<Object?> rolls] => KroneGiftsRolled(p, {
+          for (final r in rolls) (r! as List)[0] as int: (r as List)[1] as int,
+        }),
+      [
+        'feat',
+        final int p,
+        final String ability,
+        final int? target,
+        final List<Object?> ids,
+        final String? other,
+      ] =>
+        KroneFeat(
+          p,
+          KroneAbility.values.byName(ability),
+          target: target,
+          cards: cards(ids)!,
+          other: other == null ? null : KroneAbility.values.byName(other),
+        ),
+      ['announced', final int p, final String ability, final int? target] =>
+        KroneAnnounced(p, KroneAbility.values.byName(ability), target),
+      ['item', final int p, final int id, final int left] =>
+        KroneItemUsed(p, kroneDeck[id], left),
       ['seats', final int p, final List<Object?> seating] =>
         KroneReseated(p, seating.cast<int>()),
       ['puppet', final int p, final int target, final c, final int tricks] =>
@@ -648,12 +702,20 @@ class KroneHanded extends KroneGift {
   List<Object?> toJson() => [..._json('hand'), ability.name];
 }
 
-/// Totenbeschwörer: [player] fordert von [target] genau [card].
+/// [player] nennt wegen [ability] genau eine Karte: Als Totenbeschwörer fordert
+/// er sie von [target], nach der Doppelklinge muss [target] sie ablegen.
 class KroneClaimed extends KroneEvent {
-  const KroneClaimed(this.player, this.target, this.card, {required this.hit});
+  const KroneClaimed(
+    this.player,
+    this.target,
+    this.card, {
+    required this.hit,
+    this.ability = KroneAbility.necromancer,
+  });
   final int player;
   final int target;
   final Card card;
+  final KroneAbility ability;
 
   /// Er hatte sie.
   final bool hit;
@@ -664,10 +726,157 @@ class KroneClaimed extends KroneEvent {
         (target - viewer) % players,
         card,
         hit: hit,
+        ability: ability,
       );
 
   @override
-  List<Object?> toJson() => ['claim', player, target, card.id, hit];
+  List<Object?> toJson() =>
+      ['claim', player, target, card.id, hit, ability.name];
+}
+
+/// [player] hat für [ability] einen Würfel geworfen. Bei den meisten zeigt er,
+/// wie viele Runden sie wirkt.
+class KroneCast extends KroneEvent {
+  const KroneCast(
+    this.player,
+    this.ability,
+    this.roll, {
+    this.rounds = 0,
+    this.target,
+    this.card,
+    this.value,
+  });
+
+  final int player;
+  final KroneAbility ability;
+  final int roll;
+
+  /// So viele Runden wirkt sie; 0, wenn der Würfel etwas anderes sagt.
+  final int rounds;
+
+  /// Wen die Zauberfessel trifft.
+  final int? target;
+
+  /// Die Karte, um die es bei Zauberfessel und Goldzepter geht.
+  final Card? card;
+
+  /// Beim Falschmünzer die Nummer der Farbe, beim Bannsiegel die der Höhe.
+  final int? value;
+
+  @override
+  KroneCast seenBy(int viewer, int players) => KroneCast(
+        (player - viewer) % players,
+        ability,
+        roll,
+        rounds: rounds,
+        target: target == null ? null : (target! - viewer) % players,
+        card: card,
+        value: value,
+      );
+
+  @override
+  List<Object?> toJson() =>
+      ['cast', player, ability.name, roll, rounds, target, card?.id, value];
+}
+
+/// Füllhorn von [player]: So viele Karten schenken ihm die Mitspieler.
+class KroneGiftsRolled extends KroneEvent {
+  const KroneGiftsRolled(this.player, this.rolls);
+  final int player;
+
+  /// Mitspieler und ihre Augenzahl.
+  final Map<int, int> rolls;
+
+  @override
+  KroneGiftsRolled seenBy(int viewer, int players) => KroneGiftsRolled(
+        (player - viewer) % players,
+        {
+          for (final MapEntry(key: p, value: roll) in rolls.entries)
+            (p - viewer) % players: roll,
+        },
+      );
+
+  @override
+  List<Object?> toJson() => [
+        'gifts',
+        player,
+        [
+          for (final MapEntry(key: p, value: roll) in rolls.entries) [p, roll],
+        ],
+      ];
+}
+
+/// [player] bewirkt mit [ability] etwas, das ohne Würfel feststeht.
+class KroneFeat extends KroneEvent {
+  const KroneFeat(
+    this.player,
+    this.ability, {
+    this.target,
+    this.cards = const [],
+    this.other,
+  });
+
+  final int player;
+  final KroneAbility ability;
+
+  /// Wen der Drahtzieher lenkt oder wessen Fähigkeit der Runenschild
+  /// verhindert.
+  final int? target;
+
+  /// Die beiden Karten, die beim Hütchenspieler die Fähigkeit tauschen.
+  final List<Card> cards;
+
+  /// Die gelenkte oder verhinderte Fähigkeit.
+  final KroneAbility? other;
+
+  @override
+  KroneFeat seenBy(int viewer, int players) => KroneFeat(
+        (player - viewer) % players,
+        ability,
+        target: target == null ? null : (target! - viewer) % players,
+        cards: cards,
+        other: other,
+      );
+
+  @override
+  List<Object?> toJson() =>
+      ['feat', player, ability.name, target, _ids(cards), other?.name];
+}
+
+/// [player] nutzt [ability], vielleicht gegen [target]. Das kommt nur, solange
+/// jemand den Runenschild hat, und lässt ihm Zeit zu reagieren.
+class KroneAnnounced extends KroneEvent {
+  const KroneAnnounced(this.player, this.ability, [this.target]);
+  final int player;
+  final KroneAbility ability;
+  final int? target;
+
+  @override
+  KroneAnnounced seenBy(int viewer, int players) => KroneAnnounced(
+        (player - viewer) % players,
+        ability,
+        target == null ? null : (target! - viewer) % players,
+      );
+
+  @override
+  List<Object?> toJson() => ['announced', player, ability.name, target];
+}
+
+/// [player] nutzt [card], die vor ihm liegt. Bleibt nichts [left], ist sie fort.
+class KroneItemUsed extends KroneEvent {
+  const KroneItemUsed(this.player, this.card, this.left);
+  final int player;
+  final Card card;
+
+  /// So oft geht es noch.
+  final int left;
+
+  @override
+  KroneItemUsed seenBy(int viewer, int players) =>
+      KroneItemUsed((player - viewer) % players, card, left);
+
+  @override
+  List<Object?> toJson() => ['item', player, card.id, left];
 }
 
 /// Mahlstrom: Reihum ist jetzt in der Reihenfolge [seating] jeder dran.
@@ -756,7 +965,8 @@ class KroneShattered extends KroneEvent {
   List<Object?> toJson() => ['dragon', player];
 }
 
-/// Karten kommen durch [ability] aus dem Stich zurück auf die Hand.
+/// Karten kommen durch [ability] aus diesem oder einem früheren Stich auf die
+/// Hand von [player].
 class KroneTaken extends KroneEvent {
   const KroneTaken(this.player, this.ability, this.cards);
   final int player;

@@ -1,5 +1,6 @@
 import 'package:card_core/card_core.dart';
 
+import 'abilities.dart';
 import 'effects.dart';
 import 'events.dart';
 import 'match.dart';
@@ -28,6 +29,7 @@ class KroneSnapshot {
     required this.statuses,
     required this.laid,
     required this.seating,
+    this.uses = const {},
   });
 
   /// Der Stand von [match] aus Sicht von Platz [seat].
@@ -36,6 +38,10 @@ class KroneSnapshot {
     int turned(int p) => (p - seat) % n;
     List<T> fromHere<T>(List<T> all) =>
         [for (var i = 0; i < n; i++) all[(i + seat) % n]];
+    final question = match.round.question;
+    // Sonst verriete die Pause, wer den Runenschild hat.
+    final secret = question?.ability == KroneAbility.runeShield &&
+        question!.player != seat;
     return KroneSnapshot(
       seats: fromHere(seats),
       rules: match.rules,
@@ -47,15 +53,14 @@ class KroneSnapshot {
       dealtSizes: fromHere(match.dealtSizes),
       hand: match.round.hand(seat),
       events: [for (final e in match.round.events) e.seenBy(seat, n)],
-      toMove: match.toMove == null ? null : turned(match.toMove!),
-      question: match.round.question?.player == seat
-          ? match.round.question!.seenBy(seat, n)
-          : null,
+      toMove: match.toMove == null || secret ? null : turned(match.toMove!),
+      question: question?.player == seat ? question!.seenBy(seat, n) : null,
       situation: match.round.situation(seat),
       bans: match.round.bansFor(seat),
       statuses: [for (final s in match.round.statuses) s.seenBy(seat, n)],
       laid: fromHere([for (var p = 0; p < n; p++) match.round.laidBy(p)]),
       seating: match.round.seating.map(turned).toList(),
+      uses: match.round.uses,
     );
   }
 
@@ -101,6 +106,10 @@ class KroneSnapshot {
               [for (final id in ids as List) kroneDeck[id as int]],
           ],
           seating: (json['seating']! as List).cast<int>().toList(),
+          uses: {
+            for (final u in json['uses'] as List? ?? const [])
+              kroneDeck[(u as List)[0] as int]: u[1] as int,
+          },
         );
       });
 
@@ -120,6 +129,9 @@ class KroneSnapshot {
 
   /// Alle Ereignisse der laufenden Runde von Anfang an.
   final List<KroneEvent> events;
+
+  /// Wer am Zug ist. Auch in einer laufenden Runde `null`, solange jemand anderes
+  /// überlegt, ob er den Runenschild zieht.
   final int? toMove;
 
   /// Was der Empfänger gerade entscheiden muss.
@@ -140,6 +152,10 @@ class KroneSnapshot {
 
   /// Die Spieler in der Reihenfolge, in der sie dran sind.
   final List<int> seating;
+
+  /// So oft lassen sich Karten aus [laid] noch nutzen, wenn es sich zählen
+  /// lässt.
+  final Map<Card, int> uses;
 
   /// So viele Stiche muss [player] noch aussetzen.
   int lockedFor(int player) => [
@@ -170,5 +186,9 @@ class KroneSnapshot {
           for (final cards in laid) [for (final c in cards) c.id],
         ],
         'seating': seating,
+        if (uses.isNotEmpty)
+          'uses': [
+            for (final MapEntry(key: c, value: n) in uses.entries) [c.id, n],
+          ],
       };
 }

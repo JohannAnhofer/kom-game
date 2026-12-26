@@ -24,6 +24,12 @@ enum KroneAsk {
   /// Von jedem Besitzer genau eine Karte.
   oneEach,
 
+  /// Genau zwei Karten gleicher Höhe.
+  pair,
+
+  /// Nichts: Man sieht sich nur die Karten der Besitzer an.
+  look,
+
   /// Eine der Kartengruppen in `sets`.
   play,
 
@@ -103,7 +109,8 @@ class KroneQuestion {
   final int on;
 
   /// Bei der Jägerin die Spieler nach ihr in Sitzreihenfolge: Wer gewählt
-  /// wird, ist samt allen davor übersprungen.
+  /// wird, ist samt allen davor übersprungen. Beim Runenschild steht hier, wen
+  /// [cause] treffen soll, wenn das schon feststeht.
   final List<int> players;
   final List<Card> cards;
 
@@ -114,8 +121,8 @@ class KroneQuestion {
   final List<List<int>> sets;
 
   /// Was die Zahlen bedeuten, hängt von [ability] ab: Dauer und Stärke, Höhe,
-  /// Wirkung oder eine Art, Karten zu legen. Bei der Wahl zwischen mehreren
-  /// Fähigkeiten gehört zu jeder Karte die Nummer der ihren.
+  /// Farbe, Wirkung oder eine Art, Karten zu legen. Bei der Wahl zwischen
+  /// mehreren Fähigkeiten gehört zu jeder Karte die Nummer der ihren.
   final List<List<int>> options;
 
   /// Bei der Frage nach einem Spieler: 2, wenn die Fähigkeit doppelt wirkt.
@@ -181,6 +188,11 @@ class KroneQuestion {
         final from = {for (final i in choices) owners[i]};
         return from.length == choices.length &&
             from.length == owners.toSet().length;
+      case KroneAsk.pair:
+        return choices.length == 2 &&
+            {for (final i in choices) cards[i].rank}.length == 1;
+      case KroneAsk.look:
+        return false;
       case KroneAsk.play:
         return sets.any(
           (s) => s.length == choices.length && s.every(choices.contains),

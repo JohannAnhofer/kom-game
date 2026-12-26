@@ -58,7 +58,10 @@ void main() {
     for (var i = 0; i < 200; i++) {
       final players = 4 + i % 5;
       final rules = KroneRules(
-        packs: [1 + random.nextInt(10), 1 + random.nextInt(10)],
+        packs: [
+          1 + random.nextInt(kronePacksWithAbilities),
+          1 + random.nextInt(10)
+        ],
         rounds: 3 + i % 3,
       );
       final bot = i.isEven ? KroneEasyBot(random: random) : KroneMediumBot();
@@ -98,7 +101,10 @@ void main() {
           [for (final p in order) match.scores[p] - before[p]],
           [4, 2, for (var c = 4; c < players; c++) 1, 0, 0],
         );
-        expect(match.round.hand(order.last), isNotEmpty);
+        // Selbst der Letzte kann seine Karten noch verlieren.
+        for (final p in order.take(players - 1)) {
+          expect(match.round.hand(p), isEmpty);
+        }
         expect(
           match.round.events.whereType<KroneStartCard>(),
           hasLength(rules.packs.contains(2) ? 1 : 0),
@@ -145,31 +151,40 @@ void main() {
   });
 
   test('Stand aus Sicht jedes Platzes, ohne fremde Karten', () {
-    final match = KroneMatch.resume(
-      rules: KroneRules(packs: const [2, 9]),
-      completedRounds: 1,
-      lastDealer: 0,
-      scores: [4, 2, 1, 0, 0],
-      lastFinishOrder: [0, 1, 2, 3, 4],
-      random: Random(3),
-    )..startNextRound();
-    playRound(match, KroneMediumBot(), check: () {
-      for (var seat = 0; seat < 5; seat++) {
-        final text = jsonEncode(KroneSnapshot.of(match, _seats, seat));
-        final copy =
-            KroneSnapshot.fromJson(jsonDecode(text) as Map<String, Object?>);
-        expect(jsonEncode(copy), text);
-        expect(copy.seats.first.name, _seats[seat].name);
-        expect(copy.hand, match.round.hand(seat));
-        expect(copy.toMove, (match.toMove! - seat) % 5);
-        // Was zur Wahl steht, geht nur den Gefragten etwas an.
-        if (match.toMove != seat) expect(copy.question, isNull);
-        expect(copy.scores.first, match.scores[seat]);
-        for (final gift in copy.events.whereType<KroneGift>()) {
-          expect(gift.cards == null, !gift.involves(0));
+    for (final packs in const [
+      [2, 9],
+      [3, 5],
+      [4, 5],
+    ]) {
+      final match = KroneMatch.resume(
+        rules: KroneRules(packs: packs),
+        completedRounds: 1,
+        lastDealer: 0,
+        scores: [4, 2, 1, 0, 0],
+        lastFinishOrder: [0, 1, 2, 3, 4],
+        random: Random(3),
+      )..startNextRound();
+      playRound(match, KroneMediumBot(), check: () {
+        for (var seat = 0; seat < 5; seat++) {
+          final text = jsonEncode(KroneSnapshot.of(match, _seats, seat));
+          final copy =
+              KroneSnapshot.fromJson(jsonDecode(text) as Map<String, Object?>);
+          expect(jsonEncode(copy), text);
+          expect(copy.seats.first.name, _seats[seat].name);
+          expect(copy.hand, match.round.hand(seat));
+          final secret =
+              match.round.question?.ability == KroneAbility.runeShield &&
+                  match.toMove != seat;
+          expect(copy.toMove, secret ? null : (match.toMove! - seat) % 5);
+          // Was zur Wahl steht, geht nur den Gefragten etwas an.
+          if (match.toMove != seat) expect(copy.question, isNull);
+          expect(copy.scores.first, match.scores[seat]);
+          for (final gift in copy.events.whereType<KroneGift>()) {
+            expect(gift.cards == null, !gift.involves(0));
+          }
         }
-      }
-    });
+      });
+    }
   });
 
   test('„Mittel“ schlägt „Leicht“ deutlich', () {
