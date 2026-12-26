@@ -2,7 +2,9 @@ import 'package:card_core/card_core.dart';
 
 import 'events.dart';
 import 'match.dart';
+import 'question.dart';
 import 'rules.dart';
+import 'situation.dart';
 
 /// Alles, was ein Spieler von der laufenden Partie sehen darf. Der Empfänger
 /// ist immer Platz 0. Fremde Karten sind nie enthalten.
@@ -19,6 +21,11 @@ class KroneSnapshot {
     required this.hand,
     required this.events,
     required this.toMove,
+    required this.question,
+    required this.lockedFor,
+    required this.bans,
+    required this.spent,
+    required this.dragonOnly,
   });
 
   /// Der Stand von [match] aus Sicht von Platz [seat].
@@ -39,6 +46,15 @@ class KroneSnapshot {
       hand: match.round.hand(seat),
       events: [for (final e in match.round.events) e.seenBy(seat, n)],
       toMove: match.toMove == null ? null : turned(match.toMove!),
+      question: match.round.question?.player == seat
+          ? match.round.question!.seenBy(seat, n)
+          : null,
+      lockedFor: fromHere([
+        for (var p = 0; p < n; p++) match.round.lockedFor(p),
+      ]),
+      bans: match.round.bansFor(seat),
+      spent: match.round.spent,
+      dragonOnly: match.round.situation(seat).dragonOnly,
     );
   }
 
@@ -62,6 +78,19 @@ class KroneSnapshot {
               KroneEvent.fromJson(e as List),
           ],
           toMove: json['toMove'] as int?,
+          question: switch (json['question']) {
+            null => null,
+            final q => KroneQuestion.fromJson((q as Map).cast()),
+          },
+          lockedFor: (json['locked']! as List).cast<int>().toList(),
+          bans: {
+            for (final b in json['bans']! as List)
+              kroneDeck[(b as List)[0] as int]: b[1] as int,
+          },
+          spent: {
+            for (final id in json['spent']! as List) kroneDeck[id as int]
+          },
+          dragonOnly: json['dragonOnly']! as bool,
         ),
       );
 
@@ -83,6 +112,30 @@ class KroneSnapshot {
   final List<KroneEvent> events;
   final int? toMove;
 
+  /// Was der Empfänger gerade entscheiden muss.
+  final KroneQuestion? question;
+
+  /// So viele Stiche muss jeder noch aussetzen.
+  final List<int> lockedFor;
+
+  /// Karten, die der Empfänger nicht legen darf, und wie viele Stiche noch.
+  final Map<Card, int> bans;
+
+  /// Karten, deren Fähigkeit verbraucht ist.
+  final Set<Card> spent;
+
+  /// Der Empfänger ist gesperrt oder übersprungen.
+  final bool dragonOnly;
+
+  /// Was der Empfänger gerade legen darf.
+  KroneSituation get situation => KroneSituation(
+        toBeat: kroneToBeat(events),
+        spent: spent,
+        bans: bans.keys.toList(),
+        copyable: kroneCopyable(events),
+        dragonOnly: dragonOnly,
+      );
+
   Map<String, Object?> toJson() => {
         'seats': [for (final s in seats) s.toJson()],
         'rules': rules.toJson(),
@@ -95,5 +148,12 @@ class KroneSnapshot {
         'hand': [for (final c in hand) c.id],
         'events': [for (final e in events) e.toJson()],
         'toMove': toMove,
+        'question': question?.toJson(),
+        'locked': lockedFor,
+        'bans': [
+          for (final MapEntry(key: c, value: n) in bans.entries) [c.id, n],
+        ],
+        'spent': [for (final c in spent) c.id],
+        'dragonOnly': dragonOnly,
       };
 }

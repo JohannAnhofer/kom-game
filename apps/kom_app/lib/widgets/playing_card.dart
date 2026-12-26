@@ -35,6 +35,29 @@ void prepareCards(double pixelRatio) => CardAtlas.prepare(
   draw: drawPlainCard,
 );
 
+/// Figur auf einer Karte mit eigener Fähigkeit. Sie steht dort, wo sonst der
+/// große Buchstabe ist.
+class CardFigure {
+  const CardFigure({
+    required this.name,
+    required this.icon,
+    this.spent = false,
+  });
+
+  final String name;
+  final IconData icon;
+
+  /// Die Fähigkeit ist verbraucht.
+  final bool spent;
+
+  @override
+  bool operator ==(Object other) =>
+      other is CardFigure && other.icon == icon && other.spent == spent;
+
+  @override
+  int get hashCode => Object.hash(icon, spent);
+}
+
 /// Vorderseite einer Karte. Rang und Farbe stehen oben links, damit sie auch
 /// in der gefächerten Hand lesbar bleiben.
 class PlayingCard extends StatelessWidget {
@@ -45,6 +68,7 @@ class PlayingCard extends StatelessWidget {
     this.selected = false,
     this.dimmed = false,
     this.fresh = false,
+    this.figure,
   });
 
   final core.Card card;
@@ -56,12 +80,13 @@ class PlayingCard extends StatelessWidget {
 
   /// Beim Tausch neu bekommen.
   final bool fresh;
+  final CardFigure? figure;
 
   @override
   Widget build(BuildContext context) {
     return CustomPaint(
       size: Size(width, width * cardAspect),
-      painter: _CardPainter(card, selected, dimmed, fresh),
+      painter: _CardPainter(card, selected, dimmed, fresh, figure),
     );
   }
 }
@@ -132,12 +157,13 @@ void drawPlainCard(Canvas canvas, Size size, core.Card card) {
 }
 
 class _CardPainter extends CustomPainter {
-  _CardPainter(this.card, this.selected, this.dimmed, this.fresh);
+  _CardPainter(this.card, this.selected, this.dimmed, this.fresh, this.figure);
 
   final core.Card card;
   final bool selected;
   final bool dimmed;
   final bool fresh;
+  final CardFigure? figure;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -146,6 +172,7 @@ class _CardPainter extends CustomPainter {
     } else {
       drawPlainCard(canvas, size, card);
     }
+    if (figure case final figure?) _drawFigure(canvas, size, card, figure);
     final shape = _shapeOf(size);
     if (dimmed) {
       canvas.drawRRect(shape, Paint()..color = const Color(0x70201A1A));
@@ -165,15 +192,91 @@ class _CardPainter extends CustomPainter {
       old.card != card ||
       old.selected != selected ||
       old.dimmed != dimmed ||
-      old.fresh != fresh;
+      old.fresh != fresh ||
+      old.figure != figure;
 }
 
+/// Zeichnet [figure] über das Bild in der Kartenmitte.
+void _drawFigure(Canvas canvas, Size size, core.Card card, CardFigure figure) {
+  final w = size.width;
+  final h = size.height;
+  final panel = RRect.fromRectAndRadius(
+    Rect.fromLTRB(w * 0.36, h * 0.3, w * 0.95, h * 0.95),
+    Radius.circular(w * 0.07),
+  );
+  canvas.drawRRect(panel, Paint()..color = KomColors.paper);
+  if (card.isJoker) {
+    // Von der Narrenkappe bleibt sonst links ein Stück stehen.
+    canvas.drawRect(
+      Rect.fromLTRB(w * 0.06, h * 0.32, w * 0.4, h * 0.95),
+      Paint()..color = KomColors.paper,
+    );
+  }
+  final color = figure.spent ? const Color(0xFF9A948C) : _inkOf(card);
+  canvas.drawRRect(panel.deflate(w * 0.02), Paint()..color = color);
+  if (!figure.spent) {
+    canvas.drawRRect(
+      panel.deflate(w * 0.045),
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = w * 0.02
+        ..color = KomColors.brass,
+    );
+  }
+  _paintGlyph(
+    canvas,
+    panel.center,
+    figure.icon,
+    w * 0.44,
+    figure.spent ? const Color(0xFFD8D3CB) : KomColors.paper,
+  );
+  // Klein auch am linken Rand: Nur der ist in der gefächerten Hand zu sehen.
+  _paintGlyph(
+    canvas,
+    card.isJoker ? Offset(w * 0.2, w * 0.6) : Offset(w * 0.2, w * 0.78),
+    figure.icon,
+    card.isJoker ? w * 0.32 : w * 0.22,
+    color,
+  );
+}
+
+void _paintGlyph(
+  Canvas canvas,
+  Offset centre,
+  IconData icon,
+  double size,
+  Color color,
+) {
+  final glyph = _glyphs.putIfAbsent(
+    (icon, size, color),
+    () => TextPainter(
+      text: TextSpan(
+        text: String.fromCharCode(icon.codePoint),
+        style: TextStyle(
+          fontFamily: icon.fontFamily,
+          package: icon.fontPackage,
+          fontSize: size,
+          height: 1,
+          color: color,
+        ),
+      ),
+      textDirection: TextDirection.ltr,
+    )..layout(),
+  );
+  glyph.paint(canvas, centre - Offset(glyph.width / 2, glyph.height / 2));
+}
+
+/// Gesetzte Zeichen: Eine Hand zeigt immer wieder dieselben.
+final Map<(IconData, double, Color), TextPainter> _glyphs = {};
+
+Color _inkOf(core.Card card) => switch (card.suit) {
+  core.Suit.hearts || core.Suit.diamonds => KomColors.red,
+  core.Suit.none => KomColors.plum,
+  _ => KomColors.ink,
+};
+
 void _drawFace(Canvas canvas, Size size, core.Card card) {
-  final color = switch (card.suit) {
-    core.Suit.hearts || core.Suit.diamonds => KomColors.red,
-    core.Suit.none => KomColors.plum,
-    _ => KomColors.ink,
-  };
+  final color = _inkOf(card);
   final w = size.width;
   final h = size.height;
   final ink = Paint()..color = color;

@@ -1,3 +1,4 @@
+import 'package:card_core/card_core.dart' as core;
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -6,6 +7,7 @@ import '../card_table_controller.dart';
 import '../screens/settings_screen.dart';
 import '../theme.dart';
 import 'hand_view.dart';
+import 'table_code.dart';
 import 'taunts.dart';
 
 /// Kurze Vibration beim Auswählen.
@@ -31,6 +33,7 @@ class TableScaffold extends StatelessWidget {
     required this.actions,
     this.panel,
     this.banner,
+    this.onInspect,
   });
 
   final CardTableController game;
@@ -49,6 +52,9 @@ class TableScaffold extends StatelessWidget {
 
   /// Hinweis über dem Tisch, z. B. wenn die Verbindung weg ist.
   final Widget? banner;
+
+  /// Langer Druck auf eine Handkarte mit Figur.
+  final void Function(core.Card)? onInspect;
 
   void _showScores(BuildContext context) => showModalBottomSheet<void>(
     context: context,
@@ -129,6 +135,7 @@ class TableScaffold extends StatelessWidget {
             tickHaptic(context);
             game.toggle(c);
           },
+          onInspect: onInspect,
         ),
         const SizedBox(height: 8),
       ],
@@ -166,14 +173,20 @@ class _TopBar extends StatelessWidget {
         Expanded(
           child: FittedBox(
             fit: BoxFit.scaleDown,
-            child: Text(
-              title,
-              maxLines: 1,
-              style: const TextStyle(
-                fontFamily: displayFont,
-                fontWeight: FontWeight.w600,
-                fontSize: 20,
-              ),
+            child: Column(
+              children: [
+                Text(
+                  title,
+                  maxLines: 1,
+                  style: const TextStyle(
+                    fontFamily: displayFont,
+                    fontWeight: FontWeight.w600,
+                    fontSize: 20,
+                  ),
+                ),
+                if (TableCodeScope.of(context) case final code?)
+                  SmallTableCode(code),
+              ],
             ),
           ),
         ),

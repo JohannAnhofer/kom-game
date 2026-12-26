@@ -13,7 +13,7 @@ Konzept: siehe Projektdokument „Kartenspiel KoM – Erstes App-Konzept“.
 | `packages/praesident_core` | Präsident: Regeln, Rundenablauf, Kartentausch, Wertung und KI. |
 | `packages/whist_core` | Whist: das klassische Spiel zu viert (`Whist*`), das Spiel zu zweit mit Stapel (`Duel*`), Knock-out-Whist (`Knockout*`) und Solo-Whist (`Solo*`), je mit Wertung und KI. |
 | `packages/schnapsen_core` | Schnapsen: das Spiel zu zweit mit Talon und die Spiele zu dritt und zu viert mit Ansagen, je mit Wertung und KI. |
-| `packages/krone_core` | Kronenkampf: Ablegen wie bei Präsident mit zehn verschiedenen Packs, Tribut, Almosen und Würfeln, mit Wertung und KI (bisher Leicht und Mittel). Die Fähigkeiten der einzelnen Karten fehlen noch. |
+| `packages/krone_core` | Kronenkampf: Ablegen wie bei Präsident mit zehn verschiedenen Packs, Tribut, Almosen und Würfeln, mit Wertung und KI (bisher Leicht und Mittel). Fähigkeiten haben bisher die Karten aus Pack 1 (`abilities.dart`). |
 | `packages/kom_games` | Alle Spiele mit dem, was man vor einer Partie wählt (Spiel, Regeln, Spielstärke). Damit legen App und Server dieselben Partien an. |
 | `apps/kom_server` | Online-Server in reinem Dart: viele Tische zugleich, Beitritt mit Tischcode. |
 | `apps/kom_app` | Flutter-App (Android, iOS, Web): Spielauswahl, Kartentisch mit Animationen, gegen die KI in den Stufen Leicht, Mittel und Schwer oder gemeinsam im WLAN oder online. Einstellungen und Spielstand (nach jeder Runde) bleiben auf dem Gerät. |
@@ -64,6 +64,8 @@ flutter run -d chrome    # im Browser
 flutter test
 ```
 
+Die Version steht in `pubspec.yaml` und für den Startbildschirm noch einmal in `lib/app_version.dart`. Ein Test prüft, dass beide gleich sind.
+
 ## Gemeinsam im WLAN
 
 Ein Handy eröffnet den Tisch und leitet die Partie (`TableHost`), die anderen verbinden sich per WebSocket (Port 47155).
@@ -98,7 +100,8 @@ flutter run -d chrome --dart-define=KOM_SERVER=ws://localhost:8080
 
 Für ein Handy im selben WLAN statt `localhost` die Adresse des Rechners einsetzen. Als Container: `docker build -f apps/kom_server/Dockerfile -t kom-server .`
 
-- **Tischcode:** Wer einen Tisch eröffnet, bekommt 5 Zeichen. Alle im Warteraum sehen den Code.
+- **Tischcode:** Wer einen Tisch eröffnet, bekommt 5 Zeichen. Alle am Tisch sehen den Code, im Warteraum groß und während der Partie in der Kopfzeile.
+- **Zurück an den Tisch:** Die App merkt sich den letzten Tisch 12 Stunden lang, auch wenn sie ganz beendet wird, und bietet auf dem Startbildschirm und unter „Online spielen“ die Rückkehr an. Der Server erkennt das Gerät und gibt ihm seinen Platz wieder.
 - **Gastgeber:** Verlässt er den Tisch, übernimmt sofort der Nächste. Ist nur die Verbindung weg, nach einer Minute, im Warteraum nach fünf.
 - **Verbindung weg:** wie im WLAN, nach 20 Sekunden spielt die KI bis zur Rückkehr.
 - **Aufräumen:** Ein Tisch verschwindet, wenn 30 Minuten niemand verbunden ist oder 2 Stunden niemand etwas tut.
@@ -224,12 +227,26 @@ Auch als „German Whist“ bekannt.
 
 ## Regeln Kronenkampf (Stand 25.12.2026)
 
-Der Name ist ein Arbeitstitel. Bisher gibt es das Grundspiel; die Fähigkeiten der Karten kommen Pack für Pack dazu.
+Der Name ist ein Arbeitstitel. Bisher gibt es das Grundspiel und die Fähigkeiten aus Pack 1, die anderen kommen Pack für Pack dazu.
 
 - 4 bis 8 Spieler, jeder für sich, Rangfolge wie bei Präsident: 3, 4, …, K, A, 2, Joker.
 - Zehn Packs zu je 55 Karten (`kroneDeck`), vor der Partie wählt man, welche mitspielen. Alle Karten werden reihum verteilt, übrige bekommen die Ersten links vom Geber.
 - Startkarte ist die Pik-Dame aus Pack 2: Wer sie hat, legt sie ab und spielt an. Ist Pack 2 nicht dabei, würfeln alle mit einem W20, der höchste Wurf beginnt, bei Gleichstand würfeln die Besten noch einmal. Das gilt in jeder Runde.
 - Im Stich ist jeder genau einmal dran: gleich viele Karten einer höheren Höhe oder passen. Joker beenden den Stich nicht vorzeitig. Wer gewinnt, spielt neu an; ist er schon fertig, dann sein linker Nachbar.
 - Ränge und Punkte: König 4, Prinz 2, Bürger 1, Hofnarr und Verstoßener 0. Eine Partie dauert 3 bis 5 Runden.
-- Tribut ab der zweiten Runde: Der Verstoßene gibt dem König seine 2 höchsten Karten, der Hofnarr dem Prinzen seine höchste.
+- Tribut ab der zweiten Runde: Der Verstoßene gibt dem König seine 2 höchsten Karten, der Hofnarr dem Prinzen seine höchste. Stehen gleich hohe Karten zur Wahl, entscheidet, wer sie abgibt, ebenso beim Zöllner.
 - Almosen danach: Der König gibt dem Verstoßenen alle seine Karten einer Höhe seiner Wahl, dann ebenso der Prinz dem Hofnarren.
+
+### Fähigkeiten
+
+Namen und Texte der Figuren stehen in `KroneAbility`, hier das Zusammenspiel:
+
+- Jede Fähigkeit wirkt nur einmal je Runde (`KroneRound.spent`). Erneuert wird sie nur vom Zöllner, und der Wiedergänger erneuert sich selbst.
+- Dieselben Karten können Verschiedenes bedeuten (Kobold, Gauklerin, Riese, Gestaltwandler). `KroneSituation.readings` liefert alle erlaubten Bedeutungen, ein Zug nennt immer Höhe, Anzahl und Gestalt.
+- Braucht eine Fähigkeit eine Entscheidung, stellt die Runde eine `KroneQuestion`, sofort nach dem Legen oder am Ende des Stichs.
+- Auf jeden Stich folgt eine Zwischenrunde. Eine Sperre von n Runden trifft n Stiche und n Zwischenrunden, ab dem nächsten Mal, wo der Spieler dran wäre. Mehrere Sperren zählen nicht zusammen.
+- Die Jägerin sperrt in der Runde nach dem Überspringen.
+- Der Drache darf auch gesperrt gelegt werden und sticht Joker, aber nicht die Wächterin. Er beendet, was die anderen zuvor in diesem Stich bewirkt haben; Wirkungen aus früheren Stichen laufen weiter.
+- Zuerst nimmt die Diebin Karten zurück, dann der Wiedergänger. Wer keine Karten mehr hat, bekommt keine mehr.
+- Den Zöllner darf nur nutzen, wer in der Zwischenrunde als Erster dran ist.
+- Kann niemand anspielen, vergeht eine Runde ohne Stich.

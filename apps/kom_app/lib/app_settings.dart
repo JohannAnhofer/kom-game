@@ -33,6 +33,7 @@ class AppSettings extends ChangeNotifier {
       final String name => core.cleanName(name),
       _ => '',
     };
+    _onlineTable = _json('onlineTable', _OnlineTable.fromJson);
     _setup = _json('setup', GameSetup.fromJson) ?? const GameSetup();
     _savedGame = _json('savedGame', SavedGame.fromJson);
     _game = _enum('game', GameKind.values, GameKind.praesident);
@@ -101,6 +102,33 @@ class AppSettings extends ChangeNotifier {
     ].join();
     _prefs.setString('deviceToken', token);
     return token;
+  }
+
+  _OnlineTable? _onlineTable;
+
+  /// Code des Tisches auf [server], an dem dieses Gerät zuletzt saß. Der
+  /// Server hält den Platz frei, solange es den Tisch gibt.
+  String? tableToRejoin(Uri server) => switch (_onlineTable) {
+    final table?
+        when table.server == '$server' &&
+            DateTime.now().difference(table.since) < _OnlineTable.lifetime =>
+      table.code,
+    _ => null,
+  };
+
+  void rememberTable(Uri server, String code) {
+    if (tableToRejoin(server) == code) return;
+    _storeTable(_OnlineTable('$server', code, DateTime.now()));
+  }
+
+  /// Zum Tisch [code] führt kein Weg mehr zurück.
+  void forgetTable(String code) {
+    if (_onlineTable?.code == code) _storeTable(null);
+  }
+
+  void _storeTable(_OnlineTable? table) {
+    _onlineTable = table;
+    _store('onlineTable', table == null ? null : jsonEncode(table.toJson()));
   }
 
   /// Das zuletzt gewählte Spiel.
@@ -214,6 +242,31 @@ class AppSettings extends ChangeNotifier {
     }
     notifyListeners();
   }
+}
+
+/// Der letzte Tisch auf einem Online-Server.
+class _OnlineTable {
+  const _OnlineTable(this.server, this.code, this.since);
+
+  _OnlineTable.fromJson(Map<String, Object?> json)
+    : this(
+        json['server']! as String,
+        json['code']! as String,
+        DateTime.fromMillisecondsSinceEpoch(json['since']! as int),
+      );
+
+  /// Länger dauert kein Spieleabend.
+  static const lifetime = Duration(hours: 12);
+
+  final String server;
+  final String code;
+  final DateTime since;
+
+  Map<String, Object?> toJson() => {
+    'server': server,
+    'code': code,
+    'since': since.millisecondsSinceEpoch,
+  };
 }
 
 /// Stellt die [AppSettings] allen Bildschirmen bereit.

@@ -8,6 +8,7 @@ import 'package:wakelock_plus/wakelock_plus.dart';
 import 'package:whist_core/whist_core.dart'
     show DuelGame, KnockoutGame, SoloGame, SoloRules, WhistRules;
 
+import '../app_settings.dart';
 import '../card_table_controller.dart';
 import '../contract_controller.dart';
 import '../lan/lan_controller.dart';
@@ -28,6 +29,7 @@ import '../widgets/knockout_table.dart';
 import '../widgets/krone_table.dart';
 import '../widgets/schnapsen_table.dart';
 import '../widgets/solo_table.dart';
+import '../widgets/table_code.dart';
 import '../widgets/whist_table.dart';
 
 /// Am gemeinsamen Tisch: Warteraum, Partie und Verbindungsprobleme.
@@ -44,14 +46,37 @@ class LanTableScreen extends StatefulWidget {
 class _LanTableScreenState extends State<LanTableScreen>
     with WidgetsBindingObserver {
   LanSession get _session => widget.session;
+  late AppSettings _settings;
   bool _wasPaused = false;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    _session.addListener(_rememberTable);
     // Schläft das Handy ein, reißt die Verbindung ab.
     unawaited(_keepAwake(true));
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _settings = SettingsScope.of(context);
+  }
+
+  /// Merkt sich den Online-Tisch, damit man auch dann ohne Code zurückfindet,
+  /// wenn die App dazwischen ganz beendet wurde.
+  void _rememberTable() {
+    final server = _session.server;
+    final code = _session.code;
+    if (server == null || code == null) return;
+    switch (_session.problem) {
+      case null when _session.lobby != null || _session.game != null:
+        _settings.rememberTable(server, code);
+      case LanProblem.closed || LanProblem.unknownTable:
+        _settings.forgetTable(code);
+      default:
+    }
   }
 
   @override
@@ -82,12 +107,16 @@ class _LanTableScreenState extends State<LanTableScreen>
   Future<void> _confirmLeave() async {
     final String title;
     final String text;
+    final over = _session.game?.stage == TableStage.matchOver;
     if (_session.isHost) {
       title = 'Tisch schließen?';
       text = 'Dann ist die Partie für alle zu Ende.';
     } else {
       title = 'Tisch verlassen?';
-      text = 'Die KI spielt dann für dich weiter.';
+      text = _session.isOnline && !over
+          ? 'Die KI spielt dann für dich weiter. Auf dem Startbildschirm '
+                'kommst du wieder zurück an den Tisch.'
+          : 'Die KI spielt dann für dich weiter.';
     }
     final leave = await showDialog<bool>(
       context: context,
@@ -106,7 +135,9 @@ class _LanTableScreenState extends State<LanTableScreen>
         ],
       ),
     );
-    if (leave == true && mounted) Navigator.of(context).pop();
+    if (leave != true || !mounted) return;
+    if (_session.code case final code? when over) _settings.forgetTable(code);
+    Navigator.of(context).pop();
   }
 
   @override
@@ -130,7 +161,10 @@ class _LanTableScreenState extends State<LanTableScreen>
             problem: p,
             online: _session.isOnline,
           ),
-          (_, final HostedTable g, _) => _table(g),
+          (_, final HostedTable g, _) => TableCodeScope(
+            code: _session.code,
+            child: _table(g),
+          ),
           (_, _, final core.LobbyView l) => _LobbyBody(
             session: _session,
             lobby: l,

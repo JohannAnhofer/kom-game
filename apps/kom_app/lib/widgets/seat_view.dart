@@ -14,6 +14,7 @@ class SeatLook {
     this.active = false,
     this.cards,
     this.passed = false,
+    this.passedText = 'passt',
     this.out = false,
     this.place,
     this.sash = const [],
@@ -32,6 +33,9 @@ class SeatLook {
   /// Zahl der Handkarten; `null`, wenn sie nichts aussagt.
   final int? cards;
   final bool passed;
+
+  /// Steht am Platz, wenn [passed] gilt.
+  final String passedText;
 
   /// Spielt nicht mehr mit.
   final bool out;
@@ -91,7 +95,7 @@ class SeatView extends StatelessWidget {
                 scale: passed && place == null ? 1 : 0,
                 duration: motion(context, 160),
                 curve: Curves.easeOutBack,
-                child: const _Badge(text: 'passt'),
+                child: _Badge(text: look.passedText),
               ),
             ),
             Positioned(

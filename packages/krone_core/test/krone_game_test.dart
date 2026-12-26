@@ -3,6 +3,8 @@ import 'dart:math';
 import 'package:krone_core/krone_core.dart';
 import 'package:test/test.dart';
 
+import 'helpers.dart';
+
 void main() {
   test('am gemeinsamen Tisch: Nachrichten werden geprüft', () {
     final match = KroneMatch.resume(
@@ -19,6 +21,7 @@ void main() {
       resume: (_) => match,
     ).begin(4, Random(2))
       ..nextRound();
+    payTribute(match);
     final illegal = throwsA(isA<IllegalMoveException>());
     void send(int seat, String action, [List<int> cards = const []]) =>
         table.move(seat, MoveMessage(table.time, action, cards));
@@ -52,7 +55,7 @@ void main() {
     final card = match.round.hand(leader).first;
     expect(() => send(leader, 'play', [9999]), illegal);
     expect(() => send((leader + 1) % 4, 'play', [card.id]), illegal);
-    table.move(leader, KroneMoveMessage(table.time, KronePlay([card])));
+    table.move(leader, KroneMoveMessage(table.time, KronePlay.plain([card])));
     expect(match.round.hand(leader), isNot(contains(card)));
   });
 

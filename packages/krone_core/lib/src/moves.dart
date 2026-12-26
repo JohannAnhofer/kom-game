@@ -1,0 +1,70 @@
+import 'package:card_core/card_core.dart';
+
+import 'match.dart';
+
+/// Ein Zug in Kronenkampf.
+sealed class KroneMove {
+  const KroneMove();
+
+  /// Führt den Zug von Platz [seat] in [match] aus.
+  void applyTo(KroneMatch match, int seat);
+}
+
+/// Karten legen. Mit Fähigkeiten können dieselben Karten Verschiedenes
+/// bedeuten, darum gehören Höhe und Anzahl dazu.
+class KronePlay extends KroneMove {
+  const KronePlay(
+    this.cards, {
+    required this.rank,
+    required this.size,
+    this.copied,
+  });
+
+  /// [cards] ohne Fähigkeiten: gleiche Höhe, jede zählt einfach.
+  KronePlay.plain(List<Card> cards)
+      : this(cards, rank: cards.first.rank, size: cards.length);
+
+  final List<Card> cards;
+
+  /// Als diese Höhe zählen sie.
+  final Rank rank;
+
+  /// Als so viele Karten zählen sie.
+  final int size;
+
+  /// Als diese Karte wird der Gestaltwandler gelegt.
+  final Card? copied;
+
+  @override
+  void applyTo(KroneMatch match, int seat) => match.play(seat, this);
+
+  @override
+  String toString() => '$cards als $size × ${rank.label}'
+      '${copied == null ? '' : ' (Gestalt: $copied)'}';
+}
+
+class KronePass extends KroneMove {
+  const KronePass();
+
+  @override
+  void applyTo(KroneMatch match, int seat) => match.pass(seat);
+}
+
+/// Alle Karten der Höhe [rank] als Almosen geben.
+class KroneGiveAlms extends KroneMove {
+  const KroneGiveAlms(this.rank);
+  final Rank rank;
+
+  @override
+  void applyTo(KroneMatch match, int seat) => match.giveAlms(seat, rank);
+}
+
+/// Antwort auf eine `KroneQuestion`: die Nummern der gewählten Möglichkeiten.
+/// Ohne Auswahl bleibt die Fähigkeit ungenutzt.
+class KroneAnswer extends KroneMove {
+  const KroneAnswer(this.choices);
+  final List<int> choices;
+
+  @override
+  void applyTo(KroneMatch match, int seat) => match.answer(seat, choices);
+}

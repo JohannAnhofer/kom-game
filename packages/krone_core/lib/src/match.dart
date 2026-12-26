@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:card_core/card_core.dart';
 
+import 'moves.dart';
 import 'round.dart';
 import 'rules.dart';
 
@@ -101,8 +102,8 @@ class KroneMatch {
 
   void giveAlms(int player, Rank rank) => round.giveAlms(player, rank);
 
-  void play(int player, List<Card> cards) {
-    round.play(player, cards);
+  void play(int player, KronePlay play) {
+    round.play(player, play);
     if (!round.isOver) return;
     final order = lastFinishOrder = round.finishOrder;
     for (final (p, title) in kroneTitles(order).indexed) {
@@ -114,4 +115,6 @@ class KroneMatch {
   }
 
   void pass(int player) => round.pass(player);
+
+  void answer(int player, List<int> choices) => round.answer(player, choices);
 }

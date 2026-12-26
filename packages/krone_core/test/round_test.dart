@@ -29,15 +29,15 @@ void main() {
     expect(r.events.single, isA<KroneStartCard>());
     expect(r.toMove, 0);
     expect(() => r.pass(0), illegal);
-    expect(() => r.play(0, cs('♠3 ♠4')), illegal);
-    expect(() => r.play(1, cs('♠5')), illegal);
-    r.play(0, cs('♠3 ♥3'));
-    expect(() => r.play(1, cs('♠6')), illegal);
-    r.play(1, cs('♠5 ♥5'));
+    expect(() => r.lay(0, cs('♠3 ♠4')), illegal);
+    expect(() => r.lay(1, cs('♠5')), illegal);
+    r.lay(0, cs('♠3 ♥3'));
+    expect(() => r.lay(1, cs('♠6')), illegal);
+    r.lay(1, cs('♠5 ♥5'));
     // Platz 2 hat kein Paar und passt von selbst.
     expect(r.hasActed(2), isTrue);
     expect(r.toMove, 3);
-    r.play(3, cs('♠K ♥K'));
+    r.lay(3, cs('♠K ♥K'));
     // Jeder war einmal dran, auch wer noch stechen könnte.
     expect(r.events.last, isA<KroneTrickWon>());
     expect(r.toMove, 3);
@@ -46,7 +46,7 @@ void main() {
 
   test('Joker beenden den Stich nicht, aber niemand sticht sie', () {
     final r = _round(['Joker ♠4', '♠5 ♠6', '♠7 ♥8', '♠2 ♥K']);
-    r.play(0, [r.hand(0).last]);
+    r.lay(0, [r.hand(0).last]);
     expect(
       r.events.whereType<KronePassed>().map((e) => (e.player, e.automatic)),
       [(1, true), (2, true), (3, true)],
@@ -57,18 +57,18 @@ void main() {
 
   test('wer fertig ist und gewinnt, gibt das Ausspielen nach links', () {
     final r = _round(['♠3 ♥3', '♠A', '♠7 ♥8', '♠9 ♥9']);
-    r.play(0, cs('♠3'));
-    r.play(1, cs('♠A'));
+    r.lay(0, cs('♠3'));
+    r.lay(1, cs('♠A'));
     expect(r.finishOrder, [1]);
     expect(r.toMove, 2);
-    r.play(2, cs('♠7'));
-    r.play(3, cs('♠9'));
+    r.lay(2, cs('♠7'));
+    r.lay(3, cs('♠9'));
     expect(r.toMove, 3);
-    r.play(3, cs('♥9'));
+    r.lay(3, cs('♥9'));
     expect(r.finishOrder, [1, 3]);
     // Niemand kann stechen, links von Platz 3 geht es weiter.
     expect(r.toMove, 0);
-    r.play(0, cs('♥3'));
+    r.lay(0, cs('♥3'));
     expect(r.finishOrder, [1, 3, 0, 2]);
     expect(r.isOver, isTrue);
     expect(r.toMove, isNull);
@@ -110,7 +110,7 @@ void main() {
 
     expect(r.awaitsAlms, isTrue);
     expect(r.toMove, 2);
-    expect(() => r.play(2, cs('♦4')), illegal);
+    expect(() => r.lay(2, cs('♦4')), illegal);
     expect(() => r.giveAlms(0, Rank.five), illegal);
     expect(() => r.giveAlms(2, Rank.king), illegal);
     r.giveAlms(2, Rank.six);
@@ -122,6 +122,51 @@ void main() {
     expect(r.awaitsAlms, isFalse);
     expect(r.toMove, 3);
     expect(() => r.giveAlms(3, Rank.five), illegal);
+  });
+
+  test('Tribut: Unter gleich hohen Karten wählt, wer ihn zahlt', () {
+    final r = _round(
+      ['♠4 ♥5 ♦5', '♠2 ♥A ♠A ♦A ♠3', '♦4 ♥6 ♦6', '♠K ♥K ♥7'],
+      starter: 3,
+      lastFinishOrder: [2, 0, 3, 1],
+    );
+    // Die 2 geht auf jeden Fall weg, zur Wahl steht nur ein Ass.
+    expect(r.events, isEmpty);
+    expect(r.awaitsAlms, isFalse);
+    expect(r.toMove, 1);
+    final question = r.question!;
+    expect(question.ability, isNull);
+    expect((question.to, question.count), (2, 1));
+    expect(question.cards, unorderedEquals(cs('♥A ♠A ♦A')));
+    final seen = KroneQuestion.fromJson(question.toJson());
+    expect(seen.toJson(), question.toJson());
+    expect(() => r.answer(1, []), illegal);
+    expect(() => r.lay(1, cs('♠3')), illegal);
+    r.choose(cs('♦A'));
+    expect(r.hand(1), unorderedEquals(cs('♥A ♠A ♠3')));
+    expect(r.hand(2), containsAll(cs('♠2 ♦A')));
+    // Dann der Hofnarr, erst danach die Almosen.
+    expect(r.toMove, 3);
+    r.choose(cs('♥K'));
+    expect(r.hand(0), contains(c('♥K')));
+    expect(r.awaitsAlms, isTrue);
+    expect(r.toMove, 2);
+  });
+
+  test('Tribut: Ohne echte Wahl wird nicht gefragt', () {
+    final r = KroneRound(
+      hands: [
+        cs('♠4 ♥5'),
+        [c('♠A'), c('♠A', pack: 4), c('♠A', pack: 5), c('♠3')],
+        cs('♦4 ♥6'),
+        cs('♠K ♥7'),
+      ],
+      lastFinishOrder: [2, 0, 3, 1],
+      random: Random(1),
+    );
+    expect(r.question, isNull);
+    expect(r.hand(1), hasLength(2));
+    expect(r.awaitsAlms, isTrue);
   });
 
   test('auch die Startkarte kann verschenkt werden', () {

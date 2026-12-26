@@ -5,6 +5,7 @@ import 'package:card_core/card_core.dart';
 import 'package:flutter/foundation.dart';
 
 import 'taunt_board.dart';
+import 'widgets/playing_card.dart' show CardFigure;
 
 /// Karten, die ein Spieler zusammen auf den Tisch gelegt hat.
 class TablePlay {
@@ -103,6 +104,9 @@ abstract class CardTableController extends ChangeNotifier {
 
   /// Karten mit gleichem Schlüssel liegen auf der Hand beisammen.
   Object handGroup(Card card);
+
+  /// Figur auf [card], wenn sie eine eigene Fähigkeit hat.
+  CardFigure? figureOf(Card card) => null;
 
   /// Handkarten, die gerade gelegt werden dürfen.
   Set<Card> get playableCards;

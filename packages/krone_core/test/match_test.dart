@@ -67,17 +67,25 @@ void main() {
         final before = [...match.scores];
         final king = match.lastFinishOrder?.first;
         match.startNextRound();
-        expect(match.round.awaitsAlms, king != null);
-        if (king != null) expect(match.toMove, king);
+        if (king != null) {
+          expect(match.toMove, match.round.question?.player ?? king);
+        }
         playRound(match, bot, check: () {
+          final gone = <Card>[];
+          for (final e in match.round.events) {
+            switch (e) {
+              case KronePlayed(:final cards):
+                gone.addAll(cards);
+              case KroneStartCard(:final card):
+                gone.add(card);
+              case KroneTaken(:final cards):
+                gone.removeWhere(cards.contains);
+              default:
+            }
+          }
           final cards = [
             for (var p = 0; p < players; p++) ...match.round.hand(p),
-            for (final e in match.round.events)
-              ...switch (e) {
-                KronePlayed(:final cards) => cards,
-                KroneStartCard(:final card) => [card],
-                _ => const <Card>[],
-              },
+            ...gone,
           ];
           expect(cards, hasLength(rules.deck.length));
           expect(cards.toSet(), hasLength(rules.deck.length));
@@ -108,6 +116,8 @@ void main() {
       lastFinishOrder: [1, 0, 3, 2],
       random: Random(1),
     )..startNextRound();
+    payTribute(match);
+    expect(match.round.awaitsAlms, isTrue);
     expect(match.roundNumber, 3);
     expect(match.dealer, 0);
     expect(match.scores, [4, 6, 1, 3]);
@@ -150,6 +160,8 @@ void main() {
         expect(copy.seats.first.name, _seats[seat].name);
         expect(copy.hand, match.round.hand(seat));
         expect(copy.toMove, (match.toMove! - seat) % 5);
+        // Was zur Wahl steht, geht nur den Gefragten etwas an.
+        if (match.toMove != seat) expect(copy.question, isNull);
         expect(copy.scores.first, match.scores[seat]);
         for (final gift in copy.events.whereType<KroneGift>()) {
           expect(gift.cards == null, !gift.involves(0));

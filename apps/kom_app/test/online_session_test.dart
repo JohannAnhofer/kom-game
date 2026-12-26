@@ -118,6 +118,34 @@ void main() {
     await _until(() => anna.leads, 'Anna als Gastgeberin');
   });
 
+  test('mitten in der Partie zurück auf den eigenen Platz', () async {
+    final server = await _serve();
+    final johny = _open(server.port, TableSetup.whist(const WhistSetup()));
+    await _until(() => johny.lobby != null, 'Tisch');
+    final code = johny.code!;
+    final anna = _join(server.port, code, 'Anna');
+    await _until(() => johny.lobby?.people.length == 2, 'Anna');
+    johny.command(HostAction.start);
+    await _until(() => johny.game != null && anna.game != null, 'Partie');
+    final hand = [...(johny.game! as WhistController).hand];
+    _leave(johny);
+    await _until(() => anna.leads, 'Johny ist weg');
+
+    final back = LanSession.joinOnline(
+      name: 'Johny',
+      token: 'johny',
+      server: _address(server.port),
+      code: code,
+      pace: () => 0,
+      quickSelect: () => false,
+    );
+    addTearDown(back.dispose);
+    await _until(() => back.game != null, 'Rückkehr');
+    expect(back.code, code);
+    // Dieselben Karten, auch wenn die KI inzwischen gelegt hat.
+    expect(hand, containsAll((back.game! as WhistController).hand));
+  });
+
   test('nach einem Neustart des Servers ist der Tisch weg', () async {
     final server = await _serve();
     final johny = _open(server.port, TableSetup.whist(const WhistSetup()));
