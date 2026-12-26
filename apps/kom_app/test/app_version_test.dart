@@ -15,6 +15,33 @@ void main() {
     );
   });
 
+  test('der Name ist auf jeder Plattform derselbe', () {
+    for (final (file, texts) in const [
+      (
+        'android/app/src/main/AndroidManifest.xml',
+        ['android:label="$appName"'],
+      ),
+      (
+        'ios/Runner/Info.plist',
+        ['<string>$appName</string>', '<string>$appName verbindet sich'],
+      ),
+      (
+        'web/index.html',
+        [
+          'apple-mobile-web-app-title" content="$appName"',
+          '<title>$appName</title>',
+          '>$appName wird geladen<',
+        ],
+      ),
+      ('web/manifest.json', ['"name": "$appName"', '"short_name": "$appName"']),
+    ]) {
+      final content = File(file).readAsStringSync();
+      for (final text in texts) {
+        expect(content, contains(text), reason: file);
+      }
+    }
+  });
+
   testWidgets('auf dem Handy hochkant ohne Scrollen zu sehen', (tester) async {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);

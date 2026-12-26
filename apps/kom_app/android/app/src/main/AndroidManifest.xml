@@ -2,7 +2,7 @@
     <!-- Gemeinsames Spiel im WLAN -->
     <uses-permission android:name="android.permission.INTERNET"/>
     <application
-        android:label="KoM"
+        android:label="A Card of Magic"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <activity

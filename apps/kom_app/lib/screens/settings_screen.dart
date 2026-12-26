@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../app_settings.dart';
+import '../app_version.dart';
 import '../theme.dart';
 import '../widgets/option_row.dart';
 
@@ -74,7 +75,7 @@ class SettingsScreen extends StatelessWidget {
                   child: TextButton(
                     onPressed: () => showLicensePage(
                       context: context,
-                      applicationName: 'KoM',
+                      applicationName: appName,
                     ),
                     child: const Text('Lizenzen'),
                   ),

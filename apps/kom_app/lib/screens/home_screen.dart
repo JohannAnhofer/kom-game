@@ -311,13 +311,17 @@ class KomIntro extends StatelessWidget {
             ),
           ),
         ),
-        Text(
-          'KoM',
-          style: TextStyle(
-            fontFamily: displayFont,
-            fontWeight: FontWeight.w800,
-            fontSize: compact ? 52 : 68,
-            height: 1,
+        // Auf schmalen Handys wird der Name kleiner, statt umzubrechen.
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(
+            appName,
+            style: TextStyle(
+              fontFamily: displayFont,
+              fontWeight: FontWeight.w800,
+              fontSize: compact ? 52 : 68,
+              height: 1,
+            ),
           ),
         ),
         Text(subtitle, style: const TextStyle(fontSize: 17)),

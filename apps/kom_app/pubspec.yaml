@@ -1,7 +1,7 @@
 name: kom_app
-description: "Kartenspiel KoM: Präsident mit Rommé-Karten gegen die KI oder gemeinsam im WLAN oder online."
+description: "A Card of Magic: Präsident mit Rommé-Karten gegen die KI oder gemeinsam im WLAN oder online."
 publish_to: 'none'
-version: 0.18.4+25
+version: 0.18.5+26
 
 environment:
   sdk: ^3.14.3
