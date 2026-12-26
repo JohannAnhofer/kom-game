@@ -1,5 +1,6 @@
 import 'package:card_core/card_core.dart';
 
+import 'effects.dart';
 import 'events.dart';
 import 'match.dart';
 import 'question.dart';
@@ -22,10 +23,11 @@ class KroneSnapshot {
     required this.events,
     required this.toMove,
     required this.question,
-    required this.lockedFor,
+    required this.situation,
     required this.bans,
-    required this.spent,
-    required this.dragonOnly,
+    required this.statuses,
+    required this.laid,
+    required this.seating,
   });
 
   /// Der Stand von [match] aus Sicht von Platz [seat].
@@ -49,18 +51,21 @@ class KroneSnapshot {
       question: match.round.question?.player == seat
           ? match.round.question!.seenBy(seat, n)
           : null,
-      lockedFor: fromHere([
-        for (var p = 0; p < n; p++) match.round.lockedFor(p),
-      ]),
+      situation: match.round.situation(seat),
       bans: match.round.bansFor(seat),
-      spent: match.round.spent,
-      dragonOnly: match.round.situation(seat).dragonOnly,
+      statuses: [for (final s in match.round.statuses) s.seenBy(seat, n)],
+      laid: fromHere([for (var p = 0; p < n; p++) match.round.laidBy(p)]),
+      seating: match.round.seating.map(turned).toList(),
     );
   }
 
   /// Wirft [FormatException], wenn [json] nicht verständlich ist.
-  factory KroneSnapshot.fromJson(Map<String, Object?> json) => parseMessage(
-        () => KroneSnapshot(
+  factory KroneSnapshot.fromJson(Map<String, Object?> json) => parseMessage(() {
+        final events = [
+          for (final e in json['events']! as List)
+            KroneEvent.fromJson(e as List),
+        ];
+        return KroneSnapshot(
           seats: [
             for (final s in json['seats']! as List)
               SeatInfo.fromJson((s as Map).cast()),
@@ -73,26 +78,31 @@ class KroneSnapshot {
           lastFinishOrder: (json['order'] as List?)?.cast<int>().toList(),
           dealtSizes: (json['dealt']! as List).cast<int>().toList(),
           hand: [for (final id in json['hand']! as List) kroneDeck[id as int]],
-          events: [
-            for (final e in json['events']! as List)
-              KroneEvent.fromJson(e as List),
-          ],
+          events: events,
           toMove: json['toMove'] as int?,
           question: switch (json['question']) {
             null => null,
             final q => KroneQuestion.fromJson((q as Map).cast()),
           },
-          lockedFor: (json['locked']! as List).cast<int>().toList(),
+          situation: KroneSituation.fromJson(
+            (json['now']! as Map).cast(),
+            events,
+          ),
           bans: {
             for (final b in json['bans']! as List)
               kroneDeck[(b as List)[0] as int]: b[1] as int,
           },
-          spent: {
-            for (final id in json['spent']! as List) kroneDeck[id as int]
-          },
-          dragonOnly: json['dragonOnly']! as bool,
-        ),
-      );
+          statuses: [
+            for (final s in json['statuses']! as List)
+              KroneStatus.fromJson(s as List),
+          ],
+          laid: [
+            for (final ids in json['laid']! as List)
+              [for (final id in ids as List) kroneDeck[id as int]],
+          ],
+          seating: (json['seating']! as List).cast<int>().toList(),
+        );
+      });
 
   final List<SeatInfo> seats;
   final KroneRules rules;
@@ -115,26 +125,28 @@ class KroneSnapshot {
   /// Was der Empfänger gerade entscheiden muss.
   final KroneQuestion? question;
 
-  /// So viele Stiche muss jeder noch aussetzen.
-  final List<int> lockedFor;
+  /// Was der Empfänger gerade legen darf.
+  final KroneSituation situation;
 
   /// Karten, die der Empfänger nicht legen darf, und wie viele Stiche noch.
   final Map<Card, int> bans;
 
-  /// Karten, deren Fähigkeit verbraucht ist.
-  final Set<Card> spent;
+  /// Alle laufenden Wirkungen außer verbotenen Karten.
+  final List<KroneStatus> statuses;
 
-  /// Der Empfänger ist gesperrt oder übersprungen.
-  final bool dragonOnly;
+  /// Karten, die offen vor den Spielern liegen. Der Plagegeist zählt trotzdem
+  /// zur Hand.
+  final List<List<Card>> laid;
 
-  /// Was der Empfänger gerade legen darf.
-  KroneSituation get situation => KroneSituation(
-        toBeat: kroneToBeat(events),
-        spent: spent,
-        bans: bans.keys.toList(),
-        copyable: kroneCopyable(events),
-        dragonOnly: dragonOnly,
-      );
+  /// Die Spieler in der Reihenfolge, in der sie dran sind.
+  final List<int> seating;
+
+  /// So viele Stiche muss [player] noch aussetzen.
+  int lockedFor(int player) => [
+        0,
+        for (final s in statuses)
+          if (s.player == player && s.mark == KroneMark.locked) s.rounds,
+      ].last;
 
   Map<String, Object?> toJson() => {
         'seats': [for (final s in seats) s.toJson()],
@@ -149,11 +161,14 @@ class KroneSnapshot {
         'events': [for (final e in events) e.toJson()],
         'toMove': toMove,
         'question': question?.toJson(),
-        'locked': lockedFor,
+        'now': situation.toJson(),
         'bans': [
           for (final MapEntry(key: c, value: n) in bans.entries) [c.id, n],
         ],
-        'spent': [for (final c in spent) c.id],
-        'dragonOnly': dragonOnly,
+        'statuses': [for (final s in statuses) s.toJson()],
+        'laid': [
+          for (final cards in laid) [for (final c in cards) c.id],
+        ],
+        'seating': seating,
       };
 }

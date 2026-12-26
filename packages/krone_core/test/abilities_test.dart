@@ -5,49 +5,14 @@ import 'package:test/test.dart';
 
 import 'helpers.dart';
 
-/// Karten mit Fähigkeit aus Pack 1.
-Card a(String name) => c(name, pack: 1);
-final shifter = kroneDeck[52];
-final jailer = kroneDeck[53];
-final dragon = kroneDeck[54];
-final goblin = a('♣B');
-final juggler = a('♥D');
-final huntress = a('♦D');
-final guard = a('♣D');
-final thief = a('♠D');
-final judge = a('♥K');
-final collector = a('♦K');
-final revenant = a('♣K');
-final giant = a('♠K');
-
-/// Eine Runde, in der Platz 0 mit der Startkarte anspielt.
-KroneRound _round(List<List<Card>> hands, {int seed = 1}) => KroneRound(
-      hands: [
-        for (final (i, h) in hands.indexed)
-          [...h, if (i == 0) c('♠D', pack: 2)],
-      ],
-      lastFinishOrder: null,
-      random: Random(seed),
-    );
-
-/// Spielt einen Stich, den [leader] mit [card] beginnt und den alle passen.
-void _trick(KroneRound r, int leader, Card card) {
-  r.lay(leader, [card]);
-  while (r.toBeat != null && r.question == null) {
-    r.pass(r.toMove!);
-  }
-}
-
-List<int> _lockedOut(KroneRound r) =>
-    [for (final e in r.events.whereType<KroneSatOut>()) e.player];
-
 void main() {
   final illegal = throwsA(isA<IllegalMoveException>());
 
-  test('jede Karte ab Bube aus Pack 1 hat eine Fähigkeit, sonst keine', () {
+  test('jede Bildkarte aus den ersten Packs hat eine Fähigkeit, sonst keine',
+      () {
     final gifted = kroneDeck.where((c) => kroneAbilityOf(c) != null).toList();
-    expect(gifted, hasLength(15));
-    expect(gifted.map(kronePackOf).toSet(), {1});
+    expect(gifted, hasLength(15 * kronePacksWithAbilities));
+    expect(gifted.map(kronePackOf).toSet(), {1, 2, 3});
     expect(gifted.map(kroneAbilityOf).toSet(), KroneAbility.values.toSet());
     expect(gifted.every((c) => c.rank.index >= Rank.jack.index), isTrue);
   });
@@ -141,11 +106,11 @@ void main() {
 
     test('die Vorschläge lassen keine spielbare Karte aus', () {
       final random = Random(8);
-      final deck = KroneRules(packs: const [1, 3])
+      final deck = KroneRules(packs: const [1, 2, 3])
           .deck
           .where((c) => c.rank.index >= Rank.ten.index)
           .toList();
-      for (var i = 0; i < 1500; i++) {
+      for (var i = 0; i < 3000; i++) {
         final cards = shuffled(deck, random);
         final hand = cards.sublist(0, 7);
         final size = 1 + random.nextInt(3);
@@ -162,7 +127,21 @@ void main() {
           spent: hand.where((_) => random.nextInt(4) == 0).toSet(),
           bans: [if (random.nextBool()) cards[random.nextInt(9)]],
           copyable: kroneCopyable([KronePlayed(1, cards.sublist(20, 24))]),
+          lastUsed: random.nextBool()
+              ? const []
+              : deck
+                  .where((c) => random.nextInt(30) == 0)
+                  .where((c) =>
+                      kroneAbilityOf(c) != KroneAbility.mimic &&
+                      kroneAbilityOf(c) != null)
+                  .toList(),
+          risen: hand
+              .where((c) => kroneAbilityOf(c) == KroneAbility.hermit)
+              .where((_) => random.nextBool())
+              .toSet(),
+          shift: random.nextInt(3) == 0 ? random.nextInt(9) - 4 : 0,
           dragonOnly: random.nextInt(6) == 0,
+          silenced: random.nextInt(8) == 0,
         );
         final possible = <Card>{};
         for (var mask = 1; mask < 1 << hand.length; mask++) {
@@ -179,14 +158,16 @@ void main() {
           possible,
           reason: '$hand über ${s.toBeat?.cards} als ${s.toBeat?.rank}, '
               'verbraucht ${s.spent}, verboten ${s.bans}, '
-              'Gestalt ${s.copyable}, nur Drache: ${s.dragonOnly}',
+              'Gestalt ${s.copyable}, nur Drache: ${s.dragonOnly}, '
+              'zuletzt ${s.lastUsed}, Joker ${s.risen}, um ${s.shift} höher, '
+              'ohne Fähigkeiten: ${s.silenced}',
         );
       }
     });
   });
 
   test('Jägerin: Übersprungene fehlen im Stich und in der Runde darauf', () {
-    final r = _round([
+    final r = newRound([
       [huntress, ...cs('♠3 ♥3 ♦3')],
       cs('♠A ♥A ♠4'),
       cs('♠K ♥K ♠5'),
@@ -205,7 +186,7 @@ void main() {
     // In der Runde darauf sind sie gesperrt, danach wieder dabei.
     r.lay(0, cs('♠3'));
     expect(r.toMove, 3);
-    expect(_lockedOut(r), [1, 2]);
+    expect(lockedOut(r), [1, 2]);
     r.pass(3);
     expect(r.toMove, 0);
     expect(r.lockedFor(1), 0);
@@ -216,7 +197,7 @@ void main() {
   test('Kerkermeister: zählt ab dem nächsten Mal, dass der andere dran wäre',
       () {
     for (var seed = 0; seed < 12; seed++) {
-      final r = _round([
+      final r = newRound([
         cs('♠3 ♥3 ♦3 ♣3 ♠4 ♥4 ♦4 ♣4 ♠5'),
         [jailer, ...cs('♥5')],
         cs('♠2 ♥2'),
@@ -230,14 +211,14 @@ void main() {
       r.choose([target]);
       final roll = r.events.whereType<KroneJailed>().single.roll;
       expect(roll, inInclusiveRange(1, 6));
-      final sat = _lockedOut(r).length;
+      final sat = lockedOut(r).length;
       expect(sat, target == 2 ? 1 : 0);
       expect(r.lockedFor(target), roll - sat);
     }
   });
 
   test('Kerkermeister: endet, wenn sein Spieler fertig ist', () {
-    final r = _round([
+    final r = newRound([
       [jailer, c('♠2')],
       cs('♠A ♥A ♠4'),
       cs('♠K ♥K ♠5'),
@@ -246,13 +227,13 @@ void main() {
       ..lay(0, [jailer])
       ..choose([2]);
     // Gesperrt schon in diesem Stich, dann spielt Platz 0 seine letzte Karte.
-    expect(_lockedOut(r), [2]);
+    expect(lockedOut(r), [2]);
     r.lay(0, cs('♠2'));
     expect(r.finishOrder, [0]);
     expect(r.lockedFor(2), 0);
-    expect(_lockedOut(r), [2]);
+    expect(lockedOut(r), [2]);
     // Als letzte Karte bewirkt er gar nichts.
-    final last = _round([
+    final last = newRound([
       [jailer],
       cs('♠A ♥A'),
       cs('♠K ♥K'),
@@ -264,7 +245,7 @@ void main() {
   });
 
   test('Kerkermeister: Sperren zählen nicht zusammen', () {
-    final r = _round([
+    final r = newRound([
       [jailer, huntress, ...cs('♠3 ♥3')],
       cs('♠A ♥A ♦A ♣A ♠4'),
       cs('♠5 ♥5 ♠6'),
@@ -280,7 +261,7 @@ void main() {
   });
 
   test('Richter: Die Karte ist für alle gesperrt, auch in anderen Packs', () {
-    final r = _round([
+    final r = newRound([
       [judge, ...cs('♠3 ♥3 ♠4')],
       [...cs('♠A ♥7'), c('♠A', pack: 4)],
       cs('♠5 ♥5'),
@@ -302,7 +283,7 @@ void main() {
   });
 
   test('Diebin und Wiedergänger nehmen Karten aus dem Stich zurück', () {
-    final r = _round([
+    final r = newRound([
       [thief, ...cs('♠3 ♥3')],
       [revenant, ...cs('♠4 ♥4')],
       cs('♠A ♠5'),
@@ -327,7 +308,7 @@ void main() {
   });
 
   test('der ungestochene Wiedergänger nimmt Könige und eine fremde Karte', () {
-    final r = _round([
+    final r = newRound([
       cs('♠3 ♥3 ♠6'),
       [revenant, ...cs('♠K ♠4')],
       cs('♦5 ♣5'),
@@ -344,7 +325,7 @@ void main() {
   });
 
   test('ohne Karten auf der Hand kann niemand mehr welche nehmen', () {
-    final r = _round([
+    final r = newRound([
       [thief],
       cs('♠A ♥A'),
       cs('♠K ♥K'),
@@ -360,13 +341,13 @@ void main() {
   });
 
   test('Zöllner: nur der Erste der Zwischenrunde, für die höchste Karte', () {
-    final r = _round([
+    final r = newRound([
       [collector, ...cs('♠A ♠3')],
       [jailer, ...cs('♠4 ♥4')],
       [a('♠5'), c('♥5')],
       cs('♦5 ♣5'),
     ]);
-    _trick(r, 0, c('♠A'));
+    playTrick(r, 0, c('♠A'));
     expect(r.question!.ability, KroneAbility.collector);
     expect(r.question!.players, [1, 2, 3]);
     r.choose([1]);
@@ -379,18 +360,18 @@ void main() {
     // Er ist verbraucht, die geforderte Karte nicht.
     expect(r.spent, {collector});
     expect(r.toMove, 0);
-    _trick(r, 0, c('♠3'));
+    playTrick(r, 0, c('♠3'));
     expect(r.question, isNull);
   });
 
   test('Zöllner: Bei gleich hohen Karten wählt, wer sie abgibt', () {
-    final r = _round([
+    final r = newRound([
       [collector, ...cs('♠A ♠3')],
       [jailer, c('Joker'), ...cs('♠4 ♥4')],
       cs('♠5 ♥5'),
       cs('♦5 ♣5'),
     ]);
-    _trick(r, 0, c('♠A'));
+    playTrick(r, 0, c('♠A'));
     r.choose([1]);
     expect(r.toMove, 1);
     final question = r.question!;
@@ -412,19 +393,19 @@ void main() {
   });
 
   test('Zöllner: Wer den Stich verloren hat, wird nicht gefragt', () {
-    final r = _round([
+    final r = newRound([
       cs('♠A ♠3'),
       [collector, ...cs('♠4 ♥4')],
       cs('♠5 ♥5'),
       cs('♦5 ♣5'),
     ]);
-    _trick(r, 0, c('♠A'));
+    playTrick(r, 0, c('♠A'));
     expect(r.question, isNull);
     expect(r.toMove, 0);
   });
 
   test('Drache: hebt nur auf, was in diesem Stich bewirkt wurde', () {
-    final r = _round([
+    final r = newRound([
       [jailer, judge, ...cs('♠3 ♥3')],
       cs('♠A ♥A ♠4'),
       [dragon, ...cs('♠5 ♥5')],
@@ -453,7 +434,7 @@ void main() {
   test('Drache: beendet eine Sperre aus einem früheren Stich nicht', () {
     KroneRound? long;
     for (var seed = 0; long == null || long.lockedFor(2) < 2; seed++) {
-      long = _round([
+      long = newRound([
         [jailer, ...cs('♠3 ♥3')],
         cs('♠A ♥A ♠4'),
         [dragon, ...cs('♠5 ♥5')],
@@ -474,7 +455,7 @@ void main() {
   });
 
   test('Drache: Die Zurücknahme der anderen fällt aus', () {
-    final r = _round([
+    final r = newRound([
       [thief, ...cs('♠3 ♥3')],
       [dragon, ...cs('♠4 ♥4')],
       cs('♠5 ♥5'),
@@ -487,7 +468,7 @@ void main() {
   });
 
   test('Kobold und Gauklerin verbrauchen sich nur, wenn sie nötig waren', () {
-    final r = _round([
+    final r = newRound([
       [goblin, a('♠B'), juggler, ...cs('♠3 ♥3')],
       cs('♠A ♥A ♦A ♠4'),
       cs('♠5 ♥5'),

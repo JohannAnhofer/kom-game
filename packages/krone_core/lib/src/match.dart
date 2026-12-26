@@ -100,10 +100,29 @@ class KroneMatch {
     phase = KronePhase.playing;
   }
 
-  void giveAlms(int player, Rank rank) => round.giveAlms(player, rank);
+  void giveAlms(int player, Rank rank) {
+    round.giveAlms(player, rank);
+    _score();
+  }
 
   void play(int player, KronePlay play) {
     round.play(player, play);
+    _score();
+  }
+
+  void pass(int player) {
+    round.pass(player);
+    _score();
+  }
+
+  void answer(int player, List<int> choices) {
+    round.answer(player, choices);
+    _score();
+  }
+
+  /// Wertet die Runde, wenn sie vorbei ist. Durch Fähigkeiten kann das nach
+  /// jedem Zug sein.
+  void _score() {
     if (!round.isOver) return;
     final order = lastFinishOrder = round.finishOrder;
     for (final (p, title) in kroneTitles(order).indexed) {
@@ -113,8 +132,4 @@ class KroneMatch {
         ? KronePhase.roundOver
         : KronePhase.matchOver;
   }
-
-  void pass(int player) => round.pass(player);
-
-  void answer(int player, List<int> choices) => round.answer(player, choices);
 }

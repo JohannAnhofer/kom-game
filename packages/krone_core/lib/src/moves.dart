@@ -18,6 +18,8 @@ class KronePlay extends KroneMove {
     required this.rank,
     required this.size,
     this.copied,
+    this.mimicked,
+    this.used = const {},
   });
 
   /// [cards] ohne Fähigkeiten: gleiche Höhe, jede zählt einfach.
@@ -35,12 +37,27 @@ class KronePlay extends KroneMove {
   /// Als diese Karte wird der Gestaltwandler gelegt.
   final Card? copied;
 
+  /// Die Fähigkeit dieser Karte nutzt die Nachahmerin.
+  final Card? mimicked;
+
+  /// Karten, die ihre Fähigkeit schon für Höhe und Anzahl brauchen. Steht nur
+  /// in Vorschlägen und gehört nicht zum Zug.
+  final Set<Card> used;
+
+  /// Ob dieselben Karten dasselbe bedeuten.
+  bool means(KronePlay other) =>
+      rank == other.rank &&
+      size == other.size &&
+      copied == other.copied &&
+      mimicked == other.mimicked;
+
   @override
   void applyTo(KroneMatch match, int seat) => match.play(seat, this);
 
   @override
   String toString() => '$cards als $size × ${rank.label}'
-      '${copied == null ? '' : ' (Gestalt: $copied)'}';
+      '${copied == null ? '' : ' (Gestalt: $copied)'}'
+      '${mimicked == null ? '' : ' (wie $mimicked)'}';
 }
 
 class KronePass extends KroneMove {

@@ -3,130 +3,237 @@ import 'package:card_core/card_core.dart';
 import 'abilities.dart';
 import 'rules.dart';
 
-/// Jemand muss etwas entscheiden, meist wegen einer Fähigkeit. Zur Wahl stehen
-/// entweder Spieler oder Karten.
+/// Worum es in einer [KroneQuestion] geht. Danach richtet sich, was die Nummern
+/// in der Antwort bedeuten.
+enum KroneAsk {
+  /// Einen der Spieler.
+  player,
+
+  /// Karten; von denen in `single` höchstens `limit`.
+  cards,
+
+  /// Genau `count` Karten für Spieler `to`, darunter eine aus `need`.
+  gift,
+
+  /// Höchstens `limit` Karten oder beliebig viele einer Höhe.
+  discard,
+
+  /// Von jedem Besitzer höchstens `limit` Karten oder alle von einem.
+  loot,
+
+  /// Von jedem Besitzer genau eine Karte.
+  oneEach,
+
+  /// Eine der Kartengruppen in `sets`.
+  play,
+
+  /// Für jede Karte der neue Besitzer, eine Nummer in `players`.
+  deal,
+
+  /// Alle Spieler in einer neuen Reihenfolge.
+  order,
+
+  /// Eine der `options`.
+  option,
+}
+
+/// Jemand muss etwas entscheiden, meist wegen einer Fähigkeit.
 class KroneQuestion {
-  const KroneQuestion.players(
+  const KroneQuestion(
     this.player,
-    KroneAbility this.ability,
-    this.players,
-  )   : cards = const [],
-        single = const {},
-        to = null,
-        count = 0;
-
-  /// Von den Karten in [single] darf höchstens eine gewählt werden.
-  const KroneQuestion.cards(
-    this.player,
-    KroneAbility this.ability,
-    this.cards, {
-    required this.single,
-  })  : players = const [],
-        to = null,
-        count = 0;
-
-  /// [player] muss [to] genau [count] der gleich hohen [cards] geben, wegen
-  /// [ability] oder ohne sie als Tribut.
-  const KroneQuestion.gift(
-    this.player,
-    this.ability,
-    this.cards, {
-    required int this.to,
-    required this.count,
-  })  : players = const [],
-        single = const {};
+    this.ask,
+    this.ability, {
+    int? on,
+    this.players = const [],
+    this.cards = const [],
+    this.owners = const [],
+    this.single = const {},
+    this.need = const {},
+    this.sets = const [],
+    this.options = const [],
+    this.limit = 1,
+    this.count = 0,
+    this.to,
+    this.cause,
+    this.optional = true,
+  }) : on = on ?? player;
 
   factory KroneQuestion.fromJson(Map<String, Object?> json) {
-    final player = json['player']! as int;
-    final ability = switch (json['ability']) {
-      null => null,
-      final name => KroneAbility.values.byName(name as String),
-    };
+    KroneAbility? ability(String key) => switch (json[key]) {
+          null => null,
+          final name => KroneAbility.values.byName(name as String),
+        };
+    List<int> numbers(String key) =>
+        (json[key] as List? ?? const []).cast<int>();
+    List<List<int>> lists(String key) => [
+          for (final l in json[key] as List? ?? const [])
+            (l as List).cast<int>(),
+        ];
     List<Card> cards(String key) =>
-        [for (final id in json[key]! as List) kroneDeck[id as int]];
-    if (json['to'] case final int to) {
-      return KroneQuestion.gift(
-        player,
-        ability,
-        cards('cards'),
-        to: to,
-        count: json['count']! as int,
-      );
-    }
-    if (json['players'] case final List<Object?> players) {
-      return KroneQuestion.players(player, ability!, players.cast<int>());
-    }
-    return KroneQuestion.cards(
-      player,
-      ability!,
-      cards('cards'),
+        [for (final id in numbers(key)) kroneDeck[id]];
+    return KroneQuestion(
+      json['player']! as int,
+      KroneAsk.values.byName(json['ask']! as String),
+      ability('ability'),
+      on: json['on']! as int,
+      players: numbers('players'),
+      cards: cards('cards'),
+      owners: numbers('owners'),
       single: cards('single').toSet(),
+      need: cards('need').toSet(),
+      sets: lists('sets'),
+      options: lists('options'),
+      limit: json['limit']! as int,
+      count: json['count']! as int,
+      to: json['to'] as int?,
+      cause: ability('cause'),
+      optional: json['optional']! as bool,
     );
   }
 
   /// Wer entscheidet.
   final int player;
+  final KroneAsk ask;
 
-  /// Worum es geht; `null` beim Tribut.
+  /// Worum es geht; `null` beim Tribut und bei der Wahl zwischen mehreren
+  /// Fähigkeiten nach einem Stich.
   final KroneAbility? ability;
+
+  /// Für wen [player] entscheidet, meist für sich selbst.
+  final int on;
 
   /// Bei der Jägerin die Spieler nach ihr in Sitzreihenfolge: Wer gewählt
   /// wird, ist samt allen davor übersprungen.
   final List<int> players;
   final List<Card> cards;
+
+  /// Wem die [cards] gehören, wenn es verschiedene sind.
+  final List<int> owners;
   final Set<Card> single;
+  final Set<Card> need;
+  final List<List<int>> sets;
 
-  /// Wer die gewählten Karten bekommt; `null`, wenn nichts abzugeben ist.
-  final int? to;
+  /// Was die Zahlen bedeuten, hängt von [ability] ab: Dauer und Stärke, Höhe,
+  /// Wirkung oder eine Art, Karten zu legen. Bei der Wahl zwischen mehreren
+  /// Fähigkeiten gehört zu jeder Karte die Nummer der ihren.
+  final List<List<int>> options;
 
-  /// So viele Karten sind abzugeben. Ablehnen kann man das nicht.
+  /// Bei der Frage nach einem Spieler: 2, wenn die Fähigkeit doppelt wirkt.
+  final int limit;
+
+  /// So viele Karten sind abzugeben.
   final int count;
 
-  bool get isGift => to != null;
+  /// Wer die gewählten Karten bekommt oder wer angreift.
+  final int? to;
+
+  /// Die Fähigkeit, gegen die [ability] helfen soll.
+  final KroneAbility? cause;
+
+  /// Man darf auch ablehnen, mit einer leeren Antwort.
+  final bool optional;
+
+  /// Karten sind abzugeben. Ablehnen kann man das nicht.
+  bool get isGift => ask == KroneAsk.gift;
 
   /// Ob [choices] eine erlaubte Antwort ist.
   bool allows(List<int> choices) {
-    final options = players.isEmpty ? cards.length : players.length;
+    if (choices.isEmpty) return optional;
+    if (ask == KroneAsk.deal) {
+      if (choices.length != cards.length ||
+          choices.any((i) => i < 0 || i >= players.length)) {
+        return false;
+      }
+      final moved = [
+        for (final (i, c) in choices.indexed)
+          if (players[c] != owners[i]) i,
+      ].length;
+      return limit == 0 || moved <= limit;
+    }
+    final length = switch (ask) {
+      KroneAsk.player || KroneAsk.order => players.length,
+      KroneAsk.option => options.length,
+      _ => cards.length,
+    };
     if (choices.toSet().length != choices.length ||
-        choices.any((i) => i < 0 || i >= options)) {
+        choices.any((i) => i < 0 || i >= length)) {
       return false;
     }
-    if (isGift) return choices.length == count;
-    return players.isNotEmpty
-        ? choices.length <= 1
-        : choices.where((i) => single.contains(cards[i])).length <= 1;
+    bool has(Set<Card> some, int i) => some.contains(cards[i]);
+    switch (ask) {
+      case KroneAsk.player || KroneAsk.option:
+        return choices.length == 1;
+      case KroneAsk.cards:
+        return choices.where((i) => has(single, i)).length <= limit;
+      case KroneAsk.gift:
+        return choices.length == count &&
+            (need.isEmpty || choices.any((i) => has(need, i)));
+      case KroneAsk.discard:
+        return choices.length <= limit ||
+            {for (final i in choices) cards[i].rank}.length == 1;
+      case KroneAsk.loot:
+        final from = {for (final i in choices) owners[i]};
+        return from.length == 1 ||
+            from.every(
+              (p) => choices.where((i) => owners[i] == p).length <= limit,
+            );
+      case KroneAsk.oneEach:
+        final from = {for (final i in choices) owners[i]};
+        return from.length == choices.length &&
+            from.length == owners.toSet().length;
+      case KroneAsk.play:
+        return sets.any(
+          (s) => s.length == choices.length && s.every(choices.contains),
+        );
+      case KroneAsk.order:
+        return choices.length == players.length;
+      case KroneAsk.deal:
+        return false;
+    }
   }
 
   /// Die Frage, wie sie Platz [viewer] von [size] sieht.
   KroneQuestion seenBy(int viewer, int size) {
     int turned(int p) => (p - viewer) % size;
-    if (to case final to?) {
-      return KroneQuestion.gift(
-        turned(player),
-        ability,
-        cards,
-        to: turned(to),
-        count: count,
-      );
-    }
-    return players.isEmpty
-        ? KroneQuestion.cards(turned(player), ability!, cards, single: single)
-        : KroneQuestion.players(
-            turned(player),
-            ability!,
-            players.map(turned).toList(),
-          );
+    return KroneQuestion(
+      turned(player),
+      ask,
+      ability,
+      on: turned(on),
+      players: players.map(turned).toList(),
+      cards: cards,
+      owners: owners.map(turned).toList(),
+      single: single,
+      need: need,
+      sets: sets,
+      options: options,
+      limit: limit,
+      count: count,
+      to: to == null ? null : turned(to!),
+      cause: cause,
+      optional: optional,
+    );
   }
 
-  Map<String, Object?> toJson() => {
-        'player': player,
-        'ability': ability?.name,
-        if (players.isNotEmpty)
-          'players': players
-        else ...{
-          'cards': [for (final c in cards) c.id],
-          'single': [for (final c in single) c.id],
-        },
-        if (isGift) ...{'to': to, 'count': count},
-      };
+  Map<String, Object?> toJson() {
+    List<int> ids(Iterable<Card> cards) => [for (final c in cards) c.id];
+    return {
+      'player': player,
+      'ask': ask.name,
+      'ability': ability?.name,
+      'on': on,
+      'limit': limit,
+      'count': count,
+      'optional': optional,
+      if (to != null) 'to': to,
+      if (cause != null) 'cause': cause!.name,
+      if (cards.isNotEmpty) 'cards': ids(cards),
+      if (single.isNotEmpty) 'single': ids(single),
+      if (need.isNotEmpty) 'need': ids(need),
+      if (players.isNotEmpty) 'players': players,
+      if (owners.isNotEmpty) 'owners': owners,
+      if (sets.isNotEmpty) 'sets': sets,
+      if (options.isNotEmpty) 'options': options,
+    };
+  }
 }
