@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kom_app/app_settings.dart';
 import 'package:kom_app/card_table_controller.dart';
@@ -131,6 +132,7 @@ void main() {
     Size(390, 844),
     Size(844, 390),
     Size(820, 1180),
+    Size(1376, 1032),
   ]) {
     for (final players in [2, 3, 5, 6, 7]) {
       testWidgets('$size, $players Spieler: ganze Partie ohne Layoutfehler', (
@@ -154,12 +156,11 @@ void main() {
         expect(find.text('Runde 1: 7 Karten'), findsOneWidget);
 
         var checkedTricks = 0;
+        var before = <Rect>[];
         void check() {
           final game = _game(tester);
-          // Kurz vor dem Abräumen liegen alle Karten still.
           if (game.pile.length < 2 || game.active != null) return;
           if (game.sweepTo != null) return;
-          checkedTricks++;
           final fixed = [
             for (final e in find.byType(SeatView).evaluate())
               tester.getRect(find.byWidget(e.widget)).deflate(8),
@@ -177,6 +178,11 @@ void main() {
                 tester.getRect(find.byWidget(e.widget)),
           ];
           expect(cards, hasLength(game.pile.length));
+          // Im Flug darf die letzte Karte die anderen kurz verdecken.
+          final still = listEquals(cards, before);
+          before = cards;
+          if (!still) return;
+          checkedTricks++;
           for (final (i, card) in cards.indexed) {
             for (final other in fixed) {
               final shared = card.intersect(other);

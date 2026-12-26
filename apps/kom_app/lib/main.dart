@@ -9,6 +9,7 @@ import 'screens/browser_guest_screen.dart';
 import 'screens/home_screen.dart';
 import 'theme.dart';
 import 'widgets/playing_card.dart';
+import 'widgets/screen_scale.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -22,7 +23,9 @@ Future<void> main() async {
   // Erst wenn die Startseite steht, dann merkt man davon nichts.
   WidgetsBinding.instance.addPostFrameCallback((_) {
     final view = WidgetsBinding.instance.platformDispatcher.implicitView;
-    prepareCards(view?.devicePixelRatio ?? 1);
+    if (view == null) return;
+    final ratio = view.devicePixelRatio;
+    prepareCards(ratio * scaleForScreen(view.physicalSize / ratio));
   });
 }
 
@@ -40,6 +43,7 @@ class KomApp extends StatelessWidget {
           title: appName,
           debugShowCheckedModeBanner: false,
           theme: komTheme(SettingsScope.of(context).cloth),
+          builder: (_, child) => ScreenScale(child: child!),
           home: isBrowserGuest
               ? const BrowserGuestScreen()
               : const HomeScreen(),

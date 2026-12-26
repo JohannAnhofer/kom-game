@@ -66,6 +66,8 @@ flutter run -d chrome    # im Browser
 flutter test
 ```
 
+Auf Tablets vergrößert `ScreenScale` die ganze App je nach Bildschirm, statt eigene Maße zu verwenden. Neue Ansichten also nur für Handygrößen entwerfen und auf dem Tablet hoch und quer ansehen.
+
 Die Version steht in `pubspec.yaml` und für den Startbildschirm noch einmal in `lib/app_version.dart`. Ein Test prüft, dass beide gleich sind.
 
 ## Gemeinsam im WLAN

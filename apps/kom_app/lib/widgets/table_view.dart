@@ -52,7 +52,7 @@ class TableView extends StatelessWidget {
         );
         final wide = size.width - (sideSeats ? 170 : 230);
         final cardWidth = [
-          (size.shortestSide * 0.21).clamp(46.0, 88.0),
+          (size.shortestSide * 0.21).clamp(46.0, 110.0),
           size.height * 0.3,
           // Zwischen den seitlichen Plätzen müssen zwei Karten und eine
           // Lücke für die beiden anderen Platz haben.
@@ -200,9 +200,11 @@ class TableView extends StatelessWidget {
         min(0, down),
       );
     }
+    // Was dem Ring auf niedrigen Tischen an Höhe fehlt, bekommt er in der
+    // Breite, sonst verdecken sich die Werte.
     final rx = min(
       size.width / 2 - _seatEdge - 8 - cardWidth / 2,
-      cardWidth * 1.8,
+      cardWidth * 1.8 * (cardHeight * 1.25 / ry),
     );
     return Offset(
       _across(player, count) * rx,
