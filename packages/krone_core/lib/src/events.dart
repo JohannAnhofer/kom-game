@@ -107,8 +107,8 @@ sealed class KroneEvent {
         KroneClaimed(p, target, kroneDeck[id], hit: hit),
       ['seats', final int p, final List<Object?> seating] =>
         KroneReseated(p, seating.cast<int>()),
-      ['puppet', final int p, final int target, final c] =>
-        KronePuppet(p, target, cards(c)),
+      ['puppet', final int p, final int target, final c, final int tricks] =>
+        KronePuppet(p, target, cards(c), tricks: tricks),
       ['retreat', final int p, final int id] => KroneRetreat(p, kroneDeck[id]),
       ['risen', final int id] => KroneRisen(kroneDeck[id]),
       ['dragon', final int p] => KroneShattered(p),
@@ -681,9 +681,12 @@ class KroneReseated extends KroneEvent {
 
 /// Puppenspieler: Bis zum nächsten Stich spielt [player] auch für [target].
 class KronePuppet extends KroneEvent {
-  const KronePuppet(this.player, this.target, this.cards);
+  const KronePuppet(this.player, this.target, this.cards, {this.tricks = 1});
   final int player;
   final int target;
+
+  /// So viele Stiche lang.
+  final int tricks;
 
   /// Die Hand von [target], die sich [player] ansehen darf; `null` für alle
   /// anderen.
@@ -694,11 +697,17 @@ class KronePuppet extends KroneEvent {
         (player - viewer) % players,
         (target - viewer) % players,
         viewer == player ? cards : null,
+        tricks: tricks,
       );
 
   @override
-  List<Object?> toJson() =>
-      ['puppet', player, target, cards == null ? null : _ids(cards!)];
+  List<Object?> toJson() => [
+        'puppet',
+        player,
+        target,
+        cards == null ? null : _ids(cards!),
+        tricks,
+      ];
 }
 
 /// [player] zeigt die Einsiedlerin [card] und setzt zwei Stiche aus.

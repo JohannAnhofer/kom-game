@@ -121,12 +121,15 @@ class Claim {
 
 /// [owner] spielt mit der Karte [source] für [target].
 class Puppet {
-  Puppet(this.source, this.owner, this.target, this.start);
+  Puppet(this.source, this.owner, this.target, this.start, this.tricks);
 
   final Card source;
   final int owner;
   final int target;
   final int start;
+
+  /// So viele Stiche dauert es noch, mit dem laufenden.
+  int tricks;
 
   /// Die eine Fähigkeit in der Zwischenrunde ist schon genutzt.
   bool acted = false;

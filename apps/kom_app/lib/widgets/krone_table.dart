@@ -563,11 +563,18 @@ class _DemandPanel extends StatelessWidget {
   Widget build(BuildContext context) {
     final gets = demand.to == KroneController.human;
     final other = game.nameOf(gets ? demand.from : demand.to);
-    Widget side(String text, core.Card card) => Column(
+    Widget side(String text, List<core.Card> cards) => Column(
       children: [
         Text(text, style: const TextStyle(fontSize: 16)),
         const SizedBox(height: 8),
-        PlayingCard(card: card, width: 60, figure: game.figureOf(card)),
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          spacing: 6,
+          children: [
+            for (final card in cards)
+              PlayingCard(card: card, width: 60, figure: game.figureOf(card)),
+          ],
+        ),
       ],
     );
     return Column(
@@ -578,8 +585,8 @@ class _DemandPanel extends StatelessWidget {
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceEvenly,
           children: [
-            side('Du gibst', gets ? demand.collector : demand.cards!.single),
-            side('Du bekommst', gets ? demand.cards!.single : demand.collector),
+            side('Du gibst', gets ? [demand.collector] : demand.cards!),
+            side('Du bekommst', gets ? demand.cards! : [demand.collector]),
           ],
         ),
       ],

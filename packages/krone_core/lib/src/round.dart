@@ -93,9 +93,13 @@ class KroneRound {
   final Set<Card> _risen = {};
   final Map<Card, int> _rising = {};
 
-  /// So oft wurde der Raubritter schon genutzt, und ob er noch fordern kann.
+  /// So oft wurde der Raubritter schon genutzt, und ob er noch fordern kann:
+  /// nur, solange er seit dem Beginn des Spielens beim selben Spieler ist.
   int _knightUses = 0;
   bool _knightClaims = true;
+
+  /// Tribut und Almosen sind vorbei.
+  bool _begun = false;
 
   /// Die zuletzt genutzten Fähigkeiten und mit welchem Zug sie kamen.
   final List<Card> _lastUsed = [];
@@ -366,6 +370,7 @@ class KroneRound {
 
   /// Bestimmt, wer anspielt: wer die Startkarte hat, sonst der höchste Wurf.
   void _begin() {
+    _begun = true;
     for (final (player, hand) in _hands.indexed) {
       final card = hand.where(isStartCard).firstOrNull;
       if (card == null) continue;
@@ -408,7 +413,10 @@ class KroneRound {
   /// Ein neuer Stich: Es spielt [winner] an oder links von ihm der Erste, der
   /// kann. Vorher kann jemand den Plagegeist loswerden wollen.
   void _openTrick(int winner) {
-    _puppet = null;
+    if (_puppet case final puppet?) {
+      puppet.acted = false;
+      if (--puppet.tricks <= 0) _puppet = null;
+    }
     _first([_offerPlague, () => _lead(winner)]);
   }
 
@@ -421,9 +429,10 @@ class KroneRound {
     if (_plagueHeirs(holder).isEmpty) return;
     _ask(
       KroneQuestion(
-        holder,
+        _decider(holder),
         KroneAsk.option,
         KroneAbility.plague,
+        on: holder,
         options: const [
           [1],
         ],
@@ -448,11 +457,20 @@ class KroneRound {
     for (final p in [winner, ..._after(winner)]) {
       if (!isPlaying(p) || _isLocked(p) || _isResting(p)) continue;
       if (situation(p).plays(_hands[p]).isEmpty) continue;
-      _toMove = p;
+      _turnTo(p);
       return;
     }
     _events.add(const KroneIdle());
     _first([_tick, () => _closeRound(winner)]);
+  }
+
+  /// [player] ist am Zug, oder der Puppenspieler für ihn.
+  void _turnTo(int player) {
+    if (_puppet case final puppet? when puppet.target == player) {
+      _playFor(puppet);
+    } else {
+      _toMove = player;
+    }
   }
 
   /// Legt die Karten von [play], das hier erlaubt sein muss.
@@ -594,11 +612,7 @@ class KroneRound {
       if (!isPlaying(next) || hasActed(next)) continue;
       final resting = _isResting(next);
       if (!resting && situation(next).plays(_hands[next]).isNotEmpty) {
-        if (_puppet case final puppet? when puppet.target == next) {
-          _playFor(puppet);
-        } else {
-          _toMove = next;
-        }
+        _turnTo(next);
         return;
       }
       _acted.add(next);
@@ -759,6 +773,12 @@ class KroneRound {
     ]);
   }
 
+  void _knightLeaves(Iterable<Card> cards) {
+    if (cards.any((c) => kroneAbilityOf(c) == KroneAbility.knight)) {
+      _knightClaims = false;
+    }
+  }
+
   int _byRank(Card a, Card b) {
     int height(Card c) => (_risen.contains(c) ? Rank.joker : c.rank).index;
     final byRank = height(a).compareTo(height(b));
@@ -768,6 +788,7 @@ class KroneRound {
   Rank _rankOf(Card card) => _risen.contains(card) ? Rank.joker : card.rank;
 
   void _move(List<Card> cards, int from, int to) {
+    if (_begun) _knightLeaves(cards);
     _hands[from].removeWhere(cards.contains);
     _hands[to] = [..._hands[to], ...cards]..sort(_byRank);
   }

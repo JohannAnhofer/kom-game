@@ -84,7 +84,10 @@ class KroneQuestionPanel extends StatelessWidget {
           'Runde darauf aus.',
     core.KroneAbility.jailer =>
       'Der Sechser-Würfel zeigt, wie viele Runden er aussetzt.',
-    core.KroneAbility.collector => 'Du bekommst dafür seine höchste Karte.',
+    core.KroneAbility.collector =>
+      question.limit == 1
+          ? 'Du bekommst dafür seine höchste Karte.'
+          : 'Du bekommst dafür seine zwei höchsten Karten.',
     core.KroneAbility.judge =>
       'Der Achter-Würfel zeigt, wie viele Runden sie niemand legen darf.',
     core.KroneAbility.revenant when question.single.isNotEmpty =>
@@ -113,13 +116,16 @@ class KroneQuestionPanel extends StatelessWidget {
           'bekommt.',
     core.KroneAbility.plague => 'Nicht der, von dem du ihn hast.',
     core.KroneAbility.robber =>
-      'Beide Karten von einem Spieler oder eine von jedem.',
+      question.limit == 1
+          ? 'Beide Karten von einem Spieler oder eine von jedem.'
+          : 'Alle Karten von einem Spieler oder bis zu zwei von jedem.',
     core.KroneAbility.whirlwind when question.ask == core.KroneAsk.order =>
       'Tippe die anderen der Reihe nach an. Das gilt bis zum Ende der Runde.',
     core.KroneAbility.whirlwind =>
       'Tippe Karten an, dann den Spieler, der sie bekommt.',
     core.KroneAbility.puppeteer when question.ask == core.KroneAsk.player =>
-      'Du siehst seine Karten und spielst für ihn bis zum nächsten Stich.',
+      'Du siehst seine Karten und spielst für ihn '
+          '${question.limit == 1 ? 'bis zum nächsten Stich' : 'zwei Stiche lang'}.',
     core.KroneAbility.puppeteer => 'Höchstens zwei Karten.',
     core.KroneAbility.hermit =>
       'Du setzt zwei Stiche aus, danach ist die Einsiedlerin ein Joker.',
@@ -132,7 +138,9 @@ class KroneQuestionPanel extends StatelessWidget {
     core.KroneAbility.knight when question.ask == core.KroneAsk.player =>
       'Hat er die Karte, bekommt er dafür den Raubritter.',
     core.KroneAbility.knight =>
-      'Von ${game.nameOf(question.to!)}. Was er wirklich hat, weißt du nicht.',
+      '${question.limit == 1 ? '' : 'Bis zu zwei Karten. '}'
+          'Von ${game.nameOf(question.to!)}. Was er wirklich hat, weißt du '
+          'nicht.',
     core.KroneAbility.mermaid => 'Wer in diesem Stich stechen kann, muss.',
     core.KroneAbility.ember =>
       'Der Vierer-Würfel zeigt, wie viele Runden es gilt.',
@@ -142,18 +150,28 @@ class KroneQuestionPanel extends StatelessWidget {
 
   /// Was [to] bekommt.
   String _demand(int to) {
-    final tied = question.cards.first.rank;
+    final rankOf = game.situation.rankOf;
+    final tied = rankOf(question.cards.first);
+    final highest =
+        question.ability == null ||
+        question.ability == core.KroneAbility.collector &&
+            question.cause == null;
     final sure = [
-      if (question.ability == null)
+      if (highest)
         for (final c in game.sortedHand.reversed)
-          if (c.rank > tied) core.kroneAbilityOf(c)?.label ?? cardName(c),
+          if (rankOf(c) > tied &&
+              !(question.ability == null
+                  ? core.kronePurelyNegative(c)
+                  : core.kroneLiesOpen(c)))
+            core.kroneAbilityOf(c)?.label ?? cardName(c),
     ];
+    final many = question.count + sure.length > 1;
     final count = question.count == 1 ? 'eine' : '${question.count}';
     return [
       if (question.ability == null)
         '${game.nameOf(to)} bekommt deine höchsten Karten.'
       else
-        _reason(game.nameOf(to)),
+        _reason(game.nameOf(to), many: many),
       if (question.need.isNotEmpty)
         'Mindestens eine mit Fähigkeit muss dabei sein.'
       else if (question.ability != null &&
@@ -167,22 +185,28 @@ class KroneQuestionPanel extends StatelessWidget {
     ].join(' ').trim();
   }
 
-  String _reason(String other) => switch (question.ability!) {
-    _ when question.cause == core.KroneAbility.forger =>
-      '$other fordert eine Karte. Mit der Fälscherin gibst du, was du willst.',
-    core.KroneAbility.collector =>
-      '$other schickt ihn dir und bekommt deine höchste Karte.',
-    core.KroneAbility.merchant when question.on != question.player =>
-      '$other bekommt sie.',
-    core.KroneAbility.merchant when question.optional => '',
-    core.KroneAbility.merchant => 'Der Tausch mit $other.',
-    core.KroneAbility.glutton =>
-      '$other sieht deine zwei höchsten Karten, eine davon legst du ab.',
-    core.KroneAbility.whirlwind when question.to == question.player =>
-      'Du verteilst sie gleich mit den anderen neu.',
-    core.KroneAbility.whirlwind => '$other verteilt sie gleich neu.',
-    _ => '$other bekommt sie.',
-  };
+  String _reason(String other, {required bool many}) =>
+      switch (question.ability!) {
+        _ when question.cause == core.KroneAbility.forger =>
+          '$other fordert ${many ? 'zwei Karten' : 'eine Karte'}. Mit der '
+              'Fälscherin gibst du, was du willst, nur nichts Negatives.',
+        core.KroneAbility.collector =>
+          '$other schickt ihn dir und bekommt deine '
+              '${many ? 'zwei höchsten Karten' : 'höchste Karte'}.',
+        core.KroneAbility.merchant when question.on != question.player =>
+          '$other bekommt sie.',
+        core.KroneAbility.merchant when question.optional => '',
+        core.KroneAbility.merchant => 'Der Tausch mit $other.',
+        core.KroneAbility.glutton =>
+          '$other sieht deine zwei höchsten Karten, eine davon legst du ab.',
+        core.KroneAbility.whirlwind when question.to == question.player =>
+          'Lege ${question.count} Karten vor dich. Du verteilst sie gleich mit '
+              'den anderen neu.',
+        core.KroneAbility.whirlwind =>
+          'Lege ${question.count} Karten ab Bube vor dich. $other verteilt sie '
+              'gleich neu.',
+        _ => '$other bekommt sie.',
+      };
 
   /// Auf eine Karte zeigt sie, was man sonst nicht wüsste.
   bool get _isDemand => question.isGift && question.to != null;

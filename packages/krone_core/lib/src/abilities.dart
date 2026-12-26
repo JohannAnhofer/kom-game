@@ -86,6 +86,7 @@ enum KroneAbility {
     'Nach einem Stich, wenn du als Erster dran bist: Gib den Zöllner einem '
         'Mitspieler. Du bekommst dafür seine höchste Karte, und ihre Fähigkeit '
         'ist erneuert.',
+    doubles: true,
   ),
   revenant(
     'Wiedergänger',
@@ -141,7 +142,7 @@ enum KroneAbility {
     [KroneKind.counter],
     KroneUse.held,
     'Solange du die Fälscherin auf der Hand hast: Fordert jemand eine Karte '
-        'von dir, gibst du ihm eine beliebige andere.',
+        'von dir, gibst du ihm eine beliebige andere, nur keine negative.',
   ),
   merchant(
     'Händlerin',
@@ -187,7 +188,6 @@ enum KroneAbility {
         'wenn du ihn ausspielst, oder nach einem Stich, dann legst du ihn dazu. '
         'Negative Karten kannst du so nicht ablegen.',
     once: true,
-    doubles: true,
   ),
   patron(
     'Gönner',
@@ -214,6 +214,7 @@ enum KroneAbility {
     KroneUse.acts,
     'Ziehe von jedem Mitspieler zwei Karten ab Bube. Behalte beide von einem '
         'Spieler oder höchstens eine von jedem.',
+    doubles: true,
   ),
   whirlwind(
     'Wirbelsturm',
@@ -222,6 +223,7 @@ enum KroneAbility {
     'Jeder Mitspieler legt drei Karten ab Bube vor sich, du drei beliebige. Du '
         'siehst sie an und verteilst sie neu. Danach darfst du die Reihenfolge '
         'der Spieler ändern. Sie gilt bis zum Ende der Runde.',
+    doubles: true,
   ),
   puppeteer(
     'Puppenspieler',
@@ -231,6 +233,7 @@ enum KroneAbility {
         'und spielst für ihn, höchstens zwei Karten. Nach dem Stich darfst du '
         'auch eine seiner Fähigkeiten nutzen. Hast du keine Karten mehr, endet '
         'das sofort.',
+    doubles: true,
   ),
 
   // --- Pack 3 --------------------------------------------------------------
@@ -254,8 +257,8 @@ enum KroneAbility {
     [KroneKind.support],
     KroneUse.acts,
     'Nach dem Stich bleibt sie vor dir liegen. Die nächste Fähigkeit, die du '
-        'in einem Stich nutzt, wirkt doppelt so lange oder doppelt so oft. Geht '
-        'das bei ihr nicht, wartet die Alchemistin auf die nächste.',
+        'nutzt, wirkt doppelt so lange oder doppelt so stark. Geht das bei ihr '
+        'nicht, wartet die Alchemistin auf die nächste.',
   ),
   hermit(
     'Einsiedlerin',
@@ -306,7 +309,9 @@ enum KroneAbility {
     'Du kannst ihn zweimal nutzen. Nach einem Stich, wenn du als Erster dran '
         'bist: Fordere von einem Mitspieler eine bestimmte Karte. Hat er sie, '
         'tauscht er sie gegen den Raubritter. Oder beim Ausspielen: Er und die '
-        'Könige, die du mit ihm legst, zählen als 2.',
+        'Könige, die du mit ihm legst, zählen als 2. Fordern kann nur, wer ihn '
+        'von Anfang an hat.',
+    doubles: true,
   ),
   mermaid(
     'Nixe',

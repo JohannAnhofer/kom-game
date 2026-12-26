@@ -307,11 +307,13 @@ class KroneMediumBot extends KroneBot {
         ];
       case KroneAbility.robber:
         if (nearlyDone) return const [];
-        final from = <int>{};
-        return [
-          for (final i in byWorth().reversed)
-            if (isStrong(i) && from.add(question.owners[i])) i,
-        ];
+        final taken = <int>[];
+        for (final i in byWorth().reversed.where(isStrong)) {
+          final same =
+              taken.where((t) => question.owners[t] == question.owners[i]);
+          if (same.length < question.limit) taken.add(i);
+        }
+        return taken;
       case KroneAbility.glutton:
         final from = <int>{};
         return [

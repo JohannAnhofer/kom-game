@@ -252,11 +252,12 @@ Namen und Texte der Figuren stehen in `KroneAbility`, hier das Zusammenspiel:
 - Die Jägerin sperrt in der Runde nach dem Überspringen.
 - Der Drache darf auch gesperrt gelegt werden und sticht Joker, aber nicht die Wächterin. Er beendet, was die anderen zuvor in diesem Stich bewirkt haben; Wirkungen aus früheren Stichen laufen weiter.
 - Zuerst nimmt die Diebin Karten zurück, dann der Wiedergänger. Wer keine Karten mehr hat, bekommt keine mehr.
-- Fordern (Zöllner, Raubritter) darf nur, wer in der Zwischenrunde als Erster dran ist.
+- Fordern (Zöllner, Raubritter) darf nur, wer in der Zwischenrunde als Erster dran ist. Hat der Raubritter nach Tribut und Almosen einmal den Besitzer gewechselt, kann niemand mehr mit ihm fordern, als 2 geht er weiterhin.
+- Wer die Fälscherin hat, gibt statt einer geforderten Karte eine beliebige andere, aber keine negative.
 - Rein negative Karten (Plagegeist, Schlafmütze) gehen weder als Tribut oder Almosen noch als Geschenk weg. Den Plagegeist kann auch niemand fordern oder ziehen, er liegt offen, zählt aber zur Hand.
 - Erhöhungen zählen nicht zusammen, die stärkste gilt; ebenso beim Erniedrigen. Beides wird miteinander verrechnet und endet bei 3 und Joker.
 - Die Schildmaid wehrt die erste Wirkung ganz ab, danach schützt sie so lange, wie der Würfel zeigt. Dauerhaftes läuft darunter weiter und trifft erst, wenn der Schutz vorbei ist.
-- Die Alchemistin verdoppelt nur Fähigkeiten mit `KroneAbility.doubles`, bei Dauer und Stärke nur die Dauer.
+- Die Alchemistin verdoppelt nur Fähigkeiten mit `KroneAbility.doubles`, bei Dauer und Stärke nur die Dauer. Bei geborgten Fähigkeiten zählt die geborgte. Der Zöllner bringt dann die zwei höchsten Karten, der Raubritter fordert zwei, der Räuberhauptmann zieht vier von jedem, der Wirbelsturm nimmt sechs von jedem, und der Puppenspieler spielt zwei Stiche lang.
 - Wer seine letzte Karte legt und noch gesperrt ist, bekommt seinen Platz erst, wenn die Sperre vorbei ist.
 - Die Reihenfolge nach dem Wirbelsturm gilt bis zum Ende der Runde.
 - Kann niemand anspielen, vergeht eine Runde ohne Stich.

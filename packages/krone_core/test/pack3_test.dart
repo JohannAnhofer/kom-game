@@ -95,6 +95,118 @@ void main() {
     expect(r.events.whereType<KroneGone>().single.card, alchemist);
   });
 
+  group('Alchemistin verdoppelt', () {
+    /// Platz 0 hat sie nach dem ersten Stich vor sich liegen.
+    KroneRound start(List<Card> own, List<Card> next, [List<Card>? third]) {
+      final r = newRound([
+        [alchemist, ...own, ...cs('♠3 ♥3')],
+        next,
+        third ?? cs('♦5 ♣5'),
+        cs('♦6 ♣6 ♦7'),
+      ])
+        ..lay(0, [alchemist]);
+      _backTo(r, 0);
+      expect(r.laidBy(0), [alchemist]);
+      return r;
+    }
+
+    test('den Zöllner: die zwei höchsten Karten', () {
+      final r = start([collector], cs('♠4 ♠B ♥9 ♠8'))..choose([1]);
+      expect(r.hand(0), containsAll(cs('♠B ♥9')));
+      expect(r.hand(1), unorderedEquals([collector, ...cs('♠4 ♠8')]));
+      expect(r.events.whereType<KroneDemanded>().single.count, 2);
+      expect(r.laidBy(0), isEmpty);
+    });
+
+    test('den Raubritter: zwei Karten fordern', () {
+      final r = start([knight], cs('♠4 ♠B ♥9 ♠8'))..choose([1]);
+      expect(r.question!.limit, 2);
+      r.choose([
+        for (final name in ['♠B', '♥9'])
+          r.question!.cards.firstWhere((c) => '$c' == name),
+      ]);
+      expect(r.events.whereType<KroneClaimed>().map((e) => e.hit), [
+        true,
+        true,
+      ]);
+      expect(r.hand(0), containsAll(cs('♠B ♥9')));
+      expect(r.hand(1), unorderedEquals([knight, ...cs('♠4 ♠8')]));
+      expect(r.laidBy(0), isEmpty);
+    });
+
+    test('den Räuberhauptmann: bis zu zwei von jedem', () {
+      final robber = kroneDeck[55 + 52];
+      final r = start([robber], cs('♠B ♥B ♦B ♠4'), cs('♦B ♣B ♣5'))
+        ..lay(0, [robber]);
+      expect(r.question!.cards, hasLength(5));
+      expect(r.question!.limit, 2);
+      expect(r.question!.allows([0, 1, 3, 4]), isTrue);
+      expect(r.question!.allows([0, 1, 2, 3]), isFalse);
+      expect(r.question!.allows([0, 1, 2]), isTrue);
+    });
+
+    test('den Wirbelsturm: sechs Karten von jedem', () {
+      final whirlwind = kroneDeck[55 + 53];
+      final r = start(
+        [whirlwind, ...cs('♠7 ♥7 ♦7 ♠8 ♥8')],
+        cs('♠B ♥B ♦B ♣B ♠9 ♠4'),
+      )..lay(0, [whirlwind]);
+      expect((r.toMove, r.question!.count), (0, 6));
+      r.answer(0, [0, 1, 2, 3, 4, 5]);
+      expect(r.question!.cards, hasLength(10));
+    });
+
+    test('den Puppenspieler: zwei Stiche lang', () {
+      final puppeteer = kroneDeck[55 + 54];
+      final r = start([puppeteer], cs('♠4 ♠B ♥9 ♠8'))
+        ..lay(0, [puppeteer])
+        ..choose([1]);
+      expect(r.events.whereType<KronePuppet>().single.tricks, 2);
+      _backTo(r, 0);
+      expect(r.question, isNull);
+      r.lay(0, cs('♠3'));
+      expect((r.toMove, r.question!.on), (0, 1));
+      r.choose([c('♠B')]);
+      while (r.toBeat != null) {
+        r.pass(r.toMove!);
+      }
+      // Den dritten Stich spielt Platz 1 wieder selbst an.
+      expect((r.toMove, r.question), (1, null));
+    });
+
+    test('die Fähigkeit, die der Gestaltwandler annimmt', () {
+      final r = newRound([
+        [alchemist, shifter, ...cs('♠3 ♥3')],
+        [judge, ...cs('♠4 ♥4')],
+        cs('♦5 ♣5'),
+        cs('♦6 ♣6 ♦7'),
+      ])
+        ..lay(0, [alchemist])
+        ..lay(1, [judge])
+        ..answer(1, [0]);
+      while (r.toBeat != null) {
+        r.pass(r.toMove!);
+      }
+      expect(r.laidBy(0), [alchemist]);
+      r.lay(1, cs('♠4'));
+      _backTo(r, 0);
+      r
+        ..lay(0, [shifter], as: judge)
+        ..answer(0, [0]);
+      final banned = r.events.whereType<KroneBanned>().last;
+      expect(banned.rounds, 2 * banned.roll);
+      expect(r.laidBy(0), isEmpty);
+    });
+
+    test('nicht den Totengräber', () {
+      final digger = c('♦K', pack: 2);
+      final r = start([digger], cs('♠4 ♠B ♥9 ♠8'));
+      expect(r.question!.ability, KroneAbility.gravedigger);
+      r.choose(cs('♠3'));
+      expect(r.laidBy(0), [alchemist]);
+    });
+  });
+
   test('Einsiedlerin: zwei Stiche aussetzen, dann ist sie ein Joker', () {
     final r = newRound([
       [hermit, ...cs('♠A ♠3 ♥D ♥4 ♦4')],
@@ -259,6 +371,21 @@ void main() {
         as(r.situation(1), [knight]),
         contains((Rank.two, 1)),
       );
+    });
+
+    test('nach einem Wechsel des Besitzers fordert niemand mehr mit ihm', () {
+      final r = newRound([
+        [collector, ...cs('♠A ♥A ♠3 ♥3')],
+        [knight, ...cs('♠4 ♥4')],
+        cs('♦5 ♣5'),
+        cs('♦6 ♣6'),
+      ]);
+      playTrick(r, 0, c('♠A'));
+      r.choose([1]);
+      expect(r.hand(0), contains(knight));
+      playTrick(r, 0, c('♥A'));
+      expect(r.question, isNull);
+      expect(as(r.situation(0), [knight]), contains((Rank.two, 1)));
     });
 
     test('verliert nach zweimal seine Fähigkeit', () {

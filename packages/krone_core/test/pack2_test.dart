@@ -30,10 +30,10 @@ void main() {
     expect(as([b('♠B'), c('♠D')]), isEmpty);
   });
 
-  test('Fälscherin: Wer sie hat, gibt eine beliebige andere Karte', () {
+  test('Fälscherin: Wer sie hat, gibt eine andere Karte, keine negative', () {
     final r = newRound([
       [collector, ...cs('♠A ♠3')],
-      [forger, jailer, plague, ...cs('♠4 ♥4')],
+      [forger, jailer, plague, c('♥D', pack: 3), ...cs('♠4 ♥4')],
       cs('♠5 ♥5'),
       cs('♦5 ♣5'),
     ])
@@ -42,7 +42,6 @@ void main() {
     r.choose([1]);
     final question = r.question!;
     expect((question.player, question.cause), (1, KroneAbility.forger));
-    // Nur der Plagegeist liegt schon offen da.
     expect(question.cards, unorderedEquals([forger, jailer, ...cs('♠4 ♥4')]));
     r.choose([c('♠4')]);
     expect(r.hand(0), unorderedEquals(cs('♠3 ♠4')));

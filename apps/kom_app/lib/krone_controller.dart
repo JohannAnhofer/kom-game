@@ -708,9 +708,15 @@ class KroneController extends HostedTableController<KroneSnapshot> {
             '${_does(player, 'änderst', 'ändert')} die Reihenfolge der Spieler',
           );
         });
-      case KronePuppet(:final player, :final target, :final cards):
+      case KronePuppet(
+        :final player,
+        :final target,
+        :final cards,
+        :final tricks,
+      ):
         final text =
-            '${_does(player, 'spielst', 'spielt')} jetzt für '
+            '${_does(player, 'spielst', 'spielt')} '
+            '${tricks == 1 ? 'jetzt' : 'zwei Stiche lang'} für '
             '${target == human ? 'dich' : nameOf(target)}';
         if (cards == null) {
           addStep(time, () => _announce(text));
@@ -756,15 +762,24 @@ class KroneController extends HostedTableController<KroneSnapshot> {
       case KroneDemanded(:final from, :final to, :final cards):
         addStep(time, () {
           active = to;
+          // Eine Karte geht für den Zöllner zurück.
+          handSizes[from] -= event.count - 1;
+          handSizes[to] += event.count - 1;
+          dealtHandSize = max(dealtHandSize, handSizes[human]);
           final involved = event.involves(human);
           if (involved) {
             demand = event;
-            freshCards = {to == human ? cards!.single : event.collector};
+            freshCards = {if (to == human) ...cards! else event.collector};
           }
+          final what = involved
+              ? inWords([for (final c in cards!) kroneCardName(c)])
+              : event.count == 1
+              ? 'eine Karte'
+              : 'zwei Karten';
           _announce(
             '${_does(to, 'schickst', 'schickt')} ${_whom(from)} den Zöllner '
             'und ${to == human ? 'bekommst' : 'bekommt'} '
-            '${involved ? kroneCardName(cards!.single) : 'eine Karte'}',
+            '$what',
           );
         });
         addStep(0, () {

@@ -112,7 +112,11 @@ Future<void> _playRound(WidgetTester tester) async {
         }
       case TableStage.yourTurn when game.readings.isNotEmpty:
         final reading = game.readings[i % game.readings.length];
-        final button = find.text(KroneReadingPanel.label(reading));
+        // „König“ steht auch als Titel bei einem Spieler.
+        final button = find.descendant(
+          of: find.byType(KroneReadingPanel),
+          matching: find.text(KroneReadingPanel.label(reading)),
+        );
         await tester.ensureVisible(button);
         await tester.tap(button);
       case TableStage.yourTurn:
@@ -786,6 +790,42 @@ void main() {
           ],
         ),
         ask(core.KroneAsk.cards, core.KroneAbility.knight, cards: cards, to: 3),
+        // Verdoppelt von der Alchemistin.
+        for (final ability in const [
+          core.KroneAbility.collector,
+          core.KroneAbility.puppeteer,
+        ])
+          ask(core.KroneAsk.player, ability, players: players, limit: 2),
+        ask(
+          core.KroneAsk.cards,
+          core.KroneAbility.knight,
+          cards: cards,
+          to: 3,
+          limit: 2,
+        ),
+        ask(
+          core.KroneAsk.loot,
+          core.KroneAbility.robber,
+          cards: cards.take(12).toList(),
+          owners: [for (var i = 0; i < 12; i++) 1 + i ~/ 4],
+          limit: 2,
+        ),
+        ask(
+          core.KroneAsk.gift,
+          core.KroneAbility.whirlwind,
+          cards: cards.take(20).toList(),
+          count: 6,
+          to: 1,
+          optional: false,
+        ),
+        ask(
+          core.KroneAsk.deal,
+          core.KroneAbility.whirlwind,
+          players: [0, ...players],
+          cards: cards.take(24).toList(),
+          owners: [for (var i = 0; i < 24; i++) i ~/ 6],
+          limit: 0,
+        ),
       ];
       _setSize(tester, const Size(320, 568));
       for (final question in questions) {
@@ -837,6 +877,32 @@ void main() {
       expect(game.choices, {0, 1});
       game.choose(3);
       expect(game.choices, {1, 3});
+      await table.close(tester);
+    });
+
+    testWidgets('Räuberhauptmann doppelt: zwei von jedem oder alle von einem', (
+      tester,
+    ) async {
+      final table = _tableWith(
+        core.KroneAbility.robber,
+        asked: core.KroneQuestion(
+          0,
+          core.KroneAsk.loot,
+          core.KroneAbility.robber,
+          cards: [
+            '♠A', '♥A', '♦A', '♠K', '♥K', '♦K', //
+          ].map(_plain).toList(),
+          owners: const [1, 1, 1, 2, 2, 2],
+          limit: 2,
+        ),
+      );
+      await table.show(tester);
+      final game = table.game;
+      [0, 1, 3, 4].forEach(game.choose);
+      expect(game.choices, {0, 1, 3, 4});
+      // Drei von Resi: Dann bleibt von den anderen nichts.
+      game.choose(2);
+      expect(game.choices, {0, 1, 2});
       await table.close(tester);
     });
 
@@ -1018,6 +1084,42 @@ void main() {
       // Ein fremder Tausch verrät die Karte nicht.
       final seen = core.KroneSnapshot.of(table.match, _seats, 2);
       expect(seen.events.whereType<core.KroneDemanded>().single.cards, isNull);
+      await table.close(tester);
+    });
+
+    testWidgets('Zöllner: bringt mit der Alchemistin zwei Karten', (
+      tester,
+    ) async {
+      _setSize(tester, const Size(320, 568));
+      final alchemist = _figure(core.KroneAbility.alchemist);
+      final table = _tableAfter('♠3', [
+        alchemist,
+        _figure(core.KroneAbility.collector),
+        ...['♠4', '♥4'].map(_plain),
+      ]);
+      table.match.play(0, core.KronePlay.plain([alchemist]));
+      while (table.match.round.question == null) {
+        table.match.pass(table.match.toMove!);
+      }
+      await table.show(tester);
+      expect(find.textContaining('seine zwei höchsten Karten'), findsOneWidget);
+      table.match.answer(0, [0]);
+      while (table.match.round.question != null) {
+        final question = table.match.round.question!;
+        final count = question.count;
+        table.match.answer(question.player, [
+          for (var i = 0; i < count; i++) i,
+        ]);
+      }
+      table.update();
+      await table.settle(tester);
+      final demanded = table.match.round.events
+          .whereType<core.KroneDemanded>()
+          .single;
+      expect(table.game.hand, containsAll(demanded.cards!));
+      expect(table.game.log.last, contains(' und bekommst '));
+      expect(table.game.hand, hasLength(4));
+      expectInStep(table);
       await table.close(tester);
     });
 

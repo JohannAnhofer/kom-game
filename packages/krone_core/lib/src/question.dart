@@ -18,7 +18,7 @@ enum KroneAsk {
   /// Höchstens `limit` Karten oder beliebig viele einer Höhe.
   discard,
 
-  /// Von jedem Besitzer höchstens eine Karte oder alle von einem.
+  /// Von jedem Besitzer höchstens `limit` Karten oder alle von einem.
   loot,
 
   /// Von jedem Besitzer genau eine Karte.
@@ -117,6 +117,8 @@ class KroneQuestion {
   /// Wirkung oder eine Art, Karten zu legen. Bei der Wahl zwischen mehreren
   /// Fähigkeiten gehört zu jeder Karte die Nummer der ihren.
   final List<List<int>> options;
+
+  /// Bei der Frage nach einem Spieler: 2, wenn die Fähigkeit doppelt wirkt.
   final int limit;
 
   /// So viele Karten sind abzugeben.
@@ -171,7 +173,10 @@ class KroneQuestion {
             {for (final i in choices) cards[i].rank}.length == 1;
       case KroneAsk.loot:
         final from = {for (final i in choices) owners[i]};
-        return from.length == choices.length || from.length == 1;
+        return from.length == 1 ||
+            from.every(
+              (p) => choices.where((i) => owners[i] == p).length <= limit,
+            );
       case KroneAsk.oneEach:
         final from = {for (final i in choices) owners[i]};
         return from.length == choices.length &&
