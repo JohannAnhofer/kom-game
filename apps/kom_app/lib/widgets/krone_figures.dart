@@ -5,6 +5,29 @@ import '../theme.dart';
 import 'playing_card.dart';
 import 'table_scaffold.dart';
 
+/// Schrift mit eigenen Zeichen, gebaut in `art/kronenkampf`.
+const _signs = 'KroneZeichen';
+
+/// Fähigkeiten, zu denen es ein Bild gibt.
+const _pictured = {
+  core.KroneAbility.skeleton,
+  core.KroneAbility.apprentice,
+  core.KroneAbility.darkMage,
+  core.KroneAbility.vampire,
+  core.KroneAbility.curseWeaver,
+  core.KroneAbility.warlock,
+  core.KroneAbility.poltergeist,
+  core.KroneAbility.doppelganger,
+  core.KroneAbility.necromancer,
+  core.KroneAbility.willOWisp,
+  core.KroneAbility.ward,
+  core.KroneAbility.reaper,
+};
+
+/// Bild der Figur, falls es schon eines gibt.
+String? kronePicture(core.KroneAbility ability) =>
+    _pictured.contains(ability) ? 'assets/figures/${ability.name}.webp' : null;
+
 /// Zeichen der Fähigkeit auf Karte und Tafeln.
 IconData kroneIcon(core.KroneAbility ability) => switch (ability) {
   core.KroneAbility.goblin => Icons.exposure_plus_1,
@@ -31,18 +54,18 @@ IconData kroneIcon(core.KroneAbility ability) => switch (ability) {
   core.KroneAbility.kraken => Icons.hub,
   core.KroneAbility.maelstrom => Icons.cyclone,
   core.KroneAbility.siren => Icons.music_note,
-  core.KroneAbility.skeleton => Icons.accessibility_new,
-  core.KroneAbility.apprentice => Icons.auto_fix_off,
-  core.KroneAbility.darkMage => Icons.auto_awesome,
-  core.KroneAbility.vampire => Icons.nights_stay,
-  core.KroneAbility.curseWeaver => Icons.trending_down,
-  core.KroneAbility.warlock => Icons.auto_fix_high,
-  core.KroneAbility.poltergeist => Icons.blur_on,
-  core.KroneAbility.doppelganger => Icons.people_alt,
-  core.KroneAbility.necromancer => Icons.church,
-  core.KroneAbility.willOWisp => Icons.flare,
-  core.KroneAbility.ward => Icons.track_changes,
-  core.KroneAbility.reaper => Icons.hourglass_bottom,
+  core.KroneAbility.skeleton => const IconData(0xE900, fontFamily: _signs),
+  core.KroneAbility.apprentice => const IconData(0xE901, fontFamily: _signs),
+  core.KroneAbility.darkMage => const IconData(0xE902, fontFamily: _signs),
+  core.KroneAbility.vampire => const IconData(0xE903, fontFamily: _signs),
+  core.KroneAbility.curseWeaver => const IconData(0xE904, fontFamily: _signs),
+  core.KroneAbility.warlock => const IconData(0xE905, fontFamily: _signs),
+  core.KroneAbility.poltergeist => const IconData(0xE906, fontFamily: _signs),
+  core.KroneAbility.doppelganger => const IconData(0xE907, fontFamily: _signs),
+  core.KroneAbility.necromancer => const IconData(0xE908, fontFamily: _signs),
+  core.KroneAbility.willOWisp => const IconData(0xE909, fontFamily: _signs),
+  core.KroneAbility.ward => const IconData(0xE90A, fontFamily: _signs),
+  core.KroneAbility.reaper => const IconData(0xE90B, fontFamily: _signs),
   core.KroneAbility.rogue => Icons.directions_run,
   core.KroneAbility.spy => Icons.visibility,
   core.KroneAbility.gangBoss => Icons.groups,
@@ -83,6 +106,7 @@ void showKroneCard(
   core.KroneAbility ability, {
   required bool spent,
 }) {
+  final picture = kronePicture(ability);
   showModalBottomSheet<void>(
     context: context,
     backgroundColor: KomColors.room,
@@ -101,10 +125,12 @@ void showKroneCard(
             const SizedBox(height: 14),
             PlayingCard(
               card: card,
-              width: 120,
+              // Ein Bild soll man hier auch in Ruhe ansehen können.
+              width: picture == null ? 120 : 200,
               figure: CardFigure(
                 name: ability.label,
                 icon: kroneIcon(ability),
+                picture: picture,
                 spent: spent,
               ),
             ),
