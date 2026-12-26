@@ -44,10 +44,11 @@ List<int> _lockedOut(KroneRound r) =>
 void main() {
   final illegal = throwsA(isA<IllegalMoveException>());
 
-  test('jede Karte ab Bube aus Pack 1 hat eine Fähigkeit, sonst keine', () {
+  test('jede Bildkarte aus den ersten Packs hat eine Fähigkeit, sonst keine',
+      () {
     final gifted = kroneDeck.where((c) => kroneAbilityOf(c) != null).toList();
-    expect(gifted, hasLength(15));
-    expect(gifted.map(kronePackOf).toSet(), {1});
+    expect(gifted, hasLength(15 * kronePacksWithAbilities));
+    expect(gifted.map(kronePackOf).toSet(), {1, 2, 3});
     expect(gifted.map(kroneAbilityOf).toSet(), KroneAbility.values.toSet());
     expect(gifted.every((c) => c.rank.index >= Rank.jack.index), isTrue);
   });
@@ -141,11 +142,11 @@ void main() {
 
     test('die Vorschläge lassen keine spielbare Karte aus', () {
       final random = Random(8);
-      final deck = KroneRules(packs: const [1, 3])
+      final deck = KroneRules(packs: const [1, 2, 3])
           .deck
           .where((c) => c.rank.index >= Rank.ten.index)
           .toList();
-      for (var i = 0; i < 1500; i++) {
+      for (var i = 0; i < 3000; i++) {
         final cards = shuffled(deck, random);
         final hand = cards.sublist(0, 7);
         final size = 1 + random.nextInt(3);
@@ -162,7 +163,21 @@ void main() {
           spent: hand.where((_) => random.nextInt(4) == 0).toSet(),
           bans: [if (random.nextBool()) cards[random.nextInt(9)]],
           copyable: kroneCopyable([KronePlayed(1, cards.sublist(20, 24))]),
+          lastUsed: random.nextBool()
+              ? const []
+              : deck
+                  .where((c) => random.nextInt(30) == 0)
+                  .where((c) =>
+                      kroneAbilityOf(c) != KroneAbility.mimic &&
+                      kroneAbilityOf(c) != null)
+                  .toList(),
+          risen: hand
+              .where((c) => kroneAbilityOf(c) == KroneAbility.hermit)
+              .where((_) => random.nextBool())
+              .toSet(),
+          shift: random.nextInt(3) == 0 ? random.nextInt(9) - 4 : 0,
           dragonOnly: random.nextInt(6) == 0,
+          silenced: random.nextInt(8) == 0,
         );
         final possible = <Card>{};
         for (var mask = 1; mask < 1 << hand.length; mask++) {
@@ -179,7 +194,9 @@ void main() {
           possible,
           reason: '$hand über ${s.toBeat?.cards} als ${s.toBeat?.rank}, '
               'verbraucht ${s.spent}, verboten ${s.bans}, '
-              'Gestalt ${s.copyable}, nur Drache: ${s.dragonOnly}',
+              'Gestalt ${s.copyable}, nur Drache: ${s.dragonOnly}, '
+              'zuletzt ${s.lastUsed}, Joker ${s.risen}, um ${s.shift} höher, '
+              'ohne Fähigkeiten: ${s.silenced}',
         );
       }
     });

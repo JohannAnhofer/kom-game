@@ -73,23 +73,67 @@ class KroneEasyBot extends KroneBot {
   @override
   KroneMove chooseMove(KroneView view) {
     if (view.awaitsAlms) {
-      return KroneGiveAlms(view.hand[_random.nextInt(view.hand.length)].rank);
+      final cards = view.hand.where((c) => !kronePurelyNegative(c)).toList();
+      return KroneGiveAlms(cards[_random.nextInt(cards.length)].rank);
     }
     if (view.question case final question?) {
-      final count = max(question.players.length, question.cards.length);
-      if (question.isGift) {
-        final all = [for (var i = 0; i < count; i++) i]..shuffle(_random);
-        return KroneAnswer(all.sublist(0, question.count));
+      if (question.optional && _random.nextDouble() < 0.4) {
+        return const KroneAnswer([]);
       }
-      return KroneAnswer([
-        if (_random.nextDouble() < 0.6) _random.nextInt(count),
-      ]);
+      return KroneAnswer(_anyAnswer(question, _random));
     }
-    final options = view.situation.plays(view.hand);
-    if (view.situation.toBeat != null && _random.nextDouble() < 0.25) {
+    final situation = view.situation;
+    final options = situation.plays(view.hand);
+    if (situation.toBeat != null &&
+        !situation.mustBeat &&
+        _random.nextDouble() < 0.25) {
       return const KronePass();
     }
     return options[_random.nextInt(options.length)];
+  }
+}
+
+/// Irgendeine erlaubte Antwort auf [question], die etwas bewirkt.
+List<int> _anyAnswer(KroneQuestion question, Random random) {
+  List<int> mixed(int n) => [for (var i = 0; i < n; i++) i]..shuffle(random);
+  final cards = mixed(question.cards.length);
+  List<int> onePerOwner() {
+    final owners = <int>{};
+    return cards.where((i) => owners.add(question.owners[i])).toList();
+  }
+
+  switch (question.ask) {
+    case KroneAsk.player:
+      return [random.nextInt(question.players.length)];
+    case KroneAsk.option:
+      return [random.nextInt(question.options.length)];
+    case KroneAsk.cards || KroneAsk.discard:
+      return cards.take(1 + random.nextInt(question.limit)).toList();
+    case KroneAsk.gift:
+      if (question.need.isNotEmpty) {
+        final needed = cards.firstWhere(
+          (i) => question.need.contains(question.cards[i]),
+        );
+        cards
+          ..remove(needed)
+          ..insert(0, needed);
+      }
+      return cards.sublist(0, question.count);
+    case KroneAsk.loot || KroneAsk.oneEach:
+      return onePerOwner();
+    case KroneAsk.play:
+      return question.sets[random.nextInt(question.sets.length)];
+    case KroneAsk.deal:
+      final result = [
+        for (final o in question.owners) question.players.indexOf(o),
+      ];
+      final most = question.limit == 0 ? cards.length : question.limit;
+      for (final i in cards.take(most)) {
+        result[i] = random.nextInt(question.players.length);
+      }
+      return result;
+    case KroneAsk.order:
+      return mixed(question.players.length);
   }
 }
 
@@ -116,7 +160,10 @@ class KroneMediumBot extends KroneBot {
     }
     if (view.awaitsAlms) {
       // Niedrige einzelne Karten wird man am schwersten los.
-      final ranks = sizes.keys.toList()
+      final ranks = {
+        for (final c in view.hand)
+          if (!kronePurelyNegative(c)) c.rank,
+      }.toList()
         ..sort((a, b) => (a.index + sizes[a]!).compareTo(b.index + sizes[b]!));
       return KroneGiveAlms(ranks.first);
     }
@@ -137,12 +184,13 @@ class KroneMediumBot extends KroneBot {
     int cost(KronePlay play) =>
         play.rank.index * 10 +
         (breaks(play) ? 60 : 0) +
-        (isStrong(play) ? (hurry ? 40 : 400) : 0) -
+        (isStrong(play) ? (hurry ? 40 : 400) : 0) +
+        (play.cards.any(situation.isBurden) ? 25 : 0) -
         // Bei gleichen Karten die größere Anzahl: Sie ist schwerer zu stechen.
         play.size;
 
     final best = options.reduce((a, b) => cost(b) < cost(a) ? b : a);
-    if (situation.toBeat != null && !hurry) {
+    if (situation.toBeat != null && !situation.mustBeat && !hurry) {
       // Wer als Letzter sticht, spielt sicher als Nächster an.
       final wins = view.othersToAct == 0 ||
           best.cards.any((c) => situation.abilityOf(c) == KroneAbility.guard);
@@ -155,69 +203,163 @@ class KroneMediumBot extends KroneBot {
   /// Nummern der gewählten Möglichkeiten; keine, wenn die Fähigkeit nichts
   /// bringt.
   static List<int> _answer(KroneView view, KroneQuestion question) {
+    // Als Puppenspieler lässt man den anderen möglichst nichts tun.
+    if (question.on != question.player) {
+      if (question.optional) return const [];
+      return question.ask == KroneAsk.play
+          ? question.sets.first
+          : _anyAnswer(question, Random(0));
+    }
     final situation = view.situation;
-    int worth(Card c) =>
-        c.rank.index * 2 + (situation.abilityOf(c) == null ? 0 : 1);
-    int indexOfBest(Iterable<int> all, int Function(int) value) =>
-        all.reduce((a, b) => value(b) > value(a) ? b : a);
+    final players = question.players;
+    final cards = question.cards;
+    int worth(int i) =>
+        cards[i].rank.index * 2 +
+        (situation.abilityOf(cards[i]) == null ? 0 : 1);
+
+    /// Alle [numbers], die mit dem kleinsten Wert zuerst.
+    List<int> sorted(Iterable<int> numbers, int Function(int) value) {
+      final keyed = {for (final i in numbers) i: value(i)};
+      return keyed.keys.toList()
+        ..sort((a, b) {
+          final byValue = keyed[a]!.compareTo(keyed[b]!);
+          return byValue != 0 ? byValue : a.compareTo(b);
+        });
+    }
+
+    List<int> byWorth([Iterable<int>? some]) =>
+        sorted(some ?? Iterable.generate(cards.length), worth);
+
+    /// Wer am weitesten vorn liegt und noch mitspielt, zuerst.
+    final ahead = sorted(
+      Iterable.generate(players.length),
+      (i) => view.handSizes[players[i]] + 100 * view.lockedFor[players[i]],
+    );
+
+    /// Wer viele Karten hat, hat am ehesten eine gute.
+    List<int> richest() => [
+          sorted(
+            Iterable.generate(players.length),
+            (i) => -view.handSizes[players[i]],
+          ).first,
+        ];
+
+    // Kurz vor dem Ende ist jede Karte eine zu viel.
+    final nearlyDone = view.hand.length < _endgame;
+    bool isStrong(int i) => cards[i].rank > Rank.ace;
+
     if (question.isGift) {
       // Karten mit Fähigkeit behält man lieber.
-      final all = [for (var i = 0; i < question.cards.length; i++) i]..sort(
-          (a, b) =>
-              worth(question.cards[a]).compareTo(worth(question.cards[b])),
-        );
+      final all = byWorth();
+      if (question.need.isNotEmpty) {
+        final needed = all.firstWhere((i) => question.need.contains(cards[i]));
+        all
+          ..remove(needed)
+          ..insert(0, needed);
+      }
       return all.sublist(0, question.count);
     }
-    final players = question.players;
+    if (question.ask == KroneAsk.discard) {
+      final all = byWorth();
+      final byRank = <Rank, List<int>>{};
+      for (final i in all) {
+        (byRank[cards[i].rank] ??= []).add(i);
+      }
+      final biggest = byRank.values.reduce(
+        (a, b) => b.length > a.length && !isStrong(b.first) ? b : a,
+      );
+      return biggest.length > question.limit
+          ? biggest
+          : all.take(question.limit).toList();
+    }
     switch (question.ability) {
       case KroneAbility.huntress:
         // Wer alle überspringt, gewinnt den Stich.
         return [players.length - 1];
-      case KroneAbility.jailer:
-        return [
-          indexOfBest(
-            Iterable.generate(players.length),
-            (i) =>
-                -view.handSizes[players[i]] - 100 * view.lockedFor[players[i]],
-          ),
-        ];
       case KroneAbility.collector:
-        // Wer viele Karten hat, hat am ehesten einen Joker.
-        return [
-          indexOfBest(
-            Iterable.generate(players.length),
-            (i) => view.handSizes[players[i]],
-          ),
-        ];
-      case KroneAbility.judge:
-        final foreign = [
-          for (final (i, c) in question.cards.indexed)
+        return richest();
+      case KroneAbility.merchant:
+        return nearlyDone ? const [] : richest();
+      case KroneAbility.knight when question.ask == KroneAsk.player:
+        return richest();
+      case KroneAbility.judge || KroneAbility.breaker || KroneAbility.knight:
+        final foreign = byWorth([
+          for (final (i, c) in cards.indexed)
             if (!view.hand.any((own) => kroneSameCard(c, own))) i,
-        ];
-        return [
-          if (foreign.isNotEmpty)
-            indexOfBest(foreign, (i) => worth(question.cards[i])),
-        ];
+        ]);
+        return foreign.reversed.take(question.limit).toList();
       case KroneAbility.thief || KroneAbility.revenant:
-        // Kurz vor dem Ende ist jede Karte eine zu viel.
-        if (view.hand.length < _endgame) return const [];
-        final strong = [
-          for (final (i, c) in question.cards.indexed)
-            if (question.single.contains(c) && c.rank > Rank.ace) i,
-        ];
+        if (nearlyDone) return const [];
+        final strong = byWorth([
+          for (final (i, c) in cards.indexed)
+            if (question.single.contains(c) && isStrong(i)) i,
+        ]);
         return [
-          for (final (i, c) in question.cards.indexed)
+          for (final (i, c) in cards.indexed)
             // Den gestochenen Wiedergänger kann man noch einmal brauchen. Hat
             // er gewonnen, käme man so nie zum Ende.
             if (question.ability == KroneAbility.revenant &&
+                !question.single.contains(c) &&
                 !situation.toBeat!.cards.contains(c) &&
                 situation.abilityOf(c) == KroneAbility.revenant)
               i,
-          if (strong.isNotEmpty)
-            indexOfBest(strong, (i) => worth(question.cards[i])),
+          ...strong.reversed.take(question.limit),
         ];
+      case KroneAbility.robber:
+        if (nearlyDone) return const [];
+        final from = <int>{};
+        return [
+          for (final i in byWorth().reversed)
+            if (isStrong(i) && from.add(question.owners[i])) i,
+        ];
+      case KroneAbility.glutton:
+        final from = <int>{};
+        return [
+          for (final i in byWorth().reversed)
+            if (from.add(question.owners[i])) i,
+        ];
+      case KroneAbility.patron:
+        // Die niedrigsten Karten bekommt, wer vorn liegt.
+        final gone = byWorth().take(question.limit).toSet();
+        final to = ahead.firstWhere((i) => players[i] != question.player);
+        final self = players.indexOf(question.player);
+        return [
+          for (var i = 0; i < cards.length; i++) gone.contains(i) ? to : self,
+        ];
+      case KroneAbility.whirlwind when question.ask == KroneAsk.deal:
+        // Die besten behält man, den Rest bekommen reihum die anderen.
+        final best = byWorth().reversed.take(nearlyDone ? 0 : 2).toSet();
+        final others = [
+          for (final i in ahead)
+            if (players[i] != question.player) i,
+        ];
+        final self = players.indexOf(question.player);
+        return [
+          for (var i = 0; i < cards.length; i++)
+            best.contains(i) ? self : others[i % others.length],
+        ];
+      case KroneAbility.whirlwind:
+        return ahead.reversed.toList();
+      case KroneAbility.poisoner || KroneAbility.smith
+          when question.ask == KroneAsk.option:
+        final options = question.options;
+        return [
+          sorted(
+            Iterable.generate(options.length),
+            (i) => -10 * options[i][0] * options[i][1] - options[i][0],
+          ).first,
+        ];
+      case KroneAbility.mermaid:
+        // Als Ass gelegt kostet sie die anderen eine 2 oder einen Joker.
+        return [question.options.length - 1];
+      case KroneAbility.hermit:
+        return nearlyDone || view.smallestOpponentHand < 8
+            ? const []
+            : const [0];
+      case KroneAbility.plague when question.ask == KroneAsk.option:
+        return nearlyDone ? const [] : const [0];
       default:
-        return const [];
+        return question.ask == KroneAsk.player ? [ahead.first] : const [0];
     }
   }
 }

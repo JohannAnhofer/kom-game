@@ -10,7 +10,7 @@ import 'rules.dart';
 import 'snapshot.dart';
 
 /// Ein Zug als Nachricht. Beim Legen stehen vor den Karten die Höhe, die
-/// Anzahl und die Gestalt (oder -1), bei Almosen nur die Höhe, bei einer
+/// Anzahl, die Gestalt und die geborgte Fähigkeit (oder -1), bei Almosen nur die Höhe, bei einer
 /// Antwort die Nummern.
 class KroneMoveMessage extends MoveMessage {
   KroneMoveMessage(MoveTime at, KroneMove move)
@@ -23,12 +23,12 @@ class KroneMoveMessage extends MoveMessage {
             KroneAnswer() => answerName,
           },
           switch (move) {
-            KronePlay(:final cards, :final rank, :final size, :final copied) =>
-              [
-                rank.index,
-                size,
-                copied?.id ?? -1,
-                for (final c in cards) c.id,
+            KronePlay() => [
+                move.rank.index,
+                move.size,
+                move.copied?.id ?? -1,
+                move.mimicked?.id ?? -1,
+                for (final c in move.cards) c.id,
               ],
             KronePass() => const [],
             KroneGiveAlms(:final rank) => [rank.index],
@@ -52,7 +52,7 @@ class KroneGame extends TableGame {
 
   /// Die Zahl steigt, wenn sich die Nachrichten ändern: Ältere Apps erkennen
   /// das Spiel dann nicht, statt am Tisch zu scheitern.
-  static const gameId = 'krone3';
+  static const gameId = 'krone4';
 
   final KroneRules settings;
   final KroneBot Function() createBot;
@@ -114,7 +114,8 @@ class _KroneTableMatch extends TableMatch {
       case KroneMoveMessage.almsName:
         _match.giveAlms(seat, _rank(message.cards.singleOrNull ?? -1));
       case KroneMoveMessage.playName:
-        final [rank, size, copied, ...ids] = _playNumbers(message.cards);
+        final [rank, size, copied, mimicked, ...ids] =
+            _playNumbers(message.cards);
         final hand = {for (final c in _match.round.hand(seat)) c.id: c};
         _match.play(
           seat,
@@ -127,9 +128,8 @@ class _KroneTableMatch extends TableMatch {
             ],
             rank: _rank(rank),
             size: size,
-            copied: copied < 0 || copied >= kroneDeck.length
-                ? null
-                : kroneDeck[copied],
+            copied: _card(copied),
+            mimicked: _card(mimicked),
           ),
         );
       default:
@@ -137,9 +137,12 @@ class _KroneTableMatch extends TableMatch {
     }
   }
 
-  static List<int> _playNumbers(List<int> numbers) => numbers.length > 3
+  static List<int> _playNumbers(List<int> numbers) => numbers.length > 4
       ? numbers
       : throw IllegalMoveException('unvollständiger Zug: $numbers');
+
+  static Card? _card(int id) =>
+      id < 0 || id >= kroneDeck.length ? null : kroneDeck[id];
 
   static Rank _rank(int index) => index >= 0 && index < Rank.values.length
       ? Rank.values[index]
@@ -169,16 +172,26 @@ Duration kroneShowTime(KroneEvent event) => Duration(
         KroneAlms() => 2600,
         KroneRolled() => 2800,
         KroneStartCard() => 1700,
-        KronePlayed(:final copied) => copied == null ? 650 : 1100,
+        KronePlayed(copied: null, mimicked: null) => 650,
+        KronePlayed() => 1100,
+        KroneHeight() => 1500,
         KronePassed(:final automatic) => automatic ? 380 : 480,
         KroneSatOut() => 700,
         KroneIdle() => 1500,
         KroneDeclined() => 100,
         KroneSkipped() => 1700,
-        KroneJailed() || KroneBanned() => 3200,
-        KroneShattered() => 1700,
-        KroneTaken() => 1700,
-        KroneDemanded() => 2600,
+        KroneJailed(roll: 0) => 1700,
+        KroneJailed() || KroneBanned() || KroneEmber() => 3200,
+        KroneThrown() => 2600,
+        KroneShifted() => 2000,
+        KroneShielded() => 3200,
+        KroneBlocked() || KroneLaid() => 1700,
+        KroneGone() => 500,
+        KroneStripped() || KroneDiscarded() => 2600,
+        KroneShattered() || KroneTaken() => 1700,
+        KroneHanded() || KroneDemanded() || KroneClaimed() => 2600,
+        KroneReseated() || KronePuppet() => 2000,
+        KroneRetreat() || KroneRisen() => 2000,
         KroneTrickWon() => 1150,
         KroneFinished() => 500,
       },
