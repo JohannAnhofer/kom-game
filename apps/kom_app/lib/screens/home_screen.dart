@@ -12,7 +12,6 @@ import '../lan/lan_network.dart';
 import '../lan/online_server.dart';
 import '../theme.dart';
 import '../widgets/option_row.dart';
-import '../widgets/playing_card.dart';
 import 'game_screen.dart';
 import 'krone_screen.dart';
 import 'lan_screen.dart';
@@ -145,12 +144,6 @@ class HomeScreen extends StatelessWidget {
                     },
                   GameKind.krone => '${GameKind.krone.label}: Wer wird König?',
                 },
-                fan: switch (settings.game) {
-                  GameKind.praesident => KomIntro.praesidentFan,
-                  GameKind.whist => KomIntro.whistFan,
-                  GameKind.schnapsen => KomIntro.schnapsenFan,
-                  GameKind.krone => KomIntro.kroneFan,
-                },
               );
               final form = Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -245,74 +238,23 @@ class HomeScreen extends StatelessWidget {
   }
 }
 
-/// Spielname unter einem Fächer der höchsten Karten.
+/// Spielname unter dem Zauberer aus dem App-Icon.
 class KomIntro extends StatelessWidget {
-  const KomIntro({
-    super.key,
-    required this.compact,
-    required this.subtitle,
-    this.fan = praesidentFan,
-  });
+  const KomIntro({super.key, required this.compact, required this.subtitle});
   final bool compact;
   final String subtitle;
 
-  /// Die höchsten vier Karten des Spiels.
-  final List<core.Card> fan;
-
-  static const praesidentFan = [
-    core.Card(0, core.Rank.king, core.Suit.clubs),
-    core.Card(1, core.Rank.ace, core.Suit.hearts),
-    core.Card(2, core.Rank.two, core.Suit.spades),
-    core.Card(3, core.Rank.joker, core.Suit.none),
-  ];
-
-  static const whistFan = [
-    core.Card(0, core.Rank.jack, core.Suit.clubs),
-    core.Card(1, core.Rank.queen, core.Suit.hearts),
-    core.Card(2, core.Rank.king, core.Suit.spades),
-    core.Card(3, core.Rank.ace, core.Suit.diamonds),
-  ];
-
-  static const schnapsenFan = [
-    core.Card(0, core.Rank.queen, core.Suit.spades),
-    core.Card(1, core.Rank.king, core.Suit.diamonds),
-    core.Card(2, core.Rank.ten, core.Suit.clubs),
-    core.Card(3, core.Rank.ace, core.Suit.hearts),
-  ];
-
-  static const kroneFan = [
-    core.Card(0, core.Rank.queen, core.Suit.spades),
-    core.Card(1, core.Rank.king, core.Suit.hearts),
-    core.Card(2, core.Rank.two, core.Suit.clubs),
-    core.Card(3, core.Rank.joker, core.Suit.none),
-  ];
-
   @override
   Widget build(BuildContext context) {
-    final cardWidth = compact ? 64.0 : 88.0;
-    final height = cardWidth * cardAspect;
     return Column(
       children: [
-        ExcludeSemantics(
-          child: SizedBox(
-            width: cardWidth * 3.4,
-            height: height * 1.3,
-            child: Stack(
-              children: [
-                for (final (i, c) in fan.indexed)
-                  Positioned.fill(
-                    child: Transform.rotate(
-                      angle: (i - 1.5) * 0.24,
-                      alignment: const Alignment(0, 2.2),
-                      child: Center(
-                        child: PlayingCard(card: c, width: cardWidth),
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-          ),
+        Image.asset(
+          'assets/logo/wizard.webp',
+          height: compact ? 116 : 160,
+          filterQuality: FilterQuality.medium,
+          excludeFromSemantics: true,
         ),
+        SizedBox(height: compact ? 4 : 8),
         // Auf schmalen Handys wird der Name kleiner, statt umzubrechen.
         FittedBox(
           fit: BoxFit.scaleDown,
