@@ -129,9 +129,11 @@ class HomeScreen extends StatelessWidget {
         child: SafeArea(
           child: LayoutBuilder(
             builder: (context, box) {
-              final sideBySide = box.maxWidth > 700;
+              final sideBySide =
+                  box.maxWidth > 700 && box.maxWidth > box.maxHeight;
               final intro = KomIntro(
-                compact: box.maxHeight < 700,
+                // Hochkant auf dem Tablet ist die Spielauswahl sonst zu lang.
+                compact: box.maxHeight < (box.maxWidth > 600 ? 1000 : 700),
                 subtitle: switch (settings.game) {
                   GameKind.praesident => 'Präsident mit Rommé-Karten',
                   GameKind.whist => settings.whistSetup.title,

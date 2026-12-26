@@ -160,6 +160,7 @@ void main() {
     Size(390, 844),
     Size(844, 390),
     Size(820, 1180),
+    Size(1376, 1032),
   ]) {
     for (final players in [3, 4]) {
       testWidgets('$size: $players Spieler ohne Layoutfehler', (tester) async {

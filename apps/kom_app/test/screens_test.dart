@@ -15,6 +15,8 @@ const _sizes = {
   'kleines Handy': Size(320, 568),
   'Handy hoch': Size(390, 844),
   'Handy quer': Size(844, 390),
+  'iPad Pro hoch': Size(1032, 1376),
+  'iPad Pro quer': Size(1376, 1032),
   'Tablet': Size(820, 1180),
 };
 

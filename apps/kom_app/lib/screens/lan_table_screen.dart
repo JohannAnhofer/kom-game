@@ -302,7 +302,7 @@ class _ProblemView extends StatelessWidget {
       ),
       LanProblem.unreachable => (
         'Tisch nicht erreichbar',
-        'Prüfe, ob beide Handys im selben WLAN sind und „$appName“ in den '
+        'Prüfe, ob beide Geräte im selben WLAN sind und „$appName“ in den '
             'Einstellungen auf das lokale Netzwerk zugreifen darf. In '
             'Gäste-WLANs sind Geräte oft voneinander getrennt.',
       ),
@@ -338,7 +338,7 @@ class _ProblemView extends StatelessWidget {
       LanProblem.version => (
         'Verschiedene Versionen',
         'Dieser Tisch läuft mit einer anderen Version von „$appName“. Bringt die '
-            'App auf allen Handys auf denselben Stand.',
+            'App auf allen Geräten auf denselben Stand.',
       ),
       LanProblem.full => (
         'Der Tisch ist voll',
@@ -619,7 +619,7 @@ class _Invitation extends StatelessWidget {
       children: [
         if (session.noNetwork) ...[
           const Text(
-            'Dieses Handy ist in keinem WLAN. Verbinde dich mit eurem WLAN '
+            'Dieses Gerät ist in keinem WLAN. Verbinde dich mit eurem WLAN '
             'oder schalte den persönlichen Hotspot ein.',
             textAlign: TextAlign.center,
             style: TextStyle(fontSize: 16),

@@ -71,6 +71,7 @@ void main() {
     Size(390, 844),
     Size(844, 390),
     Size(820, 1180),
+    Size(1376, 1032),
   ]) {
     testWidgets('$size: eine Runde zu zweit ohne Layoutfehler', (tester) async {
       _setSize(tester, size);
