@@ -208,6 +208,40 @@ _FixedTable _tableWith(
   return _FixedTable(match);
 }
 
+/// Lisl hat [lead] ausgespielt, und der Mensch ist mit [mine] an der Reihe.
+_FixedTable _tableAfter(String lead, List<core.Card> mine) {
+  final start = core.kroneDeck.firstWhere(core.isStartCard);
+  final played = lead.split(' ').map(_plain).toList();
+  final spare = core.kroneDeck
+      .where((c) => core.kronePackOf(c) == 4 && !c.isJoker)
+      .iterator;
+  final size = max(mine.length, played.length + 2);
+  final hands = [
+    for (final hand in [
+      mine,
+      <core.Card>[],
+      <core.Card>[],
+      [...played, start],
+    ])
+      [
+        ...hand,
+        for (var i = hand.length; i < size; i++) (spare..moveNext()).current,
+      ],
+  ];
+  final match =
+      core.KroneMatch(
+        players: 4,
+        rules: core.KroneRules(packs: const [1, 2, 3, 4]),
+        firstDealer: 3,
+        random: Random(3),
+      )..deal([
+        for (var i = 0; i < size; i++)
+          for (final hand in hands) hand[i],
+      ]);
+  match.play(3, core.KronePlay.plain(played));
+  return _FixedTable(match);
+}
+
 core.Card _figureOnHand(_FixedTable table) =>
     table.game.hand.firstWhere((c) => table.game.figureOf(c) != null);
 
@@ -461,6 +495,71 @@ void main() {
       expect(table.match.round.spent, hasLength(1));
       expectInStep(table);
       await table.close(tester);
+    });
+
+    testWidgets('zwei Kobolde: Auch einer allein sticht ein Paar', (
+      tester,
+    ) async {
+      final goblins = core.kroneDeck
+          .where((c) => core.kroneAbilityOf(c) == core.KroneAbility.goblin)
+          .take(2)
+          .toList();
+      final table = _tableAfter('♠5 ♥5', [...goblins, _plain('♠3')]);
+      await table.show(tester);
+      final game = table.game;
+      game.toggle(goblins[0]);
+      expect(game.selected, goblins.toSet());
+      game.toggle(goblins[1]);
+      expect(game.selected, {goblins[0]});
+      expect(game.canPlay, isTrue);
+      game.toggle(goblins[0]);
+      expect(game.selected, isEmpty);
+      await table.close(tester);
+    });
+
+    testWidgets('jede erlaubte Kombination lässt sich antippen', (
+      tester,
+    ) async {
+      final figures = core.kroneDeck
+          .where((c) => core.kroneAbilityOf(c) != null)
+          .toList();
+      core.Card figure(String name) =>
+          figures.firstWhere((c) => core.kroneAbilityOf(c)!.name == name);
+      final mine = [
+        ...figures.where((c) => c.rank == core.Rank.jack).take(3),
+        ...['♠B', '♥B', '♠K', '♥6', '♦6'].map(_plain),
+        figure('juggler'),
+        figure('giant'),
+        figure('dragon'),
+      ];
+      var checked = 0;
+      for (final lead in ['♠5', '♠5 ♥5', '♠5 ♥5 ♦5', '♠5 ♥5 ♦5 ♣5']) {
+        final table = _tableAfter(lead, mine);
+        await table.show(tester);
+        final game = table.game;
+        for (var mask = 1; mask < 1 << mine.length; mask++) {
+          final wanted = {
+            for (final (i, c) in mine.indexed)
+              if (mask & (1 << i) != 0) c,
+          };
+          if (game.situation.readings(wanted.toList()).isEmpty) continue;
+          checked++;
+          game.selected.clear();
+          // So würde man es auch von Hand machen: antippen, was fehlt, dann
+          // was zu viel ist.
+          for (var taps = 0; taps < 12; taps++) {
+            final next =
+                wanted.difference(game.selected).firstOrNull ??
+                game.selected.difference(wanted).firstOrNull;
+            if (next == null) break;
+            game.toggle(next);
+          }
+          expect(game.selected, wanted, reason: 'auf $lead');
+          expect(game.canPlay, isTrue);
+        }
+        await table.close(tester);
+      }
+      expect(checked, greaterThan(50));
     });
 
     testWidgets('die Gauklerin lässt sich dazuwählen', (tester) async {

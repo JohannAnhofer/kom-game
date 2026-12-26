@@ -177,10 +177,12 @@ class KroneController extends HostedTableController<KroneSnapshot> {
       selected.clear();
       if (!deselect) selected.addAll(hand.where((c) => c.rank == card.rank));
     } else if (selected.contains(card)) {
-      if (quickSelect() && toBeat != null) {
+      final complete = canPlay;
+      selected.remove(card);
+      // Der Rest einer Schnellauswahl bleibt nur liegen, wenn er für sich
+      // sticht, z. B. einer von zwei Kobolden.
+      if (quickSelect() && toBeat != null && complete && !canPlay) {
         selected.clear();
-      } else {
-        selected.remove(card);
       }
     } else {
       // Gauklerin und Gestaltwandler passen auch zu anderen Höhen.
