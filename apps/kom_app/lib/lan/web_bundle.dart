@@ -58,6 +58,7 @@ String contentTypeOf(String path) => switch (path.split('.').last) {
   'json' => 'application/json; charset=utf-8',
   'wasm' => 'application/wasm',
   'png' => 'image/png',
+  'webp' => 'image/webp',
   'ttf' => 'font/ttf',
   'otf' => 'font/otf',
   _ => 'application/octet-stream',
