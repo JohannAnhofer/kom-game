@@ -60,7 +60,9 @@ class KroneTable extends StatelessWidget {
       scores: Column(
         children: [
           _ScoreTable(game: game, byScore: true),
-          if (game.log.isNotEmpty) _Log(game.log),
+          if (_effects case final effects when effects.isNotEmpty)
+            _Lines('Was gerade wirkt', effects),
+          if (game.log.isNotEmpty) _Lines('Diese Runde', game.log.reversed),
         ],
       ),
       prompt: _prompt,
@@ -74,6 +76,17 @@ class KroneTable extends StatelessWidget {
       game.bans.isNotEmpty ||
       game.statusesOf(_human).isNotEmpty ||
       game.laidBy(_human).isNotEmpty;
+
+  /// Je Spieler eine Zeile mit allem, was auf ihn wirkt und vor ihm liegt.
+  List<String> get _effects => [
+    for (var p = 0; p < game.playerCount; p++)
+      if ([
+            ...game.statusesOf(p).map(longStatus),
+            ...game.laidBy(p).map(kroneCardName),
+          ]
+          case final all when all.isNotEmpty)
+        '${game.nameOf(p)}: ${all.join(', ')}',
+  ];
 
   String get _prompt {
     if (game.message case final message?) return message;
@@ -226,7 +239,7 @@ class KroneTable extends StatelessWidget {
     final resting = game.resting.contains(player);
     final passed = satOut || resting || game.passed.contains(player);
     final statuses = game.statusesOf(player);
-    final status = statuses.map(shortStatus).take(2).join(', ');
+    final status = statuses.map(shortStatus).firstOrNull;
     final laid = game.laidBy(player);
     final place = game.places[player];
     final cards = game.handSizes[player];
@@ -235,11 +248,7 @@ class KroneTable extends StatelessWidget {
     final note = game.noteOf(player);
     return SeatLook(
       name: name,
-      line:
-          note ??
-          (status.isEmpty ? null : status) ??
-          title?.label ??
-          '$score Pkt.',
+      line: note ?? status ?? title?.label ?? '$score Pkt.',
       spoken: [
         name,
         ?title?.label,
@@ -279,10 +288,10 @@ class KroneTable extends StatelessWidget {
   }
 }
 
-/// „gesperrt: 2“ oder „−3: 1“.
+/// „gesperrt: 2“ oder „Höhe −3: 1“.
 String shortStatus(core.KroneStatus status) => switch (status.mark) {
-  core.KroneMark.raised => '+${status.amount}: ${status.rounds}',
-  core.KroneMark.lowered => '−${status.amount}: ${status.rounds}',
+  core.KroneMark.raised => 'Höhe +${status.amount}: ${status.rounds}',
+  core.KroneMark.lowered => 'Höhe −${status.amount}: ${status.rounds}',
   core.KroneMark.silenced => 'machtlos: ${status.rounds}',
   core.KroneMark.immune => 'gefeit: ${status.rounds}',
   _ => '${status.mark.label}: ${status.rounds}',
@@ -591,13 +600,13 @@ class _EffectsCorner extends StatelessWidget {
       for (final s in game.statusesOf(human)) (shortStatus(s), longStatus(s)),
       for (final MapEntry(key: card, value: left) in game.bans.entries)
         (
-          '${kroneCardName(card)}: $left',
+          'Verbot ${kroneCardName(card)}: $left',
           '${kroneCardName(card)} verboten für ${KroneController.rounds(left)}',
         ),
       for (final card in game.laidBy(human))
         (
           core.kroneLiesOpen(card)
-              ? '${kroneCardName(card)}: −1'
+              ? '${kroneCardName(card)}: Höhe −1'
               : kroneCardName(card),
           'vor dir: ${kroneCardName(card)}',
         ),
@@ -628,22 +637,23 @@ class _EffectsCorner extends StatelessWidget {
   }
 }
 
-/// Der Verlauf der Runde, das Neueste zuerst.
-class _Log extends StatelessWidget {
-  const _Log(this.entries);
-  final List<String> entries;
+/// Ein Abschnitt unter dem Punktestand.
+class _Lines extends StatelessWidget {
+  const _Lines(this.heading, this.lines);
+  final String heading;
+  final Iterable<String> lines;
 
   @override
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
       const SizedBox(height: 20),
-      const PanelHeading('Diese Runde'),
+      PanelHeading(heading),
       const SizedBox(height: 8),
-      for (final entry in entries.reversed)
+      for (final line in lines)
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-          child: Text(entry, style: const TextStyle(fontSize: 16)),
+          child: Text(line, style: const TextStyle(fontSize: 16)),
         ),
     ],
   );

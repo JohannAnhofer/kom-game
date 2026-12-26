@@ -13,7 +13,7 @@ String kroneAsk(core.KroneQuestion question) => switch (question.ability) {
     question.count == 1
         ? 'Welche Karte gibst du?'
         : 'Welche ${question.count} Karten gibst du?',
-  null => 'Welche Fähigkeit nutzt du?',
+  null => 'Was nutzt du?',
   core.KroneAbility.huntress => 'Wen überspringst du?',
   core.KroneAbility.jailer => 'Wen sperrst du?',
   core.KroneAbility.collector => 'Wem gibst du den Zöllner?',
@@ -26,11 +26,11 @@ String kroneAsk(core.KroneQuestion question) => switch (question.ability) {
   core.KroneAbility.gravedigger => 'Was legst du ab?',
   core.KroneAbility.patron => 'Wem schenkst du etwas?',
   core.KroneAbility.plague when question.ask == core.KroneAsk.player =>
-    'Wer bekommt den Plagegeist?',
+    'Wer bekommt ihn?',
   core.KroneAbility.plague => 'Gibst du ihn weiter?',
   core.KroneAbility.robber => 'Was behältst du?',
   core.KroneAbility.whirlwind when question.ask == core.KroneAsk.order =>
-    'Wer kommt nach dir dran?',
+    'Wer folgt dir?',
   core.KroneAbility.whirlwind => 'Wer bekommt was?',
   core.KroneAbility.puppeteer => switch (question.ask) {
     core.KroneAsk.player => 'Für wen spielst du?',
@@ -42,12 +42,12 @@ String kroneAsk(core.KroneQuestion question) => switch (question.ability) {
     'Wen vergiftest du?',
   core.KroneAbility.poisoner ||
   core.KroneAbility.smith => 'Welcher Würfel sagt was?',
-  core.KroneAbility.frostKing => 'Bei wem beginnt der Frost?',
+  core.KroneAbility.frostKing => 'Wen trifft es zuerst?',
   core.KroneAbility.knight when question.ask == core.KroneAsk.player =>
     'Von wem forderst du?',
-  core.KroneAbility.knight => 'Welche Karte forderst du?',
+  core.KroneAbility.knight => 'Was forderst du?',
   core.KroneAbility.mermaid => 'Welche Höhe hat die Nixe?',
-  core.KroneAbility.ember => 'Was bewirkt der Glutgeist?',
+  core.KroneAbility.ember => 'Was soll er tun?',
   core.KroneAbility.glutton => 'Was müssen sie ablegen?',
   _ => 'Nutzt du die Fähigkeit?',
 };
@@ -98,7 +98,7 @@ class KroneQuestionPanel extends StatelessWidget {
       'Du gibst eine Karte her und bekommst eine höhere.',
     core.KroneAbility.shieldmaiden =>
       '${question.cause!.label} von ${game.nameOf(question.to!)} trifft dich. '
-          'Danach schützt sie dich noch ein paar Runden.',
+          'Sie wehrt das ab und schützt dich noch ein paar Runden.',
     core.KroneAbility.breaker =>
       'Bis zu ${question.limit} Karten verlieren ihre Fähigkeit.',
     core.KroneAbility.gravedigger when question.cards.isEmpty =>
@@ -226,6 +226,18 @@ class KroneQuestionPanel extends StatelessWidget {
           ),
           _ => _CardChoices(game: game, cards: question.cards.indexed),
         },
+        if (question.cards.any((c) => game.figureOf(c) != null) &&
+            question.options.isEmpty)
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Text(
+              KroneController.inWords([
+                for (final i in game.choices) kroneCardName(question.cards[i]),
+              ]),
+              textAlign: TextAlign.center,
+              style: const TextStyle(fontSize: 15, color: KomColors.brass),
+            ),
+          ),
       ],
     );
   }
@@ -258,8 +270,8 @@ class KroneQuestionPanel extends StatelessWidget {
     core.KroneAbility.mermaid => rankName(core.Rank.values[option.single]),
     core.KroneAbility.ember =>
       option.single == 0
-          ? 'Die anderen können keine Fähigkeiten nutzen'
-          : 'Negatives trifft mich nicht',
+          ? 'Andere ohne Fähigkeiten'
+          : 'Ich vor Negativem sicher',
     core.KroneAbility.puppeteer => KroneReadingPanel.label(
       core.KronePlay(
         const [],
@@ -448,15 +460,6 @@ class _CardPickerState extends State<_CardPicker> {
               ),
           ],
         ),
-        if (widget.question.limit > 1 && widget.game.choices.isNotEmpty)
-          Padding(
-            padding: const EdgeInsets.only(top: 6),
-            child: Text(
-              'Gewählt: ${KroneController.inWords([for (final i in widget.game.choices) kroneCardName(cards[i])])}',
-              textAlign: TextAlign.center,
-              style: const TextStyle(fontSize: 15, color: KomColors.brass),
-            ),
-          ),
         const SizedBox(height: 10),
         _CardChoices(
           game: widget.game,
@@ -502,11 +505,14 @@ class KroneReadingPanel extends StatelessWidget {
   static String label(core.KronePlay play) {
     final rank = rankName(play.rank);
     final what = play.size == 1 ? rank : '${play.size} × $rank';
-    final ability = switch (play.mimicked ?? play.copied) {
-      null => null,
-      final borrowed => core.kroneAbilityOf(borrowed),
-    };
-    return ability == null ? what : '$what mit ${ability.label}';
+    String? ability(core.Card? borrowed) =>
+        borrowed == null ? null : core.kroneAbilityOf(borrowed)?.label;
+    final shape = ability(play.copied);
+    final mimicked = ability(play.mimicked);
+    return [
+      shape == null ? what : '$what mit $shape',
+      if (mimicked != null) 'Nachahmerin wie $mimicked',
+    ].join(', ');
   }
 
   @override

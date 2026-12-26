@@ -229,28 +229,34 @@ Auch als „German Whist“ bekannt.
 - Die Punkte bekommt das Paar. Partie bis 24 Punkte, Bummerl wie zu zweit.
 - Nicht enthalten: Mitziehen mit einer gleichwertigen Ansage.
 
-## Regeln Kronenkampf (Stand 25.12.2026)
+## Regeln Kronenkampf (Stand 26.12.2026)
 
-Der Name ist ein Arbeitstitel. Bisher gibt es das Grundspiel und die Fähigkeiten aus Pack 1, die anderen kommen Pack für Pack dazu.
+Der Name ist ein Arbeitstitel. Bisher gibt es das Grundspiel und die Fähigkeiten aus den Packs 1 bis 3, die anderen kommen Pack für Pack dazu.
 
 - 4 bis 8 Spieler, jeder für sich, Rangfolge wie bei Präsident: 3, 4, …, K, A, 2, Joker.
 - Zehn Packs zu je 55 Karten (`kroneDeck`), vor der Partie wählt man, welche mitspielen. Alle Karten werden reihum verteilt, übrige bekommen die Ersten links vom Geber.
 - Startkarte ist die Pik-Dame aus Pack 2: Wer sie hat, legt sie ab und spielt an. Ist Pack 2 nicht dabei, würfeln alle mit einem W20, der höchste Wurf beginnt, bei Gleichstand würfeln die Besten noch einmal. Das gilt in jeder Runde.
 - Im Stich ist jeder genau einmal dran: gleich viele Karten einer höheren Höhe oder passen. Joker beenden den Stich nicht vorzeitig. Wer gewinnt, spielt neu an; ist er schon fertig, dann sein linker Nachbar.
 - Ränge und Punkte: König 4, Prinz 2, Bürger 1, Hofnarr und Verstoßener 0. Eine Partie dauert 3 bis 5 Runden.
-- Tribut ab der zweiten Runde: Der Verstoßene gibt dem König seine 2 höchsten Karten, der Hofnarr dem Prinzen seine höchste. Stehen gleich hohe Karten zur Wahl, entscheidet, wer sie abgibt, ebenso beim Zöllner.
+- Tribut ab der zweiten Runde: Der Verstoßene gibt dem König seine 2 höchsten Karten, der Hofnarr dem Prinzen seine höchste. Stehen gleich hohe Karten zur Wahl, entscheidet, wer sie abgibt, ebenso bei allen Forderkarten.
 - Almosen danach: Der König gibt dem Verstoßenen alle seine Karten einer Höhe seiner Wahl, dann ebenso der Prinz dem Hofnarren.
 
 ### Fähigkeiten
 
 Namen und Texte der Figuren stehen in `KroneAbility`, hier das Zusammenspiel:
 
-- Jede Fähigkeit wirkt nur einmal je Runde (`KroneRound.spent`). Erneuert wird sie nur vom Zöllner, und der Wiedergänger erneuert sich selbst.
-- Dieselben Karten können Verschiedenes bedeuten (Kobold, Gauklerin, Riese, Gestaltwandler). `KroneSituation.readings` liefert alle erlaubten Bedeutungen, ein Zug nennt immer Höhe, Anzahl und Gestalt.
-- Braucht eine Fähigkeit eine Entscheidung, stellt die Runde eine `KroneQuestion`, sofort nach dem Legen oder am Ende des Stichs.
+- Jede Fähigkeit wirkt nur einmal je Runde (`KroneRound.spent`). Zöllner, Händlerin und Raubritter erneuern die Karte, die sie bringen, außer wo `KroneAbility.once` das ausschließt. Wiedergänger und Nachahmerin erneuern sich selbst, der Raubritter geht zweimal.
+- Dieselben Karten können Verschiedenes bedeuten (Buben, Gauklerin, Riese, Gestaltwandler, Nachahmerin, Raubritter). `KroneSituation.readings` liefert alle erlaubten Bedeutungen, ein Zug nennt immer Höhe, Anzahl, Gestalt und geborgte Fähigkeit.
+- Braucht eine Fähigkeit eine Entscheidung, stellt die Runde eine `KroneQuestion`. Was danach noch kommt, wartet in `KroneRound._steps`; die Wirkungen selbst stehen in `round_abilities.dart`.
 - Auf jeden Stich folgt eine Zwischenrunde. Eine Sperre von n Runden trifft n Stiche und n Zwischenrunden, ab dem nächsten Mal, wo der Spieler dran wäre. Mehrere Sperren zählen nicht zusammen.
 - Die Jägerin sperrt in der Runde nach dem Überspringen.
 - Der Drache darf auch gesperrt gelegt werden und sticht Joker, aber nicht die Wächterin. Er beendet, was die anderen zuvor in diesem Stich bewirkt haben; Wirkungen aus früheren Stichen laufen weiter.
 - Zuerst nimmt die Diebin Karten zurück, dann der Wiedergänger. Wer keine Karten mehr hat, bekommt keine mehr.
-- Den Zöllner darf nur nutzen, wer in der Zwischenrunde als Erster dran ist.
+- Fordern (Zöllner, Raubritter) darf nur, wer in der Zwischenrunde als Erster dran ist.
+- Rein negative Karten (Plagegeist, Schlafmütze) gehen weder als Tribut oder Almosen noch als Geschenk weg. Den Plagegeist kann auch niemand fordern oder ziehen, er liegt offen, zählt aber zur Hand.
+- Erhöhungen zählen nicht zusammen, die stärkste gilt; ebenso beim Erniedrigen. Beides wird miteinander verrechnet und endet bei 3 und Joker.
+- Die Schildmaid wehrt die erste Wirkung ganz ab, danach schützt sie so lange, wie der Würfel zeigt. Dauerhaftes läuft darunter weiter und trifft erst, wenn der Schutz vorbei ist.
+- Die Alchemistin verdoppelt nur Fähigkeiten mit `KroneAbility.doubles`, bei Dauer und Stärke nur die Dauer.
+- Wer seine letzte Karte legt und noch gesperrt ist, bekommt seinen Platz erst, wenn die Sperre vorbei ist.
+- Die Reihenfolge nach dem Wirbelsturm gilt bis zum Ende der Runde.
 - Kann niemand anspielen, vergeht eine Runde ohne Stich.

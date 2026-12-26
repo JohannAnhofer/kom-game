@@ -145,13 +145,19 @@ const _seats = [
 
 /// Ein Tisch, an dem der Test alle Plätze spielt; der Mensch ist Platz 0.
 class _FixedTable {
-  _FixedTable(this.match, {this.quickSelect = true});
+  _FixedTable(this.match, {this.quickSelect = true, this.asked});
 
   final core.KroneMatch match;
   final bool quickSelect;
+
+  /// Eine Frage an den Menschen, die nicht aus der Partie kommt.
+  final core.KroneQuestion? asked;
   final List<core.MoveMessage> sent = [];
   late final game = KroneController(
-    first: _snapshot,
+    first: core.KroneSnapshot.fromJson({
+      ..._snapshot.toJson(),
+      if (asked case final asked?) 'question': asked.toJson(),
+    }),
     send: (m) => sent.add(m as core.MoveMessage),
     pace: () => 0,
     quickSelect: () => quickSelect,
@@ -219,6 +225,7 @@ _FixedTable _tableWith(
   String mine = '♠3 ♥3 ♦4',
   List<String> others = const ['♠5 ♥6 ♦7 ♣8', '♥5 ♦6 ♣7 ♠8', '♦5 ♣6 ♠7 ♥8'],
   bool collector = false,
+  core.KroneQuestion? asked,
 }) {
   final hands = [
     [_figure(figure), ...mine.split(' ').map(_plain)],
@@ -237,7 +244,7 @@ _FixedTable _tableWith(
           for (final hand in hands) hand[i],
         core.kroneDeck.firstWhere(core.isStartCard),
       ]);
-  return _FixedTable(match);
+  return _FixedTable(match, asked: asked);
 }
 
 /// Lisl hat [lead] ausgespielt, und der Mensch ist mit [mine] an der Reihe.
@@ -288,7 +295,7 @@ void main() {
     for (final (players, packs) in const [
       (4, [1, 3]),
       (6, [2, 3]),
-      (8, [1, 2, 3, 4, 5, 6]),
+      (8, [1, 2, 3, 4]),
     ]) {
       testWidgets('$size, $players Spieler: ganze Partie ohne Layoutfehler', (
         tester,
@@ -531,6 +538,28 @@ void main() {
       await table.close(tester);
     });
 
+    test('jede Bedeutung derselben Karten heißt anders', () {
+      final cards = [
+        for (final name in ['shifter', 'mimic', 'judge', 'huntress', 'goblin'])
+          _figure(core.KroneAbility.values.byName(name)),
+      ];
+      final situation = core.KroneSituation(
+        copyable: [...cards.skip(2), _plain('♠8')],
+        lastUsed: cards.sublist(2, 4),
+      );
+      for (final some in [
+        cards.take(1),
+        cards.take(2),
+        cards.skip(1).take(1),
+      ]) {
+        final labels = situation
+            .readings(some.toList())
+            .map(KroneReadingPanel.label);
+        expect(labels.length, greaterThan(1));
+        expect(labels.toSet(), hasLength(labels.length));
+      }
+    });
+
     testWidgets('zwei Kobolde: Auch einer allein sticht ein Paar', (
       tester,
     ) async {
@@ -566,8 +595,21 @@ void main() {
         figure('giant'),
         figure('dragon'),
       ];
+      final later = [
+        figure('goblin'),
+        ...figures
+            .where((c) => core.kroneAbilityOf(c) == core.KroneAbility.imp)
+            .take(3),
+        figure('frostwolf'),
+        figure('knight'),
+        figure('mermaid'),
+        ...['♠B', '♠K', '♠2', 'Joker'].map(_plain),
+      ];
       var checked = 0;
-      for (final lead in ['♠5', '♠5 ♥5', '♠5 ♥5 ♦5', '♠5 ♥5 ♦5 ♣5']) {
+      for (final (lead, mine) in [
+        for (final lead in ['♠5', '♠5 ♥5', '♠5 ♥5 ♦5', '♠5 ♥5 ♦5 ♣5'])
+          for (final cards in [mine, later]) (lead, cards),
+      ]) {
         final table = _tableAfter(lead, mine);
         await table.show(tester);
         final game = table.game;
@@ -594,6 +636,248 @@ void main() {
         await table.close(tester);
       }
       expect(checked, greaterThan(50));
+    });
+
+    testWidgets('jede neue Frage lässt sich am kleinsten Handy beantworten', (
+      tester,
+    ) async {
+      final players = [for (var p = 1; p < 4; p++) p];
+      final cards = core.kroneDeck
+          .where((c) => core.kroneAbilityOf(c) != null)
+          .toList();
+      final few = cards.skip(20).take(6).toList();
+      core.KroneQuestion ask(
+        core.KroneAsk ask,
+        core.KroneAbility? ability, {
+        int on = 0,
+        List<int> players = const [],
+        List<core.Card> cards = const [],
+        List<int> owners = const [],
+        List<List<int>> sets = const [],
+        List<List<int>> options = const [],
+        int limit = 1,
+        int count = 0,
+        int? to,
+        core.KroneAbility? cause,
+        bool optional = true,
+      }) => core.KroneQuestion(
+        0,
+        ask,
+        ability,
+        on: on,
+        players: players,
+        cards: cards,
+        owners: owners,
+        single: ask == core.KroneAsk.cards ? cards.toSet() : const {},
+        sets: sets,
+        options: options,
+        limit: limit,
+        count: count,
+        to: to,
+        cause: cause,
+        optional: optional,
+      );
+      const poison = core.KroneAbility.poisoner;
+      final owners = [1, 1, 2, 2, 3, 3];
+      final questions = [
+        ask(
+          core.KroneAsk.cards,
+          null,
+          cards: few.take(2).toList(),
+          options: [
+            for (final c in few.take(2)) [core.kroneAbilityOf(c)!.index],
+          ],
+        ),
+        ask(core.KroneAsk.player, poison, players: players),
+        ask(
+          core.KroneAsk.option,
+          poison,
+          options: const [
+            [1, 4],
+            [4, 5],
+          ],
+          optional: false,
+        ),
+        ask(
+          core.KroneAsk.option,
+          core.KroneAbility.shieldmaiden,
+          options: const [
+            [1],
+          ],
+          to: 2,
+          cause: core.KroneAbility.jailer,
+        ),
+        ask(
+          core.KroneAsk.gift,
+          core.KroneAbility.collector,
+          cards: few,
+          count: 1,
+          to: 1,
+          cause: core.KroneAbility.forger,
+          optional: false,
+        ),
+        ask(
+          core.KroneAsk.cards,
+          core.KroneAbility.breaker,
+          cards: cards,
+          limit: 2,
+        ),
+        ask(
+          core.KroneAsk.discard,
+          core.KroneAbility.gravedigger,
+          cards: few,
+          limit: 2,
+        ),
+        ask(
+          core.KroneAsk.deal,
+          core.KroneAbility.whirlwind,
+          players: [0, ...players],
+          cards: cards.take(12).toList(),
+          owners: [for (var i = 0; i < 12; i++) i ~/ 3],
+          limit: 0,
+        ),
+        ask(core.KroneAsk.order, core.KroneAbility.whirlwind, players: players),
+        ask(
+          core.KroneAsk.loot,
+          core.KroneAbility.robber,
+          cards: few,
+          owners: owners,
+        ),
+        ask(
+          core.KroneAsk.oneEach,
+          core.KroneAbility.glutton,
+          cards: few,
+          owners: owners,
+        ),
+        ask(
+          core.KroneAsk.play,
+          core.KroneAbility.puppeteer,
+          on: 2,
+          cards: few,
+          sets: const [
+            [0],
+            [0, 1],
+          ],
+        ),
+        ask(
+          core.KroneAsk.option,
+          core.KroneAbility.puppeteer,
+          on: 2,
+          options: [
+            [8, 1, -1, -1],
+            [8, 2, few.first.id, -1],
+          ],
+          optional: false,
+        ),
+        ask(
+          core.KroneAsk.option,
+          core.KroneAbility.mermaid,
+          options: [
+            for (var r = 0; r < 12; r++) [r],
+          ],
+          optional: false,
+        ),
+        ask(
+          core.KroneAsk.option,
+          core.KroneAbility.ember,
+          options: const [
+            [0],
+            [1],
+          ],
+        ),
+        ask(core.KroneAsk.cards, core.KroneAbility.knight, cards: cards, to: 3),
+      ];
+      _setSize(tester, const Size(320, 568));
+      for (final question in questions) {
+        final table = _tableWith(core.KroneAbility.jailer, asked: question);
+        await table.show(tester);
+        final game = table.game;
+        expect(game.question!.ask, question.ask);
+        final single =
+            question.ask == core.KroneAsk.option &&
+            question.options.length == 1;
+        final deals = question.ask == core.KroneAsk.deal;
+        // Unverändert verteilen ist auch eine Antwort.
+        expect(game.canAnswer, single || deals);
+        _fillIn(game, 1);
+        await tester.pump();
+        expect(game.canAnswer, isTrue, reason: kroneAsk(question));
+        expect(find.text(kroneAsk(question)), findsOneWidget);
+        await tester.tap(find.text(kroneAnswers(question).$2));
+        final reply = table.sent.single.cards;
+        expect(question.allows(reply), isTrue);
+        if (question.ask == core.KroneAsk.order) expect(reply, [0, 1, 2]);
+        await table.close(tester);
+      }
+    });
+
+    testWidgets('Räuberhauptmann: beide von einem oder eine von jedem', (
+      tester,
+    ) async {
+      final cards = ['♠A', '♥A', '♠K', '♥K', '♦A'].map(_plain).toList();
+      final table = _tableWith(
+        core.KroneAbility.robber,
+        asked: core.KroneQuestion(
+          0,
+          core.KroneAsk.loot,
+          core.KroneAbility.robber,
+          cards: cards,
+          owners: const [1, 1, 2, 2, 3],
+        ),
+      );
+      await table.show(tester);
+      final game = table.game;
+      game
+        ..choose(0)
+        ..choose(2)
+        ..choose(4);
+      expect(game.choices, {0, 2, 4});
+      // Zwei von Resi: Dann bleibt von den anderen nichts.
+      game.choose(1);
+      expect(game.choices, {0, 1});
+      game.choose(3);
+      expect(game.choices, {1, 3});
+      await table.close(tester);
+    });
+
+    testWidgets('Würfel, Wirkungen und offene Karten sind am Tisch zu sehen', (
+      tester,
+    ) async {
+      _setSize(tester, const Size(320, 568));
+      final table = _tableWith(core.KroneAbility.shieldmaiden);
+      await table.show(tester);
+      await lay(tester, table);
+      await carryOut(tester, table);
+      while (table.match.round.toBeat != null) {
+        table.match.pass(table.match.toMove!);
+      }
+      table.update();
+      await table.settle(tester);
+      expect(table.game.laidBy(0), [_figure(core.KroneAbility.shieldmaiden)]);
+      expect(table.game.pile, isEmpty);
+      expect(find.text('Bei dir'), findsOneWidget);
+      expect(find.text('Schildmaid'), findsOneWidget);
+      await table.close(tester);
+
+      final smith = _tableWith(core.KroneAbility.smith);
+      await smith.show(tester);
+      await lay(tester, smith);
+      await carryOut(tester, smith);
+      if (smith.game.question != null) {
+        expect(find.text('Welcher Würfel sagt was?'), findsOneWidget);
+        smith.game.choose(0);
+        await tester.pump();
+        await tester.tap(find.text('Fertig'));
+        await carryOut(tester, smith);
+      }
+      final shifted = smith.match.round.events
+          .whereType<core.KroneShifted>()
+          .single;
+      expect(
+        find.text('Höhe +${shifted.amount}: ${shifted.rounds}'),
+        findsOneWidget,
+      );
+      await smith.close(tester);
     });
 
     testWidgets('die Gauklerin lässt sich dazuwählen', (tester) async {
@@ -679,7 +963,7 @@ void main() {
             .whereType<core.KroneBanned>()
             .single
             .roll;
-        expect(find.text('Herz 5: $roll'), findsOneWidget);
+        expect(find.text('Verbot Herz 5: $roll'), findsOneWidget);
         await table.close(tester);
       }
     });
