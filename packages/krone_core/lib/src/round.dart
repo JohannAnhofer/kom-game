@@ -195,10 +195,16 @@ class KroneRound {
           if (e.mark == KroneMark.shackled) e.card!,
       };
 
-  /// So oft lassen sich die Karten, die offen liegen, noch nutzen.
+  /// So oft lassen sich die Karten, die offen liegen, noch nutzen. Beim
+  /// Unglücksring sind es die Runden, die noch Zeit bleiben.
   Map<Card, int> get uses => {
         for (final l in _laid)
           if (l.uses > 0) l.card: l.uses,
+        if (_ring case final ring?
+            when !_spent.contains(ring.card) &&
+                _hands[ring.player].contains(ring.card) &&
+                ring.free - _time >= 2)
+          ring.card: (ring.free - _time) ~/ 2,
       };
 
   /// Vampirinnen, die schon Joker sind.

@@ -66,14 +66,19 @@ class KroneTable extends StatelessWidget {
         ],
       ),
       prompt: _prompt,
-      onInspect: (card) =>
-          showKroneCard(context, card, spent: game.isSpent(card)),
+      onInspect: (card) => showKroneCard(
+        context,
+        card,
+        game.situation.ownAbilityOf(card)!,
+        spent: game.isSpent(card),
+      ),
       actions: _actions(context),
     ),
   );
 
   bool get _hasEffects =>
       game.bans.isNotEmpty ||
+      game.lifted.isNotEmpty ||
       game.statusesOf(_human).isNotEmpty ||
       game.laidBy(_human).isNotEmpty;
 
@@ -90,7 +95,9 @@ class KroneTable extends StatelessWidget {
 
   String get _prompt {
     if (game.message case final message?) return message;
-    if (game.question case final question?) return kroneAsk(question);
+    if (game.question case final question?) {
+      return kroneAsk(question, game.nameOf);
+    }
     if (game.readings.isNotEmpty) return 'Was sollen die Karten sein?';
     switch (game.stage) {
       case TableStage.returnCards:
@@ -100,8 +107,16 @@ class KroneTable extends StatelessWidget {
         return n == 1 ? 'Deine einzige Karte: $rank' : 'Alle $n Karten: $rank';
       case TableStage.yourTurn:
         final toBeat = game.toBeat;
-        if (toBeat == null) return 'Du spielst an';
+        if (toBeat == null) {
+          return switch (game.situation.only) {
+            null => 'Du spielst an',
+            final card => 'Du spielst mit ${kroneCardName(card)} an',
+          };
+        }
         final over = rankName(toBeat.rank);
+        if (game.situation.only case final card?) {
+          return 'Gefesselt, nur mit ${kroneCardName(card)} über $over';
+        }
         if (game.situation.mustBeat) {
           return 'Du musst stechen, höher als $over';
         }
@@ -130,10 +145,21 @@ class KroneTable extends StatelessWidget {
         ),
       ];
     }
+    if (game.canPrevent) {
+      return [
+        FilledButton(
+          onPressed: () {
+            thumpHaptic(context);
+            game.prevent();
+          },
+          child: const Text('Verhindern'),
+        ),
+      ];
+    }
     if (game.question case final question?) {
       final (no, yes) = kroneAnswers(question);
       return [
-        if (question.optional) ...[
+        if (question.optional && no.isNotEmpty) ...[
           OutlinedButton(
             onPressed: () {
               tickHaptic(context);
@@ -205,6 +231,15 @@ class KroneTable extends StatelessWidget {
     if (game.effect case final effect?) {
       return TablePanel(
         child: _EffectPanel(game: game, effect: effect),
+      );
+    }
+    if (game.announced case final announced?) {
+      return TablePanel(
+        child: _AnnouncedPanel(
+          key: ObjectKey(announced),
+          game: game,
+          announced: announced,
+        ),
       );
     }
     if (game.demand case final demand?) {
@@ -294,14 +329,26 @@ String shortStatus(core.KroneStatus status) => switch (status.mark) {
   core.KroneMark.lowered => 'Höhe −${status.amount}: ${status.rounds}',
   core.KroneMark.silenced => 'machtlos: ${status.rounds}',
   core.KroneMark.immune => 'gefeit: ${status.rounds}',
+  core.KroneMark.muted => '${_suitOf(status)} zählt nicht: ${status.rounds}',
+  core.KroneMark.sealed => '${_rankOf(status)} verboten: ${status.rounds}',
+  _ when status.rounds == 0 => status.mark.label,
   _ => '${status.mark.label}: ${status.rounds}',
 };
 
+String _suitOf(core.KroneStatus status) =>
+    suitName(core.Suit.values[status.amount]);
+
+String _rankOf(core.KroneStatus status) =>
+    rankName(core.Rank.values[status.amount]);
+
 /// „gesperrt für 2 Runden“ oder „um 3 niedriger für eine Runde“.
 String longStatus(core.KroneStatus status) => [
-  if (status.amount > 0) 'um ${status.amount}',
-  status.mark.label,
-  'für ${KroneController.rounds(status.rounds)}',
+  ...switch (status.mark) {
+    core.KroneMark.muted => ['${_suitOf(status)} zählt nicht'],
+    core.KroneMark.sealed => ['${_rankOf(status)} verboten'],
+    final mark => [if (status.amount > 0) 'um ${status.amount}', mark.label],
+  },
+  if (status.rounds > 0) 'für ${KroneController.rounds(status.rounds)}',
 ].join(' ');
 
 /// Jeder mit seinem Würfel.
@@ -325,32 +372,14 @@ class _RollPanel extends StatelessWidget {
           runSpacing: 8,
           children: [
             for (final MapEntry(key: p, :value) in roll.rolls.entries)
-              SizedBox(
-                width: 68,
-                child: Column(
-                  children: [
-                    DieView(
-                      // Ein neuer Wurf rollt neu, auch mit derselben Zahl.
-                      key: ValueKey((roll, p)),
-                      die: core.Die.d20,
-                      value: value,
-                      size: 60,
-                      rollTime: game.rollTime,
-                      highlighted: best.contains(p),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      game.nameOf(p),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w700,
-                        color: best.contains(p) ? KomColors.brass : null,
-                      ),
-                    ),
-                  ],
-                ),
+              _PlayerDie(
+                // Ein neuer Wurf rollt neu, auch mit derselben Zahl.
+                key: ValueKey((roll, p)),
+                game: game,
+                player: p,
+                die: core.Die.d20,
+                value: value,
+                highlighted: best.contains(p),
               ),
           ],
         ),
@@ -432,9 +461,34 @@ class _EffectPanel extends StatelessWidget {
   final KroneController game;
   final core.KroneEvent effect;
 
+  /// Worum es bei [cast] geht.
+  String _castTarget(core.KroneCast cast) {
+    final by = game.nameOf(cast.player);
+    return switch (cast.ability) {
+      core.KroneAbility.coiner =>
+        '$by: ${suitName(core.Suit.values[cast.value!])}',
+      core.KroneAbility.banSeal =>
+        '$by: ${rankName(core.Rank.values[cast.value!])}',
+      core.KroneAbility.shackle =>
+        '${game.nameOf(cast.target!)}: ${kroneCardName(cast.card!)}',
+      core.KroneAbility.goldenScepter => '$by: ${kroneCardName(cast.card!)}',
+      _ => by,
+    };
+  }
+
   @override
   Widget build(BuildContext context) {
+    if (effect case final core.KroneGiftsRolled gifts) {
+      return _GiftsPanel(game: game, gifts: gifts);
+    }
     final (ability, die, dice, rounds, what) = switch (effect) {
+      final core.KroneCast cast => (
+        cast.ability,
+        cast.ability == core.KroneAbility.gambler ? core.Die.d6 : core.Die.d4,
+        [cast.roll],
+        cast.rounds == 0 ? core.kroneOneAsFive(cast.roll) : cast.rounds,
+        _castTarget(cast),
+      ),
       core.KroneJailed(:final ability, :final target, :final roll) => (
         ability,
         ability == core.KroneAbility.jailer ? core.Die.d6 : core.Die.d4,
@@ -474,8 +528,15 @@ class _EffectPanel extends StatelessWidget {
       ),
       _ => throw ArgumentError.value(effect),
     };
+    final lifts = ability == core.KroneAbility.goldenScepter;
+    // So lange wäre es ohne die Schwarzmagierin.
+    final plain = switch (ability) {
+      core.KroneAbility.gambler => dice.single.isOdd ? 1 : 2,
+      core.KroneAbility.banSeal => core.kroneOneAsFive(dice.single),
+      _ => dice.first,
+    };
     // Bei der Galionsfigur zählt 1 als 5, verdoppelt wird sie nie.
-    final doubled = ability.doubles && rounds != null && rounds > dice.single;
+    final doubled = ability.doubles && rounds != null && rounds > plain;
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -505,11 +566,154 @@ class _EffectPanel extends StatelessWidget {
         Text(
           rounds == null
               ? 'Wie viel und wie lange?'
+              : lifts
+              ? (game.rollSettled ? 'Um $rounds höher' : 'Um wie viel höher?')
               : game.rollSettled
               ? '${doubled ? 'Verdoppelt: ' : ''}${KroneController.rounds(rounds)}'
+              : ability == core.KroneAbility.gambler
+              ? 'Wen und wie lange?'
               : 'Wie lange?',
           style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
         ),
+      ],
+    );
+  }
+}
+
+/// Wie viele Karten jeder beim Füllhorn schenkt.
+class _GiftsPanel extends StatelessWidget {
+  const _GiftsPanel({required this.game, required this.gifts});
+
+  final KroneController game;
+  final core.KroneGiftsRolled gifts;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      PanelHeading(core.KroneAbility.cornucopia.label),
+      const SizedBox(height: 6),
+      Text(
+        'für ${gifts.player == KroneController.human ? 'dich' : game.nameOf(gifts.player)}',
+        style: const TextStyle(fontSize: 17),
+      ),
+      const SizedBox(height: 10),
+      Wrap(
+        alignment: WrapAlignment.center,
+        spacing: 4,
+        runSpacing: 8,
+        children: [
+          for (final MapEntry(key: p, :value) in gifts.rolls.entries)
+            _PlayerDie(
+              key: ValueKey((gifts, p)),
+              game: game,
+              player: p,
+              die: core.Die.d4,
+              value: value,
+              highlighted: false,
+            ),
+        ],
+      ),
+    ],
+  );
+}
+
+/// Der Würfel eines Spielers mit seinem Namen.
+class _PlayerDie extends StatelessWidget {
+  const _PlayerDie({
+    super.key,
+    required this.game,
+    required this.player,
+    required this.die,
+    required this.value,
+    required this.highlighted,
+  });
+
+  final KroneController game;
+  final int player;
+  final core.Die die;
+  final int value;
+  final bool highlighted;
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    width: 68,
+    child: Column(
+      children: [
+        DieView(
+          die: die,
+          value: value,
+          size: 60,
+          rollTime: game.rollTime,
+          highlighted: highlighted,
+        ),
+        const SizedBox(height: 2),
+        Text(
+          game.nameOf(player),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(
+            fontSize: 15,
+            fontWeight: FontWeight.w700,
+            color: highlighted ? KomColors.brass : null,
+          ),
+        ),
+      ],
+    ),
+  );
+}
+
+/// Was gleich geschieht, mit der Zeit, die für den Runenschild noch bleibt.
+class _AnnouncedPanel extends StatelessWidget {
+  const _AnnouncedPanel({
+    super.key,
+    required this.game,
+    required this.announced,
+  });
+
+  final KroneController game;
+  final core.KroneAnnounced announced;
+
+  @override
+  Widget build(BuildContext context) {
+    final core.KroneAnnounced(:player, :ability, :target) = announced;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        PanelHeading(ability.label),
+        const SizedBox(height: 8),
+        Icon(kroneIcon(ability), size: 44, color: KomColors.brass),
+        const SizedBox(height: 8),
+        Text(
+          [
+            'von ${player == KroneController.human ? 'dir' : game.nameOf(player)}',
+            if (target != null && target != player)
+              'gegen ${target == KroneController.human ? 'dich' : game.nameOf(target)}',
+          ].join(' '),
+          textAlign: TextAlign.center,
+          style: const TextStyle(fontSize: 17),
+        ),
+        if (game.canPrevent) ...[
+          const SizedBox(height: 10),
+          const Text(
+            'Du kannst das mit dem Runenschild verhindern.',
+            textAlign: TextAlign.center,
+            style: TextStyle(fontSize: 16),
+          ),
+          const SizedBox(height: 10),
+          TweenAnimationBuilder<double>(
+            tween: Tween(begin: 1, end: 0),
+            duration: game.announceTime,
+            builder: (context, left, _) => LinearProgressIndicator(
+              value: left,
+              minHeight: 6,
+              color: KomColors.brass,
+              backgroundColor: KomColors.ink,
+              borderRadius: BorderRadius.circular(3),
+              semanticsLabel: 'Zeit für den Runenschild',
+            ),
+          ),
+        ],
       ],
     );
   }
@@ -602,6 +806,16 @@ class _EffectsCorner extends StatelessWidget {
   const _EffectsCorner({required this.game});
   final KroneController game;
 
+  String _laidNote(core.Card card) => switch (core.kroneAbilityOf(card)) {
+    core.KroneAbility.klabauter => ': Höhe −1',
+    core.KroneAbility.darkMage => ': ×2',
+    _ => switch (game.usesOf(card)) {
+      null => '',
+      final n when core.kroneLiesOpen(card) => ': noch $n',
+      final n => n > 1 ? ': $n×' : '',
+    },
+  };
+
   @override
   Widget build(BuildContext context) {
     const human = KroneController.human;
@@ -612,14 +826,16 @@ class _EffectsCorner extends StatelessWidget {
           'Verbot ${kroneCardName(card)}: $left',
           '${kroneCardName(card)} verboten für ${KroneController.rounds(left)}',
         ),
+      for (final MapEntry(key: card, value: amount) in game.lifted.entries)
+        ('${cardName(card)}: +$amount', '${cardName(card)} um $amount höher'),
       for (final card in game.laidBy(human))
         (
-          core.kroneLiesOpen(card)
-              ? '${kroneCardName(card)}: Höhe −1'
-              : KroneController.isDarkMage(card)
-              ? '${kroneCardName(card)}: ×2'
-              : kroneCardName(card),
-          'vor dir: ${kroneCardName(card)}',
+          '${kroneCardName(card)}${_laidNote(card)}',
+          'vor dir: ${kroneCardName(card)}${switch (game.usesOf(card)) {
+            null => '',
+            final n when core.kroneLiesOpen(card) => ', noch ${KroneController.rounds(n)} Zeit',
+            final n => ', noch ${n}mal',
+          }}',
         ),
     ];
     return Semantics(

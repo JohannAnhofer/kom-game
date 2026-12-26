@@ -88,6 +88,10 @@ abstract class CardTableController extends ChangeNotifier {
   Timer? _patience;
   bool _skipping = false;
 
+  /// Ein Verlauf wird ohne Animation nachgeholt.
+  @protected
+  bool get skipping => _skipping;
+
   final Queue<(Duration, VoidCallback)> _steps = Queue();
   Timer? _timer;
   int _nextPlayId = 0;

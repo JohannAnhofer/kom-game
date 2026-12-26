@@ -154,7 +154,7 @@ class KroneSnapshot {
   final List<int> seating;
 
   /// So oft lassen sich Karten aus [laid] noch nutzen, wenn es sich zählen
-  /// lässt.
+  /// lässt. Beim Unglücksring sind es die Runden, die noch Zeit bleiben.
   final Map<Card, int> uses;
 
   /// So viele Stiche muss [player] noch aussetzen.

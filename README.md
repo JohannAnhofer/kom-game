@@ -231,7 +231,7 @@ Auch als „German Whist“ bekannt.
 
 ## Regeln Kronenkampf (Stand 26.12.2026)
 
-Der Name ist ein Arbeitstitel. Bisher gibt es das Grundspiel und die Fähigkeiten aus den Packs 1 bis 3, die anderen kommen Pack für Pack dazu.
+Der Name ist ein Arbeitstitel. Bisher gibt es das Grundspiel und die Fähigkeiten aus den Packs 1 bis 5, die anderen kommen Pack für Pack dazu.
 
 - 4 bis 8 Spieler, jeder für sich, Rangfolge wie bei Präsident: 3, 4, …, K, A, 2, Joker.
 - Zehn Packs zu je 55 Karten (`kroneDeck`), vor der Partie wählt man, welche mitspielen. Alle Karten werden reihum verteilt, übrige bekommen die Ersten links vom Geber.
@@ -261,3 +261,15 @@ Namen und Texte der Figuren stehen in `KroneAbility`, hier das Zusammenspiel:
 - Wer seine letzte Karte legt und noch gesperrt ist, bekommt seinen Platz erst, wenn die Sperre vorbei ist.
 - Die Reihenfolge nach dem Mahlstrom gilt bis zum Ende der Runde.
 - Kann niemand anspielen, vergeht eine Runde ohne Stich.
+- Ohne eigene Fähigkeiten (Bannkreis, Verräter, Nebenrunde, Falschmünzer) wirken nur noch rein negative Karten. Das gilt schon beim Ausspielen.
+- Karten, die liegen bleiben (`Laid`), lassen sich so oft nutzen, wie `KroneAbility.uses` sagt. Zauberspiegel und Kraftgürtel stecken in den Bedeutungen eines Zugs: Es zählt immer die, die am wenigsten davon verbraucht. Verdoppelt wird keine davon.
+- Solange jemand den Runenschild hat, kündigt `KroneAnnounced` jede Fähigkeit an, sobald ihr Ziel feststeht, und die Runde fragt nur ihn. Alle anderen sehen in dieser Zeit `toMove == null`, damit niemand merkt, wer ihn hat. Was schon beim Legen zählt, kann er nicht verhindern. Gegen eigene Karten hilft er nur, wenn sie negativ sind.
+- Der Drahtzieher bestimmt nur bei Fähigkeiten, bei denen es etwas zu entscheiden gibt, bei jedem Mitspieler einmal, bei der ersten oder der zweiten.
+- Falschmünzer: Karten der Farbe dürfen mitgelegt werden, zählen aber nicht. Mindestens eine Karte muss zählen.
+- Bannsiegel verbietet die aufgedruckte Höhe. Rein negative Karten treffen weder Bannsiegel noch Falschmünzer.
+- Goldzepter erhöht eine Karte bis zum nächsten Austeilen, auch wenn sie den Besitzer wechselt.
+- Weltenschlüssel: Die Nebenrunde kommt vor dem eigentlichen Stich. Danach spielt an, wer sonst angespielt hätte, und es vergeht dabei keine Runde.
+- Der Unglücksring liegt offen, zählt aber zur Hand und lässt sich nicht fordern. n Runden Zeit, n Runden Sperre, dann ein neuer Wurf.
+- Zauberfessel: Nach den gewürfelten Runden muss die Karte weg, sobald sie sich legen lässt.
+- Kriegsbanner und Berserkeraxt: Der Nachteil dauert halb so lange wie der Vorteil, abgerundet.
+- Doppelklinge: Zahlen, Ass und 2 treffen in allen Packs. Danach nennt zuerst, wer am meisten verloren hat.

@@ -207,8 +207,10 @@ void main() {
     final free = roll(r);
     for (var i = 0; i < free; i++) {
       expect(r.lockedFor(1), 0);
+      expect(r.uses, {cursedRing: free - i});
       playTrick(r, 0, r.hand(0).first);
     }
+    expect(r.uses, isEmpty);
     final jailed = r.events.whereType<KroneJailed>().single;
     expect((jailed.target, jailed.rounds), (1, free));
     for (var i = 0; i < free; i++) {
