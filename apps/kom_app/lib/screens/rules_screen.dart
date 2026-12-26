@@ -1,6 +1,6 @@
 import 'package:kom_games/kom_games.dart';
 import 'package:krone_core/krone_core.dart'
-    show KroneAbility, kroneAbilityOf, kroneDeck;
+    show KroneAbility, kroneAbilityOf, kroneDeck, kronePackOf;
 import 'package:material_ui/material_ui.dart';
 import 'package:praesident_core/praesident_core.dart' as core;
 import 'package:schnapsen_core/schnapsen_core.dart'
@@ -68,11 +68,12 @@ class RulesScreen extends StatelessWidget {
     ),
   ];
 
-  /// „Kreuz Dame“; Kobolde gibt es in jeder Farbe.
-  static String _cardOf(KroneAbility ability) => switch (ability) {
-    KroneAbility.goblin => 'alle Buben',
-    _ => cardName(kroneDeck.firstWhere((c) => kroneAbilityOf(c) == ability)),
-  };
+  /// „Kreuz Dame, Pack 1“; manche Figuren gibt es in jeder Farbe.
+  static String _cardOf(KroneAbility ability) {
+    final cards = kroneDeck.where((c) => kroneAbilityOf(c) == ability).toList();
+    final name = cards.length > 1 ? 'alle Buben' : cardName(cards.single);
+    return '$name, Pack ${kronePackOf(cards.first)}';
+  }
 
   static final _krone = [
     (
@@ -86,7 +87,7 @@ class RulesScreen extends StatelessWidget {
           'welche mitspielen. Alle Karten werden reihum verteilt, übrige '
           'bekommen die Ersten links vom Geber. Eigene Fähigkeiten bekommen '
           'die Karten der Packs erst nach und nach, bisher gibt es sie in '
-          'Pack 1. In Pack 2 steckt die Startkarte.',
+          'den Packs 1 bis 3. In Pack 2 steckt die Startkarte.',
     ),
     (
       'Kartenwerte',
@@ -128,10 +129,11 @@ class RulesScreen extends StatelessWidget {
     ),
     (
       'Fähigkeiten',
-      'Bube, Dame, König und Joker aus Pack 1 zeigen eine Figur. Ihre '
-          'Fähigkeit darfst du nutzen, wenn du die Karte legst, du musst aber '
-          'nicht. Jede wirkt nur einmal, danach ist die Figur grau. Halte eine '
-          'Karte auf der Hand gedrückt, um ihre Regel zu lesen.',
+      'Bube, Dame, König und Joker aus den Packs 1 bis 3 zeigen eine Figur. '
+          'Ihre Fähigkeit darfst du nutzen, wenn du die Karte legst, du musst '
+          'aber nicht. Negative wirken immer. Jede wirkt nur einmal, danach '
+          'ist die Figur grau. Halte eine Karte auf der Hand gedrückt, um ihre '
+          'Regel zu lesen.',
     ),
     (
       'Sperren',
@@ -140,10 +142,16 @@ class RulesScreen extends StatelessWidget {
           'Mehrere Sperren zählen nicht zusammen, es gilt die längste.',
     ),
     (
+      'Höher und niedriger',
+      'Manche Fähigkeiten machen alle Karten eines Spielers höher oder '
+          'niedriger. Über dem Joker und unter der 3 geht es nicht weiter. '
+          'Links unten am Tisch steht, was gerade auf dich wirkt.',
+    ),
+    (
       'Zwischenrunde',
       'Nach jedem Stich folgt eine Zwischenrunde für besondere Fähigkeiten, '
-          'beginnend beim Gewinner. Bisher gibt es dafür nur den Zöllner. Die '
-          'App fragt nur, wer etwas tun kann.',
+          'beginnend beim Gewinner. Die App fragt nur, wer etwas tun kann. '
+          'Fordern darf nur, wer als Erster dran ist.',
     ),
     (
       'Karten zurücknehmen',
@@ -153,7 +161,7 @@ class RulesScreen extends StatelessWidget {
     for (final ability in KroneAbility.values)
       (
         '${ability.label} (${_cardOf(ability)})',
-        '${ability.kind.label}. ${ability.text}',
+        '${ability.kindLabel}. ${ability.text}',
       ),
   ];
 

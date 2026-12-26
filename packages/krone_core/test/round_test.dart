@@ -157,7 +157,7 @@ void main() {
     final r = KroneRound(
       hands: [
         cs('♠4 ♥5'),
-        [c('♠A'), c('♠A', pack: 4), c('♠A', pack: 5), c('♠3')],
+        [c('♠A'), c('♠A', pack: 5), c('♠A', pack: 6), c('♠3')],
         cs('♦4 ♥6'),
         cs('♠K ♥7'),
       ],

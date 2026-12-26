@@ -78,6 +78,8 @@ void main() {
                 gone.addAll(cards);
               case KroneStartCard(:final card):
                 gone.add(card);
+              case KroneDiscarded(:final cards):
+                gone.addAll(cards);
               case KroneTaken(:final cards):
                 gone.removeWhere(cards.contains);
               default:

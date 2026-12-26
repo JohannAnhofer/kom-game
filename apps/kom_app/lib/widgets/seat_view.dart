@@ -19,6 +19,7 @@ class SeatLook {
     this.place,
     this.sash = const [],
     this.crown = false,
+    this.signs = const [],
   });
 
   final String name;
@@ -46,6 +47,9 @@ class SeatLook {
   /// Farben der Schärpe über der Spielmarke.
   final List<Color> sash;
   final bool crown;
+
+  /// Zeichen für das, was offen vor dem Spieler liegt.
+  final List<IconData> signs;
 }
 
 /// Ein Mitspieler am Tischrand: Spielmarke mit Schärpe, Kartenzahl und Name.
@@ -88,6 +92,25 @@ class SeatView extends StatelessWidget {
               )
             else if (look.cards case final cards?)
               Positioned(left: 57, top: 16, child: _CardCount(cards)),
+            if (look.signs.isNotEmpty)
+              Positioned(
+                left: 0,
+                top: 16,
+                child: Column(
+                  children: [
+                    for (final sign in look.signs.take(2))
+                      Container(
+                        margin: const EdgeInsets.only(bottom: 2),
+                        padding: const EdgeInsets.all(2),
+                        decoration: const BoxDecoration(
+                          color: KomColors.paper,
+                          shape: BoxShape.circle,
+                        ),
+                        child: Icon(sign, size: 12, color: KomColors.ink),
+                      ),
+                  ],
+                ),
+              ),
             Positioned(
               top: -6,
               left: 0,

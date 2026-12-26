@@ -97,6 +97,9 @@ abstract class CardTableController extends ChangeNotifier {
 
   int get playerCount;
   int get roundNumber;
+
+  /// Die Spieler, wie sie im Uhrzeigersinn sitzen, der Mensch zuerst.
+  List<int> get seating => [for (var p = 0; p < playerCount; p++) p];
   List<Card> get hand;
 
   /// Die Hand in der Reihenfolge, in der sie gezeigt wird.

@@ -44,7 +44,12 @@ class TableView extends StatelessWidget {
         final size = constraints.biggest;
         final seats = seatCentres(size, game.playerCount - 1);
         // Spieler 0 sitzt unten vor dem Tisch.
-        final places = [Offset(size.width / 2, size.height + 40), ...seats];
+        final places = {
+          for (final (i, player) in game.seating.indexed)
+            player: i == 0
+                ? Offset(size.width / 2, size.height + 40)
+                : seats[i - 1],
+        };
         final sideSeats = size.height > size.width * 0.7;
         final centre = Offset(
           size.width / 2,
@@ -83,7 +88,7 @@ class TableView extends StatelessWidget {
                 play: play,
                 figureOf: game.figureOf,
                 age: apart ? 0 : game.pile.length - 1 - i,
-                from: places[play.player],
+                from: places[play.player]!,
                 centre: apart
                     ? centre +
                           (game.playerCount > 4
@@ -102,7 +107,7 @@ class TableView extends StatelessWidget {
                                 ))
                     : centre,
                 highlighted: play.id == highlighted,
-                sweepTo: game.sweepTo == null ? null : places[game.sweepTo!],
+                sweepTo: places[game.sweepTo],
                 cardWidth: cardWidth,
                 maxWidth: wide,
                 historyStep: apart
@@ -111,11 +116,14 @@ class TableView extends StatelessWidget {
                     ? Offset(0, -stackStep)
                     : Offset(-cardWidth * 0.42, 0),
               ),
-            for (final (i, seat) in seats.indexed)
-              Positioned(
-                left: seat.dx - SeatView.width / 2,
-                top: seat.dy - SeatView.height / 2,
-                child: SeatView(seatLook(i + 1)),
+            for (var p = 1; p < game.playerCount; p++)
+              AnimatedPositioned(
+                key: ValueKey('Platz $p'),
+                duration: motion(context, 700),
+                curve: Curves.easeInOut,
+                left: places[p]!.dx - SeatView.width / 2,
+                top: places[p]!.dy - SeatView.height / 2,
+                child: SeatView(seatLook(p)),
               ),
           ],
         );

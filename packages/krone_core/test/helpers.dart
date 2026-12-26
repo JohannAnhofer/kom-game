@@ -1,10 +1,12 @@
+import 'dart:math';
+
 import 'package:krone_core/krone_core.dart';
 
 /// Die Karte aus Pack [pack], z. B. `c('♠D')` oder `c('Joker')`.
-Card c(String name, {int pack = 3}) =>
+Card c(String name, {int pack = 4}) =>
     kroneDeck.firstWhere((c) => '$c' == name && kronePackOf(c) == pack);
 
-/// Karten ohne Fähigkeit aus Pack 3, durch Leerzeichen getrennt.
+/// Karten ohne Fähigkeit aus Pack 4, durch Leerzeichen getrennt.
 List<Card> cs(String names) => [for (final n in names.split(' ')) c(n)];
 
 /// Spielt [match] mit [bot] bis zum Ende der Runde.
@@ -45,3 +47,40 @@ extension Moves on KroneRound {
               : question!.players.indexOf(c as int),
       ]);
 }
+
+/// Karten mit Fähigkeit aus Pack 1.
+Card a(String name) => c(name, pack: 1);
+final shifter = kroneDeck[52];
+final jailer = kroneDeck[53];
+final dragon = kroneDeck[54];
+final goblin = a('♣B');
+final juggler = a('♥D');
+final huntress = a('♦D');
+final guard = a('♣D');
+final thief = a('♠D');
+final judge = a('♥K');
+final collector = a('♦K');
+final revenant = a('♣K');
+final giant = a('♠K');
+
+/// Eine Runde, in der Platz 0 mit der Startkarte anspielt.
+KroneRound newRound(List<List<Card>> hands, {int seed = 1}) => KroneRound(
+      hands: [
+        for (final (i, h) in hands.indexed)
+          [...h, if (i == 0) c('♠D', pack: 2)],
+      ],
+      lastFinishOrder: null,
+      random: Random(seed),
+    );
+
+/// Spielt einen Stich, den [leader] mit [card] beginnt und den alle passen.
+void playTrick(KroneRound r, int leader, Card card) {
+  r.lay(leader, [card]);
+  while (r.toBeat != null && r.question == null) {
+    r.pass(r.toMove!);
+  }
+}
+
+/// Wer wegen einer Sperre nicht dran war.
+List<int> lockedOut(KroneRound r) =>
+    [for (final e in r.events.whereType<KroneSatOut>()) e.player];
