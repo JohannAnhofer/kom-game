@@ -8,14 +8,14 @@ extension _Abilities on KroneRound {
   int _decider(int player) =>
       _puppet?.target == player ? _puppet!.owner : player;
 
-  bool _isPlague(Card card) => kroneLiesOpen(card) && !_spent.contains(card);
+  bool _isKlabauter(Card card) => kroneLiesOpen(card) && !_spent.contains(card);
 
   bool _isBurden(Card card) =>
       kronePurelyNegative(card) && !_spent.contains(card);
 
   /// Handkarten von [player], die er hergeben kann, wenn er muss.
   List<Card> _loose(int player) =>
-      _hands[player].where((c) => !_isPlague(c)).toList();
+      _hands[player].where((c) => !_isKlabauter(c)).toList();
 
   /// Handkarten, von denen sich [player] freiwillig trennen darf.
   List<Card> _spare(int player) {
@@ -25,31 +25,31 @@ extension _Abilities on KroneRound {
         .toList();
   }
 
-  /// 2, wenn die Alchemistin die Fähigkeit [ability] von [player] verdoppelt.
+  /// 2, wenn die Schwarzmagierin [ability] von [player] verdoppelt.
   int _factor(int player, KroneAbility ability) =>
-      ability.doubles && _alchemistOf(player) != null ? 2 : 1;
+      ability.doubles && _darkMageOf(player) != null ? 2 : 1;
 
-  Laid? _alchemistOf(int player) => _has(player, KroneMark.silenced)
+  Laid? _darkMageOf(int player) => _has(player, KroneMark.silenced)
       ? null
       : _laid
           .where(
-            (l) => l.player == player && l.ability == KroneAbility.alchemist,
+            (l) => l.player == player && l.ability == KroneAbility.darkMage,
           )
           .firstOrNull;
 
   /// [card] hat mit [ability] gewirkt.
   void _useUp(Card card, KroneAbility ability) {
-    if (kroneAbilityOf(card) != KroneAbility.mimic) _spent.add(card);
+    if (kroneAbilityOf(card) != KroneAbility.doppelganger) _spent.add(card);
     _note(card, ability);
   }
 
-  /// Die Alchemistin von [player] ist verbraucht, wenn sie [ability] wirklich
+  /// Die Schwarzmagierin von [player] ist verbraucht, wenn sie [ability]
   /// verdoppelt hat. Bringt das Verdoppeln nichts, wartet sie weiter.
   void _drain(int player, KroneAbility ability, {bool when = true}) {
     if (!when || _factor(player, ability) == 1) return;
-    final alchemist = _alchemistOf(player)!;
-    _laid.remove(alchemist);
-    _events.add(KroneGone(player, alchemist.card, doubled: ability));
+    final darkMage = _darkMageOf(player)!;
+    _laid.remove(darkMage);
+    _events.add(KroneGone(player, darkMage.card, doubled: ability));
   }
 
   /// Die Fähigkeit von [card] ist wieder da, wenn sie erneuert werden kann.
@@ -57,7 +57,7 @@ extension _Abilities on KroneRound {
     final ability = kroneAbilityOf(card);
     if (ability == null || ability.once) return;
     _spent.remove(card);
-    if (ability == KroneAbility.knight) _knightUses = 0;
+    if (ability == KroneAbility.necromancer) _necromancerUses = 0;
   }
 
   /// [by] von [attacker] soll [victim] treffen: [hit], außer etwas schützt ihn.
@@ -82,8 +82,7 @@ extension _Abilities on KroneRound {
         ? null
         : _laid
             .where(
-              (l) =>
-                  l.player == victim && l.ability == KroneAbility.shieldmaiden,
+              (l) => l.player == victim && l.ability == KroneAbility.figurehead,
             )
             .firstOrNull;
     if (maid == null) return hit();
@@ -91,7 +90,7 @@ extension _Abilities on KroneRound {
       KroneQuestion(
         victim,
         KroneAsk.option,
-        KroneAbility.shieldmaiden,
+        KroneAbility.figurehead,
         options: const [
           [1],
         ],
@@ -151,7 +150,7 @@ extension _Abilities on KroneRound {
   }
 
   /// [from] muss [to] [count] der [cards] geben und dazu alle [sure]. Mit der
-  /// Fälscherin dürfen es auch andere sein, nur keine negativen.
+  /// Schmugglerin dürfen es auch andere sein, nur keine negativen.
   void _surrender(
     KroneAbility? ability,
     int from,
@@ -163,7 +162,7 @@ extension _Abilities on KroneRound {
   }) {
     final now = situation(from);
     final forged = (ability?.kinds.contains(KroneKind.demand) ?? false) &&
-        _hands[from].any((c) => now.abilityOf(c) == KroneAbility.forger);
+        _hands[from].any((c) => now.abilityOf(c) == KroneAbility.smuggler);
     if (forged) {
       final asked = {...sure, ...cards};
       cards = [
@@ -188,7 +187,7 @@ extension _Abilities on KroneRound {
         cards: cards,
         to: to,
         count: count,
-        cause: forged ? KroneAbility.forger : null,
+        cause: forged ? KroneAbility.smuggler : null,
         optional: false,
       ),
       (choices) => then([...sure, for (final i in choices) cards[i]]),
@@ -316,9 +315,7 @@ extension _Abilities on KroneRound {
     switch (ability) {
       case KroneAbility.guard || KroneAbility.dragon:
         used();
-      case KroneAbility.thief ||
-            KroneAbility.revenant ||
-            KroneAbility.alchemist:
+      case KroneAbility.thief || KroneAbility.revenant || KroneAbility.darkMage:
         _claims.add(Claim(ability, card, played));
       case KroneAbility.huntress:
         _hunt(player, card, factor, used);
@@ -345,25 +342,25 @@ extension _Abilities on KroneRound {
         });
       case KroneAbility.judge:
         _judge(player, card, factor, used);
-      case KroneAbility.merchant:
+      case KroneAbility.fishmonger:
         _barter(player, card, factor, used);
-      case KroneAbility.shieldmaiden:
+      case KroneAbility.figurehead:
         if (!isPlaying(player)) return;
         _table.remove(card);
         _note(card, ability);
         _laid.add(Laid(player, card, ability, _time));
         _events.add(KroneLaid(player, card));
-      case KroneAbility.breaker:
+      case KroneAbility.breakwater:
         _break(player, card, factor, used);
-      case KroneAbility.gravedigger:
+      case KroneAbility.loadmaster:
         _bury(player, card, used, between: false);
-      case KroneAbility.patron:
+      case KroneAbility.messageBottle:
         _bestow(player, card, factor, used);
-      case KroneAbility.robber:
+      case KroneAbility.kraken:
         _rob(player, factor, used);
-      case KroneAbility.whirlwind:
+      case KroneAbility.maelstrom:
         _whirl(player, factor, used);
-      case KroneAbility.puppeteer:
+      case KroneAbility.siren:
         if (!isPlaying(player)) return;
         _askPlayer(player, ability, _rivals(player), (target) {
           used();
@@ -375,7 +372,7 @@ extension _Abilities on KroneRound {
             );
           });
         }, factor: factor);
-      case KroneAbility.sleeper:
+      case KroneAbility.apprentice:
         used();
         void sleep() {
           final roll = Die.d4.roll(_random);
@@ -386,7 +383,7 @@ extension _Abilities on KroneRound {
         isPlaying(player)
             ? _strike(player, ability, player, sleep, lasting: true)
             : sleep();
-      case KroneAbility.poisoner:
+      case KroneAbility.curseWeaver:
         _askPlayer(player, ability, _rivals(player), (target) {
           used();
           _strike(
@@ -410,7 +407,7 @@ extension _Abilities on KroneRound {
             },
           );
         });
-      case KroneAbility.smith:
+      case KroneAbility.warlock:
         if (!isPlaying(player)) return;
         used();
         drain();
@@ -426,14 +423,14 @@ extension _Abilities on KroneRound {
           );
           _events.add(KroneShifted(player, player, amount, rounds));
         });
-      case KroneAbility.frostKing:
+      case KroneAbility.poltergeist:
         _askPlayer(player, ability, _rivals(player), (target) {
           used();
           drain();
           final after = [target, ..._after(target)];
           _freeze(Frost(card, player, _time, after, factor));
         });
-      case KroneAbility.mermaid:
+      case KroneAbility.willOWisp:
         used();
         final ranks = [
           for (final r in Rank.values)
@@ -443,9 +440,9 @@ extension _Abilities on KroneRound {
           _forced = (player, _time);
           _events.add(KroneHeight(player, Rank.values[ranks[choice].single]));
         });
-      case KroneAbility.ember:
-        _ember(player, card, factor, used);
-      case KroneAbility.glutton:
+      case KroneAbility.ward:
+        _ward(player, card, factor, used);
+      case KroneAbility.reaper:
         _devour(player, factor, used);
       default:
         throw ArgumentError.value(ability);
@@ -568,9 +565,9 @@ extension _Abilities on KroneRound {
   void _barter(int player, Card card, int times, _Step used) {
     if (_spare(player).isEmpty && _loose(player).isEmpty) return;
     final partners = _rivals(player).where((p) => _loose(p).isNotEmpty);
-    _askPlayer(player, KroneAbility.merchant, partners.toList(), (target) {
+    _askPlayer(player, KroneAbility.fishmonger, partners.toList(), (target) {
       used();
-      _strike(target, KroneAbility.merchant, player, () {
+      _strike(target, KroneAbility.fishmonger, player, () {
         final now = situation(player);
         final mine = _loose(player).where((c) => !now.isBanned(c)).toList();
         if (mine.isEmpty) return;
@@ -580,14 +577,14 @@ extension _Abilities on KroneRound {
               if (_rankOf(c) > _rankOf(given)) c,
           ];
           void finish(List<Card> back) {
-            _give([given], player, target, KroneAbility.merchant);
-            _give(back, target, player, KroneAbility.merchant);
+            _give([given], player, target, KroneAbility.fishmonger);
+            _give(back, target, player, KroneAbility.fishmonger);
             back.forEach(_renew);
           }
 
           better.isNotEmpty
               ? _surrender(
-                  KroneAbility.merchant,
+                  KroneAbility.fishmonger,
                   target,
                   player,
                   better,
@@ -595,7 +592,7 @@ extension _Abilities on KroneRound {
                   finish,
                 )
               : _highest(
-                  KroneAbility.merchant,
+                  KroneAbility.fishmonger,
                   target,
                   player,
                   _loose(target),
@@ -609,7 +606,7 @@ extension _Abilities on KroneRound {
           KroneQuestion(
             _decider(player),
             KroneAsk.gift,
-            KroneAbility.merchant,
+            KroneAbility.fishmonger,
             on: player,
             cards: mine,
             to: target,
@@ -620,8 +617,8 @@ extension _Abilities on KroneRound {
         );
       });
       if (times > 1) {
-        // Erst der zweite Tausch braucht die Alchemistin auf.
-        void again() => _drain(player, KroneAbility.merchant);
+        // Erst der zweite Tausch braucht die Schwarzmagierin auf.
+        void again() => _drain(player, KroneAbility.fishmonger);
         _steps.insert(0, () => _barter(player, card, times - 1, again));
       }
     });
@@ -643,7 +640,7 @@ extension _Abilities on KroneRound {
       if (_puppet case final p?) p.source,
     }.where(
       (c) =>
-          !const {null, KroneAbility.herald, KroneAbility.breaker}
+          !const {null, KroneAbility.pilot, KroneAbility.breakwater}
               .contains(kroneAbilityOf(c)) &&
           !kronePurelyNegative(c) &&
           !_stripped.containsKey(c),
@@ -654,7 +651,7 @@ extension _Abilities on KroneRound {
       KroneQuestion(
         _decider(player),
         KroneAsk.cards,
-        KroneAbility.breaker,
+        KroneAbility.breakwater,
         on: player,
         cards: cards,
         single: cards.toSet(),
@@ -663,7 +660,7 @@ extension _Abilities on KroneRound {
       (choices) {
         if (choices.isEmpty) return;
         used();
-        _drain(player, KroneAbility.breaker, when: choices.length > 2);
+        _drain(player, KroneAbility.breakwater, when: choices.length > 2);
         final chosen = [for (final i in choices) cards[i]];
         final hit = <Card>[];
         _first([
@@ -699,7 +696,7 @@ extension _Abilities on KroneRound {
     ].firstOrNull;
     if (holder != null &&
         (_isShielded(holder) || _laid.any((l) => l.card == card))) {
-      _strike(holder, KroneAbility.breaker, player, strip);
+      _strike(holder, KroneAbility.breakwater, player, strip);
     } else {
       strip();
     }
@@ -715,14 +712,14 @@ extension _Abilities on KroneRound {
     final cards = _spare(player).where((c) => c != card).toList();
     void bury(List<Card> chosen) {
       used();
-      _discard(player, KroneAbility.gravedigger, [...own, ...chosen]);
+      _discard(player, KroneAbility.loadmaster, [...own, ...chosen]);
     }
 
     if (cards.isEmpty) {
       if (between) {
         _askOption(
           player,
-          KroneAbility.gravedigger,
+          KroneAbility.loadmaster,
           const [
             [1],
           ],
@@ -736,7 +733,7 @@ extension _Abilities on KroneRound {
       KroneQuestion(
         _decider(player),
         KroneAsk.discard,
-        KroneAbility.gravedigger,
+        KroneAbility.loadmaster,
         on: player,
         cards: cards,
         limit: 2,
@@ -774,7 +771,7 @@ extension _Abilities on KroneRound {
       KroneQuestion(
         _decider(player),
         KroneAsk.deal,
-        KroneAbility.patron,
+        KroneAbility.messageBottle,
         on: player,
         players: players,
         cards: cards,
@@ -787,14 +784,14 @@ extension _Abilities on KroneRound {
         if (moves.isEmpty) return;
         used();
         final given = moves.values.fold(0, (n, some) => n + some.length);
-        _drain(player, KroneAbility.patron, when: given > 3);
+        _drain(player, KroneAbility.messageBottle, when: given > 3);
         _first([
           for (final MapEntry(key: (_, to), value: gift) in moves.entries)
             () => _strike(
                   to,
-                  KroneAbility.patron,
+                  KroneAbility.messageBottle,
                   player,
-                  () => _give(gift, player, to, KroneAbility.patron),
+                  () => _give(gift, player, to, KroneAbility.messageBottle),
                 ),
         ]);
       },
@@ -812,7 +809,7 @@ extension _Abilities on KroneRound {
     _first([
       for (final p in _rivals(player))
         if (_court(p).isNotEmpty)
-          () => _strike(p, KroneAbility.robber, player, () {
+          () => _strike(p, KroneAbility.kraken, player, () {
                 final drawn = shuffled(_court(p), _random).take(2 * factor);
                 many |= drawn.length > 2;
                 for (final c in sortedCards(drawn)) {
@@ -822,13 +819,13 @@ extension _Abilities on KroneRound {
               }),
       () {
         used();
-        _drain(player, KroneAbility.robber, when: many);
+        _drain(player, KroneAbility.kraken, when: many);
         if (cards.isEmpty) return;
         _ask(
           KroneQuestion(
             _decider(player),
             KroneAsk.loot,
-            KroneAbility.robber,
+            KroneAbility.kraken,
             on: player,
             cards: cards,
             owners: owners,
@@ -837,13 +834,13 @@ extension _Abilities on KroneRound {
           (choices) => _first([
             for (final i in choices)
               () => _surrender(
-                    KroneAbility.robber,
+                    KroneAbility.kraken,
                     owners[i],
                     player,
                     [cards[i]],
                     1,
                     (given) =>
-                        _give(given, owners[i], player, KroneAbility.robber),
+                        _give(given, owners[i], player, KroneAbility.kraken),
                   ),
           ]),
         );
@@ -865,13 +862,13 @@ extension _Abilities on KroneRound {
     }
 
     void choose(int from, List<Card> pool, Set<Card> need) {
-      _drain(player, KroneAbility.whirlwind, when: pool.length > 3);
+      _drain(player, KroneAbility.maelstrom, when: pool.length > 3);
       if (pool.length <= share) return put(from, pool);
       _ask(
         KroneQuestion(
           from,
           KroneAsk.gift,
-          KroneAbility.whirlwind,
+          KroneAbility.maelstrom,
           cards: pool,
           need: need,
           to: player,
@@ -884,7 +881,7 @@ extension _Abilities on KroneRound {
 
     _first([
       for (final p in rivals)
-        () => _strike(p, KroneAbility.whirlwind, player, () {
+        () => _strike(p, KroneAbility.maelstrom, player, () {
               players.add(p);
               final gone = spent;
               choose(p, _court(p), {
@@ -907,7 +904,7 @@ extension _Abilities on KroneRound {
           KroneQuestion(
             _decider(player),
             KroneAsk.deal,
-            KroneAbility.whirlwind,
+            KroneAbility.maelstrom,
             on: player,
             players: players,
             cards: cards,
@@ -918,7 +915,7 @@ extension _Abilities on KroneRound {
             final moves = _dealt(cards, owners, players, choices);
             for (final MapEntry(key: (from, to), value: some)
                 in moves.entries) {
-              _give(some, from, to, KroneAbility.whirlwind);
+              _give(some, from, to, KroneAbility.maelstrom);
             }
           },
         );
@@ -930,7 +927,7 @@ extension _Abilities on KroneRound {
           KroneQuestion(
             _decider(player),
             KroneAsk.order,
-            KroneAbility.whirlwind,
+            KroneAbility.maelstrom,
             on: player,
             players: others,
           ),
@@ -947,7 +944,7 @@ extension _Abilities on KroneRound {
     ]);
   }
 
-  /// Sperrt den Nächsten, den der Frostkönig noch treffen muss.
+  /// Sperrt den Nächsten, den der Poltergeist noch treffen muss.
   void _freeze(Frost frost) {
     _frosts.remove(frost);
     while (frost.left.isNotEmpty) {
@@ -955,7 +952,7 @@ extension _Abilities on KroneRound {
       if (!isPlaying(target)) continue;
       _strike(
         target,
-        KroneAbility.frostKing,
+        KroneAbility.poltergeist,
         frost.owner,
         lasting: true,
         () {
@@ -973,7 +970,7 @@ extension _Abilities on KroneRound {
               frost.owner,
               target,
               0,
-              ability: KroneAbility.frostKing,
+              ability: KroneAbility.poltergeist,
               rounds: rounds,
             ),
           );
@@ -984,21 +981,21 @@ extension _Abilities on KroneRound {
     }
   }
 
-  void _ember(int player, Card card, int factor, _Step used) => _askOption(
+  void _ward(int player, Card card, int factor, _Step used) => _askOption(
         player,
-        KroneAbility.ember,
+        KroneAbility.ward,
         const [
           [0],
           [1],
         ],
         (choice) {
           used();
-          _drain(player, KroneAbility.ember);
+          _drain(player, KroneAbility.ward);
           final attack = choice == 0;
           final roll = Die.d4.roll(_random);
           final rounds = roll * factor;
           _events.add(
-            KroneEmber(player, roll, attack: attack, rounds: rounds),
+            KroneWard(player, roll, attack: attack, rounds: rounds),
           );
           if (!attack) {
             _impose(KroneMark.immune, card, player, player, rounds);
@@ -1008,7 +1005,7 @@ extension _Abilities on KroneRound {
             for (final p in _rivals(player))
               () => _strike(
                     p,
-                    KroneAbility.ember,
+                    KroneAbility.ward,
                     player,
                     lasting: true,
                     () => _impose(KroneMark.silenced, card, player, p, rounds),
@@ -1026,17 +1023,17 @@ extension _Abilities on KroneRound {
       for (final i in chosen) {
         (eaten[owners[i]] ??= []).add(cards[i]);
       }
-      eaten.forEach((p, some) => _discard(p, KroneAbility.glutton, some));
+      eaten.forEach((p, some) => _discard(p, KroneAbility.reaper, some));
     }
 
     _first([
       for (final p in _rivals(player))
         () => _strike(
               p,
-              KroneAbility.glutton,
+              KroneAbility.reaper,
               player,
               () => _highest(
-                KroneAbility.glutton,
+                KroneAbility.reaper,
                 p,
                 player,
                 _loose(p),
@@ -1053,7 +1050,7 @@ extension _Abilities on KroneRound {
           used();
           _drain(
             player,
-            KroneAbility.glutton,
+            KroneAbility.reaper,
             when: cards.length > owners.toSet().length,
           );
           return eat([for (var i = 0; i < cards.length; i++) i]);
@@ -1062,7 +1059,7 @@ extension _Abilities on KroneRound {
           KroneQuestion(
             _decider(player),
             KroneAsk.oneEach,
-            KroneAbility.glutton,
+            KroneAbility.reaper,
             on: player,
             cards: cards,
             owners: owners,
@@ -1079,11 +1076,11 @@ extension _Abilities on KroneRound {
 
   // --- Am Ende des Stichs --------------------------------------------------
 
-  /// Diebin und Wiedergänger holen Karten zurück, die Alchemistin bleibt.
+  /// Diebin und Wiedergänger holen Karten zurück, die Schwarzmagierin bleibt.
   void _redeem(Claim claim) {
     final Claim(:owner, :ability, :card, :play) = claim;
     if (!isPlaying(owner)) return;
-    if (ability == KroneAbility.alchemist) {
+    if (ability == KroneAbility.darkMage) {
       if (!_table.remove(card)) return;
       _useUp(card, ability);
       _laid.add(Laid(owner, card, ability, _time));
@@ -1131,7 +1128,7 @@ extension _Abilities on KroneRound {
         final chosen = [for (final i in choices) cards[i]];
         _table.removeWhere(chosen.contains);
         _hands[owner] = [..._hands[owner], ...chosen]..sort(_byRank);
-        _knightLeaves(chosen.where((c) => !own.contains(c)));
+        _necromancerLeaves(chosen.where((c) => !own.contains(c)));
         _useUp(card, ability);
         _drain(owner, ability, when: chosen.where(single.contains).length > 1);
         // Der Wiedergänger erneuert sich selbst.
@@ -1151,20 +1148,21 @@ extension _Abilities on KroneRound {
     final now = situation(player);
     bool works(Card c, KroneAbility? ability) => switch (ability) {
           KroneAbility.collector => first,
-          KroneAbility.knight =>
-            first && (kroneAbilityOf(c) != ability || _knightClaims),
-          KroneAbility.gravedigger => true,
-          KroneAbility.hermit => !_risen.contains(c) && !_rising.containsKey(c),
+          KroneAbility.necromancer =>
+            first && (kroneAbilityOf(c) != ability || _necromancerClaims),
+          KroneAbility.loadmaster => true,
+          KroneAbility.vampire =>
+            !_risen.contains(c) && !_rising.containsKey(c),
           _ => false,
         };
     return [
       for (final c in _hands[player])
         if (!now.isBanned(c))
           if (now.abilityOf(c) case final ability?)
-            if (ability == KroneAbility.mimic)
+            if (ability == KroneAbility.doppelganger)
               for (final last in _lastUsed)
                 if (kroneAbilityOf(last) case final borrowed?
-                    when borrowed != KroneAbility.hermit && works(c, borrowed))
+                    when borrowed != KroneAbility.vampire && works(c, borrowed))
                   (c, borrowed)
                 else
                   ...[]
@@ -1205,19 +1203,19 @@ extension _Abilities on KroneRound {
             });
           });
         }, factor: factor);
-      case KroneAbility.knight:
+      case KroneAbility.necromancer:
         _askPlayer(
           player,
           ability,
           partners,
           (victim) => _claim(player, card, victim, factor, done),
         );
-      case KroneAbility.gravedigger:
+      case KroneAbility.loadmaster:
         _first([
           () => _bury(player, card, used, between: true),
           () => _settle(player),
         ]);
-      case KroneAbility.hermit:
+      case KroneAbility.vampire:
         _askOption(
           player,
           ability,
@@ -1244,14 +1242,14 @@ extension _Abilities on KroneRound {
     }
   }
 
-  /// Der Raubritter fordert von [victim] bestimmte Karten, höchstens [count].
+  /// Der Totenbeschwörer fordert von [victim] höchstens [count] Karten.
   void _claim(int player, Card card, int victim, int count, _Step done) {
     final cards = _distinct(_rivals(player).expand(_loose));
     _ask(
       KroneQuestion(
         _decider(player),
         KroneAsk.cards,
-        KroneAbility.knight,
+        KroneAbility.necromancer,
         on: player,
         cards: cards,
         single: cards.toSet(),
@@ -1261,10 +1259,10 @@ extension _Abilities on KroneRound {
       (choices) {
         if (choices.isEmpty) return;
         done();
-        _note(card, KroneAbility.knight);
-        final own = kroneAbilityOf(card) == KroneAbility.knight;
-        if (own && _forKnight()) _spent.add(card);
-        _strike(victim, KroneAbility.knight, player, () {
+        _note(card, KroneAbility.necromancer);
+        final own = kroneAbilityOf(card) == KroneAbility.necromancer;
+        if (own && _forNecromancer()) _spent.add(card);
+        _strike(victim, KroneAbility.necromancer, player, () {
           final match = <Card>[];
           for (final i in choices) {
             final found = _loose(victim)
@@ -1276,11 +1274,12 @@ extension _Abilities on KroneRound {
             );
           }
           if (match.isEmpty) return;
-          _drain(player, KroneAbility.knight, when: choices.length > 1);
-          _surrender(KroneAbility.knight, victim, player, match, match.length,
+          _drain(player, KroneAbility.necromancer, when: choices.length > 1);
+          _surrender(
+              KroneAbility.necromancer, victim, player, match, match.length,
               (given) {
-            _give(given, victim, player, KroneAbility.knight);
-            _give([card], player, victim, KroneAbility.knight);
+            _give(given, victim, player, KroneAbility.necromancer);
+            _give([card], player, victim, KroneAbility.necromancer);
             given.forEach(_renew);
           });
         });
@@ -1288,9 +1287,9 @@ extension _Abilities on KroneRound {
     );
   }
 
-  // --- Puppenspieler -------------------------------------------------------
+  // --- Sirene --------------------------------------------------------------
 
-  /// Der Puppenspieler ist für seinen Mitspieler am Zug.
+  /// Die Sirene ist für ihren Mitspieler am Zug.
   void _playFor(Puppet puppet) {
     final target = puppet.target;
     final hand = _hands[target];
@@ -1311,7 +1310,7 @@ extension _Abilities on KroneRound {
       KroneQuestion(
         puppet.owner,
         KroneAsk.play,
-        KroneAbility.puppeteer,
+        KroneAbility.siren,
         on: target,
         cards: List.of(hand),
         sets: sets,
@@ -1325,7 +1324,7 @@ extension _Abilities on KroneRound {
           KroneQuestion(
             puppet.owner,
             KroneAsk.option,
-            KroneAbility.puppeteer,
+            KroneAbility.siren,
             on: target,
             options: [
               for (final r in readings)
@@ -1344,15 +1343,17 @@ extension _Abilities on KroneRound {
     );
   }
 
-  /// Er setzt für ihn aus und kann ihn dabei den Plagegeist weitergeben lassen.
+  /// Sie setzt für ihn aus und kann ihn den Klabautermann weitergeben lassen.
   void _passFor(Puppet puppet) {
     final target = puppet.target;
     _pass(target);
-    if (!_hands[target].any(_isPlague) || _plagueHeirs(target).isEmpty) return;
+    if (!_hands[target].any(_isKlabauter) || _klabauterHeirs(target).isEmpty) {
+      return;
+    }
     _first([
       () => _askOption(
             target,
-            KroneAbility.plague,
+            KroneAbility.klabauter,
             const [
               [1],
             ],

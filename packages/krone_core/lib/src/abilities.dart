@@ -130,22 +130,22 @@ enum KroneAbility {
   ),
 
   // --- Pack 2 --------------------------------------------------------------
-  frostwolf(
-    'Frostwolf',
+  sailor(
+    'Matrose',
     [KroneKind.support],
     KroneUse.counts,
-    'Jeder Frostwolf erhöht alle Buben, die du mit ihm legst, um eins. Einer '
+    'Jeder Matrose erhöht alle Buben, die du mit ihm legst, um eins. Einer '
         'allein zählt also schon als Dame.',
   ),
-  forger(
-    'Fälscherin',
+  smuggler(
+    'Schmugglerin',
     [KroneKind.counter],
     KroneUse.held,
-    'Solange du die Fälscherin auf der Hand hast: Fordert jemand eine Karte '
+    'Solange du die Schmugglerin auf der Hand hast: Fordert jemand eine Karte '
         'von dir, gibst du ihm eine beliebige andere, nur keine negative.',
   ),
-  merchant(
-    'Händlerin',
+  fishmonger(
+    'Fischhändlerin',
     [KroneKind.demand],
     KroneUse.acts,
     'Gib einem Mitspieler eine deiner Karten. Er muss dir dafür eine höhere '
@@ -153,8 +153,8 @@ enum KroneAbility {
         'Karte ist erneuert.',
     doubles: true,
   ),
-  shieldmaiden(
-    'Schildmaid',
+  figurehead(
+    'Galionsfigur',
     [KroneKind.counter],
     KroneUse.acts,
     'Sie bleibt vor dir liegen. Trifft dich ein Angriff, eine Forderkarte oder '
@@ -163,16 +163,16 @@ enum KroneAbility {
         'der anderen. Eine 1 zählt als 5.',
     once: true,
   ),
-  herald(
-    'Heroldin',
+  pilot(
+    'Lotsin',
     [KroneKind.support],
     KroneUse.held,
     'Wer sie hat, legt sie zu Beginn der Runde ab und spielt an. Das kann '
         'niemand verhindern.',
     once: true,
   ),
-  breaker(
-    'Bannmeister',
+  breakwater(
+    'Wellenbrecher',
     [KroneKind.counter],
     KroneUse.acts,
     'Bestimme bis zu zwei Karten mit Fähigkeit, egal wo sie sind. Sie '
@@ -180,8 +180,8 @@ enum KroneAbility {
         'sofort.',
     doubles: true,
   ),
-  gravedigger(
-    'Totengräber',
+  loadmaster(
+    'Lademeister',
     [KroneKind.support],
     KroneUse.acts,
     'Lege bis zu zwei Handkarten ab oder beliebig viele einer Höhe. Das geht, '
@@ -189,16 +189,16 @@ enum KroneAbility {
         'Negative Karten kannst du so nicht ablegen.',
     once: true,
   ),
-  patron(
-    'Gönner',
+  messageBottle(
+    'Flaschenpost',
     [KroneKind.attack],
     KroneUse.acts,
     'Verschenke bis zu drei Handkarten an deine Mitspieler, alle an einen oder '
         'verteilt. Negative Karten kannst du nicht verschenken.',
     doubles: true,
   ),
-  plague(
-    'Plagegeist',
+  klabauter(
+    'Klabautermann',
     [KroneKind.negative],
     KroneUse.held,
     'Er liegt offen vor dir. Solange er da ist, sind alle deine Karten um eins '
@@ -208,16 +208,16 @@ enum KroneAbility {
         'ihn hast.',
     once: true,
   ),
-  robber(
-    'Räuberhauptmann',
+  kraken(
+    'Krake',
     [KroneKind.demand],
     KroneUse.acts,
     'Ziehe von jedem Mitspieler zwei Karten ab Bube. Behalte beide von einem '
         'Spieler oder höchstens eine von jedem.',
     doubles: true,
   ),
-  whirlwind(
-    'Wirbelsturm',
+  maelstrom(
+    'Mahlstrom',
     [KroneKind.attack],
     KroneUse.acts,
     'Jeder Mitspieler legt drei Karten ab Bube vor sich, du drei beliebige. Du '
@@ -225,8 +225,8 @@ enum KroneAbility {
         'der Spieler ändern. Sie gilt bis zum Ende der Runde.',
     doubles: true,
   ),
-  puppeteer(
-    'Puppenspieler',
+  siren(
+    'Sirene',
     [KroneKind.attack],
     KroneUse.acts,
     'Bestimme einen Mitspieler. Bis zum nächsten Stich siehst du seine Karten '
@@ -237,39 +237,39 @@ enum KroneAbility {
   ),
 
   // --- Pack 3 --------------------------------------------------------------
-  imp(
-    'Bergwicht',
+  skeleton(
+    'Skelett',
     [KroneKind.support],
     KroneUse.counts,
-    'Je zwei Bergwichte erhöhen alle Buben, die du mit ihnen legst, um eins. '
-        'Statt zu erhöhen kann einer von ihnen als zwei Buben zählen.',
+    'Je zwei Skelette erhöhen alle Buben, die du mit ihnen legst, um eins. '
+        'Statt zu erhöhen kann eines von ihnen als zwei Buben zählen.',
   ),
-  sleeper(
-    'Schlafmütze',
+  apprentice(
+    'Zauberlehrling',
     [KroneKind.negative],
     KroneUse.acts,
-    'Spielst du sie aus, wirfst du den Vierer-Würfel. So viele Runden bist du '
+    'Spielst du ihn aus, wirfst du den Vierer-Würfel. So viele Runden bist du '
         'selbst gesperrt.',
     once: true,
   ),
-  alchemist(
-    'Alchemistin',
+  darkMage(
+    'Schwarzmagierin',
     [KroneKind.support],
     KroneUse.acts,
     'Nach dem Stich bleibt sie vor dir liegen. Die nächste Fähigkeit, die du '
         'nutzt, wirkt doppelt so lange oder doppelt so stark. Bringt das bei '
-        'ihr nichts, wartet die Alchemistin auf die nächste.',
+        'ihr nichts, wartet die Schwarzmagierin auf die nächste.',
   ),
-  hermit(
-    'Einsiedlerin',
+  vampire(
+    'Vampirin',
     [KroneKind.support],
     KroneUse.interlude,
     'Zeige sie nach einem Stich her und setze die nächsten zwei Stiche aus. '
         'Danach ist sie ein Joker, solange die Runde dauert. Du darfst sie auch '
         'mit Damen legen, dann zählen alle als Joker.',
   ),
-  poisoner(
-    'Giftmischerin',
+  curseWeaver(
+    'Fluchweberin',
     [KroneKind.attack],
     KroneUse.acts,
     'Bestimme einen Mitspieler und wirf zwei Vierer-Würfel. Der eine sagt, um '
@@ -277,8 +277,8 @@ enum KroneAbility {
         'Welcher was sagt, bestimmst du. Eine 1 gilt für die Dauer als 5.',
     doubles: true,
   ),
-  smith(
-    'Waffenschmied',
+  warlock(
+    'Hexenmeister',
     [KroneKind.support],
     KroneUse.acts,
     'Wirf zwei Vierer-Würfel. Der eine sagt, um wie viel deine Karten ab der '
@@ -286,8 +286,8 @@ enum KroneAbility {
         'sagt, bestimmst du. Eine 1 gilt für die Dauer als 5.',
     doubles: true,
   ),
-  frostKing(
-    'Frostkönig',
+  poltergeist(
+    'Poltergeist',
     [KroneKind.attack, KroneKind.negative],
     KroneUse.acts,
     'Bestimme einen Mitspieler. Er ist zwei Runden gesperrt, danach der links '
@@ -295,34 +295,34 @@ enum KroneAbility {
         'es nur eine Runde.',
     doubles: true,
   ),
-  mimic(
-    'Nachahmerin',
+  doppelganger(
+    'Doppelgänger',
     [KroneKind.all],
     KroneUse.counts,
-    'Sie hat immer die Fähigkeit, die zuletzt jemand genutzt hat. Waren es '
-        'mehrere zugleich, suchst du dir eine aus. Sie verbraucht sich nicht.',
+    'Er hat immer die Fähigkeit, die zuletzt jemand genutzt hat. Waren es '
+        'mehrere zugleich, suchst du dir eine aus. Er verbraucht sich nicht.',
   ),
-  knight(
-    'Raubritter',
+  necromancer(
+    'Totenbeschwörer',
     [KroneKind.demand, KroneKind.support],
     KroneUse.counts,
     'Du kannst ihn zweimal nutzen. Nach einem Stich, wenn du als Erster dran '
         'bist: Fordere von einem Mitspieler eine bestimmte Karte. Hat er sie, '
-        'tauscht er sie gegen den Raubritter. Oder beim Ausspielen: Er und die '
-        'Könige, die du mit ihm legst, zählen als 2. Fordern kann nur, wer ihn '
-        'von Anfang an hat.',
+        'tauscht er sie gegen den Totenbeschwörer. Oder beim Ausspielen: Er '
+        'und die Könige, die du mit ihm legst, zählen als 2. Fordern kann nur, '
+        'wer ihn von Anfang an hat.',
     doubles: true,
   ),
-  mermaid(
-    'Nixe',
+  willOWisp(
+    'Irrlicht',
     [KroneKind.counter, KroneKind.attack, KroneKind.negative],
     KroneUse.acts,
-    'Die Nixe und die Joker, die du mit ihr legst, stechen alles außer der '
+    'Das Irrlicht und die Joker, die du mit ihm legst, stechen alles außer der '
         'Wächterin. Danach bestimmst du, welche Höhe sie haben, von 3 bis Ass. '
         'Wer in diesem Stich noch stechen kann, muss es auch tun.',
   ),
-  ember(
-    'Glutgeist',
+  ward(
+    'Bannkreis',
     [KroneKind.counter, KroneKind.attack],
     KroneUse.acts,
     'Wirf den Vierer-Würfel und wähle vorher, was so viele Runden lang gilt: '
@@ -330,8 +330,8 @@ enum KroneAbility {
         'Fähigkeiten treffen dich nicht.',
     doubles: true,
   ),
-  glutton(
-    'Vielfraß',
+  reaper(
+    'Sensenmann',
     [KroneKind.attack],
     KroneUse.acts,
     'Jeder Mitspieler zeigt dir seine zwei höchsten Karten. Du bestimmst, '
@@ -357,7 +357,7 @@ enum KroneAbility {
   /// Lässt sich in einer Runde nicht erneuern.
   final bool once;
 
-  /// Kann durch die Alchemistin doppelt wirken.
+  /// Kann durch die Schwarzmagierin doppelt wirken.
   final bool doubles;
 
   /// „Angriff, Negativ“.
@@ -369,7 +369,7 @@ enum KroneAbility {
 
   bool get isNegative => kinds.contains(KroneKind.negative);
 
-  /// Die Schildmaid kann sie abwehren.
+  /// Die Galionsfigur kann sie abwehren.
   bool get isHostile =>
       isNegative ||
       kinds.contains(KroneKind.attack) ||
@@ -386,16 +386,16 @@ const _pack1 = [
   [KroneAbility.thief, KroneAbility.giant],
 ];
 const _pack2 = [
-  [KroneAbility.forger, KroneAbility.breaker],
-  [KroneAbility.merchant, KroneAbility.gravedigger],
-  [KroneAbility.shieldmaiden, KroneAbility.patron],
-  [KroneAbility.herald, KroneAbility.plague],
+  [KroneAbility.smuggler, KroneAbility.breakwater],
+  [KroneAbility.fishmonger, KroneAbility.loadmaster],
+  [KroneAbility.figurehead, KroneAbility.messageBottle],
+  [KroneAbility.pilot, KroneAbility.klabauter],
 ];
 const _pack3 = [
-  [KroneAbility.sleeper, KroneAbility.smith],
-  [KroneAbility.alchemist, KroneAbility.frostKing],
-  [KroneAbility.hermit, KroneAbility.mimic],
-  [KroneAbility.poisoner, KroneAbility.knight],
+  [KroneAbility.apprentice, KroneAbility.warlock],
+  [KroneAbility.darkMage, KroneAbility.poltergeist],
+  [KroneAbility.vampire, KroneAbility.doppelganger],
+  [KroneAbility.curseWeaver, KroneAbility.necromancer],
 ];
 
 /// Je Pack die Buben, dann je Farbe (Herz, Karo, Kreuz, Pik) Dame und König,
@@ -407,14 +407,14 @@ const _packs = [
     [KroneAbility.shifter, KroneAbility.jailer, KroneAbility.dragon],
   ),
   (
-    KroneAbility.frostwolf,
+    KroneAbility.sailor,
     _pack2,
-    [KroneAbility.robber, KroneAbility.whirlwind, KroneAbility.puppeteer],
+    [KroneAbility.kraken, KroneAbility.maelstrom, KroneAbility.siren],
   ),
   (
-    KroneAbility.imp,
+    KroneAbility.skeleton,
     _pack3,
-    [KroneAbility.mermaid, KroneAbility.ember, KroneAbility.glutton],
+    [KroneAbility.willOWisp, KroneAbility.ward, KroneAbility.reaper],
   ),
 ];
 
@@ -452,8 +452,8 @@ KroneAbility? kroneAbilityOf(Card card) => _abilities[card.id];
 bool kronePurelyNegative(Card card) =>
     kroneAbilityOf(card)?.isPurelyNegative ?? false;
 
-/// Der Plagegeist liegt offen vor seinem Besitzer.
-bool kroneLiesOpen(Card card) => kroneAbilityOf(card) == KroneAbility.plague;
+/// Der Klabautermann liegt offen vor seinem Besitzer.
+bool kroneLiesOpen(Card card) => kroneAbilityOf(card) == KroneAbility.klabauter;
 
 /// Ob ein Verbot von [banned] auch [card] trifft. Zahlen, Ass und 2 sind in
 /// allen Packs gleich, Bildkarten und Joker gibt es nur einmal.

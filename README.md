@@ -245,19 +245,19 @@ Der Name ist ein Arbeitstitel. Bisher gibt es das Grundspiel und die Fähigkeite
 
 Namen und Texte der Figuren stehen in `KroneAbility`, hier das Zusammenspiel:
 
-- Jede Fähigkeit wirkt nur einmal je Runde (`KroneRound.spent`). Zöllner, Händlerin und Raubritter erneuern die Karte, die sie bringen, außer wo `KroneAbility.once` das ausschließt. Wiedergänger und Nachahmerin erneuern sich selbst, der Raubritter geht zweimal.
-- Dieselben Karten können Verschiedenes bedeuten (Buben, Gauklerin, Riese, Gestaltwandler, Nachahmerin, Raubritter). `KroneSituation.readings` liefert alle erlaubten Bedeutungen, ein Zug nennt immer Höhe, Anzahl, Gestalt und geborgte Fähigkeit.
+- Jede Fähigkeit wirkt nur einmal je Runde (`KroneRound.spent`). Zöllner, Fischhändlerin und Totenbeschwörer erneuern die Karte, die sie bringen, außer wo `KroneAbility.once` das ausschließt. Wiedergänger und Doppelgänger erneuern sich selbst, der Totenbeschwörer geht zweimal.
+- Dieselben Karten können Verschiedenes bedeuten (Buben, Gauklerin, Riese, Gestaltwandler, Doppelgänger, Totenbeschwörer). `KroneSituation.readings` liefert alle erlaubten Bedeutungen, ein Zug nennt immer Höhe, Anzahl, Gestalt und geborgte Fähigkeit.
 - Braucht eine Fähigkeit eine Entscheidung, stellt die Runde eine `KroneQuestion`. Was danach noch kommt, wartet in `KroneRound._steps`; die Wirkungen selbst stehen in `round_abilities.dart`.
 - Auf jeden Stich folgt eine Zwischenrunde. Eine Sperre von n Runden trifft n Stiche und n Zwischenrunden, ab dem nächsten Mal, wo der Spieler dran wäre. Mehrere Sperren zählen nicht zusammen.
 - Die Jägerin sperrt in der Runde nach dem Überspringen.
 - Der Drache darf auch gesperrt gelegt werden und sticht Joker, aber nicht die Wächterin. Er beendet, was die anderen zuvor in diesem Stich bewirkt haben; Wirkungen aus früheren Stichen laufen weiter.
 - Zuerst nimmt die Diebin Karten zurück, dann der Wiedergänger. Wer keine Karten mehr hat, bekommt keine mehr.
-- Fordern (Zöllner, Raubritter) darf nur, wer in der Zwischenrunde als Erster dran ist. Hat der Raubritter nach Tribut und Almosen einmal den Besitzer gewechselt, kann niemand mehr mit ihm fordern, als 2 geht er weiterhin.
-- Wer die Fälscherin hat, gibt statt einer geforderten Karte eine beliebige andere, aber keine negative.
-- Rein negative Karten (Plagegeist, Schlafmütze) gehen weder als Tribut oder Almosen noch als Geschenk weg. Den Plagegeist kann auch niemand fordern oder ziehen, er liegt offen, zählt aber zur Hand.
+- Fordern (Zöllner, Totenbeschwörer) darf nur, wer in der Zwischenrunde als Erster dran ist. Hat der Totenbeschwörer nach Tribut und Almosen einmal den Besitzer gewechselt, kann niemand mehr mit ihm fordern, als 2 geht er weiterhin.
+- Wer die Schmugglerin hat, gibt statt einer geforderten Karte eine beliebige andere, aber keine negative.
+- Rein negative Karten (Klabautermann, Zauberlehrling) gehen weder als Tribut oder Almosen noch als Geschenk weg. Den Klabautermann kann auch niemand fordern oder ziehen, er liegt offen, zählt aber zur Hand.
 - Erhöhungen zählen nicht zusammen, die stärkste gilt; ebenso beim Erniedrigen. Beides wird miteinander verrechnet und endet bei 3 und Joker.
-- Die Schildmaid wehrt die erste Wirkung ganz ab, danach schützt sie so lange, wie der Würfel zeigt. Dauerhaftes läuft darunter weiter und trifft erst, wenn der Schutz vorbei ist.
-- Die Alchemistin verdoppelt nur Fähigkeiten mit `KroneAbility.doubles`, bei Dauer und Stärke nur die Dauer. Bringt das Verdoppeln nichts, bleibt sie liegen und wartet auf die nächste Fähigkeit (`_drain`). Bei geborgten Fähigkeiten zählt die geborgte. Der Zöllner bringt dann die zwei höchsten Karten, der Raubritter fordert zwei, der Räuberhauptmann zieht vier von jedem, der Wirbelsturm nimmt sechs von jedem, und der Puppenspieler spielt zwei Stiche lang.
+- Die Galionsfigur wehrt die erste Wirkung ganz ab, danach schützt sie so lange, wie der Würfel zeigt. Dauerhaftes läuft darunter weiter und trifft erst, wenn der Schutz vorbei ist.
+- Die Schwarzmagierin verdoppelt nur Fähigkeiten mit `KroneAbility.doubles`, bei Dauer und Stärke nur die Dauer. Bringt das Verdoppeln nichts, bleibt sie liegen und wartet auf die nächste Fähigkeit (`_drain`). Bei geborgten Fähigkeiten zählt die geborgte. Der Zöllner bringt dann die zwei höchsten Karten, der Totenbeschwörer fordert zwei, die Krake zieht vier von jedem, der Mahlstrom nimmt sechs von jedem, und die Sirene spielt zwei Stiche lang.
 - Wer seine letzte Karte legt und noch gesperrt ist, bekommt seinen Platz erst, wenn die Sperre vorbei ist.
-- Die Reihenfolge nach dem Wirbelsturm gilt bis zum Ende der Runde.
+- Die Reihenfolge nach dem Mahlstrom gilt bis zum Ende der Runde.
 - Kann niemand anspielen, vergeht eine Runde ohne Stich.

@@ -134,7 +134,7 @@ class KroneSnapshot {
   /// Alle laufenden Wirkungen außer verbotenen Karten.
   final List<KroneStatus> statuses;
 
-  /// Karten, die offen vor den Spielern liegen. Der Plagegeist zählt trotzdem
+  /// Karten, die offen vor den Spielern liegen. Der Klabautermann zählt trotzdem
   /// zur Hand.
   final List<List<Card>> laid;
 

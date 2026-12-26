@@ -82,7 +82,7 @@ class Effect {
   bool activeAt(int time) => from <= time && time < until;
 }
 
-/// Der Frostkönig geht um: Nach der laufenden Sperre ist der Nächste dran.
+/// Der Poltergeist geht um: Nach der laufenden Sperre ist der Nächste dran.
 class Frost {
   Frost(this.source, this.owner, this.start, this.left, this.factor);
 

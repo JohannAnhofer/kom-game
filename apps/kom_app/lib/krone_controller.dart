@@ -124,7 +124,7 @@ class KroneController extends HostedTableController<KroneSnapshot> {
   @override
   Object handGroup(Card card) => _rankOf(card);
 
-  /// Die Einsiedlerin kann inzwischen Joker sein.
+  /// Die Vampirin kann inzwischen Joker sein.
   Rank _rankOf(Card card) => situation.rankOf(card);
 
   bool get _yours => stage == TableStage.yourTurn && question == null;
@@ -145,14 +145,14 @@ class KroneController extends HostedTableController<KroneSnapshot> {
   /// Karten, die offen vor [player] liegen.
   List<Card> laidBy(int player) => shown.laid[player];
 
-  static bool isAlchemist(Card card) =>
-      kroneAbilityOf(card) == KroneAbility.alchemist;
+  static bool isDarkMage(Card card) =>
+      kroneAbilityOf(card) == KroneAbility.darkMage;
 
-  /// Ob die Alchemistin verdoppeln kann, worum es in [question] geht.
+  /// Ob die Schwarzmagierin verdoppeln kann, worum es in [question] geht.
   bool mayDouble(KroneQuestion question) =>
       !question.isGift &&
       (question.ability?.doubles ?? false) &&
-      laidBy(question.on).any(isAlchemist);
+      laidBy(question.on).any(isDarkMage);
 
   List<int>? _seating;
 
@@ -552,7 +552,7 @@ class KroneController extends HostedTableController<KroneSnapshot> {
         addStep(
           time,
           () => _announce(
-            '${_does(player, 'legst', 'legt')} die Nixe als '
+            '${_does(player, 'legst', 'legt')} das Irrlicht als '
             '${rankName(rank)}. Wer kann, muss stechen',
           ),
         );
@@ -596,7 +596,7 @@ class KroneController extends HostedTableController<KroneSnapshot> {
           '${_does(player, 'verbietest', 'verbietet')} '
           '${kroneCardName(card)} für ${rounds(event.rounds)}',
         );
-      case KroneEmber(:final player, :final attack):
+      case KroneWard(:final player, :final attack):
         final length = rounds(event.rounds);
         _showEffect(
           event,
@@ -623,7 +623,7 @@ class KroneController extends HostedTableController<KroneSnapshot> {
         _showEffect(
           event,
           time,
-          'Die Schildmaid schützt ${_them([player])} vor: ${against.label}. '
+          'Die Galionsfigur schützt ${_them([player])} vor: ${against.label}. '
           'Sie hält ${rounds(event.rounds)}',
         );
       case KroneBlocked(:final player, :final against):
@@ -636,12 +636,12 @@ class KroneController extends HostedTableController<KroneSnapshot> {
       case KroneLaid(:final player, :final card):
         addStep(time, () {
           if (kroneLiesOpen(card)) {
-            _announce('${_does(player, 'hast', 'hat')} den Plagegeist');
+            _announce('${_does(player, 'hast', 'hat')} den Klabautermann');
           } else {
             _staying.add(card);
             _announce(
-              isAlchemist(card)
-                  ? 'Alchemistin wirkt bald doppelt für ${_whom(player)}'
+              isDarkMage(card)
+                  ? 'Schwarzmagierin wirkt bald doppelt für ${_whom(player)}'
                   : '${kroneCardName(card)} bleibt vor ${_whom(player)} liegen',
             );
           }
@@ -669,7 +669,7 @@ class KroneController extends HostedTableController<KroneSnapshot> {
         _show(
           time,
           KroneReveal(
-            KroneAbility.breaker.label,
+            KroneAbility.breakwater.label,
             cards.length == 1
                 ? 'Diese Karte verliert ihre Fähigkeit.'
                 : 'Diese Karten verlieren ihre Fähigkeit.',
@@ -678,7 +678,7 @@ class KroneController extends HostedTableController<KroneSnapshot> {
           '${_does(player, 'nimmst', 'nimmt')} $names die Fähigkeit',
         );
       case KroneDiscarded(:final player, :final ability, :final cards):
-        final both = ability == KroneAbility.glutton && cards.length > 1;
+        final both = ability == KroneAbility.reaper && cards.length > 1;
         final what =
             '${_does(player, 'legst', 'legt')} ${both ? 'beide ' : ''}ab:';
         _show(
@@ -690,12 +690,12 @@ class KroneController extends HostedTableController<KroneSnapshot> {
       case KroneHanded(:final from, :final to, :final count, :final ability):
         final gives =
             '${_does(from, 'gibst', 'gibt')} ${_whom(to)} '
-            '${ability == KroneAbility.plague ? 'den Plagegeist' : _cards(count)}';
+            '${ability == KroneAbility.klabauter ? 'den Klabautermann' : _cards(count)}';
         void move() {
           active = from;
           _hand(event);
         }
-        if (ability != KroneAbility.plague && event.involves(human)) {
+        if (ability != KroneAbility.klabauter && event.involves(human)) {
           _show(
             time,
             KroneReveal(
@@ -748,7 +748,7 @@ class KroneController extends HostedTableController<KroneSnapshot> {
           _show(
             time + 2000,
             KroneReveal(
-              KroneAbility.puppeteer.label,
+              KroneAbility.siren.label,
               'Diese Karten hat ${nameOf(target)}:',
               cards,
             ),
@@ -759,12 +759,12 @@ class KroneController extends HostedTableController<KroneSnapshot> {
         addStep(
           time,
           () => _announce(
-            '${_does(player, 'zeigst', 'zeigt')} die Einsiedlerin und '
+            '${_does(player, 'zeigst', 'zeigt')} die Vampirin und '
             'setzt zwei Stiche aus',
           ),
         );
       case KroneRisen():
-        addStep(time, () => _announce('Die Einsiedlerin ist jetzt ein Joker'));
+        addStep(time, () => _announce('Die Vampirin ist jetzt ein Joker'));
       case KroneShattered(:final player):
         addStep(time, () {
           _announce(
@@ -845,7 +845,7 @@ class KroneController extends HostedTableController<KroneSnapshot> {
   static String? _explain(KronePlayed play) {
     final count = play.size == 1 ? '' : '${play.size} × ';
     if (play.mimicked case final mimicked?) {
-      return 'Die Nachahmerin wirkt wie: ${kroneAbilityOf(mimicked)!.label}';
+      return 'Der Doppelgänger wirkt wie: ${kroneAbilityOf(mimicked)!.label}';
     }
     final copied = play.copied;
     if (copied != null) {

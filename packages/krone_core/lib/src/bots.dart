@@ -203,7 +203,7 @@ class KroneMediumBot extends KroneBot {
   /// Nummern der gewählten Möglichkeiten; keine, wenn die Fähigkeit nichts
   /// bringt.
   static List<int> _answer(KroneView view, KroneQuestion question) {
-    // Als Puppenspieler lässt man den anderen möglichst nichts tun.
+    // Als Sirene lässt man den anderen möglichst nichts tun.
     if (question.on != question.player) {
       if (question.optional) return const [];
       return question.ask == KroneAsk.play
@@ -278,11 +278,13 @@ class KroneMediumBot extends KroneBot {
         return [players.length - 1];
       case KroneAbility.collector:
         return richest();
-      case KroneAbility.merchant:
+      case KroneAbility.fishmonger:
         return nearlyDone ? const [] : richest();
-      case KroneAbility.knight when question.ask == KroneAsk.player:
+      case KroneAbility.necromancer when question.ask == KroneAsk.player:
         return richest();
-      case KroneAbility.judge || KroneAbility.breaker || KroneAbility.knight:
+      case KroneAbility.judge ||
+            KroneAbility.breakwater ||
+            KroneAbility.necromancer:
         final foreign = byWorth([
           for (final (i, c) in cards.indexed)
             if (!view.hand.any((own) => kroneSameCard(c, own))) i,
@@ -305,7 +307,7 @@ class KroneMediumBot extends KroneBot {
               i,
           ...strong.reversed.take(question.limit),
         ];
-      case KroneAbility.robber:
+      case KroneAbility.kraken:
         if (nearlyDone) return const [];
         final taken = <int>[];
         for (final i in byWorth().reversed.where(isStrong)) {
@@ -314,13 +316,13 @@ class KroneMediumBot extends KroneBot {
           if (same.length < question.limit) taken.add(i);
         }
         return taken;
-      case KroneAbility.glutton:
+      case KroneAbility.reaper:
         final from = <int>{};
         return [
           for (final i in byWorth().reversed)
             if (from.add(question.owners[i])) i,
         ];
-      case KroneAbility.patron:
+      case KroneAbility.messageBottle:
         // Die niedrigsten Karten bekommt, wer vorn liegt.
         final gone = byWorth().take(question.limit).toSet();
         final to = ahead.firstWhere((i) => players[i] != question.player);
@@ -328,7 +330,7 @@ class KroneMediumBot extends KroneBot {
         return [
           for (var i = 0; i < cards.length; i++) gone.contains(i) ? to : self,
         ];
-      case KroneAbility.whirlwind when question.ask == KroneAsk.deal:
+      case KroneAbility.maelstrom when question.ask == KroneAsk.deal:
         // Die besten behält man, den Rest bekommen reihum die anderen.
         final best = byWorth().reversed.take(nearlyDone ? 0 : 2).toSet();
         final others = [
@@ -340,9 +342,9 @@ class KroneMediumBot extends KroneBot {
           for (var i = 0; i < cards.length; i++)
             best.contains(i) ? self : others[i % others.length],
         ];
-      case KroneAbility.whirlwind:
+      case KroneAbility.maelstrom:
         return ahead.reversed.toList();
-      case KroneAbility.poisoner || KroneAbility.smith
+      case KroneAbility.curseWeaver || KroneAbility.warlock
           when question.ask == KroneAsk.option:
         final options = question.options;
         return [
@@ -351,14 +353,14 @@ class KroneMediumBot extends KroneBot {
             (i) => -10 * options[i][0] * options[i][1] - options[i][0],
           ).first,
         ];
-      case KroneAbility.mermaid:
+      case KroneAbility.willOWisp:
         // Als Ass gelegt kostet sie die anderen eine 2 oder einen Joker.
         return [question.options.length - 1];
-      case KroneAbility.hermit:
+      case KroneAbility.vampire:
         return nearlyDone || view.smallestOpponentHand < 8
             ? const []
             : const [0];
-      case KroneAbility.plague when question.ask == KroneAsk.option:
+      case KroneAbility.klabauter when question.ask == KroneAsk.option:
         return nearlyDone ? const [] : const [0];
       default:
         return question.ask == KroneAsk.player ? [ahead.first] : const [0];

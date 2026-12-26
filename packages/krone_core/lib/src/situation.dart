@@ -57,7 +57,7 @@ class KroneSituation {
   /// Was der Gestaltwandler sein kann, siehe [kroneCopyable].
   final List<Card> copyable;
 
-  /// Karten, deren Fähigkeit die Nachahmerin hat.
+  /// Karten, deren Fähigkeit der Doppelgänger hat.
   final List<Card> lastUsed;
 
   /// Karten, die inzwischen Joker sind.
@@ -108,15 +108,15 @@ class KroneSituation {
   bool isFlexible(Card card) => switch (abilityOf(card)) {
         KroneAbility.juggler => true,
         KroneAbility.shifter => copyable.isNotEmpty,
-        KroneAbility.mimic => _mimicable.any(
-            (c) => const {KroneAbility.juggler, KroneAbility.knight}
+        KroneAbility.doppelganger => _mimicable.any(
+            (c) => const {KroneAbility.juggler, KroneAbility.necromancer}
                 .contains(kroneAbilityOf(c)),
           ),
-        KroneAbility.knight => true,
+        KroneAbility.necromancer => true,
         _ => risen.contains(card),
       };
 
-  /// Was die Nachahmerin beim Ausspielen übernehmen kann.
+  /// Was der Doppelgänger beim Ausspielen übernehmen kann.
   late final List<Card> _mimicable = [
     for (final c in lastUsed)
       if (_canMimic(kroneAbilityOf(c)!)) c,
@@ -127,7 +127,7 @@ class KroneSituation {
         KroneUse.counts => const {
             KroneAbility.juggler,
             KroneAbility.giant,
-            KroneAbility.knight,
+            KroneAbility.necromancer,
           }.contains(ability),
         _ => false,
       };
@@ -143,7 +143,7 @@ class KroneSituation {
     Card? withAbility(KroneAbility ability) =>
         cards.where((c) => abilityOf(c) == ability).firstOrNull;
     final shifter = withAbility(KroneAbility.shifter);
-    final mimic = withAbility(KroneAbility.mimic);
+    final mimic = withAbility(KroneAbility.doppelganger);
     final result = <Object, KronePlay>{};
     for (final copied in [null, if (shifter != null) ...copyable]) {
       for (final mimicked
@@ -163,8 +163,8 @@ class KroneSituation {
     Map<Object, KronePlay> result,
   ) {
     final borrowed = switch (copied == null ? null : kroneAbilityOf(copied)) {
-      // Von der Nachahmerin bleibt nur die Gestalt.
-      KroneAbility.mimic => null,
+      // Vom Doppelgänger bleibt nur die Gestalt.
+      KroneAbility.doppelganger => null,
       final ability => ability,
     };
     KroneAbility? abilityIn(Card c) {
@@ -178,14 +178,14 @@ class KroneSituation {
     bool isWild(Card c) => abilityIn(c) == KroneAbility.juggler;
     final hasDragon = having(KroneAbility.dragon).isNotEmpty;
     if (dragonOnly && !hasDragon) return;
-    final beatsAll = hasDragon || having(KroneAbility.mermaid).isNotEmpty;
+    final beatsAll = hasDragon || having(KroneAbility.willOWisp).isNotEmpty;
 
     bool isOf(Card c, Rank rank) =>
         c == shifter && copied != null && copied.rank == rank ||
         // Mit geborgter Fähigkeit darf er Joker bleiben.
         rankOf(c) == rank &&
             (c != shifter || copied == null || borrowed != null) ||
-        // Die Einsiedlerin passt weiter zu den Damen.
+        // Die Vampirin passt weiter zu den Damen.
         c.rank == rank && risen.contains(c);
 
     final ranks = {
@@ -231,8 +231,8 @@ class KroneSituation {
       final n = cards.length;
       if (rank == Rank.jack) {
         final goblins = having(KroneAbility.goblin).toList();
-        final wolves = having(KroneAbility.frostwolf);
-        final imps = having(KroneAbility.imp).toList();
+        final wolves = having(KroneAbility.sailor);
+        final imps = having(KroneAbility.skeleton).toList();
         for (final double in [0, if (imps.isNotEmpty) 1]) {
           final pairs = (imps.length - double) ~/ 2;
           add(
@@ -250,7 +250,7 @@ class KroneSituation {
         }
         continue;
       }
-      // Eine Einsiedlerin macht die Damen neben ihr zu Jokern.
+      // Eine Vampirin macht die Damen neben ihr zu Jokern.
       final up = rank == Rank.queen && cards.any(risen.contains)
           ? Rank.joker.index - rank.index
           : 0;
@@ -262,7 +262,7 @@ class KroneSituation {
         add(rank, up, n, n, (_) => guests);
       }
     }
-    final knights = having(KroneAbility.knight);
+    final knights = having(KroneAbility.necromancer);
     if (knights.isEmpty) return;
     for (final others in const [Rank.king, Rank.two]) {
       if (cards.every(
@@ -371,8 +371,8 @@ class KroneSituation {
         own.where((c) => abilityOf(c) == ability).toList();
     final plain = of(null);
     final goblins = of(KroneAbility.goblin);
-    final wolves = of(KroneAbility.frostwolf);
-    final imps = of(KroneAbility.imp);
+    final wolves = of(KroneAbility.sailor);
+    final imps = of(KroneAbility.skeleton);
     if (goblins.length + wolves.length + imps.length == 0) return;
     final guests = [
       for (final c in wild)
@@ -424,9 +424,9 @@ class KroneSituation {
       risen.contains(card) ||
       const {
         KroneAbility.dragon,
-        KroneAbility.mermaid,
-        KroneAbility.knight,
-        KroneAbility.mimic,
+        KroneAbility.willOWisp,
+        KroneAbility.necromancer,
+        KroneAbility.doppelganger,
         KroneAbility.shifter,
       }.contains(abilityOf(card));
 
@@ -449,7 +449,7 @@ class KroneSituation {
   static String _ids(List<Card> cards) => cards.map((c) => c.id).join(',');
 }
 
-/// Karten, die ihr Besitzer noch nicht ausspielen darf: der Plagegeist bei
+/// Karten, die ihr Besitzer noch nicht ausspielen darf: der Klabautermann bei
 /// einer vollen [hand].
 Iterable<Card> kroneStuck(List<Card> hand, Set<Card> spent) =>
     hand.length <= 3 || hand.every((c) => c.rank == Rank.king)

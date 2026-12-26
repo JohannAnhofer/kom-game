@@ -66,8 +66,8 @@ sealed class KroneEvent {
         ),
       ['ban', final int p, final int id, final int roll, final int rounds] =>
         KroneBanned(p, kroneDeck[id], roll, rounds: rounds),
-      ['ember', final int p, final bool attack, final int roll, final int n] =>
-        KroneEmber(p, roll, attack: attack, rounds: n),
+      ['ward', final int p, final bool attack, final int roll, final int n] =>
+        KroneWard(p, roll, attack: attack, rounds: n),
       ['throw', final int p, final String ability, final List<Object?> dice] =>
         KroneThrown(p, KroneAbility.values.byName(ability), dice.cast<int>()),
       [
@@ -291,7 +291,7 @@ class KronePlayed extends KroneEvent {
   /// Als diese Karte liegt der Gestaltwandler da.
   final Card? copied;
 
-  /// Die Fähigkeit dieser Karte nutzt die Nachahmerin.
+  /// Die Fähigkeit dieser Karte nutzt der Doppelgänger.
   final Card? mimicked;
 
   /// Die Wächterin ist dabei.
@@ -332,7 +332,7 @@ class KronePlayed extends KroneEvent {
       ];
 }
 
-/// Die Nixe liegt jetzt als [rank] da.
+/// Das Irrlicht liegt jetzt als [rank] da.
 class KroneHeight extends KroneEvent {
   const KroneHeight(this.player, this.rank);
   final int player;
@@ -366,7 +366,7 @@ class KroneSatOut extends KroneEvent {
   const KroneSatOut(this.player, {this.resting = false});
   final int player;
 
-  /// Freiwillig wegen Plagegeist oder Einsiedlerin, sonst gesperrt.
+  /// Freiwillig wegen Klabautermann oder Vampirin, sonst gesperrt.
   final bool resting;
 
   @override
@@ -470,10 +470,10 @@ class KroneBanned extends KroneEvent {
   List<Object?> toJson() => ['ban', player, card.id, roll, rounds];
 }
 
-/// Glutgeist: [rounds] Runden lang nutzen die anderen keine Fähigkeiten
+/// Bannkreis: [rounds] Runden lang nutzen die anderen keine Fähigkeiten
 /// ([attack]), oder negative treffen [player] nicht.
-class KroneEmber extends KroneEvent {
-  const KroneEmber(this.player, this.roll, {required this.attack, int? rounds})
+class KroneWard extends KroneEvent {
+  const KroneWard(this.player, this.roll, {required this.attack, int? rounds})
       : rounds = rounds ?? roll;
   final int player;
 
@@ -483,7 +483,7 @@ class KroneEmber extends KroneEvent {
   final int rounds;
 
   @override
-  KroneEmber seenBy(int viewer, int players) => KroneEmber(
+  KroneWard seenBy(int viewer, int players) => KroneWard(
         (player - viewer) % players,
         roll,
         attack: attack,
@@ -491,7 +491,7 @@ class KroneEmber extends KroneEvent {
       );
 
   @override
-  List<Object?> toJson() => ['ember', player, attack, roll, rounds];
+  List<Object?> toJson() => ['ward', player, attack, roll, rounds];
 }
 
 /// Zwei Vierer-Würfel für [ability]. Was sie bedeuten, sucht [player] aus.
@@ -530,7 +530,7 @@ class KroneShifted extends KroneEvent {
   List<Object?> toJson() => ['shift', player, target, amount, rounds];
 }
 
-/// Die Schildmaid wehrt [against] ab und schützt danach [rounds] Runden.
+/// Die Galionsfigur wehrt [against] ab und schützt danach [rounds] Runden.
 class KroneShielded extends KroneEvent {
   const KroneShielded(this.player, this.against, this.roll);
   final int player;
@@ -583,7 +583,7 @@ class KroneGone extends KroneEvent {
   final int player;
   final Card card;
 
-  /// Was [card] als Alchemistin gerade verdoppelt.
+  /// Was [card] als Schwarzmagierin gerade verdoppelt.
   final KroneAbility? doubled;
 
   @override
@@ -594,7 +594,7 @@ class KroneGone extends KroneEvent {
   List<Object?> toJson() => ['gone', player, card.id, doubled?.name];
 }
 
-/// Bannmeister: [cards] haben keine Fähigkeit mehr.
+/// Wellenbrecher: [cards] haben keine Fähigkeit mehr.
 class KroneStripped extends KroneEvent {
   const KroneStripped(this.player, this.cards);
   final int player;
@@ -648,7 +648,7 @@ class KroneHanded extends KroneGift {
   List<Object?> toJson() => [..._json('hand'), ability.name];
 }
 
-/// Raubritter: [player] fordert von [target] genau [card].
+/// Totenbeschwörer: [player] fordert von [target] genau [card].
 class KroneClaimed extends KroneEvent {
   const KroneClaimed(this.player, this.target, this.card, {required this.hit});
   final int player;
@@ -670,7 +670,7 @@ class KroneClaimed extends KroneEvent {
   List<Object?> toJson() => ['claim', player, target, card.id, hit];
 }
 
-/// Wirbelsturm: Reihum ist jetzt in der Reihenfolge [seating] jeder dran.
+/// Mahlstrom: Reihum ist jetzt in der Reihenfolge [seating] jeder dran.
 class KroneReseated extends KroneEvent {
   const KroneReseated(this.player, this.seating);
   final int player;
@@ -686,7 +686,7 @@ class KroneReseated extends KroneEvent {
   List<Object?> toJson() => ['seats', player, seating];
 }
 
-/// Puppenspieler: Bis zum nächsten Stich spielt [player] auch für [target].
+/// Sirene: Bis zum nächsten Stich spielt [player] auch für [target].
 class KronePuppet extends KroneEvent {
   const KronePuppet(this.player, this.target, this.cards, {this.tricks = 1});
   final int player;
@@ -717,7 +717,7 @@ class KronePuppet extends KroneEvent {
       ];
 }
 
-/// [player] zeigt die Einsiedlerin [card] und setzt zwei Stiche aus.
+/// [player] zeigt die Vampirin [card] und setzt zwei Stiche aus.
 class KroneRetreat extends KroneEvent {
   const KroneRetreat(this.player, this.card);
   final int player;
@@ -731,7 +731,7 @@ class KroneRetreat extends KroneEvent {
   List<Object?> toJson() => ['retreat', player, card.id];
 }
 
-/// Die Einsiedlerin [card] ist jetzt ein Joker.
+/// Die Vampirin [card] ist jetzt ein Joker.
 class KroneRisen extends KroneEvent {
   const KroneRisen(this.card);
   final Card card;

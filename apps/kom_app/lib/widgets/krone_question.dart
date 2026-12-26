@@ -20,35 +20,35 @@ String kroneAsk(core.KroneQuestion question) => switch (question.ability) {
   core.KroneAbility.judge => 'Welche Karte verbietest du?',
   core.KroneAbility.thief => 'Nimmst du eine Karte?',
   core.KroneAbility.revenant => 'Was nimmst du zurück?',
-  core.KroneAbility.merchant => 'Mit wem tauschst du?',
-  core.KroneAbility.shieldmaiden => 'Wehrst du das ab?',
-  core.KroneAbility.breaker => 'Welche Karten triffst du?',
-  core.KroneAbility.gravedigger => 'Was legst du ab?',
-  core.KroneAbility.patron => 'Wem schenkst du etwas?',
-  core.KroneAbility.plague when question.ask == core.KroneAsk.player =>
+  core.KroneAbility.fishmonger => 'Mit wem tauschst du?',
+  core.KroneAbility.figurehead => 'Wehrst du das ab?',
+  core.KroneAbility.breakwater => 'Welche Karten triffst du?',
+  core.KroneAbility.loadmaster => 'Was legst du ab?',
+  core.KroneAbility.messageBottle => 'Wem schenkst du etwas?',
+  core.KroneAbility.klabauter when question.ask == core.KroneAsk.player =>
     'Wer bekommt ihn?',
-  core.KroneAbility.plague => 'Gibst du ihn weiter?',
-  core.KroneAbility.robber => 'Was behältst du?',
-  core.KroneAbility.whirlwind when question.ask == core.KroneAsk.order =>
+  core.KroneAbility.klabauter => 'Gibst du ihn weiter?',
+  core.KroneAbility.kraken => 'Was behältst du?',
+  core.KroneAbility.maelstrom when question.ask == core.KroneAsk.order =>
     'Wer folgt dir?',
-  core.KroneAbility.whirlwind => 'Wer bekommt was?',
-  core.KroneAbility.puppeteer => switch (question.ask) {
+  core.KroneAbility.maelstrom => 'Wer bekommt was?',
+  core.KroneAbility.siren => switch (question.ask) {
     core.KroneAsk.player => 'Für wen spielst du?',
     core.KroneAsk.play => 'Was legst du für ihn?',
     _ => 'Was sollen die Karten sein?',
   },
-  core.KroneAbility.hermit => 'Ziehst du dich zurück?',
-  core.KroneAbility.poisoner when question.ask == core.KroneAsk.player =>
-    'Wen vergiftest du?',
-  core.KroneAbility.poisoner ||
-  core.KroneAbility.smith => 'Welcher Würfel sagt was?',
-  core.KroneAbility.frostKing => 'Wen trifft es zuerst?',
-  core.KroneAbility.knight when question.ask == core.KroneAsk.player =>
+  core.KroneAbility.vampire => 'Ziehst du dich zurück?',
+  core.KroneAbility.curseWeaver when question.ask == core.KroneAsk.player =>
+    'Wen verfluchst du?',
+  core.KroneAbility.curseWeaver ||
+  core.KroneAbility.warlock => 'Welcher Würfel sagt was?',
+  core.KroneAbility.poltergeist => 'Wen trifft es zuerst?',
+  core.KroneAbility.necromancer when question.ask == core.KroneAsk.player =>
     'Von wem forderst du?',
-  core.KroneAbility.knight => 'Was forderst du?',
-  core.KroneAbility.mermaid => 'Welche Höhe hat die Nixe?',
-  core.KroneAbility.ember => 'Was soll er tun?',
-  core.KroneAbility.glutton => 'Was müssen sie ablegen?',
+  core.KroneAbility.necromancer => 'Was forderst du?',
+  core.KroneAbility.willOWisp => 'Welche Höhe hat das Irrlicht?',
+  core.KroneAbility.ward => 'Was soll er tun?',
+  core.KroneAbility.reaper => 'Was müssen sie ablegen?',
   _ => 'Nutzt du die Fähigkeit?',
 };
 
@@ -97,54 +97,54 @@ class KroneQuestionPanel extends StatelessWidget {
     core.KroneAbility.thief =>
       'Du darfst ${question.limit == 1 ? 'eine Karte' : 'zwei Karten'} aus dem '
           'Stich nehmen.',
-    core.KroneAbility.merchant =>
+    core.KroneAbility.fishmonger =>
       'Du gibst eine Karte her und bekommst eine höhere.',
-    core.KroneAbility.shieldmaiden =>
+    core.KroneAbility.figurehead =>
       '${question.cause!.label} von ${game.nameOf(question.to!)} trifft dich. '
           'Sie wehrt das ab und schützt dich noch ein paar Runden.',
-    core.KroneAbility.breaker =>
+    core.KroneAbility.breakwater =>
       'Bis zu ${question.limit} Karten verlieren ihre Fähigkeit.',
-    core.KroneAbility.gravedigger when question.cards.isEmpty =>
+    core.KroneAbility.loadmaster when question.cards.isEmpty =>
       'Du legst nur ihn selbst ab.',
-    core.KroneAbility.gravedigger =>
+    core.KroneAbility.loadmaster =>
       'Bis zu zwei Karten oder beliebig viele einer Höhe.',
-    core.KroneAbility.patron =>
+    core.KroneAbility.messageBottle =>
       'Bis zu ${question.limit} Karten. Tippe Karten an, dann den Spieler, der '
           'sie bekommt.',
-    core.KroneAbility.plague when question.ask == core.KroneAsk.option =>
+    core.KroneAbility.klabauter when question.ask == core.KroneAsk.option =>
       'Dafür setzt du in dieser Runde aus. Danach suchst du aus, wer ihn '
           'bekommt.',
-    core.KroneAbility.plague => 'Nicht der, von dem du ihn hast.',
-    core.KroneAbility.robber =>
+    core.KroneAbility.klabauter => 'Nicht der, von dem du ihn hast.',
+    core.KroneAbility.kraken =>
       question.limit == 1
           ? 'Beide Karten von einem Spieler oder eine von jedem.'
           : 'Alle Karten von einem Spieler oder bis zu zwei von jedem.',
-    core.KroneAbility.whirlwind when question.ask == core.KroneAsk.order =>
+    core.KroneAbility.maelstrom when question.ask == core.KroneAsk.order =>
       'Tippe die anderen der Reihe nach an. Das gilt bis zum Ende der Runde.',
-    core.KroneAbility.whirlwind =>
+    core.KroneAbility.maelstrom =>
       'Tippe Karten an, dann den Spieler, der sie bekommt.',
-    core.KroneAbility.puppeteer when question.ask == core.KroneAsk.player =>
+    core.KroneAbility.siren when question.ask == core.KroneAsk.player =>
       'Du siehst seine Karten und spielst für ihn '
           '${question.limit == 1 ? 'bis zum nächsten Stich' : 'zwei Stiche lang'}.',
-    core.KroneAbility.puppeteer => 'Höchstens zwei Karten.',
-    core.KroneAbility.hermit =>
-      'Du setzt zwei Stiche aus, danach ist die Einsiedlerin ein Joker.',
-    core.KroneAbility.poisoner when question.ask == core.KroneAsk.player =>
+    core.KroneAbility.siren => 'Höchstens zwei Karten.',
+    core.KroneAbility.vampire =>
+      'Du setzt zwei Stiche aus, danach ist die Vampirin ein Joker.',
+    core.KroneAbility.curseWeaver when question.ask == core.KroneAsk.player =>
       'Seine Karten werden niedriger.',
-    core.KroneAbility.poisoner => 'So viel niedriger und so lange:',
-    core.KroneAbility.smith => 'So viel höher und so lange:',
-    core.KroneAbility.frostKing =>
+    core.KroneAbility.curseWeaver => 'So viel niedriger und so lange:',
+    core.KroneAbility.warlock => 'So viel höher und so lange:',
+    core.KroneAbility.poltergeist =>
       'Er ist zwei Runden gesperrt, dann der Nächste und so weiter.',
-    core.KroneAbility.knight when question.ask == core.KroneAsk.player =>
-      'Hat er die Karte, bekommt er dafür den Raubritter.',
-    core.KroneAbility.knight =>
+    core.KroneAbility.necromancer when question.ask == core.KroneAsk.player =>
+      'Hat er die Karte, bekommt er dafür den Totenbeschwörer.',
+    core.KroneAbility.necromancer =>
       '${question.limit == 1 ? 'Eine Karte' : 'Bis zu zwei Karten'} '
           'von ${game.nameOf(question.to!)}. Was er wirklich hat, weißt du '
           'nicht.',
-    core.KroneAbility.mermaid => 'Wer in diesem Stich stechen kann, muss.',
-    core.KroneAbility.ember =>
+    core.KroneAbility.willOWisp => 'Wer in diesem Stich stechen kann, muss.',
+    core.KroneAbility.ward =>
       'Der Vierer-Würfel zeigt, wie viele Runden es gilt.',
-    core.KroneAbility.glutton => 'Von jedem Spieler eine Karte.',
+    core.KroneAbility.reaper => 'Von jedem Spieler eine Karte.',
     _ => '',
   };
 
@@ -187,22 +187,22 @@ class KroneQuestionPanel extends StatelessWidget {
 
   String _reason(String other, {required bool many}) =>
       switch (question.ability!) {
-        _ when question.cause == core.KroneAbility.forger =>
+        _ when question.cause == core.KroneAbility.smuggler =>
           '$other fordert ${many ? 'zwei Karten' : 'eine Karte'}. Mit der '
-              'Fälscherin gibst du, was du willst, nur nichts Negatives.',
+              'Schmugglerin gibst du, was du willst, nur nichts Negatives.',
         core.KroneAbility.collector =>
           '$other schickt ihn dir und bekommt deine '
               '${many ? 'zwei höchsten Karten' : 'höchste Karte'}.',
-        core.KroneAbility.merchant when question.on != question.player =>
+        core.KroneAbility.fishmonger when question.on != question.player =>
           '$other bekommt sie.',
-        core.KroneAbility.merchant when question.optional => '',
-        core.KroneAbility.merchant => 'Der Tausch mit $other.',
-        core.KroneAbility.glutton =>
+        core.KroneAbility.fishmonger when question.optional => '',
+        core.KroneAbility.fishmonger => 'Der Tausch mit $other.',
+        core.KroneAbility.reaper =>
           '$other sieht deine zwei höchsten Karten, eine davon legst du ab.',
-        core.KroneAbility.whirlwind when question.to == question.player =>
+        core.KroneAbility.maelstrom when question.to == question.player =>
           'Lege ${question.count} Karten vor dich. Du verteilst sie gleich mit '
               'den anderen neu.',
-        core.KroneAbility.whirlwind =>
+        core.KroneAbility.maelstrom =>
           'Lege ${question.count} Karten ab Bube vor dich. $other verteilt sie '
               'gleich neu.',
         _ => '$other bekommt sie.',
@@ -219,7 +219,7 @@ class KroneQuestionPanel extends StatelessWidget {
         (question.isGift ? 'Dein Tribut' : 'Zwischenrunde');
     final text = [
       _isDemand ? _demand(question.to!) : _hint(),
-      if (game.mayDouble(question)) 'Verdoppelt durch die Alchemistin.',
+      if (game.mayDouble(question)) 'Verdoppelt durch die Schwarzmagierin.',
     ].join(' ').trim();
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -295,12 +295,12 @@ class KroneQuestionPanel extends StatelessWidget {
         ]);
 
   String _optionText(List<int> option) => switch (question.ability) {
-    core.KroneAbility.mermaid => rankName(core.Rank.values[option.single]),
-    core.KroneAbility.ember =>
+    core.KroneAbility.willOWisp => rankName(core.Rank.values[option.single]),
+    core.KroneAbility.ward =>
       option.single == 0
           ? 'Andere ohne Fähigkeiten'
           : 'Ich vor Negativem sicher',
-    core.KroneAbility.puppeteer => KroneReadingPanel.label(
+    core.KroneAbility.siren => KroneReadingPanel.label(
       core.KronePlay(
         const [],
         rank: core.Rank.values[option[0]],
@@ -539,7 +539,7 @@ class KroneReadingPanel extends StatelessWidget {
     final mimicked = ability(play.mimicked);
     return [
       shape == null ? what : '$what mit $shape',
-      if (mimicked != null) 'Nachahmerin wie $mimicked',
+      if (mimicked != null) 'Doppelgänger wie $mimicked',
     ].join(', ');
   }
 

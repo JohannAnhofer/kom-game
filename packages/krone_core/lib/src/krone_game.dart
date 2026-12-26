@@ -182,7 +182,7 @@ Duration kroneShowTime(KroneEvent event) => Duration(
         KroneDeclined() => 100,
         KroneSkipped() => 1700,
         KroneJailed(roll: 0) => 1700,
-        KroneJailed() || KroneBanned() || KroneEmber() => 3200,
+        KroneJailed() || KroneBanned() || KroneWard() => 3200,
         KroneThrown() => 2600,
         KroneShifted() => 2000,
         KroneShielded() => 3200,
@@ -191,8 +191,8 @@ Duration kroneShowTime(KroneEvent event) => Duration(
         KroneGone() => 500,
         KroneStripped() || KroneDiscarded() => 2600,
         KroneShattered() || KroneTaken() => 1700,
-        // Der Plagegeist wandert oft.
-        KroneHanded(ability: KroneAbility.plague) => 1300,
+        // Der Klabautermann wandert oft.
+        KroneHanded(ability: KroneAbility.klabauter) => 1300,
         KroneHanded() || KroneDemanded() || KroneClaimed() => 2600,
         KroneReseated() || KronePuppet() => 2000,
         KroneRetreat() || KroneRisen() => 2000,

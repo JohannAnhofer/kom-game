@@ -37,7 +37,7 @@ class KronePlay extends KroneMove {
   /// Als diese Karte wird der Gestaltwandler gelegt.
   final Card? copied;
 
-  /// Die Fähigkeit dieser Karte nutzt die Nachahmerin.
+  /// Die Fähigkeit dieser Karte nutzt der Doppelgänger.
   final Card? mimicked;
 
   /// Karten, die ihre Fähigkeit schon für Höhe und Anzahl brauchen. Steht nur

@@ -6,16 +6,16 @@ import 'package:test/test.dart';
 import 'helpers.dart';
 
 Card b(String name) => c(name, pack: 2);
-final forger = b('♥D');
-final merchant = b('♦D');
+final smuggler = b('♥D');
+final fishmonger = b('♦D');
 final maiden = b('♣D');
-final breaker = b('♥K');
+final breakwater = b('♥K');
 final digger = b('♦K');
-final patron = b('♣K');
-final plague = b('♠K');
-final robber = kroneDeck[55 + 52];
-final whirlwind = kroneDeck[55 + 53];
-final puppeteer = kroneDeck[55 + 54];
+final messageBottle = b('♣K');
+final klabauter = b('♠K');
+final kraken = kroneDeck[55 + 52];
+final maelstrom = kroneDeck[55 + 53];
+final siren = kroneDeck[55 + 54];
 
 void main() {
   final illegal = throwsA(isA<IllegalMoveException>());
@@ -30,10 +30,10 @@ void main() {
     expect(as([b('♠B'), c('♠D')]), isEmpty);
   });
 
-  test('Fälscherin: Wer sie hat, gibt eine andere Karte, keine negative', () {
+  test('Schmugglerin: Wer sie hat, gibt eine andere Karte, keine negative', () {
     final r = newRound([
       [collector, ...cs('♠A ♠3')],
-      [forger, jailer, plague, c('♥D', pack: 3), ...cs('♠4 ♥4')],
+      [smuggler, jailer, klabauter, c('♥D', pack: 3), ...cs('♠4 ♥4')],
       cs('♠5 ♥5'),
       cs('♦5 ♣5'),
     ])
@@ -41,22 +41,23 @@ void main() {
     playTrick(r, 0, c('♠A'));
     r.choose([1]);
     final question = r.question!;
-    expect((question.player, question.cause), (1, KroneAbility.forger));
-    expect(question.cards, unorderedEquals([forger, jailer, ...cs('♠4 ♥4')]));
+    expect((question.player, question.cause), (1, KroneAbility.smuggler));
+    expect(question.cards, unorderedEquals([smuggler, jailer, ...cs('♠4 ♥4')]));
     r.choose([c('♠4')]);
     expect(r.hand(0), unorderedEquals(cs('♠3 ♠4')));
     expect(r.hand(1), contains(collector));
-    expect(r.spent, isNot(contains(forger)));
+    expect(r.spent, isNot(contains(smuggler)));
   });
 
-  test('Händlerin: eine höhere Karte zurück, ihre Fähigkeit ist erneuert', () {
+  test('Fischhändlerin: eine höhere Karte zurück, ihre Fähigkeit ist erneuert',
+      () {
     final r = newRound([
-      [merchant, ...cs('♠4 ♥3')],
+      [fishmonger, ...cs('♠4 ♥3')],
       [...cs('♠A ♥3 ♥4'), jailer],
       cs('♠5 ♥5'),
       cs('♦5 ♣5'),
     ])
-      ..lay(0, [merchant])
+      ..lay(0, [fishmonger])
       ..choose([1]);
     expect(r.question!.cards, unorderedEquals(cs('♠4 ♥3')));
     r.choose([c('♠4')]);
@@ -67,14 +68,14 @@ void main() {
     expect(r.hand(1), contains(c('♠4')));
   });
 
-  test('Händlerin: Ohne höhere Karte geht eine der höchsten weg', () {
+  test('Fischhändlerin: Ohne höhere Karte geht eine der höchsten weg', () {
     final r = newRound([
-      [merchant, ...cs('♠2 ♥3')],
+      [fishmonger, ...cs('♠2 ♥3')],
       cs('♠A ♥A ♥4'),
       cs('♠5 ♥5'),
       cs('♦5 ♣5'),
     ])
-      ..lay(0, [merchant])
+      ..lay(0, [fishmonger])
       ..choose([1])
       ..choose([c('♠2')]);
     expect(r.toMove, 1);
@@ -83,7 +84,7 @@ void main() {
     expect(r.hand(0), unorderedEquals(cs('♥3 ♥A')));
   });
 
-  group('Schildmaid', () {
+  group('Galionsfigur', () {
     KroneRound attacked() {
       final r = newRound([
         [c('♠3'), jailer, ...cs('♥3 ♦3')],
@@ -128,10 +129,10 @@ void main() {
     });
   });
 
-  group('Bannmeister', () {
+  group('Wellenbrecher', () {
     test('beendet, was eine Karte bewirkt', () {
       final r = newRound([
-        [breaker, ...cs('♠3 ♥3')],
+        [breakwater, ...cs('♠3 ♥3')],
         [judge, ...cs('♠4 ♥4')],
         cs('♠5 ♥5'),
         cs('♦5 ♣5'),
@@ -144,7 +145,7 @@ void main() {
         r.pass(r.toMove!);
       }
       expect(r.bansFor(2), isNotEmpty);
-      r.lay(0, [breaker]);
+      r.lay(0, [breakwater]);
       expect(r.question!.cards, contains(judge));
       r.choose([judge]);
       expect(r.bansFor(2), isEmpty);
@@ -154,12 +155,12 @@ void main() {
     test('nimmt bis zu zwei Karten die Fähigkeit, der Drache gibt sie zurück',
         () {
       final r = newRound([
-        [breaker, ...cs('♠3 ♥3')],
+        [breakwater, ...cs('♠3 ♥3')],
         [jailer, guard, thief, ...cs('♠4')],
         [dragon, ...cs('♠5 ♥5')],
         cs('♦5 ♣5'),
       ])
-        ..lay(0, [breaker]);
+        ..lay(0, [breakwater]);
       expect(() => r.choose([jailer, guard, thief]), illegal);
       r.choose([jailer, guard]);
       expect(r.spent, containsAll([jailer, guard]));
@@ -171,10 +172,10 @@ void main() {
     });
   });
 
-  group('Totengräber', () {
+  group('Lademeister', () {
     test('beim Ausspielen: zwei Karten oder beliebig viele einer Höhe', () {
       KroneRound start() => newRound([
-            [digger, plague, ...cs('♠3 ♥3 ♦3 ♠4 ♠A')],
+            [digger, klabauter, ...cs('♠3 ♥3 ♦3 ♠4 ♠A')],
             cs('♠5 ♥5 ♠6'),
             cs('♦5 ♣5'),
             cs('♦6 ♣6'),
@@ -182,10 +183,10 @@ void main() {
             ..answer(0, [])
             ..lay(0, [digger]);
       final r = start();
-      expect(r.question!.cards, isNot(contains(plague)));
+      expect(r.question!.cards, isNot(contains(klabauter)));
       expect(() => r.choose(cs('♠3 ♠4 ♠A')), illegal);
       r.choose(cs('♠3 ♥3 ♦3'));
-      expect(r.hand(0), unorderedEquals([plague, ...cs('♠4 ♠A')]));
+      expect(r.hand(0), unorderedEquals([klabauter, ...cs('♠4 ♠A')]));
       final other = start()..choose(cs('♠3 ♠4'));
       expect(other.hand(0), hasLength(4));
     });
@@ -198,7 +199,7 @@ void main() {
         cs('♦6 ♣6'),
       ]);
       playTrick(r, 0, c('♠A'));
-      expect(r.question!.ability, KroneAbility.gravedigger);
+      expect(r.question!.ability, KroneAbility.loadmaster);
       r.choose(cs('♠3 ♠4'));
       expect(r.hand(0), cs('♠5'));
       expect(
@@ -210,15 +211,16 @@ void main() {
     });
   });
 
-  test('Gönner: bis zu drei Karten verschenken, aber keine negativen', () {
+  test('Flaschenpost: bis zu drei Karten verschenken, aber keine negativen',
+      () {
     final frost = c('♦K', pack: 3);
     final r = newRound([
-      [patron, frost, ...cs('♠3 ♥3 ♦3 ♠4')],
+      [messageBottle, frost, ...cs('♠3 ♥3 ♦3 ♠4')],
       cs('♠5 ♥5'),
       cs('♦5 ♣5'),
       cs('♦6 ♣6'),
     ])
-      ..lay(0, [patron]);
+      ..lay(0, [messageBottle]);
     final question = r.question!;
     expect(question.cards, cs('♠3 ♥3 ♦3 ♠4'));
     expect(question.players, [0, 1, 2, 3]);
@@ -232,20 +234,20 @@ void main() {
     expect(first.seenBy(2, 4).cards, isNull);
   });
 
-  group('Plagegeist', () {
+  group('Klabautermann', () {
     KroneRound start([int cards = 4]) => newRound([
           cs('♠3 ♥3 ♦3 ♠4'),
-          [plague, ...cs('♠4 ♥7 ♠K ♥8').take(cards)],
+          [klabauter, ...cs('♠4 ♥7 ♠K ♥8').take(cards)],
           cs('♦5 ♣5'),
           cs('♦6 ♣6'),
         ]);
 
     test('liegt offen, macht alles niedriger und bleibt liegen', () {
       final r = start()..answer(1, []);
-      expect(r.laidBy(1), [plague]);
+      expect(r.laidBy(1), [klabauter]);
       r.lay(0, cs('♠3'));
       expect(r.situation(1).shift, -1);
-      expect(() => r.lay(1, [plague]), illegal);
+      expect(() => r.lay(1, [klabauter]), illegal);
       expect(() => r.lay(1, cs('♠4')), illegal);
       r.lay(1, cs('♥7'));
       expect(r.events.whereType<KronePlayed>().last.rank, Rank.six);
@@ -255,7 +257,7 @@ void main() {
       final r = start(2)..answer(1, []);
       r
         ..lay(0, cs('♠3'))
-        ..lay(1, [plague]);
+        ..lay(1, [klabauter]);
       expect(r.events.whereType<KronePlayed>().last.rank, Rank.queen);
       expect(r.laidBy(1), isEmpty);
       expect(r.situation(1).shift, 0);
@@ -273,8 +275,8 @@ void main() {
       expect(r.question!.players, [2, 3, 0]);
       expect(() => r.answer(1, []), illegal);
       r.choose([2]);
-      expect(r.laidBy(2), [plague]);
-      expect(r.hand(2), contains(plague));
+      expect(r.laidBy(2), [klabauter]);
+      expect(r.hand(2), contains(klabauter));
       // Jetzt wird Platz 2 gefragt und kann ihn nicht an 1 geben.
       expect(r.toMove, 2);
       r
@@ -287,14 +289,14 @@ void main() {
     });
   });
 
-  test('Räuberhauptmann: beide von einem oder eine von jedem', () {
+  test('Krake: beide von einem oder eine von jedem', () {
     KroneRound start() => newRound([
-          [robber, ...cs('♠3 ♥3')],
+          [kraken, ...cs('♠3 ♥3')],
           cs('♠A ♥A ♠4'),
           cs('♠K ♠5'),
           cs('♦6 ♣6'),
         ])
-          ..lay(0, [robber]);
+          ..lay(0, [kraken]);
     final r = start();
     expect(r.question!.cards, unorderedEquals(cs('♠A ♥A ♠K')));
     expect(() => r.choose(cs('♠A ♥A ♠K')), illegal);
@@ -305,14 +307,14 @@ void main() {
     expect((start()..answer(0, [])).hand(0), cs('♠3 ♥3'));
   });
 
-  test('Wirbelsturm: Karten neu verteilen und die Reihenfolge ändern', () {
+  test('Mahlstrom: Karten neu verteilen und die Reihenfolge ändern', () {
     final r = newRound([
-      [whirlwind, ...cs('♠3 ♥3 ♦3 ♠7')],
+      [maelstrom, ...cs('♠3 ♥3 ♦3 ♠7')],
       [jailer, ...cs('♠A ♥A ♠K ♠4')],
       cs('♥K ♠5'),
       cs('♦6 ♣6'),
     ])
-      ..lay(0, [whirlwind]);
+      ..lay(0, [maelstrom]);
     // Platz 2 hat nur eine Karte ab Bube, Platz 3 keine. Platz 1 muss eine
     // mit guter Fähigkeit dazulegen.
     expect(r.toMove, 1);
@@ -343,14 +345,14 @@ void main() {
     expect(r.events.whereType<KroneReseated>().single.seating, [0, 3, 1, 2]);
   });
 
-  test('Puppenspieler: sieht die Karten und spielt für den anderen', () {
+  test('Sirene: sieht die Karten und spielt für den anderen', () {
     final r = newRound([
-      [puppeteer, ...cs('♠3 ♥3')],
+      [siren, ...cs('♠3 ♥3')],
       cs('♠A ♥A ♠4'),
       [dragon, digger, ...cs('♠5 ♥5 ♦5')],
       cs('♦6 ♣6'),
     ])
-      ..lay(0, [puppeteer])
+      ..lay(0, [siren])
       ..choose([2]);
     final puppet = r.events.whereType<KronePuppet>().single;
     expect(puppet.cards, r.hand(2));
@@ -364,9 +366,9 @@ void main() {
     ]);
     r.answer(0, []);
     expect(r.hand(2), contains(dragon));
-    // Nach dem Stich nutzt er auch den Totengräber für ihn.
+    // Nach dem Stich nutzt sie auch den Lademeister für ihn.
     expect((r.toMove, r.question!.on), (0, 2));
-    expect(r.question!.ability, KroneAbility.gravedigger);
+    expect(r.question!.ability, KroneAbility.loadmaster);
     r.choose([dragon, c('♠5')]);
     expect(r.hand(2), unorderedEquals(cs('♥5 ♦5')));
     expect(r.toMove, 0);
@@ -397,10 +399,10 @@ void main() {
         if (kroneAbilityOf(card) case final ability?) ability,
     };
     // Diese ändern nur etwas, das ohnehin geschieht.
-    all.removeAll([KroneAbility.herald, KroneAbility.forger]);
+    all.removeAll([KroneAbility.pilot, KroneAbility.smuggler]);
     expect(
       all.difference({...asked, ...seen}),
-      {KroneAbility.mimic},
+      {KroneAbility.doppelganger},
     );
   });
 }

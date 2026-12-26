@@ -27,7 +27,7 @@ typedef _Step = void Function();
 /// Schritte jemanden, warten die übrigen auf die Antwort.
 ///
 /// Plätze sind 0..n-1 im Uhrzeigersinn; „links“ ist der nächste Index, solange
-/// kein Wirbelsturm die Reihenfolge ändert.
+/// kein Mahlstrom die Reihenfolge ändert.
 class KroneRound {
   /// [lastFinishOrder] ist die Platzierung der vorigen Runde; ohne sie gibt es
   /// weder Tribut noch Almosen.
@@ -86,17 +86,17 @@ class KroneRound {
   /// Karten, deren Fähigkeit verbraucht ist.
   final Set<Card> _spent = {};
 
-  /// Karten, denen der Bannmeister die Fähigkeit genommen hat: wer und wann.
+  /// Karten, denen der Wellenbrecher die Fähigkeit genommen hat: wer und wann.
   final Map<Card, (int, int)> _stripped = {};
 
-  /// Einsiedlerinnen, die schon Joker sind, und wann die anderen es werden.
+  /// Vampirinnen, die schon Joker sind, und wann die anderen es werden.
   final Set<Card> _risen = {};
   final Map<Card, int> _rising = {};
 
-  /// So oft wurde der Raubritter schon genutzt, und ob er noch fordern kann:
+  /// So oft wurde der Totenbeschwörer genutzt, und ob er noch fordern kann:
   /// nur, solange er seit dem Beginn des Spielens beim selben Spieler ist.
-  int _knightUses = 0;
-  bool _knightClaims = true;
+  int _necromancerUses = 0;
+  bool _necromancerClaims = true;
 
   /// Tribut und Almosen sind vorbei.
   bool _begun = false;
@@ -106,12 +106,12 @@ class KroneRound {
   int _lastUsedIn = -1;
   int _moves = 0;
 
-  /// Wer den Plagegeist nach dieser Runde weitergibt und von wem ihn der
+  /// Wer den Klabautermann nach dieser Runde weitergibt und von wem ihn der
   /// jetzige Besitzer hat.
   int? _handsOn;
-  int? _plagueFrom;
+  int? _klabauterFrom;
 
-  /// Wer die Nixe gelegt hat, seit wann alle stechen müssen.
+  /// Wer das Irrlicht gelegt hat, seit wann alle stechen müssen.
   (int, int)? _forced;
 
   /// Die Züge des laufenden Stichs und was davon noch auf dem Tisch liegt.
@@ -162,17 +162,17 @@ class KroneRound {
   /// Karten, deren Fähigkeit verbraucht oder verloren ist.
   Set<Card> get spent => {..._spent, ..._stripped.keys};
 
-  /// Einsiedlerinnen, die schon Joker sind.
+  /// Vampirinnen, die schon Joker sind.
   Set<Card> get risen => Set.unmodifiable(_risen);
 
-  /// Karten, deren Fähigkeit die Nachahmerin gerade hat.
+  /// Karten, deren Fähigkeit der Doppelgänger gerade hat.
   List<Card> get lastUsed => List.unmodifiable(_lastUsed);
 
   /// Karten, die offen vor [player] liegen.
   List<Card> laidBy(int player) => [
         for (final l in _laid)
           if (l.player == player) l.card,
-        ..._hands[player].where(_isPlague),
+        ..._hands[player].where(_isKlabauter),
       ];
 
   /// So viele Stiche muss [player] noch aussetzen.
@@ -233,7 +233,7 @@ class KroneRound {
   int _shift(int player) {
     if (_isShielded(player)) return _amount(player, KroneMark.raised);
     final plagued =
-        !_has(player, KroneMark.immune) && _hands[player].any(_isPlague);
+        !_has(player, KroneMark.immune) && _hands[player].any(_isKlabauter);
     return _amount(player, KroneMark.raised) -
         max(_amount(player, KroneMark.lowered), plagued ? 1 : 0);
   }
@@ -376,7 +376,7 @@ class KroneRound {
       if (card == null) continue;
       hand.remove(card);
       _events.add(KroneStartCard(player, card));
-      _showPlague();
+      _showKlabauter();
       _first([() => _settle(player), () => _openTrick(player)]);
       return;
     }
@@ -388,14 +388,14 @@ class KroneRound {
       _events.add(roll);
       rolling = roll.best;
     }
-    _showPlague();
+    _showKlabauter();
     _openTrick(rolling.single);
   }
 
-  void _showPlague() {
+  void _showKlabauter() {
     for (final (player, hand) in _hands.indexed) {
-      final plague = hand.where(kroneLiesOpen).firstOrNull;
-      if (plague != null) _events.add(KroneLaid(player, plague));
+      final klabauter = hand.where(kroneLiesOpen).firstOrNull;
+      if (klabauter != null) _events.add(KroneLaid(player, klabauter));
     }
   }
 
@@ -411,27 +411,27 @@ class KroneRound {
   List<int> _rivals(int player) => _after(player).where(isPlaying).toList();
 
   /// Ein neuer Stich: Es spielt [winner] an oder links von ihm der Erste, der
-  /// kann. Vorher kann jemand den Plagegeist loswerden wollen.
+  /// kann. Vorher kann jemand den Klabautermann loswerden wollen.
   void _openTrick(int winner) {
     if (_puppet case final puppet?) {
       puppet.acted = false;
       if (--puppet.tricks <= 0) _puppet = null;
     }
-    _first([_offerPlague, () => _lead(winner)]);
+    _first([_offerKlabauter, () => _lead(winner)]);
   }
 
-  void _offerPlague() {
+  void _offerKlabauter() {
     final holder = [
       for (var p = 0; p < playerCount; p++)
-        if (_hands[p].any(_isPlague)) p,
+        if (_hands[p].any(_isKlabauter)) p,
     ].firstOrNull;
     if (holder == null || _isLocked(holder) || _isResting(holder)) return;
-    if (_plagueHeirs(holder).isEmpty) return;
+    if (_klabauterHeirs(holder).isEmpty) return;
     _ask(
       KroneQuestion(
         _decider(holder),
         KroneAsk.option,
-        KroneAbility.plague,
+        KroneAbility.klabauter,
         on: holder,
         options: const [
           [1],
@@ -443,11 +443,11 @@ class KroneRound {
     );
   }
 
-  List<int> _plagueHeirs(int holder) {
+  List<int> _klabauterHeirs(int holder) {
     final rivals = _rivals(holder);
     return rivals.length < 2
         ? rivals
-        : rivals.where((p) => p != _plagueFrom).toList();
+        : rivals.where((p) => p != _klabauterFrom).toList();
   }
 
   bool _isResting(int player) =>
@@ -464,7 +464,7 @@ class KroneRound {
     _first([_tick, () => _closeRound(winner)]);
   }
 
-  /// [player] ist am Zug, oder der Puppenspieler für ihn.
+  /// [player] ist am Zug, oder die Sirene für ihn.
   void _turnTo(int player) {
     if (_puppet case final puppet? when puppet.target == player) {
       _playFor(puppet);
@@ -515,23 +515,23 @@ class KroneRound {
     final effects = <(Card, KroneAbility)>[];
     for (final card in play.used) {
       final own = kroneAbilityOf(card);
-      if (own == KroneAbility.knight) {
-        if (_forKnight()) _spent.add(card);
-      } else if (own != KroneAbility.mimic) {
+      if (own == KroneAbility.necromancer) {
+        if (_forNecromancer()) _spent.add(card);
+      } else if (own != KroneAbility.doppelganger) {
         _spent.add(card);
       }
       _note(card);
     }
     final gone = spent;
     for (final card in play.cards) {
-      // Kommt der Plagegeist zurück, ist er eine Karte wie jede andere.
+      // Kommt der Klabautermann zurück, ist er eine Karte wie jede andere.
       if (kroneLiesOpen(card)) _spent.add(card);
       var ability = gone.contains(card) ? null : kroneAbilityOf(card);
       if (ability == KroneAbility.shifter) {
         if (play.copied == null) continue;
         _spent.add(card);
         ability = kroneAbilityOf(play.copied!);
-      } else if (ability == KroneAbility.mimic) {
+      } else if (ability == KroneAbility.doppelganger) {
         ability = play.mimicked == null ? null : kroneAbilityOf(play.mimicked!);
       }
       if (ability?.use == KroneUse.acts) effects.add((card, ability!));
@@ -539,10 +539,10 @@ class KroneRound {
     return effects;
   }
 
-  /// Zählt eine Nutzung des Raubritters. Ob es die letzte war.
-  bool _forKnight() => ++_knightUses >= 2;
+  /// Zählt eine Nutzung des Totenbeschwörers. Ob es die letzte war.
+  bool _forNecromancer() => ++_necromancerUses >= 2;
 
-  /// Merkt sich für die Nachahmerin, dass die Fähigkeit von [card] genutzt
+  /// Merkt sich für den Doppelgänger, dass die Fähigkeit von [card] genutzt
   /// wurde, bei geborgten die [ability].
   void _note(Card card, [KroneAbility? ability]) {
     var original = card;
@@ -550,7 +550,7 @@ class KroneRound {
       // Von einer anderen Karte geborgt.
       original = kroneDeck.firstWhere((c) => kroneAbilityOf(c) == ability);
     }
-    if (kroneAbilityOf(original) == KroneAbility.mimic) return;
+    if (kroneAbilityOf(original) == KroneAbility.doppelganger) return;
     if (_lastUsedIn != _moves) {
       _lastUsed.clear();
       _lastUsedIn = _moves;
@@ -654,33 +654,33 @@ class KroneRound {
 
   /// Die Runde aus Stich und Zwischenrunde ist um.
   void _closeRound(int winner) => _first([
-        _passPlague,
+        _passKlabauter,
         _tick,
         () => _openTrick(winner),
       ]);
 
-  void _passPlague() {
+  void _passKlabauter() {
     final holder = _handsOn;
     _handsOn = null;
     if (holder == null) return;
-    final plague = _hands[holder].where(_isPlague).firstOrNull;
-    final heirs = _plagueHeirs(holder);
-    if (plague == null || heirs.isEmpty) return;
+    final klabauter = _hands[holder].where(_isKlabauter).firstOrNull;
+    final heirs = _klabauterHeirs(holder);
+    if (klabauter == null || heirs.isEmpty) return;
     _ask(
       KroneQuestion(
         _decider(holder),
         KroneAsk.player,
-        KroneAbility.plague,
+        KroneAbility.klabauter,
         on: holder,
         players: heirs,
         optional: false,
       ),
       (choices) {
         final heir = heirs[choices.single];
-        _move([plague], holder, heir);
-        _plagueFrom = holder;
+        _move([klabauter], holder, heir);
+        _klabauterFrom = holder;
         _events.add(
-          KroneHanded(holder, heir, 1, [plague], KroneAbility.plague),
+          KroneHanded(holder, heir, 1, [klabauter], KroneAbility.klabauter),
         );
         _first([() => _settle(holder)]);
       },
@@ -701,7 +701,7 @@ class KroneRound {
     }
     _effects.removeWhere((e) {
       if (e.until > _time) return false;
-      // Mit dem Schutz ist auch die Schildmaid fort.
+      // Mit dem Schutz ist auch die Galionsfigur fort.
       if (e.mark == KroneMark.shielded) {
         _laid.removeWhere((l) => l.card == e.source);
         _events.add(KroneGone(e.target, e.source));
@@ -732,7 +732,7 @@ class KroneRound {
           first: false,
           quiet: used ? 0 : quiet + 1,
         );
-    // Auch wer für den Plagegeist aussetzt, darf nichts tun.
+    // Auch wer für den Klabautermann aussetzt, darf nichts tun.
     if (!isPlaying(p) || _isLocked(p) || _handsOn == p) {
       return _interlude(order, at + 1, first: first, quiet: quiet + 1);
     }
@@ -773,9 +773,9 @@ class KroneRound {
     ]);
   }
 
-  void _knightLeaves(Iterable<Card> cards) {
-    if (cards.any((c) => kroneAbilityOf(c) == KroneAbility.knight)) {
-      _knightClaims = false;
+  void _necromancerLeaves(Iterable<Card> cards) {
+    if (cards.any((c) => kroneAbilityOf(c) == KroneAbility.necromancer)) {
+      _necromancerClaims = false;
     }
   }
 
@@ -788,7 +788,7 @@ class KroneRound {
   Rank _rankOf(Card card) => _risen.contains(card) ? Rank.joker : card.rank;
 
   void _move(List<Card> cards, int from, int to) {
-    if (_begun) _knightLeaves(cards);
+    if (_begun) _necromancerLeaves(cards);
     _hands[from].removeWhere(cards.contains);
     _hands[to] = [..._hands[to], ...cards]..sort(_byRank);
   }

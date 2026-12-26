@@ -449,17 +449,17 @@ class _EffectPanel extends StatelessWidget {
         rounds,
         'Verboten: ${kroneCardName(card)}',
       ),
-      core.KroneEmber(:final player, :final attack, :final roll) => (
-        core.KroneAbility.ember,
+      core.KroneWard(:final player, :final attack, :final roll) => (
+        core.KroneAbility.ward,
         core.Die.d4,
         [roll],
-        (effect as core.KroneEmber).rounds,
+        (effect as core.KroneWard).rounds,
         attack
             ? 'Fähigkeiten nur für: ${game.nameOf(player)}'
             : 'Vor Negativem geschützt: ${game.nameOf(player)}',
       ),
       core.KroneShielded(:final player, :final against, :final roll) => (
-        core.KroneAbility.shieldmaiden,
+        core.KroneAbility.figurehead,
         core.Die.d4,
         [roll],
         core.kroneOneAsFive(roll),
@@ -474,7 +474,7 @@ class _EffectPanel extends StatelessWidget {
       ),
       _ => throw ArgumentError.value(effect),
     };
-    // Bei der Schildmaid zählt 1 als 5, verdoppelt wird sie nie.
+    // Bei der Galionsfigur zählt 1 als 5, verdoppelt wird sie nie.
     final doubled = ability.doubles && rounds != null && rounds > dice.single;
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -616,7 +616,7 @@ class _EffectsCorner extends StatelessWidget {
         (
           core.kroneLiesOpen(card)
               ? '${kroneCardName(card)}: Höhe −1'
-              : KroneController.isAlchemist(card)
+              : KroneController.isDarkMage(card)
               ? '${kroneCardName(card)}: ×2'
               : kroneCardName(card),
           'vor dir: ${kroneCardName(card)}',

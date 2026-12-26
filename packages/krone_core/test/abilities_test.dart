@@ -132,11 +132,11 @@ void main() {
               : deck
                   .where((c) => random.nextInt(30) == 0)
                   .where((c) =>
-                      kroneAbilityOf(c) != KroneAbility.mimic &&
+                      kroneAbilityOf(c) != KroneAbility.doppelganger &&
                       kroneAbilityOf(c) != null)
                   .toList(),
           risen: hand
-              .where((c) => kroneAbilityOf(c) == KroneAbility.hermit)
+              .where((c) => kroneAbilityOf(c) == KroneAbility.vampire)
               .where((_) => random.nextBool())
               .toSet(),
           shift: random.nextInt(3) == 0 ? random.nextInt(9) - 4 : 0,
