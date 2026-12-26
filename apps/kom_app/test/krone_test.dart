@@ -1102,7 +1102,9 @@ void main() {
         table.match.pass(table.match.toMove!);
       }
       await table.show(tester);
+      expect(find.text('Alchemistin: ×2'), findsOneWidget);
       expect(find.textContaining('seine zwei höchsten Karten'), findsOneWidget);
+      expect(find.textContaining('Verdoppelt durch'), findsOneWidget);
       table.match.answer(0, [0]);
       while (table.match.round.question != null) {
         final question = table.match.round.question!;
@@ -1117,7 +1119,9 @@ void main() {
           .whereType<core.KroneDemanded>()
           .single;
       expect(table.game.hand, containsAll(demanded.cards!));
-      expect(table.game.log.last, contains(' und bekommst '));
+      expect(table.game.log, contains(contains(' und bekommst ')));
+      expect(table.game.log, contains('Du verdoppelst Zöllner'));
+      expect(table.game.laidBy(0), isEmpty);
       expect(table.game.hand, hasLength(4));
       expectInStep(table);
       await table.close(tester);

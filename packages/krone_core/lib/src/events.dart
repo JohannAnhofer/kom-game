@@ -83,7 +83,11 @@ sealed class KroneEvent {
       ['blocked', final int p, final String against] =>
         KroneBlocked(p, KroneAbility.values.byName(against)),
       ['laid', final int p, final int id] => KroneLaid(p, kroneDeck[id]),
-      ['gone', final int p, final int id] => KroneGone(p, kroneDeck[id]),
+      ['gone', final int p, final int id, final String? doubled] => KroneGone(
+          p,
+          kroneDeck[id],
+          doubled: doubled == null ? null : KroneAbility.values.byName(doubled),
+        ),
       ['strip', final int p, final List<Object?> ids] =>
         KroneStripped(p, cards(ids)!),
       ['discard', final int p, final String ability, final List<Object?> ids] =>
@@ -575,16 +579,19 @@ class KroneLaid extends KroneEvent {
 
 /// [card] vor [player] ist aufgebraucht.
 class KroneGone extends KroneEvent {
-  const KroneGone(this.player, this.card);
+  const KroneGone(this.player, this.card, {this.doubled});
   final int player;
   final Card card;
 
-  @override
-  KroneGone seenBy(int viewer, int players) =>
-      KroneGone((player - viewer) % players, card);
+  /// Was [card] als Alchemistin gerade verdoppelt.
+  final KroneAbility? doubled;
 
   @override
-  List<Object?> toJson() => ['gone', player, card.id];
+  KroneGone seenBy(int viewer, int players) =>
+      KroneGone((player - viewer) % players, card, doubled: doubled);
+
+  @override
+  List<Object?> toJson() => ['gone', player, card.id, doubled?.name];
 }
 
 /// Bannmeister: [cards] haben keine Fähigkeit mehr.

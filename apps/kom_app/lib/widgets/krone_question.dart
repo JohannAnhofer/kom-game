@@ -138,8 +138,8 @@ class KroneQuestionPanel extends StatelessWidget {
     core.KroneAbility.knight when question.ask == core.KroneAsk.player =>
       'Hat er die Karte, bekommt er dafür den Raubritter.',
     core.KroneAbility.knight =>
-      '${question.limit == 1 ? '' : 'Bis zu zwei Karten. '}'
-          'Von ${game.nameOf(question.to!)}. Was er wirklich hat, weißt du '
+      '${question.limit == 1 ? 'Eine Karte' : 'Bis zu zwei Karten'} '
+          'von ${game.nameOf(question.to!)}. Was er wirklich hat, weißt du '
           'nicht.',
     core.KroneAbility.mermaid => 'Wer in diesem Stich stechen kann, muss.',
     core.KroneAbility.ember =>
@@ -217,7 +217,10 @@ class KroneQuestionPanel extends StatelessWidget {
     final heading =
         question.ability?.label ??
         (question.isGift ? 'Dein Tribut' : 'Zwischenrunde');
-    final text = _isDemand ? _demand(question.to!) : _hint();
+    final text = [
+      _isDemand ? _demand(question.to!) : _hint(),
+      if (game.mayDouble(question)) 'Verdoppelt durch die Alchemistin.',
+    ].join(' ').trim();
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -250,7 +253,8 @@ class KroneQuestionPanel extends StatelessWidget {
           ),
           _ => _CardChoices(game: game, cards: question.cards.indexed),
         },
-        if (question.cards.any((c) => game.figureOf(c) != null) &&
+        if ((question.limit > 1 && question.ask == core.KroneAsk.cards ||
+                question.cards.any((c) => game.figureOf(c) != null)) &&
             question.options.isEmpty)
           Padding(
             padding: const EdgeInsets.only(top: 8),

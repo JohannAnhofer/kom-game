@@ -53,7 +53,7 @@ class KroneGame extends TableGame {
 
   /// Die Zahl steigt, wenn sich die Nachrichten ändern: Ältere Apps erkennen
   /// das Spiel dann nicht, statt am Tisch zu scheitern.
-  static const gameId = 'krone4';
+  static const gameId = 'krone5';
 
   final KroneRules settings;
   final KroneBot Function() createBot;
@@ -187,6 +187,7 @@ Duration kroneShowTime(KroneEvent event) => Duration(
         KroneShifted() => 2000,
         KroneShielded() => 3200,
         KroneBlocked() || KroneLaid() => 1700,
+        KroneGone(doubled: _?) => 2300,
         KroneGone() => 500,
         KroneStripped() || KroneDiscarded() => 2600,
         KroneShattered() || KroneTaken() => 1700,

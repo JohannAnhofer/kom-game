@@ -257,8 +257,8 @@ enum KroneAbility {
     [KroneKind.support],
     KroneUse.acts,
     'Nach dem Stich bleibt sie vor dir liegen. Die nächste Fähigkeit, die du '
-        'nutzt, wirkt doppelt so lange oder doppelt so stark. Geht das bei ihr '
-        'nicht, wartet die Alchemistin auf die nächste.',
+        'nutzt, wirkt doppelt so lange oder doppelt so stark. Bringt das bei '
+        'ihr nichts, wartet die Alchemistin auf die nächste.',
   ),
   hermit(
     'Einsiedlerin',

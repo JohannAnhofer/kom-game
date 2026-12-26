@@ -257,7 +257,7 @@ Namen und Texte der Figuren stehen in `KroneAbility`, hier das Zusammenspiel:
 - Rein negative Karten (Plagegeist, Schlafmütze) gehen weder als Tribut oder Almosen noch als Geschenk weg. Den Plagegeist kann auch niemand fordern oder ziehen, er liegt offen, zählt aber zur Hand.
 - Erhöhungen zählen nicht zusammen, die stärkste gilt; ebenso beim Erniedrigen. Beides wird miteinander verrechnet und endet bei 3 und Joker.
 - Die Schildmaid wehrt die erste Wirkung ganz ab, danach schützt sie so lange, wie der Würfel zeigt. Dauerhaftes läuft darunter weiter und trifft erst, wenn der Schutz vorbei ist.
-- Die Alchemistin verdoppelt nur Fähigkeiten mit `KroneAbility.doubles`, bei Dauer und Stärke nur die Dauer. Bei geborgten Fähigkeiten zählt die geborgte. Der Zöllner bringt dann die zwei höchsten Karten, der Raubritter fordert zwei, der Räuberhauptmann zieht vier von jedem, der Wirbelsturm nimmt sechs von jedem, und der Puppenspieler spielt zwei Stiche lang.
+- Die Alchemistin verdoppelt nur Fähigkeiten mit `KroneAbility.doubles`, bei Dauer und Stärke nur die Dauer. Bringt das Verdoppeln nichts, bleibt sie liegen und wartet auf die nächste Fähigkeit (`_drain`). Bei geborgten Fähigkeiten zählt die geborgte. Der Zöllner bringt dann die zwei höchsten Karten, der Raubritter fordert zwei, der Räuberhauptmann zieht vier von jedem, der Wirbelsturm nimmt sechs von jedem, und der Puppenspieler spielt zwei Stiche lang.
 - Wer seine letzte Karte legt und noch gesperrt ist, bekommt seinen Platz erst, wenn die Sperre vorbei ist.
 - Die Reihenfolge nach dem Wirbelsturm gilt bis zum Ende der Runde.
 - Kann niemand anspielen, vergeht eine Runde ohne Stich.

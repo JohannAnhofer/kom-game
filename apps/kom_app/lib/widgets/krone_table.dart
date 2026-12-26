@@ -474,6 +474,8 @@ class _EffectPanel extends StatelessWidget {
       ),
       _ => throw ArgumentError.value(effect),
     };
+    // Bei der Schildmaid zählt 1 als 5, verdoppelt wird sie nie.
+    final doubled = ability.doubles && rounds != null && rounds > dice.single;
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -504,7 +506,7 @@ class _EffectPanel extends StatelessWidget {
           rounds == null
               ? 'Wie viel und wie lange?'
               : game.rollSettled
-              ? KroneController.rounds(rounds)
+              ? '${doubled ? 'Verdoppelt: ' : ''}${KroneController.rounds(rounds)}'
               : 'Wie lange?',
           style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
         ),
@@ -614,6 +616,8 @@ class _EffectsCorner extends StatelessWidget {
         (
           core.kroneLiesOpen(card)
               ? '${kroneCardName(card)}: Höhe −1'
+              : KroneController.isAlchemist(card)
+              ? '${kroneCardName(card)}: ×2'
               : kroneCardName(card),
           'vor dir: ${kroneCardName(card)}',
         ),

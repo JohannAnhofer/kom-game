@@ -134,6 +134,34 @@ void main() {
       expect(r.laidBy(0), isEmpty);
     });
 
+    test('den Raubritter nur, wenn die Forderung etwas bringt', () {
+      for (final wanted in [
+        ['♠B'],
+        ['♦5', '♦6'],
+      ]) {
+        final r = start([knight], cs('♠4 ♠B ♥9 ♠8'))..choose([1]);
+        r.choose([
+          for (final name in wanted)
+            r.question!.cards.firstWhere((c) => '$c' == name),
+        ]);
+        expect(r.laidBy(0), [alchemist]);
+      }
+    });
+
+    test('den Vielfraß: Jeder legt beide Karten ab', () {
+      final r = start([glutton], cs('♠4 ♠B ♥9 ♠8'))..lay(0, [glutton]);
+      // Platz 3 hat zwei gleich hohe Karten und sucht eine davon aus.
+      expect(r.toMove, 3);
+      r.answer(3, [0]);
+      expect(r.hand(1), unorderedEquals(cs('♠4 ♠8')));
+      expect(r.hand(2), isEmpty);
+      expect(r.hand(3), hasLength(1));
+      expect(
+        r.events.whereType<KroneGone>().single.doubled,
+        KroneAbility.glutton,
+      );
+    });
+
     test('den Räuberhauptmann: bis zu zwei von jedem', () {
       final robber = kroneDeck[55 + 52];
       final r = start([robber], cs('♠B ♥B ♦B ♠4'), cs('♦B ♣B ♣5'))
@@ -196,6 +224,61 @@ void main() {
       final banned = r.events.whereType<KroneBanned>().last;
       expect(banned.rounds, 2 * banned.roll);
       expect(r.laidBy(0), isEmpty);
+    });
+
+    test('Würfel: Zur Wahl steht schon die doppelte Dauer', () {
+      final r = start([smith], cs('♠4 ♠B ♥9 ♠8'))..lay(0, [smith]);
+      final [a, b] = r.events.whereType<KroneThrown>().single.dice;
+      int long(int die) => 2 * (die == 1 ? 5 : die);
+      if (r.question != null) {
+        expect(r.question!.options, [
+          [a, long(b)],
+          [b, long(a)],
+        ]);
+        r.answer(0, [0]);
+      }
+      expect(r.events.whereType<KroneShifted>().single.rounds, long(b));
+      expect(
+        r.events.whereType<KroneGone>().single.doubled,
+        KroneAbility.smith,
+      );
+    });
+
+    test('nichts, wenn es nichts bringt, und wartet dann weiter', () {
+      // Der Wiedergänger wird gestochen und kommt nur selbst zurück.
+      final r = start([revenant, jailer], cs('♠A ♠4 ♥4 ♥5 ♠5'))
+        ..lay(0, [revenant])
+        ..lay(1, cs('♠A'));
+      while (r.question == null) {
+        r.pass(r.toMove!);
+      }
+      expect(r.question!.cards, [revenant]);
+      r.answer(0, [0]);
+      expect(r.hand(0), contains(revenant));
+      expect(r.laidBy(0), [alchemist]);
+      // Danach wirkt der Kerkermeister doppelt.
+      r.lay(1, cs('♠4'));
+      _backTo(r, 0);
+      r
+        ..lay(0, [jailer])
+        ..choose([1]);
+      final jailed = r.events.whereType<KroneJailed>().single;
+      expect(jailed.rounds, 2 * jailed.roll);
+      expect(r.laidBy(0), isEmpty);
+    });
+
+    test('die Diebin erst, wenn sie zwei Karten nimmt', () {
+      for (final count in [1, 2]) {
+        final r = start([thief], cs('♠A ♠4 ♥4 ♥5 ♠5'))
+          ..lay(0, [thief])
+          ..lay(1, cs('♠A'));
+        while (r.question == null) {
+          r.pass(r.toMove!);
+        }
+        expect(r.question!.limit, 2);
+        r.answer(0, [for (var i = 0; i < count; i++) i]);
+        expect(r.laidBy(0), count == 1 ? [alchemist] : isEmpty);
+      }
     });
 
     test('nicht den Totengräber', () {
@@ -485,6 +568,7 @@ void main() {
       const KroneBlocked(1, KroneAbility.jailer),
       KroneLaid(1, alchemist),
       KroneGone(1, alchemist),
+      KroneGone(1, alchemist, doubled: KroneAbility.thief),
       KroneStripped(1, [judge, jailer]),
       KroneDiscarded(1, KroneAbility.glutton, cs('♠5')),
       KroneHanded(1, 2, 2, cs('♠5 ♠6'), KroneAbility.patron),

@@ -145,6 +145,15 @@ class KroneController extends HostedTableController<KroneSnapshot> {
   /// Karten, die offen vor [player] liegen.
   List<Card> laidBy(int player) => shown.laid[player];
 
+  static bool isAlchemist(Card card) =>
+      kroneAbilityOf(card) == KroneAbility.alchemist;
+
+  /// Ob die Alchemistin verdoppeln kann, worum es in [question] geht.
+  bool mayDouble(KroneQuestion question) =>
+      !question.isGift &&
+      (question.ability?.doubles ?? false) &&
+      laidBy(question.on).any(isAlchemist);
+
   List<int>? _seating;
 
   @override
@@ -631,10 +640,23 @@ class KroneController extends HostedTableController<KroneSnapshot> {
           } else {
             _staying.add(card);
             _announce(
-              '${kroneCardName(card)} bleibt vor ${_whom(player)} liegen',
+              isAlchemist(card)
+                  ? 'Alchemistin wirkt bald doppelt für ${_whom(player)}'
+                  : '${kroneCardName(card)} bleibt vor ${_whom(player)} liegen',
             );
           }
         });
+      case KroneGone(:final player, :final card, doubled: final doubled?):
+        _show(
+          time,
+          KroneReveal(
+            kroneCardName(card),
+            '${_does(player, 'verdoppelst', 'verdoppelt')} damit: '
+            '${doubled.label}',
+            [card],
+          ),
+          '${_does(player, 'verdoppelst', 'verdoppelt')} ${doubled.label}',
+        );
       case KroneGone(:final player, :final card):
         addStep(
           time,
@@ -656,7 +678,9 @@ class KroneController extends HostedTableController<KroneSnapshot> {
           '${_does(player, 'nimmst', 'nimmt')} $names die Fähigkeit',
         );
       case KroneDiscarded(:final player, :final ability, :final cards):
-        final what = '${_does(player, 'legst', 'legt')} ab:';
+        final both = ability == KroneAbility.glutton && cards.length > 1;
+        final what =
+            '${_does(player, 'legst', 'legt')} ${both ? 'beide ' : ''}ab:';
         _show(
           time,
           KroneReveal(ability.label, what, cards),
