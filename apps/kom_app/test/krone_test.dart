@@ -36,6 +36,41 @@ Future<void> _tapText(WidgetTester tester, String text) async {
 KroneController _game(WidgetTester tester) =>
     tester.widget<KroneTable>(find.byType(KroneTable)).game;
 
+/// Beantwortet die offene Frage irgendwie. [turn] sorgt für Abwechslung.
+void _fillIn(KroneController game, int turn) {
+  final question = game.question!;
+  switch (question.ask) {
+    case core.KroneAsk.order:
+      question.players.indexed.map((e) => e.$1).forEach(game.choose);
+    case core.KroneAsk.deal:
+      game
+        ..choose(turn % question.cards.length)
+        ..dealTo(turn % question.players.length);
+    case core.KroneAsk.play:
+      question.sets[turn % question.sets.length].forEach(game.choose);
+    default:
+      final needed = [
+        for (final (i, c) in question.cards.indexed)
+          if (question.need.contains(c)) i,
+      ];
+      final count = [
+        question.players.length,
+        question.options.length,
+        question.cards.length,
+      ].reduce(max);
+      final order = [
+        ...needed.take(1),
+        for (var i = 0; i < count; i++)
+          if (needed.isEmpty || (turn + i) % count != needed.first)
+            (turn + i) % count,
+      ];
+      for (final i in order) {
+        if (game.canAnswer) return;
+        game.choose(i);
+      }
+  }
+}
+
 /// Spielt über die Oberfläche, bis die Runde vorbei ist.
 Future<void> _playRound(WidgetTester tester) async {
   // Jede vierte Frage wird verneint. Wer den Wiedergänger immer zurücknimmt,
@@ -60,23 +95,20 @@ Future<void> _playRound(WidgetTester tester) async {
           game.hand.where((c) => c.rank == card.rank).toSet(),
         );
         await tester.tap(find.text('Schenken'));
-      case TableStage.yourTurn when game.question?.isGift ?? false:
-        for (var i = 0; i < game.question!.count; i++) {
-          expect(game.canAnswer, isFalse);
-          game.choose(i);
-        }
-        await tester.pump();
-        await tester.tap(find.text('Geben'));
       case TableStage.yourTurn when game.question != null:
         final question = game.question!;
-        expect(find.text(question.ability!.label), findsWidgets);
-        final count = max(question.players.length, question.cards.length);
-        if (++questions % 4 == 0) {
-          await tester.tap(find.text('Nein'));
+        final heading =
+            question.ability?.label ??
+            (question.isGift ? 'Dein Tribut' : 'Zwischenrunde');
+        expect(find.text(heading), findsWidgets);
+        final (no, yes) = kroneAnswers(question);
+        if (question.optional && ++questions % 4 == 0) {
+          await tester.tap(find.text(no));
         } else {
-          game.choose(i % count);
+          _fillIn(game, i);
           await tester.pump();
-          await tester.tap(find.text('Nutzen'));
+          expect(game.canAnswer, isTrue, reason: '${question.toJson()}');
+          await tester.tap(find.text(yes));
         }
       case TableStage.yourTurn when game.readings.isNotEmpty:
         final reading = game.readings[i % game.readings.length];
@@ -176,7 +208,7 @@ core.KroneMatch _afterRound(List<int> order) {
 
 /// Eine Karte ohne Fähigkeit, z. B. `_plain('♠5')`.
 core.Card _plain(String name) =>
-    core.kroneDeck.firstWhere((c) => '$c' == name && core.kronePackOf(c) == 3);
+    core.kroneDeck.firstWhere((c) => '$c' == name && core.kronePackOf(c) == 4);
 
 core.Card _figure(core.KroneAbility ability) =>
     core.kroneDeck.firstWhere((c) => core.kroneAbilityOf(c) == ability);
@@ -213,7 +245,7 @@ _FixedTable _tableAfter(String lead, List<core.Card> mine) {
   final start = core.kroneDeck.firstWhere(core.isStartCard);
   final played = lead.split(' ').map(_plain).toList();
   final spare = core.kroneDeck
-      .where((c) => core.kronePackOf(c) == 4 && !c.isJoker)
+      .where((c) => core.kronePackOf(c) == 5 && !c.isJoker)
       .iterator;
   final size = max(mine.length, played.length + 2);
   final hands = [
@@ -255,8 +287,8 @@ void main() {
   ]) {
     for (final (players, packs) in const [
       (4, [1, 3]),
-      (6, [2, 7]),
-      (8, [1, 4, 5, 6, 8, 9]),
+      (6, [2, 3]),
+      (8, [1, 2, 3, 4, 5, 6]),
     ]) {
       testWidgets('$size, $players Spieler: ganze Partie ohne Layoutfehler', (
         tester,
@@ -456,7 +488,7 @@ void main() {
         case core.KroneMoveMessage.answerName:
           table.match.answer(0, move.cards);
         case core.KroneMoveMessage.playName:
-          final [rank, size, copied, ...ids] = move.cards;
+          final [rank, size, copied, mimicked, ...ids] = move.cards;
           table.match.play(
             0,
             core.KronePlay(
@@ -464,6 +496,7 @@ void main() {
               rank: core.Rank.values[rank],
               size: size,
               copied: copied < 0 ? null : core.kroneDeck[copied],
+              mimicked: mimicked < 0 ? null : core.kroneDeck[mimicked],
             ),
           );
       }
@@ -772,7 +805,7 @@ void main() {
 
     await _tapText(tester, 'Spielregeln');
     await tester.pumpAndSettle();
-    await tester.scrollUntilVisible(find.text('Drache (Joker)'), 400);
+    await tester.scrollUntilVisible(find.text('Drache (Joker, Pack 1)'), 400);
     await tester.pageBack();
     await tester.pumpAndSettle();
     await tester.pumpWidget(const SizedBox());

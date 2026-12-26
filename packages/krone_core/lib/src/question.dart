@@ -95,7 +95,8 @@ class KroneQuestion {
   final int player;
   final KroneAsk ask;
 
-  /// Worum es geht; `null` beim Tribut.
+  /// Worum es geht; `null` beim Tribut und bei der Wahl zwischen mehreren
+  /// Fähigkeiten nach einem Stich.
   final KroneAbility? ability;
 
   /// Für wen [player] entscheidet, meist für sich selbst.
@@ -113,7 +114,8 @@ class KroneQuestion {
   final List<List<int>> sets;
 
   /// Was die Zahlen bedeuten, hängt von [ability] ab: Dauer und Stärke, Höhe,
-  /// Wirkung oder eine Art, Karten zu legen.
+  /// Wirkung oder eine Art, Karten zu legen. Bei der Wahl zwischen mehreren
+  /// Fähigkeiten gehört zu jeder Karte die Nummer der ihren.
   final List<List<int>> options;
   final int limit;
 

@@ -70,7 +70,10 @@ class KroneTable extends StatelessWidget {
     ),
   );
 
-  bool get _hasEffects => game.bans.isNotEmpty || game.lockedFor(_human) > 0;
+  bool get _hasEffects =>
+      game.bans.isNotEmpty ||
+      game.statusesOf(_human).isNotEmpty ||
+      game.laidBy(_human).isNotEmpty;
 
   String get _prompt {
     if (game.message case final message?) return message;
@@ -86,6 +89,9 @@ class KroneTable extends StatelessWidget {
         final toBeat = game.toBeat;
         if (toBeat == null) return 'Du spielst an';
         final over = rankName(toBeat.rank);
+        if (game.situation.mustBeat) {
+          return 'Du musst stechen, höher als $over';
+        }
         if (game.situation.dragonOnly) return 'Gesperrt, nur der Drache hilft';
         if (game.situation.needsDragon) return 'Hier hilft nur noch der Drache';
         return toBeat.size == 1
@@ -112,14 +118,15 @@ class KroneTable extends StatelessWidget {
       ];
     }
     if (game.question case final question?) {
+      final (no, yes) = kroneAnswers(question);
       return [
-        if (!question.isGift) ...[
+        if (question.optional) ...[
           OutlinedButton(
             onPressed: () {
               tickHaptic(context);
               game.decline();
             },
-            child: const Text('Nein'),
+            child: Text(no),
           ),
           const SizedBox(width: 10),
         ],
@@ -130,7 +137,7 @@ class KroneTable extends StatelessWidget {
                   game.answer();
                 }
               : null,
-          child: Text(question.isGift ? 'Geben' : 'Nutzen'),
+          child: Text(yes),
         ),
       ];
     }
@@ -192,6 +199,11 @@ class KroneTable extends StatelessWidget {
         child: _DemandPanel(game: game, demand: demand),
       );
     }
+    if (game.reveal case final reveal?) {
+      return TablePanel(
+        child: _RevealPanel(game: game, reveal: reveal),
+      );
+    }
     if (game.question case final question?) {
       return TablePanel(
         maxWidth: 460,
@@ -211,9 +223,11 @@ class KroneTable extends StatelessWidget {
     final title = game.titles?[player];
     final active = game.active == player;
     final satOut = game.satOut.contains(player);
-    final passed = satOut || game.passed.contains(player);
-    final locked = game.lockedFor(player);
-    final lock = locked == 0 ? null : 'gesperrt: $locked';
+    final resting = game.resting.contains(player);
+    final passed = satOut || resting || game.passed.contains(player);
+    final statuses = game.statusesOf(player);
+    final status = statuses.map(shortStatus).take(2).join(', ');
+    final laid = game.laidBy(player);
     final place = game.places[player];
     final cards = game.handSizes[player];
     final name = game.nameOf(player);
@@ -221,21 +235,31 @@ class KroneTable extends StatelessWidget {
     final note = game.noteOf(player);
     return SeatLook(
       name: name,
-      line: note ?? lock ?? title?.label ?? '$score Pkt.',
+      line:
+          note ??
+          (status.isEmpty ? null : status) ??
+          title?.label ??
+          '$score Pkt.',
       spoken: [
         name,
         ?title?.label,
         ?note,
         '$score Punkte',
         if (place != null) 'fertig auf Platz ${place + 1}' else '$cards Karten',
-        if (locked > 0) 'gesperrt für ${KroneController.rounds(locked)}',
-        if (passed && !satOut) 'passt',
+        ...statuses.map(longStatus),
+        for (final c in laid) 'vor sich: ${kroneCardName(c)}',
+        if (resting) 'setzt aus' else if (passed && !satOut) 'passt',
         if (active) 'ist dran',
       ].join(', '),
       active: active,
       cards: cards,
       passed: passed,
-      passedText: satOut ? 'gesperrt' : 'passt',
+      passedText: satOut
+          ? 'gesperrt'
+          : resting
+          ? 'setzt aus'
+          : 'passt',
+      signs: [for (final c in laid) kroneIcon(core.kroneAbilityOf(c)!)],
       place: place,
       sash: switch (title) {
         core.KroneTitle.king => const [
@@ -254,6 +278,22 @@ class KroneTable extends StatelessWidget {
     );
   }
 }
+
+/// „gesperrt: 2“ oder „−3: 1“.
+String shortStatus(core.KroneStatus status) => switch (status.mark) {
+  core.KroneMark.raised => '+${status.amount}: ${status.rounds}',
+  core.KroneMark.lowered => '−${status.amount}: ${status.rounds}',
+  core.KroneMark.silenced => 'machtlos: ${status.rounds}',
+  core.KroneMark.immune => 'gefeit: ${status.rounds}',
+  _ => '${status.mark.label}: ${status.rounds}',
+};
+
+/// „gesperrt für 2 Runden“ oder „um 3 niedriger für eine Runde“.
+String longStatus(core.KroneStatus status) => [
+  if (status.amount > 0) 'um ${status.amount}',
+  status.mark.label,
+  'für ${KroneController.rounds(status.rounds)}',
+].join(' ');
 
 /// Jeder mit seinem Würfel.
 class _RollPanel extends StatelessWidget {
@@ -376,7 +416,7 @@ class _ExchangePanel extends StatelessWidget {
   );
 }
 
-/// Kerkermeister oder Richter mit ihrem Würfel.
+/// Eine Fähigkeit mit ihren Würfeln.
 class _EffectPanel extends StatelessWidget {
   const _EffectPanel({required this.game, required this.effect});
 
@@ -385,18 +425,43 @@ class _EffectPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final (ability, die, value, what) = switch (effect) {
-      core.KroneJailed(:final target, :final roll) => (
-        core.KroneAbility.jailer,
-        core.Die.d6,
-        roll,
+    final (ability, die, dice, rounds, what) = switch (effect) {
+      core.KroneJailed(:final ability, :final target, :final roll) => (
+        ability,
+        ability == core.KroneAbility.jailer ? core.Die.d6 : core.Die.d4,
+        [roll],
+        (effect as core.KroneJailed).rounds,
         'Gesperrt: ${game.nameOf(target)}',
       ),
-      core.KroneBanned(:final card, :final roll) => (
+      core.KroneBanned(:final card, :final roll, :final rounds) => (
         core.KroneAbility.judge,
         core.Die.d8,
-        roll,
+        [roll],
+        rounds,
         'Verboten: ${kroneCardName(card)}',
+      ),
+      core.KroneEmber(:final player, :final attack, :final roll) => (
+        core.KroneAbility.ember,
+        core.Die.d4,
+        [roll],
+        (effect as core.KroneEmber).rounds,
+        attack
+            ? 'Fähigkeiten nur für: ${game.nameOf(player)}'
+            : 'Vor Negativem geschützt: ${game.nameOf(player)}',
+      ),
+      core.KroneShielded(:final player, :final against, :final roll) => (
+        core.KroneAbility.shieldmaiden,
+        core.Die.d4,
+        [roll],
+        core.kroneOneAsFive(roll),
+        '${game.nameOf(player)} wehrt ab: ${against.label}',
+      ),
+      core.KroneThrown(:final player, :final ability, :final dice) => (
+        ability,
+        core.Die.d4,
+        dice,
+        null,
+        game.nameOf(player),
       ),
       _ => throw ArgumentError.value(effect),
     };
@@ -405,20 +470,73 @@ class _EffectPanel extends StatelessWidget {
       children: [
         PanelHeading(ability.label),
         const SizedBox(height: 6),
-        Text(what, style: const TextStyle(fontSize: 17)),
+        Text(
+          what,
+          textAlign: TextAlign.center,
+          style: const TextStyle(fontSize: 17),
+        ),
         const SizedBox(height: 10),
-        DieView(
-          key: ValueKey(effect),
-          die: die,
-          value: value,
-          size: 72,
-          rollTime: game.rollTime,
-          highlighted: game.rollSettled,
+        Wrap(
+          spacing: 14,
+          children: [
+            for (final (i, value) in dice.indexed)
+              DieView(
+                key: ValueKey((effect, i)),
+                die: die,
+                value: value,
+                size: 72,
+                rollTime: game.rollTime,
+                highlighted: game.rollSettled,
+              ),
+          ],
         ),
         const SizedBox(height: 8),
         Text(
-          game.rollSettled ? KroneController.rounds(value) : 'Wie lange?',
+          rounds == null
+              ? 'Wie viel und wie lange?'
+              : game.rollSettled
+              ? KroneController.rounds(rounds)
+              : 'Wie lange?',
           style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
+        ),
+      ],
+    );
+  }
+}
+
+/// Karten, die eine Fähigkeit zeigt.
+class _RevealPanel extends StatelessWidget {
+  const _RevealPanel({required this.game, required this.reveal});
+
+  final KroneController game;
+  final KroneReveal reveal;
+
+  @override
+  Widget build(BuildContext context) {
+    final cards = reveal.cards;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        PanelHeading(reveal.title),
+        const SizedBox(height: 8),
+        Text(
+          reveal.text,
+          textAlign: TextAlign.center,
+          style: const TextStyle(fontSize: 16),
+        ),
+        const SizedBox(height: 10),
+        Wrap(
+          alignment: WrapAlignment.center,
+          spacing: 6,
+          runSpacing: 6,
+          children: [
+            for (final c in cards)
+              PlayingCard(
+                card: c,
+                width: cards.length > 10 ? 32 : 46,
+                figure: game.figureOf(c),
+              ),
+          ],
         ),
       ],
     );
@@ -460,34 +578,41 @@ class _DemandPanel extends StatelessWidget {
   }
 }
 
-/// Was den Menschen gerade einschränkt: die eigene Sperre und verbotene
-/// Karten, jeweils mit den Runden, die es noch dauert.
+/// Was gerade auf den Menschen wirkt, mit den Runden, die es noch dauert,
+/// verbotene Karten und was offen vor ihm liegt.
 class _EffectsCorner extends StatelessWidget {
   const _EffectsCorner({required this.game});
   final KroneController game;
 
   @override
   Widget build(BuildContext context) {
-    final locked = game.lockedFor(KroneController.human);
+    const human = KroneController.human;
     final lines = [
-      if (locked > 0) ('Du', locked),
+      for (final s in game.statusesOf(human)) (shortStatus(s), longStatus(s)),
       for (final MapEntry(key: card, value: left) in game.bans.entries)
-        (kroneCardName(card), left),
+        (
+          '${kroneCardName(card)}: $left',
+          '${kroneCardName(card)} verboten für ${KroneController.rounds(left)}',
+        ),
+      for (final card in game.laidBy(human))
+        (
+          core.kroneLiesOpen(card)
+              ? '${kroneCardName(card)}: −1'
+              : kroneCardName(card),
+          'vor dir: ${kroneCardName(card)}',
+        ),
     ];
     return Semantics(
-      label: [
-        for (final (what, left) in lines)
-          '$what gesperrt für ${KroneController.rounds(left)}',
-      ].join(', '),
+      label: lines.map((l) => l.$2).join(', '),
       excludeSemantics: true,
       child: TableCorner(
-        label: 'Gesperrt',
+        label: 'Bei dir',
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            for (final (what, left) in lines)
+            for (final (short, _) in lines)
               Text(
-                '$what: $left',
+                short,
                 textScaler: TextScaler.noScaling,
                 style: const TextStyle(
                   fontSize: 13,

@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:card_core/card_core.dart';
 
+import 'abilities.dart';
 import 'bots.dart';
 import 'events.dart';
 import 'match.dart';
@@ -189,6 +190,8 @@ Duration kroneShowTime(KroneEvent event) => Duration(
         KroneGone() => 500,
         KroneStripped() || KroneDiscarded() => 2600,
         KroneShattered() || KroneTaken() => 1700,
+        // Der Plagegeist wandert oft.
+        KroneHanded(ability: KroneAbility.plague) => 1300,
         KroneHanded() || KroneDemanded() || KroneClaimed() => 2600,
         KroneReseated() || KronePuppet() => 2000,
         KroneRetreat() || KroneRisen() => 2000,

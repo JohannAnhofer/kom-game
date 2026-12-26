@@ -367,14 +367,11 @@ class KroneRound {
   /// Bestimmt, wer anspielt: wer die Startkarte hat, sonst der höchste Wurf.
   void _begin() {
     for (final (player, hand) in _hands.indexed) {
-      final plague = hand.where(kroneLiesOpen).firstOrNull;
-      if (plague != null) _events.add(KroneLaid(player, plague));
-    }
-    for (final (player, hand) in _hands.indexed) {
       final card = hand.where(isStartCard).firstOrNull;
       if (card == null) continue;
       hand.remove(card);
       _events.add(KroneStartCard(player, card));
+      _showPlague();
       _first([() => _settle(player), () => _openTrick(player)]);
       return;
     }
@@ -386,7 +383,15 @@ class KroneRound {
       _events.add(roll);
       rolling = roll.best;
     }
+    _showPlague();
     _openTrick(rolling.single);
+  }
+
+  void _showPlague() {
+    for (final (player, hand) in _hands.indexed) {
+      final plague = hand.where(kroneLiesOpen).firstOrNull;
+      if (plague != null) _events.add(KroneLaid(player, plague));
+    }
   }
 
   /// Alle außer [player] in der Reihenfolge, in der sie nach ihm dran sind.
@@ -660,9 +665,9 @@ class KroneRound {
         final heir = heirs[choices.single];
         _move([plague], holder, heir);
         _plagueFrom = holder;
-        _events
-          ..add(KroneHanded(holder, heir, 1, [plague], KroneAbility.plague))
-          ..add(KroneLaid(heir, plague));
+        _events.add(
+          KroneHanded(holder, heir, 1, [plague], KroneAbility.plague),
+        );
         _first([() => _settle(holder)]);
       },
     );
@@ -739,6 +744,9 @@ class KroneRound {
             on: p,
             cards: [for (final (c, _) in cards) c],
             single: {for (final (c, _) in cards) c},
+            options: [
+              for (final (_, ability) in cards) [ability.index],
+            ],
           ),
           (choices) {
             if (choices.isEmpty) return;
