@@ -36,7 +36,7 @@ def brooch(k):
     dark=k in 'sc'
     return f'<path d="M500 1232 552 1300 500 1368 448 1300Z" fill="{"#FDFCF7" if dark else RED}" stroke="{GOLD}" stroke-width="12"/>'+(suit(k,500,1300,27,'#1D2433' if dark else CREAM) if k!='d' else '')
 FACE='M350 700H650C654 800 654 880 634 940 612 1010 556 1066 500 1084 444 1066 388 1010 366 940 346 880 346 800 350 700Z'
-def sleeve(f='#3A2B5E'): return f'<path d="M-150 420C-150 250-120 160-78 118L92 118C120 190 130 300 120 420Z" fill="{f}"/><path d="M-84 128C-40 150 50 152 98 126L92 104C44 126-34 126-76 106Z" fill="{GOLD}"/>'
+def sleeve(f='#3A2B5E'): return f'<path d="M-170 900-150 420C-150 250-120 160-78 118L92 118C120 190 130 300 120 420L140 900Z" fill="{f}"/><path d="M-84 128C-40 150 50 152 98 126L92 104C44 126-34 126-76 106Z" fill="{GOLD}"/>'
 def hand(x,y,flip=False,skin=SKIN,sl='#3A2B5E',s=1):
     return f'<g transform="translate({x} {y}) scale({-s if flip else s} {s})">{sleeve(sl)}<path d="M-70 40C-74 76-66 104-56 122-26 134 40 134 72 118 88 98 84 60 54 40 30 10-30 4-70 40Z" fill="{skin}"/><g fill="none" stroke="{skin}" stroke-linecap="round" stroke-width="37"><path d="M-52 54C-72 26-100-2-122-26"/><path d="M-32 40C-44 0-58-44-72-84"/><path d="M2 36C2-6-6-60-10-108"/><path d="M36 42C44 2 50-42 54-88"/><path d="M56 96C86 78 106 48 122 14"/></g></g>'
 def fist(x,y,flip=False,skin=SKIN,line='#C99683',sl='#3A2B5E',bone=False):
@@ -57,3 +57,56 @@ def crown(x,y,s=1,rot=0,gem=RED): return f'<g transform="translate({x} {y}) rota
 def wrap(bg,body,scaled=True):
     if scaled: body=f'<g transform="translate(50 74) scale(.9)">{body}</g>'
     return f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1600" width="1000" height="1600">{defs(bg)}<rect width="1000" height="1600" fill="url(#bg)"/>{body}</svg>'
+
+
+# --- Bausteine für Personen ---------------------------------------------------
+def tunic(f,trim=GOLD,inner=SKIN):
+    """Schultern mit rundem Halsausschnitt statt hohem Kragen."""
+    return cloak(f)+f'<path d="M400 1108C410 1210 450 1262 500 1262S590 1210 600 1108L560 1090H440Z" fill="{inner}"/><path d="M392 1112C404 1222 448 1276 500 1276S596 1222 608 1112" fill="none" stroke="{trim}" stroke-width="16" stroke-linecap="round"/>'
+def face(f='url(#skin)'): return f'<path d="{FACE}" fill="{f}"/>'
+def broad(f='url(#skin)'):
+    """Breites Gesicht für kräftige Männer."""
+    return f'<path d="M326 700H674C684 800 690 880 670 960 646 1040 574 1090 500 1092 426 1090 354 1040 330 960 310 880 316 800 326 700Z" fill="{f}"/>'
+def look(iris='#5B8C5A',y=862,dx=0,dy=0,lid=None,w=1):
+    """Offene Augen, freundlicher als die Schlitze von `eyes`."""
+    o=''
+    for x in (432,568):
+        o+=f'<path d="M{x-46*w} {y+4}C{x-26*w} {y-34} {x+26*w} {y-34} {x+46*w} {y+4} {x+24*w} {y+30} {x-24*w} {y+30} {x-46*w} {y+4}Z" fill="#FDFCF7"/><circle cx="{x+dx}" cy="{y+dy}" r="21" fill="{iris}"/><circle cx="{x+dx}" cy="{y+dy}" r="10" fill="#1B1530"/><circle cx="{x+dx+7}" cy="{y+dy-8}" r="5" fill="#FFFFFF"/>'
+        if lid:o+=f'<path d="M{x-52*w} {y+2}C{x-30*w} {y-44} {x+30*w} {y-44} {x+52*w} {y+2} {x+26*w} {y-16} {x-26*w} {y-16} {x-52*w} {y+2}Z" fill="{lid}"/>'
+    return o
+def brows(c='#3B2430',tilt=0,y=806,w=15):
+    """tilt > 0: streng, tilt < 0: besorgt."""
+    return f'<path d="M382 {y-tilt/2+6}C406 {y-16-tilt/4} 448 {y-14+tilt/4} 480 {y+tilt/2+4}M618 {y-tilt/2+6}C594 {y-16-tilt/4} 552 {y-14+tilt/4} 520 {y+tilt/2+4}" stroke="{c}" stroke-width="{w}" fill="none" stroke-linecap="round"/>'
+def smile(c='#8E2A35',w=46,y=996,d=26): return f'<path d="M{500-w} {y}C{500-w*.5} {y+d} {500+w*.5} {y+d} {500+w} {y}" stroke="{c}" stroke-width="11" fill="none" stroke-linecap="round"/>'
+def bignose(c='#DDAA94',y=950): return f'<path d="M478 {y-90}C474 {y-50} 448 {y-24} 462 {y+2} 476 {y+20} 524 {y+20} 538 {y+2} 552 {y-24} 526 {y-50} 522 {y-90}Z" fill="{c}"/>'
+def moustache(c,y=980,s=1): return f'<path transform="translate(500 {y}) scale({s})" d="M0-14C-30-40-80-34-110 14-124 34-150 30-156 14-150 60-100 66-64 42-36 26-14 24 0 12 14 24 36 26 64 42 100 66 150 60 156 14 150 30 124 34 110 14 80-34 30-40 0-14Z" fill="{c}"/>'
+def beard(c,l=1200,light=None):
+    o=f'<path d="M322 800C312 960 320 1060 380 {l-90} 420 {l-30} 460 {l-10} 500 {l} 540 {l-10} 580 {l-30} 620 {l-90} 680 1060 688 960 678 800 662 880 640 920 596 934 560 916 530 916 500 926 470 916 440 916 404 934 360 920 338 880 322 800Z" fill="{c}"/>'
+    if light:o+=f'<path d="M400 1050C410 {l-110} 440 {l-70} 460 {l-50}M600 1050C590 {l-110} 560 {l-70} 540 {l-50}M500 1070V{l-60}" stroke="{light}" stroke-width="11" fill="none" stroke-linecap="round"/>'
+    return o
+def longhair(c,light,back=None):
+    """(hinten, vorne): langes Haar mit Mittelscheitel."""
+    b=f'<path d="M500 520C330 520 280 680 290 860 296 1000 240 1100 220 1290H780C760 1100 704 1000 710 860 720 680 670 520 500 520Z" fill="{back or c}"/>'
+    f=f'<path d="M500 560C380 560 320 660 318 800 316 960 350 1020 300 1180 380 1110 400 1000 380 900 366 800 410 730 500 700 590 730 634 800 620 900 600 1000 620 1110 700 1180 650 1020 684 960 682 800 680 660 620 560 500 560Z" fill="{c}"/><path d="M352 780C348 920 376 980 350 1080M648 780C652 920 624 980 650 1080M500 580C430 590 390 630 374 690" stroke="{light}" stroke-width="10" fill="none" stroke-linecap="round"/>'
+    return b,f
+def bob(c,light):
+    """Kurzes Haar bis zum Kinn."""
+    b=f'<path d="M500 540C340 540 276 680 280 860 282 980 290 1040 330 1080H670C710 1040 718 980 720 860 724 680 660 540 500 540Z" fill="{c}"/>'
+    f=f'<path d="M500 556C360 556 310 660 306 830 304 950 316 1020 352 1050 372 960 352 880 372 800 440 790 540 760 590 700 620 740 640 780 638 860 640 950 632 1000 650 1050 686 1020 696 950 694 830 690 660 640 556 500 556Z" fill="{c}"/><path d="M360 720C390 640 440 600 510 592" stroke="{light}" stroke-width="12" fill="none" stroke-linecap="round"/>'
+    return b,f
+def ears(c='#EBC6B2'): return f'<ellipse cx="338" cy="890" rx="30" ry="48" fill="{c}"/><ellipse cx="662" cy="890" rx="30" ry="48" fill="{c}"/>'
+def cheeks(c='#E58E83',y=950,o=.45): return f'<ellipse cx="404" cy="{y}" rx="34" ry="22" fill="{c}" opacity="{o}"/><ellipse cx="596" cy="{y}" rx="34" ry="22" fill="{c}" opacity="{o}"/>'
+def at(x,y,body,s=1,r=0): return f'<g transform="translate({x} {y}) rotate({r}) scale({s})">{body}</g>'
+def card(k=None,f='#FDFCF7',label=''):
+    """Kleine Spielkarte, Mittelpunkt im Ursprung."""
+    c=RED if k in ('h','d') else '#1D2433'
+    return f'<rect x="-62" y="-90" width="124" height="180" rx="15" fill="{f}" stroke="#1B1530" stroke-width="6"/>'+(suit(k,0,0,38,c) if k else '')
+def cardback(): return '<rect x="-62" y="-90" width="124" height="180" rx="15" fill="#FDFCF7" stroke="#1B1530" stroke-width="6"/><rect x="-46" y="-74" width="92" height="148" rx="8" fill="#24508F"/><path d="M-46-74 46 74M46-74-46 74M-46 0 0-74 46 0 0 74Z" stroke="#E9B949" stroke-width="6" fill="none"/>'
+def coin(r=50,mark=None): return f'<circle r="{r}" fill="url(#moon)" stroke="#B97F22" stroke-width="{r*.12}"/><circle r="{r*.72}" fill="none" stroke="#C98F2A" stroke-width="{r*.09}"/>'+(suit(mark,0,0,r*.42,'#9A651A') if mark else '')
+def lantern(): return '<path d="M-34-96C-34-150 34-150 34-96" fill="none" stroke="#C98F2A" stroke-width="11"/><path d="M-56-96H56L70-66H-70ZM-70 78H70L60 108H-60Z" fill="#C98F2A"/><path d="M-60-66H60V78H-60Z" fill="#FFE9A8"/><path d="M0-44C32 0 34 44 0 66-34 44-32 0 0-44Z" fill="#F08A2C"/><path d="M0 0C16 20 16 44 0 58-16 44-16 20 0 0Z" fill="#FFF3CC"/><path d="M-60-66V78M60-66V78M-22-66V78M22-66V78" stroke="#8A5A24" stroke-width="8"/>'
+def waves(y,c1='#2B6E9E',c2='#1C4C78',foam='#CFE8F5'):
+    """Meer ab der Höhe y, drei Wellenreihen."""
+    def row(yy,off,f,st):
+        d=f'M{-400+off} {yy}'+''.join(f'q50 -54 110 -12 q-6 -34 40 -34 q-20 40 50 46' for _ in range(9))
+        return f'<path d="{d}V2000H{-400+off}Z" fill="{f}"/><path d="{d}" fill="none" stroke="{st}" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>'
+    return row(y,0,c1,foam)+row(y+110,-96,c2,'#8FC1DC')+row(y+220,-40,'#143757','#5E93B5')

@@ -8,9 +8,9 @@ import 'package:krone_core/krone_core.dart' as core;
 import 'package:material_ui/material_ui.dart';
 
 void main() {
-  final pictures = [for (final a in core.KroneAbility.values) ?kronePicture(a)];
+  final pictures = [for (final a in core.KroneAbility.values) kronePicture(a)];
 
-  test('zu jedem Bild gehört eine Figur und umgekehrt', () {
+  test('jede Figur hat ein Bild und umgekehrt', () {
     expect(
       {
         for (final f in Directory('assets/figures').listSync())
@@ -18,6 +18,13 @@ void main() {
       },
       {for (final p in pictures) p.split('/').last},
     );
+  });
+
+  test('jede Figur hat ihr eigenes Zeichen', () {
+    final signs = {
+      for (final a in core.KroneAbility.values) kroneIcon(a).codePoint,
+    };
+    expect(signs, hasLength(core.KroneAbility.values.length));
   });
 
   testWidgets('jedes Bild lädt und hat die Form des Felds', (tester) async {
@@ -37,7 +44,7 @@ void main() {
       (c) => core.kroneAbilityOf(c) == ability,
     );
     await tester.runAsync(
-      () => CardPictures.instance.load(kronePicture(ability)!),
+      () => CardPictures.instance.load(kronePicture(ability)),
     );
     for (final spent in [false, true]) {
       await tester.pumpWidget(
