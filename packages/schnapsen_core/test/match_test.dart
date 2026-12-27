@@ -260,6 +260,51 @@ void main() {
       expect(m.hand(0), hasLength(4));
       expect(m.board.talon, 10);
     });
+    test('bis zum Rundenende bleibt der Talon liegen, auch für die Bots', () {
+      final random = Random(4);
+      final bots = [
+        SchnapsenMediumBot(),
+        SchnapsenHardBot(random: random, deals: 2),
+      ];
+      var rounds = 0;
+      while (rounds < 60) {
+        final m = SchnapsenMatch(random: random, firstDealer: rounds % 2)
+          ..startNextRound();
+        while (m.toMove != null && m.board.closedBy == null) {
+          final close = m.board.canClose && random.nextInt(3) == 0;
+          close ? m.close(m.toMove!) : m.play(m.toMove!, m.legalCards()[0]);
+        }
+        if (m.toMove == null) continue;
+        rounds++;
+        final before = m.events.length;
+        final talon = m.board.talon;
+        final left = {...m.hand(0), ...m.hand(1)};
+        while (m.toMove != null) {
+          final p = m.toMove!;
+          final hand = m.hand(p);
+          final led = m.board.trick.firstOrNull?.card;
+          final move = bots[p].chooseMove(SchnapsenView.of(m, p))
+            ..applyTo(m, p);
+          if (led == null || move.action != SchnapsenAction.play) continue;
+          final same = hand.where((c) => c.suit == led.suit);
+          final higher =
+              same.where((c) => schnapsenBeats(c, led, m.board.trump));
+          final trumps = hand.where((c) => c.suit == m.board.trump);
+          final allowed = [higher, same, trumps, hand]
+              .firstWhere((choice) => choice.isNotEmpty);
+          expect(allowed, contains(move.card));
+        }
+        final after = m.events.skip(before);
+        expect(after.whereType<SchnapsenDrew>(), isEmpty);
+        expect(m.board.talon, talon);
+        expect(
+          left.containsAll(
+            after.whereType<SchnapsenPlayed>().map((e) => e.card),
+          ),
+          isTrue,
+        );
+      }
+    });
     test('gewertet wird der Gegner, wie er beim Zudrehen stand', () {
       final m = deal('cB hA hK hD kA', 'cX pX cA kD kB', 'hB', 'pB pD');
       play(m, 'cB cX'); // Der Gegner hat einen Stich mit 12 Augen.

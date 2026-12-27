@@ -79,6 +79,93 @@ void main() {
     expect(m.toMove, 0, reason: 'Mit Trumpf spielt der Rufer an');
   });
 
+  group('Schnapser', () {
+    test('ein Stich und ein Vierziger', () {
+      final m = _usual();
+      _bid(m, 0, Contract.schnapser);
+      _play(m, 'hA hX pX cX');
+      expect(m.board.result, isNull);
+      final bot = ContractBot.medium(random: Random(1));
+      final move = bot.chooseMove(ContractView.of(m, 0));
+      expect(move.action, ContractAction.claim);
+      expect(move.cards.single.suit, Suit.hearts);
+      _play(m, 'hD');
+      expect(m.board.eyes(0), 41 + 40);
+      expect(m.board.tricksOf(0), 1);
+      expect(m.scores, [6, 0, 6, 0]);
+    });
+
+    test('nach dem zweiten Stich zählt der Vierziger nicht mehr', () {
+      for (final (last, eyes, scores) in [
+        ('hA kD kK cA', 67, [6, 0, 6, 0]),
+        ('hA kD pD cX', 65, [0, 6, 0, 6]),
+      ]) {
+        final m = _deal(
+          'hA hK hD hX pA',
+          'hB kB kD pB cB',
+          'pK pD kK cD cK',
+          'pX kX kA cX cA',
+        )..nameTrump(0, card('hA'));
+        _bid(m, 0, Contract.schnapser);
+        _play(m, 'hD hB cD pX');
+        expect(m.board.eyes(0), 18 + 40);
+        _play(m, 'hK kB cK kX');
+        expect(m.board.eyes(0), 38);
+        expect(m.board.result, isNull);
+        final view = ContractView.of(m, 0);
+        expect(view.canProve66(), isFalse);
+        _play(m, last);
+        expect(m.board.eyes(0), eyes);
+        expect(m.scores, scores);
+      }
+    });
+
+    test('ein zu später Vierziger lässt sich nicht mehr ansagen', () {
+      final m = _deal(
+        'hA hX pA hK hD',
+        'hB kB kD pB cB',
+        'pK pD kK cD cK',
+        'pX kX kA cX cA',
+      )..nameTrump(0, card('hA'));
+      _bid(m, 0, Contract.schnapser);
+      _play(m, 'hA hB cD pX');
+      // Nach einem Stich geht er noch.
+      expect(contractMeld(m.board, card('hD'), [card('hK')]), 40);
+      _play(m, 'hX kB cK kX');
+      expect(m.board.eyes(0), 26 + 26);
+      expect(contractMeld(m.board, card('hD'), [card('hK')]), 0);
+      expect(
+        () => m.claim(0, card('hD')),
+        throwsA(isA<IllegalMoveException>()),
+      );
+      expect(ContractView.of(m, 0).canProve66(card('hD')), isFalse);
+      _play(m, 'hK');
+      expect((m.events.last as ContractPlayed).meld, 0);
+      expect(m.board.meldsOf(0), isEmpty);
+      expect(m.board.result, isNull);
+      // Die Stiche allein reichen noch.
+      _play(m, 'kD kK cA');
+      expect(m.board.eyes(0), 52 + 22);
+      expect(m.scores, [6, 0, 6, 0]);
+    });
+
+    test('zwei Stiche und ein Zwanziger', () {
+      final m = _deal(
+        'hA hX pA pK pD',
+        'hB hK pB kB cB',
+        'hD kD cD kK cK',
+        'pX kX kA cX cA',
+      )..nameTrump(0, card('hA'));
+      _bid(m, 0, Contract.schnapser);
+      _play(m, 'hA hB hD kA hX hK cK cA');
+      expect(m.board.eyes(0), 56);
+      _play(m, 'pD');
+      expect(m.board.eyes(0), 76);
+      expect(m.board.tricksOf(0), 2);
+      expect(m.scores, [6, 0, 6, 0]);
+    });
+  });
+
   test('im normalen Spiel zählen die Stiche beider Partner', () {
     final m = _usual();
     _bid(m, -1, Contract.normal);
