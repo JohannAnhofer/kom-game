@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kom_app/app_settings.dart';
@@ -11,6 +13,7 @@ import 'package:kom_app/widgets/contract_table.dart';
 import 'package:kom_app/widgets/playing_card.dart';
 import 'package:kom_app/widgets/seat_view.dart';
 import 'package:kom_app/widgets/table_corner.dart';
+import 'package:kom_app/widgets/table_view.dart';
 import 'package:kom_games/kom_games.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:schnapsen_core/schnapsen_core.dart' as core;
@@ -89,7 +92,8 @@ const _d = core.Suit.diamonds;
 
 /// Ein Tisch mit festen Karten. Der Mensch auf Platz 0 ist Rufer.
 class _FixedTable {
-  _FixedTable(List<core.Card> own, List<core.Card> talon) {
+  _FixedTable(List<core.Card> own, List<core.Card> talon)
+    : match = core.ContractMatch(core.ContractSeats.three, firstDealer: 2) {
     final rest = [
       for (final c in core.schnapsenDeck)
         if (!own.contains(c) && !talon.contains(c)) c,
@@ -103,7 +107,57 @@ class _FixedTable {
     ]);
   }
 
-  final match = core.ContractMatch(core.ContractSeats.three, firstDealer: 2);
+  /// Zu [players] mit einem Bettler von Platz [declarer], der bis zum letzten
+  /// Stich gut geht: Er legt immer niedrig, die anderen hoch.
+  factory _FixedTable.beggar(int players, int declarer) {
+    for (var seed = 0; seed < 5000; seed++) {
+      final table = _FixedTable._beggar(players, declarer, seed);
+      final probe = _FixedTable._beggar(players, declarer, seed);
+      while (probe.match.toMove != null) {
+        probe.match.play(probe.match.toMove!, probe.beggarCard);
+      }
+      if (probe.match.board.result!.declarerWon) return table;
+    }
+    throw StateError('kein Bettler gefunden');
+  }
+
+  _FixedTable._beggar(int players, int declarer, int seed)
+    : match = core.ContractMatch(
+        core.ContractSeats.of(players),
+        firstDealer: players - 1,
+        random: Random(seed),
+      ) {
+    match
+      ..startNextRound()
+      ..nameTrump(0);
+    while (match.board.step != core.ContractStep.play) {
+      final seat = match.toMove!;
+      switch (match.board.step) {
+        case core.ContractStep.bid:
+          final open = match.board.call == core.Contract.normal.plain;
+          match.bid(
+            seat,
+            seat == declarer && open ? core.Contract.bettler.plain : null,
+          );
+        case core.ContractStep.discard:
+          final cards = [...match.hand(seat)]..sort(_byStrength);
+          match.discard(seat, cards.reversed.take(2).toList());
+        default:
+          match.kontra(seat, said: false);
+      }
+    }
+  }
+
+  static int _byStrength(core.Card a, core.Card b) => core.Contract.bettler
+      .strength(a.rank)
+      .compareTo(core.Contract.bettler.strength(b.rank));
+
+  core.Card get beggarCard {
+    final cards = [...match.legalCards()]..sort(_byStrength);
+    return match.toMove == match.board.declarer ? cards.first : cards.last;
+  }
+
+  final core.ContractMatch match;
   late final game = ContractController(
     first: _snapshot,
     send: (m) {
@@ -114,10 +168,10 @@ class _FixedTable {
     pace: () => 0,
   );
 
-  core.ContractSnapshot get _snapshot => core.ContractSnapshot.of(match, const [
-    core.SeatInfo('Johny', core.SeatStatus.present),
-    core.SeatInfo('Resi', core.SeatStatus.bot),
-    core.SeatInfo('Sepp', core.SeatStatus.bot),
+  core.ContractSnapshot get _snapshot => core.ContractSnapshot.of(match, [
+    const core.SeatInfo('Johny', core.SeatStatus.present),
+    for (final name in ['Resi', 'Sepp', 'Vroni'].take(match.seats.players - 1))
+      core.SeatInfo(name, core.SeatStatus.bot),
   ], 0);
 
   void act(int seat, core.ContractMove move) {
@@ -178,7 +232,7 @@ void main() {
         void check() {
           final game = _game(tester);
           // Kurz vor dem Abräumen liegen alle Karten still.
-          if (game.pile.length != game.board.trickSize) return;
+          if (game.pile.length - game.settled != game.board.trickSize) return;
           if (game.active != null || game.sweepTo != null) return;
           checked++;
           final things = [
@@ -242,6 +296,114 @@ void main() {
       });
     }
   }
+
+  for (final size in const [
+    Size(320, 568),
+    Size(375, 667),
+    Size(390, 844),
+    Size(568, 320),
+    Size(667, 375),
+    Size(844, 390),
+    Size(820, 1180),
+    Size(1376, 1032),
+  ]) {
+    for (final (players, declarer) in const [
+      (3, 0),
+      (3, 1),
+      (4, 0),
+      (4, 1),
+      (4, 2),
+      (4, 3),
+    ]) {
+      testWidgets('$size: offener Bettler zu $players von Platz $declarer', (
+        tester,
+      ) async {
+        _setSize(tester, size);
+        final table = _FixedTable.beggar(players, declarer);
+        final game = table.game;
+        await table.show(tester);
+        expect(find.text('Stiche'), findsNothing);
+        final hands = table.match.seats.handSize;
+        Rect cardOf(TablePlay play) => tester.getRect(
+          find.descendant(
+            of: find.byKey(ValueKey(play.id)),
+            matching: find.byType(PlayingCard),
+          ),
+        );
+        final places = <int, Rect>{};
+        for (var i = 0; i < hands * 3; i++) {
+          table.act(
+            table.match.toMove!,
+            core.ContractMove.play(table.beggarCard),
+          );
+          await table.settle(tester);
+          // Nichts verschwindet, und nichts rückt nach.
+          expect(game.pile, hasLength(i + 1));
+          places[game.pile.last.id] = cardOf(game.pile.last);
+          for (final play in game.pile) {
+            expect(
+              (cardOf(play).center - places[play.id]!.center).distance < 1,
+              isTrue,
+            );
+          }
+        }
+        // Von jeder Karte sind Rang und Farbe frei.
+        final cards = [for (final play in game.pile) cardOf(play)];
+        final felt = tester.getRect(find.byType(TableView));
+        final things = [
+          for (final e in find.byType(SeatView).evaluate())
+            tester.getRect(find.byWidget(e.widget)).deflate(4),
+          for (final e in find.byType(TableCorner).evaluate())
+            tester.getRect(find.byWidget(e.widget)),
+        ];
+        for (final (i, card) in cards.indexed) {
+          expect(card.width, greaterThan(25));
+          expect(felt.contains(card.topLeft), isTrue);
+          expect(felt.contains(card.bottomRight), isTrue);
+          final index = Rect.fromLTWH(
+            card.left,
+            card.top,
+            card.width * 0.38,
+            card.width * 0.66,
+          );
+          for (final other in cards.skip(i + 1)) {
+            final shared = index.intersect(other);
+            expect(
+              shared.width <= 3 || shared.height <= 3,
+              isTrue,
+              reason: '$other verdeckt $card',
+            );
+          }
+          for (final thing in things) {
+            final shared = card.intersect(thing);
+            expect(
+              shared.width <= 3 || shared.height <= 3,
+              isTrue,
+              reason: '$card verdeckt $thing',
+            );
+          }
+        }
+        expect(find.textContaining('den Bettler'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+        await table.close(tester);
+      });
+    }
+  }
+
+  testWidgets('der offene Bettler steht nach dem Wiederkommen genauso da', (
+    tester,
+  ) async {
+    _setSize(tester, const Size(390, 844));
+    final table = _FixedTable.beggar(4, 1);
+    for (var i = 0; i < 7; i++) {
+      table.match.play(table.match.toMove!, table.beggarCard);
+    }
+    await table.show(tester);
+    expect(table.game.pile, hasLength(7));
+    expect(table.game.settled, 6);
+    expect(table.game.winning, table.game.pile.last);
+    await table.close(tester);
+  });
 
   testWidgets('Trumpf rufen, Gang ansagen, ablegen, alle Stiche', (
     tester,

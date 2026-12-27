@@ -216,6 +216,7 @@ Auch als „German Whist“ bekannt.
 - Schnapser, Bauernschnapser und Trumpfringerl sagt nur der Rufer an, die Kontraspiele nur ein anderer.
 - Bettler, Zehnergang, Gang und Farbenringerl haben keinen Trumpf, der Alleinspieler spielt an. Sonst spielt der Rufer an.
 - Farb- und Stichzwang gelten immer. Beim Zehnergang ist das Ass die niedrigste Karte.
+- Der Bettler wird offen gespielt: Jeder legt seine Karten in eine Reihe vor sich, und dort bleiben alle bis zum Ende der Runde liegen.
 - Schnapser und Kontraschnapser: 66 Augen in höchstens vier Stichen, ohne einen Stich abzugeben. Für ein Ringerl müssen alle fünf Karten der Farbe schon beim Ansagen auf der Hand sein.
 - Vor dem ersten Ausspielen dürfen die Gegner der Reihe nach spritzen (doppelt), danach darf der Alleinspieler zurückspritzen (vierfach). Der Zuschlag ohne Talon wird mit vervielfacht.
 - Augen und Stiche sind verdeckt wie zu zweit, einsehbar sind alle Stiche der eigenen Seite, von der anderen nur der erste. Im normalen Spiel und beim Schnapser meldet man 66 selbst. Verzählt im normalen Spiel: 2 Punkte für die andere Seite, ohne Stich 3. Nach dem letzten erlaubten Stich zählt ein Schnapser auch ohne Melden.
@@ -225,7 +226,7 @@ Auch als „German Whist“ bekannt.
 
 - Zwei feste Paare, Partner gegenüber. Je 5 Karten, kein Talon. Der Rufer bestimmt den Trumpf wie zu dritt, angesagt wird ebenso.
 - Dieselben Spiele und Punkte wie zu dritt. Schnapser und Bauernschnapser darf auch der Partner des Rufers ansagen, die Kontraspiele nur ein Gegner.
-- Im normalen Spiel zählen die Stiche beider Partner zusammen. Jede Ansage muss der Spieler allein schaffen, auch ein Stich des Partners verdirbt sie. Beim Bettler setzt der Partner aus.
+- Im normalen Spiel zählen die Stiche beider Partner zusammen. Jede Ansage muss der Spieler allein schaffen, auch ein Stich des Partners verdirbt sie. Beim Bettler setzt der Partner aus. Offen gespielt wird er wie zu dritt.
 - Schnapser und Kontraschnapser: 66 Augen in höchstens drei Stichen.
 - Ein Ringerl ist mit der Ansage gewonnen und wird nicht ausgespielt.
 - Spritzen und 66 melden wie zu dritt. Zurückspritzen darf auch der Partner, außer beim Bettler.
