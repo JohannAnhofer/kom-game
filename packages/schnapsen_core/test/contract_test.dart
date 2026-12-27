@@ -499,6 +499,27 @@ void main() {
       expect(claimed.scores, [6, 0, 0]);
     });
 
+    test('ein Vierziger geht nur bis zum zweiten Stich', () {
+      final m = bidAndDiscard(
+        _deal(
+          'hA hX pA hK hD kA',
+          'hB pB pD kB kD cB',
+          'pX pK kX kK cA cX',
+          'cK cD',
+        ),
+        0,
+        Contract.schnapser,
+        'cK cD',
+      );
+      play(m, 'hA hB pK');
+      expect(contractMeld(m.board, card('hD'), [card('hK')]), 40);
+      play(m, 'hX pB kK');
+      // Der dritte Stich steht bevor: Der Vierziger zählt sofort.
+      expect(contractMeld(m.board, card('hD'), [card('hK')]), 40);
+      play(m, 'pA pD pX');
+      expect(contractMeld(m.board, card('hD'), [card('hK')]), 0);
+    });
+
     test('auch der Kontraschnapser rechnet so', () {
       final m = _deal(
         'hB pB pD kB kD cB',

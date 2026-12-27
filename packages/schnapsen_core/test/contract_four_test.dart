@@ -120,6 +120,35 @@ void main() {
       }
     });
 
+    test('ein zu später Vierziger lässt sich nicht mehr ansagen', () {
+      final m = _deal(
+        'hA hX pA hK hD',
+        'hB kB kD pB cB',
+        'pK pD kK cD cK',
+        'pX kX kA cX cA',
+      )..nameTrump(0, card('hA'));
+      _bid(m, 0, Contract.schnapser);
+      _play(m, 'hA hB cD pX');
+      // Nach einem Stich geht er noch.
+      expect(contractMeld(m.board, card('hD'), [card('hK')]), 40);
+      _play(m, 'hX kB cK kX');
+      expect(m.board.eyes(0), 26 + 26);
+      expect(contractMeld(m.board, card('hD'), [card('hK')]), 0);
+      expect(
+        () => m.claim(0, card('hD')),
+        throwsA(isA<IllegalMoveException>()),
+      );
+      expect(ContractView.of(m, 0).canProve66(card('hD')), isFalse);
+      _play(m, 'hK');
+      expect((m.events.last as ContractPlayed).meld, 0);
+      expect(m.board.meldsOf(0), isEmpty);
+      expect(m.board.result, isNull);
+      // Die Stiche allein reichen noch.
+      _play(m, 'kD kK cA');
+      expect(m.board.eyes(0), 52 + 22);
+      expect(m.scores, [6, 0, 6, 0]);
+    });
+
     test('zwei Stiche und ein Zwanziger', () {
       final m = _deal(
         'hA hX pA pK pD',

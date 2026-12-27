@@ -114,7 +114,6 @@ class ContractView {
     if (!board.canClaim(seat)) return false;
     final meld = card == null ? 0 : contractMeld(board, card, hand);
     if (card != null && meld == 0) return false;
-    if (!board.meldCounts(meld)) return false;
     return board.eyes(board.sideOf(seat)) + meld >= schnapsenGoal;
   }
 

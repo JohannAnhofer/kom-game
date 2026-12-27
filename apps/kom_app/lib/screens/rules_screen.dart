@@ -488,7 +488,8 @@ class RulesScreen extends StatelessWidget {
       'beim Anspielen selbst. Hast du dich im normalen Spiel verzählt, bekommt '
       'die andere Seite 2 Punkte, ohne Stich 3. Ein Schnapser ist dann '
       'verloren. Dort zählt ein Vierziger oder Zwanziger nur, solange du nicht '
-      'mehr Stiche hast, als damit erlaubt sind. Danach brauchst du die 66 '
+      'mehr Stiche hast, als damit erlaubt sind, und lässt sich später nicht '
+      'mehr ansagen. Danach brauchst du die 66 '
       'Augen aus den Stichen allein. Bei der letzten Gelegenheit zählt ein '
       'Schnapser auch ohne Melden.';
 
