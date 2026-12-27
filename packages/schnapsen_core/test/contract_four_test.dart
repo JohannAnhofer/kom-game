@@ -131,8 +131,7 @@ void main() {
       ..bid(0)
       ..bid(1, Contract.gang.plain)
       ..bid(2)
-      ..bid(3)
-      ..bid(0);
+      ..bid(3);
     expect(m.toMove, 2, reason: 'Der nächste Gegner nach dem Spieler');
     m.kontra(2, said: true);
     expect(m.toMove, 1);
@@ -147,9 +146,6 @@ void main() {
       ..bid(1)
       ..bid(2)
       ..bid(3, Contract.bettler.plain)
-      ..bid(0)
-      ..bid(1)
-      ..bid(2)
       ..kontra(0, said: true)
       ..kontra(3, said: false);
     expect(n.board.step, ContractStep.play);
@@ -168,8 +164,7 @@ void main() {
     m
       ..bid(1, Contract.farbenringerl.plain)
       ..bid(2)
-      ..bid(3)
-      ..bid(0);
+      ..bid(3);
     expect(m.toMove, isNull);
     expect(m.board.step, ContractStep.done);
     expect(m.scores, [0, 18, 0, 18]);

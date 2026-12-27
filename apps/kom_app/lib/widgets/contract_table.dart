@@ -274,7 +274,7 @@ class ContractTable extends StatelessWidget {
               : '${chosen.label} für ${chosen.value} Punkte';
         }
         // Sonst sucht man vergeblich nach der Taste zum Erhöhen.
-        return game.canRaise
+        return game.canRaise || !game.board.mayBid(ContractController.human)
             ? 'Lege zwei Karten ab'
             : 'Lege zwei Karten ab, höher geht es nicht';
       case core.ContractStep.kontra:

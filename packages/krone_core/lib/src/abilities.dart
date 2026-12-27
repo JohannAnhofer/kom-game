@@ -439,8 +439,9 @@ enum KroneAbility {
     'Flügelschuhe',
     [KroneKind.support],
     KroneUse.acts,
-    'Sie bleiben vor dir liegen. Sticht später jemand deine Karten, kannst du '
-        'sie am Ende des Stichs ablegen und bist noch einmal dran.',
+    'Sie bleiben vor dir liegen. Hast du in einem Stich Karten gelegt und '
+        'jemand hat sie gestochen, kannst du die Schuhe am Ende ablegen und '
+        'gewinnst den Stich trotzdem.',
   ),
   magicMirror(
     'Zauberspiegel',

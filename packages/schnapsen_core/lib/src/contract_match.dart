@@ -249,7 +249,8 @@ class ContractMatch {
 }
 
 /// Was [player] mit [hand] gerade ansagen dürfte. Nach dem Aufnehmen des Talons
-/// sind es die Spiele, auf die er noch erhöhen darf.
+/// sind es die Spiele, auf die er noch erhöhen darf. Nach „weiter“ und nach dem
+/// normalen Spiel ist es nichts mehr.
 List<ContractCall> contractBiddable(
   ContractBoard board,
   int player,
@@ -257,6 +258,7 @@ List<ContractCall> contractBiddable(
 ) {
   final raises = board.step == ContractStep.discard;
   if (!raises && board.step != ContractStep.bid) return const [];
+  if (!board.mayBid(player)) return const [];
   final withTalon = !raises && board.seats.talonSize > 0;
   final withCaller = board.seats.together(player, board.caller);
   return [
