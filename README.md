@@ -233,9 +233,9 @@ Auch als „German Whist“ bekannt.
 - Die Punkte bekommt das Paar. Partie bis 24 Punkte, Bummerl wie zu zweit.
 - Nicht enthalten: Mitziehen mit einer gleichwertigen Ansage.
 
-## Regeln Kingsrush (Stand 26.12.2026)
+## Regeln Kingsrush (Stand 27.12.2026)
 
-Der Untertitel lautet „Der Kampf um die Krone“. Bisher gibt es das Grundspiel und die Fähigkeiten aus den Packs 1 bis 5, die anderen kommen Pack für Pack dazu.
+Der Untertitel lautet „Der Kampf um die Krone“. Bisher gibt es das Grundspiel und die Fähigkeiten aus den Packs 1 bis 6, die anderen kommen Pack für Pack dazu.
 
 - 4 bis 8 Spieler, jeder für sich, Rangfolge wie bei Präsident: 3, 4, …, K, A, 2, Joker.
 - Zehn Packs zu je 55 Karten (`kroneDeck`), vor der Partie wählt man, welche mitspielen. Alle Karten werden reihum verteilt, übrige bekommen die Ersten links vom Geber.
@@ -278,4 +278,14 @@ Namen und Texte der Figuren stehen in `KroneAbility`, hier das Zusammenspiel:
 - Nach dem Hütchenspieler trägt eine Karte überall Namen und Zeichen der Figur, deren Fähigkeit sie jetzt hat (`KroneController.nameOfCard`).
 - Zauberfessel: Nach den gewürfelten Runden muss die Karte weg, sobald sie sich legen lässt.
 - Kriegsbanner und Berserkeraxt: Der Nachteil dauert halb so lange wie der Vorteil, abgerundet.
+- Orte (`KroneAbility.isPlace`) kommen am Ende des Stichs vor den Spieler, der erste offen, weitere verdeckt (`KroneRound.closed`). Ein Wechsel je Zwischenrunde: Bei gleicher Höhe wird der alte verdeckt, sonst ist er weg. Ist der aktive Ort weg, sucht man sich in der nächsten Zwischenrunde einen neuen aus. Wer gesperrt ist oder keine Fähigkeiten nutzen darf, hat so lange nichts davon.
+- Kloster, Wirtshaus und Verlies wirken zum ersten Mal zu Beginn der nächsten Runde, danach jede zweite.
+- Stadtmauer geht vor Turnierplatz. Joker stechen weiter alles unter ihnen.
+- Der Baumeister verdoppelt den Ort, neben dem er liegt (`Laid.factor`), je Ort nur einmal. Er zieht mit ihm um und geht mit ihm weg.
+- Karten in der Schatzkammer zählen zur Hand und lassen sich direkt ausspielen. Ist sie nicht mehr aktiv, kommen sie auf die Hand zurück.
+- „Schon ausgespielt“ bei Eilbotin, Köchin, Poststation und Wirtshaus gilt für die laufende Runde, egal bei wem.
+- Die Eilbotin halbiert alles mit einer Dauer, auch Verbote, Schutz und Unglücksring, aber nicht den Basilisken.
+- Intrigant und Goldzepter wirken bis zum nächsten Austeilen, von jedem zählt das Stärkste, beides wird verrechnet.
+- Der Gelehrte (`KroneSituation.learned`) lernt keine Orte, nichts rein Negatives, nichts, was liegen bleibt, und nicht Wiedergänger und Basilisk. Zwei Fähigkeiten nutzt man nacheinander.
+- Basilisk: Alle anderen setzen die nächsten zwei Runden aus, und im laufenden Stich und diesen zwei Runden wirkt keine ihrer Fähigkeiten. Nichts wehrt ihn ab, verkürzt ihn oder bringt ihn zurück.
 - Doppelklinge: Zahlen, Ass und 2 treffen in allen Packs. Danach nennt zuerst, wer am meisten verloren hat.

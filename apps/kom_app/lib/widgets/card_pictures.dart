@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 
 /// Bilder für Karten. Jedes wird erst geladen, wenn es zum ersten Mal
 /// gebraucht wird, denn in einer Partie kommen nur wenige vor.
@@ -25,7 +26,8 @@ class CardPictures extends ChangeNotifier {
   Future<void> load(String asset) async {
     _images[asset] = null;
     try {
-      final buffer = await ui.ImmutableBuffer.fromAsset(asset);
+      // `ImmutableBuffer.fromAsset` gibt es im Browser nicht.
+      final buffer = await rootBundle.loadBuffer(asset);
       final codec = await ui.instantiateImageCodecFromBuffer(buffer);
       final frame = await codec.getNextFrame();
       codec.dispose();

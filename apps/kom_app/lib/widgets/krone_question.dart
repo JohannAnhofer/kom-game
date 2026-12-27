@@ -17,6 +17,7 @@ String kroneAsk(
         ? 'Welche Karte gibst du?'
         : 'Welche ${question.count} Karten gibst du?',
   null => 'Was nutzt du?',
+  _ when kroneOpensPlace(question) => 'Ort wechseln?',
   core.KroneAbility.huntress => 'Wen überspringst du?',
   core.KroneAbility.jailer => 'Wen sperrst du?',
   core.KroneAbility.collector => 'Wem gibst du den Zöllner?',
@@ -73,8 +74,27 @@ String kroneAsk(
   core.KroneAbility.twinBlade when question.to != null =>
     'Was hat ${nameOf(question.to!)}?',
   core.KroneAbility.twinBlade => 'Welche Karten nennst du?',
+  core.KroneAbility.courier => 'Schickst du sie los?',
+  core.KroneAbility.cook => 'Was schenkst du ${nameOf(question.to!)}?',
+  core.KroneAbility.treasury => 'Hinein oder heraus?',
+  core.KroneAbility.monastery => 'Welche Karte verstummt?',
+  core.KroneAbility.postStation => 'Karte nehmen?',
+  core.KroneAbility.tavern when question.optional => 'Neu würfeln?',
+  core.KroneAbility.tavern => 'Was soll gelten?',
+  core.KroneAbility.schemer => 'Welche Karte?',
+  core.KroneAbility.scholar => 'Beibringen?',
+  core.KroneAbility.masterBuilder when question.ask == core.KroneAsk.cards =>
+    'Welchen Ort?',
+  core.KroneAbility.masterBuilder => 'Was tut er?',
   _ => 'Nutzt du die Fähigkeit?',
 };
+
+/// Ob es darum geht, einen verdeckten Ort zu öffnen.
+bool kroneOpensPlace(core.KroneQuestion question) =>
+    (question.ability?.isPlace ?? false) &&
+    question.ask == core.KroneAsk.option &&
+    question.options.length == 1 &&
+    question.options.single.length == 1;
 
 /// Beschriftung der Tasten zum Ablehnen und Bestätigen.
 (String, String) kroneAnswers(core.KroneQuestion question) =>
@@ -86,6 +106,7 @@ String kroneAsk(
       core.KroneAsk.deal => ('Nein', 'Verteilen'),
       core.KroneAsk.order => ('So lassen', 'Fertig'),
       core.KroneAsk.discard => ('Nein', 'Ablegen'),
+      _ when kroneOpensPlace(question) => ('Nein', 'Wechseln'),
       _ when !question.optional => ('', 'Fertig'),
       _ => switch (question.ability) {
         core.KroneAbility.stringPuller => ('Nein', 'Lenken'),
@@ -102,6 +123,10 @@ String kroneAsk(
           'Nennen',
         ),
         core.KroneAbility.twinBlade => ('Nein', 'Nennen'),
+        core.KroneAbility.cook => ('Nichts', 'Geben'),
+        core.KroneAbility.postStation => ('Nein', 'Nehmen'),
+        core.KroneAbility.treasury => ('Nein', 'Fertig'),
+        core.KroneAbility.scholar => ('Nein', 'Ja'),
         _ => _usual(question),
       },
     };
@@ -124,7 +149,8 @@ class KroneQuestionPanel extends StatelessWidget {
   final core.KroneQuestion question;
 
   String _hint() => switch (question.ability) {
-    null => 'Der Stich ist vorbei. Du darfst eine davon nutzen.',
+    null => 'Der Stich ist vorbei. Du darfst eins davon tun.',
+    _ when kroneOpensPlace(question) => _move(),
     core.KroneAbility.huntress =>
       'Alle bis zum gewählten Spieler setzen in diesem Stich und in der '
           'Runde darauf aus.',
@@ -239,7 +265,76 @@ class KroneQuestionPanel extends StatelessWidget {
     core.KroneAbility.twinBlade =>
       'Bis zu ${question.limit} Karten. Wer sie hat, legt sie ab. Danach '
           'raten die anderen, was du hast.',
+    core.KroneAbility.courier =>
+      'Alles, was gerade für eine Zeit läuft, dauert nur noch halb so lange, '
+          'auch deines.',
+    core.KroneAbility.cook => 'Du musst nichts geben.',
+    core.KroneAbility.treasury => [
+      '${question.limit == 1 ? 'Eine Karte' : 'Bis zu zwei Karten'} hinein oder '
+          'wieder heraus.',
+      if (_stored.isNotEmpty) 'Darin: ${KroneController.inWords(_stored)}.',
+    ].join(' '),
+    core.KroneAbility.monastery =>
+      '${question.limit == 1 ? 'Sie hat' : 'Bis zu zwei Karten haben'} in '
+          'dieser Runde keine Fähigkeit.',
+    core.KroneAbility.postStation =>
+      '${question.limit == 1 ? 'Eine Karte' : 'Bis zu zwei Karten'} aus dem '
+          'Stich für deine Hand.',
+    core.KroneAbility.tavern when question.optional =>
+      'Du hast ${_tavern(question.options.single.last)}. Weil die Köchin schon '
+          'da war, darfst du einmal neu würfeln.',
+    core.KroneAbility.tavern =>
+      'Du hast eine 3 und suchst dir aus, was in dieser Runde gilt.',
+    core.KroneAbility.schemer =>
+      'Der Vierer-Würfel zeigt, um wie viel. Das gilt bis zum nächsten '
+          'Austeilen.',
+    core.KroneAbility.scholar => [
+      'Er lernt ${question.cause!.label}.',
+      switch (question.options) {
+        [[0]] => 'Du nutzt die Fähigkeit trotzdem auch selbst.',
+        [[1]] => 'Du nutzt die Fähigkeit dann nicht selbst.',
+        _ => 'Nur eine der beiden, die er lernt, darfst du vorher auch nutzen.',
+      },
+    ].join(' '),
+    core.KroneAbility.masterBuilder when question.ask == core.KroneAsk.cards =>
+      'Du reißt ihn ab.',
+    core.KroneAbility.masterBuilder => switch (question.options) {
+      [[0]] => 'Dein Ort wirkt dann doppelt, solange er aktiv ist.',
+      [[1]] => 'Du kannst einen aktiven Ort abreißen.',
+      _ => 'Ausgebaut wirkt dein Ort doppelt, solange er aktiv ist.',
+    },
     _ => '',
+  };
+
+  /// Was aus dem jetzigen Ort wird, wenn man wechselt.
+  String _move() {
+    final next = question.ability!.label;
+    final old = game.place;
+    if (question.on != KroneController.human || old == null) {
+      return 'Der aktive Ort ist dann: $next.';
+    }
+    final stays = game
+        .laidBy(KroneController.human)
+        .any(
+          (c) =>
+              game.isClosed(c) &&
+              game.situation.ownAbilityOf(c) == question.ability &&
+              game.situation.rankOf(c) == game.situation.rankOf(old),
+        );
+    return 'Dein aktiver Ort ist dann: $next. '
+        '${game.nameOfCard(old)} ${stays ? 'bleibt verdeckt liegen, weil beide gleich hoch sind' : 'legst du dafür ab'}.';
+  }
+
+  List<String> get _stored => [
+    for (final c in game.sortedHand)
+      if (game.situation.stored.contains(c)) game.nameOfCard(c),
+  ];
+
+  static String _tavern(int roll) => switch (roll) {
+    1 => 'eine 1: Deine Karten sind höher',
+    2 => 'eine 2: Deine Karten zählen mehrfach',
+    3 => 'eine 3: Du suchst dir aus, was gilt',
+    _ => 'eine 4: Deine Karten sind höher und zählen mehrfach',
   };
 
   /// Was [to] bekommt.
@@ -345,7 +440,10 @@ class KroneQuestionPanel extends StatelessWidget {
           ),
           core.KroneAsk.cards when question.owners.isNotEmpty => _shown(),
           core.KroneAsk.cards
-              when question.ability == core.KroneAbility.goldenScepter &&
+              when const {
+                    core.KroneAbility.goldenScepter,
+                    core.KroneAbility.schemer,
+                  }.contains(question.ability) &&
                   !foreign =>
             _CardPicker(
               key: ObjectKey(question),
@@ -422,6 +520,12 @@ class KroneQuestionPanel extends StatelessWidget {
     core.KroneAbility.coiner => suitName(core.Suit.values[option.single]),
     core.KroneAbility.banSeal => rankName(core.Rank.values[option.single]),
     core.KroneAbility.snakeDagger => KroneController.rounds(option.single),
+    core.KroneAbility.tavern =>
+      option.single == 1 ? 'Höhere Karten' : 'Mehr Karten',
+    core.KroneAbility.scholar =>
+      option.single == 0 ? 'Nutzen und beibringen' : 'Nur beibringen',
+    core.KroneAbility.masterBuilder =>
+      option.single == 0 ? 'Meinen Ort ausbauen' : 'Einen Ort abreißen',
     _ => 'um ${option[0]}, ${KroneController.rounds(option[1])}',
   };
 
@@ -446,6 +550,8 @@ class KroneQuestionPanel extends StatelessWidget {
         game.situation.ownAbilityOf(question.cards[i])!,
         core.KroneAbility.values[o.single],
       )) {
+        _ when game.isClosed(question.cards[i]) =>
+          'Wechseln zu ${game.nameOfCard(question.cards[i])}',
         (final own, final used) when own == used => own.label,
         (final own, final used) => '${own.label} als ${used.label}',
       }),

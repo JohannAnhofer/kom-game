@@ -12,7 +12,7 @@ import io, os, sys
 from pathlib import Path
 from PIL import Image, ImageDraw
 from playwright.sync_api import sync_playwright
-import pack1, pack2, pack3, pack4, pack5, signs
+import pack1, pack2, pack3, pack4, pack5, pack6, signs
 from style import wrap
 
 APP = Path(__file__).resolve().parents[2] / 'apps/kom_app'
@@ -21,7 +21,7 @@ WIDTH, HEIGHT, RADIUS = 0.55, 0.9025, 0.05
 PIXELS = 400
 
 masters = Path(sys.argv[1]) if len(sys.argv) > 1 else None
-figures = {**pack1.F, **pack2.F, **pack3.F, **pack4.F, **pack5.F}
+figures = {**pack1.F, **pack2.F, **pack3.F, **pack4.F, **pack5.F, **pack6.F}
 assert set(figures) == set(signs.G)
 
 with sync_playwright() as p:

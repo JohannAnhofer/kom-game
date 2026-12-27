@@ -77,19 +77,36 @@ IconData kroneIcon(core.KroneAbility ability) => switch (ability) {
   core.KroneAbility.warBanner => const IconData(0xE93C, fontFamily: _signs),
   core.KroneAbility.berserkerAxe => const IconData(0xE93D, fontFamily: _signs),
   core.KroneAbility.twinBlade => const IconData(0xE93E, fontFamily: _signs),
+  core.KroneAbility.tiltyard => const IconData(0xE93F, fontFamily: _signs),
+  core.KroneAbility.fairyGrove => const IconData(0xE940, fontFamily: _signs),
+  core.KroneAbility.cityWall => const IconData(0xE941, fontFamily: _signs),
+  core.KroneAbility.barracks => const IconData(0xE942, fontFamily: _signs),
+  core.KroneAbility.courier => const IconData(0xE943, fontFamily: _signs),
+  core.KroneAbility.cook => const IconData(0xE944, fontFamily: _signs),
+  core.KroneAbility.treasury => const IconData(0xE945, fontFamily: _signs),
+  core.KroneAbility.monastery => const IconData(0xE946, fontFamily: _signs),
+  core.KroneAbility.postStation => const IconData(0xE947, fontFamily: _signs),
+  core.KroneAbility.tavern => const IconData(0xE948, fontFamily: _signs),
+  core.KroneAbility.schemer => const IconData(0xE949, fontFamily: _signs),
+  core.KroneAbility.scholar => const IconData(0xE94A, fontFamily: _signs),
+  core.KroneAbility.dungeon => const IconData(0xE94B, fontFamily: _signs),
+  core.KroneAbility.masterBuilder => const IconData(0xE94C, fontFamily: _signs),
+  core.KroneAbility.basilisk => const IconData(0xE94D, fontFamily: _signs),
 };
 
 /// Name von [card], bei Karten mit Fähigkeit der ihrer Figur vor jedem Tausch.
 String kroneCardName(core.Card card) =>
     core.kroneAbilityOf(card)?.label ?? cardName(card);
 
-/// Zeigt [card] groß mit der [ability], die sie jetzt hat.
+/// Zeigt [card] groß mit der [ability], die sie jetzt hat. Beim Gelehrten
+/// gehört dazu, was er schon [learned] hat.
 void showKroneCard(
   BuildContext context,
   core.Card card,
   core.KroneAbility ability, {
   required bool spent,
   bool idle = false,
+  List<core.KroneAbility> learned = const [],
 }) {
   showModalBottomSheet<void>(
     context: context,
@@ -123,7 +140,12 @@ void showKroneCard(
               constraints: const BoxConstraints(maxWidth: 460),
               child: Text(
                 [
-                  ability.text,
+                  if (learned.isEmpty)
+                    ability.text
+                  else ...[
+                    'Er kann jetzt zwei Fähigkeiten zugleich.',
+                    for (final a in learned) '${a.label}: ${a.text}',
+                  ],
                   if (ability != core.kroneAbilityOf(card))
                     'Sie hat ihre Fähigkeit beim Hütchenspieler getauscht.',
                   if (spent) 'In dieser Runde ist die Fähigkeit verbraucht.',

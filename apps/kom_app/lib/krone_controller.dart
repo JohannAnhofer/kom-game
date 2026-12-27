@@ -176,11 +176,22 @@ class KroneController extends HostedTableController<KroneSnapshot> {
   /// Karten, die offen vor [player] liegen.
   List<Card> laidBy(int player) => shown.laid[player];
 
-  /// Wie oft sich [card], die offen liegt, noch nutzen lässt; beim
-  /// Unglücksring, wie viele Runden noch Zeit sind.
+  /// Wie oft sich [card], die offen liegt, noch nutzen lässt; siehe auch
+  /// `KroneRound.uses`.
   int? usesOf(Card card) => shown.uses[card];
 
-  /// Eigene Karten, die das Goldzepter erhöht hat, und um wie viel.
+  /// Ob [card] ein Ort ist, der verdeckt neben dem aktiven liegt.
+  bool isClosed(Card card) => shown.closed.contains(card);
+
+  /// Der aktive Ort des Menschen, neben dem vielleicht der Baumeister liegt.
+  Card? get place => laidBy(human)
+      .where(
+        (c) => !isClosed(c) && (situation.ownAbilityOf(c)?.isPlace ?? false),
+      )
+      .firstOrNull;
+
+  /// Eigene Karten, die Goldzepter oder Intrigant verändert haben, und um wie
+  /// viel.
   Map<Card, int> get lifted => {
     for (final MapEntry(key: card, value: amount) in situation.lifts.entries)
       if (hand.contains(card)) card: amount,
@@ -214,11 +225,16 @@ class KroneController extends HostedTableController<KroneSnapshot> {
       situation.abilityOf(card) == null;
 
   /// Name von [card]: der Figur, deren Fähigkeit sie jetzt hat, oder ihrer Höhe.
-  String nameOfCard(Card card) =>
-      situation.ownAbilityOf(card)?.label ?? cardName(card);
+  String nameOfCard(Card card) => lookOf(card)?.label ?? cardName(card);
+
+  /// Die Fähigkeit, deren Figur [card] zeigt. Der Gelehrte bleibt er selbst,
+  /// auch wenn er andere gelernt hat.
+  KroneAbility? lookOf(Card card) => situation.learned.containsKey(card)
+      ? KroneAbility.scholar
+      : situation.ownAbilityOf(card);
 
   @override
-  CardFigure? figureOf(Card card) => switch (situation.ownAbilityOf(card)) {
+  CardFigure? figureOf(Card card) => switch (lookOf(card)) {
     null => null,
     final ability => CardFigure(
       name: ability.label,
@@ -759,10 +775,23 @@ class KroneController extends HostedTableController<KroneSnapshot> {
           '${_does(player, 'verdoppelst', 'verdoppelt')} ${doubled.label}',
         );
       case KroneGone(:final player, :final card):
+        final used = switch (lookOf(card)) {
+          KroneAbility.masterBuilder || KroneAbility.scholar => false,
+          final ability => !(ability?.isPlace ?? false),
+        };
         addStep(
           time,
           () => _announce(
-            '${nameOfCard(card)} vor ${_whom(player)} ist verbraucht',
+            '${nameOfCard(card)} vor ${_whom(player)} ist '
+            '${used ? 'verbraucht' : 'weg'}',
+          ),
+        );
+      case KroneMoved(:final player, :final card):
+        addStep(
+          time,
+          () => _announce(
+            '${_does(player, 'wechselst', 'wechselt')} den Ort: '
+            '${nameOfCard(card)}',
           ),
         );
       case KroneStripped(:final player, :final cards):
@@ -777,6 +806,22 @@ class KroneController extends HostedTableController<KroneSnapshot> {
             cards,
           ),
           '${_does(player, 'nimmst', 'nimmt')} $names die Fähigkeit',
+        );
+      case KroneDiscarded(
+        :final player,
+        ability: KroneAbility.courier,
+        :final cards,
+      ):
+        _show(
+          time,
+          KroneReveal(
+            KroneAbility.courier.label,
+            'Alles, was gerade läuft, ist jetzt schneller vorbei.',
+            cards,
+          ),
+          '${_does(player, 'verkürzt', 'verkürzt')} mit der Eilbotin alle '
+          'Zeiten',
+          () => handSizes[player] -= cards.length,
         );
       case KroneDiscarded(:final player, :final ability, :final cards):
         final both = ability == KroneAbility.reaper && cards.length > 1;
@@ -828,13 +873,17 @@ class KroneController extends HostedTableController<KroneSnapshot> {
                       '${_whom(target)} ${nameOfCard(card)}: $result',
           );
         });
-      case KroneCast(ability: KroneAbility.goldenScepter, :final player):
+      case KroneCast(
+        ability: KroneAbility.goldenScepter || KroneAbility.schemer,
+        :final player,
+      ):
         // Welche Karte es ist, sehen alle.
         _showEffect(
           event,
           time,
           '${nameOfCard(event.card!)} von ${_whom(event.target ?? player)} ist um '
-          '${kroneOneAsFive(event.roll)} höher',
+          '${kroneOneAsFive(event.roll)} '
+          '${event.ability == KroneAbility.schemer ? 'niedriger' : 'höher'}',
         );
       case KroneCast():
         _showEffect(event, time, _castText(event));
@@ -856,6 +905,26 @@ class KroneController extends HostedTableController<KroneSnapshot> {
           '${_does(player, 'vertauschst', 'vertauscht')} die Fähigkeiten von '
           '${kroneCardName(one)} und ${kroneCardName(two)}',
         );
+      case KroneFeat(ability: KroneAbility.monastery, :final player):
+        final card = event.cards.single;
+        _show(
+          time,
+          KroneReveal(
+            event.ability.label,
+            'Diese Karte hat in dieser Runde keine Fähigkeit.',
+            event.cards,
+          ),
+          '${_does(player, 'nimmst', 'nimmt')} ${nameOfCard(card)} für eine '
+          'Runde die Fähigkeit',
+        );
+      case KroneFeat(ability: KroneAbility.scholar, :final player):
+        addStep(
+          time,
+          () => _announce(
+            '${player == human ? 'Dein Gelehrter' : 'Der Gelehrte von ${nameOf(player)}'} '
+            'lernt: ${event.other!.label}',
+          ),
+        );
       case KroneFeat(:final player, :final target, :final other):
         String whose() => target == human ? 'deine Karte' : nameOf(target!);
         addStep(
@@ -870,6 +939,18 @@ class KroneController extends HostedTableController<KroneSnapshot> {
                   '${other!.label}',
             KroneAbility.worldKey =>
               '${_does(player, 'eröffnest', 'eröffnet')} eine Nebenrunde',
+            KroneAbility.treasury =>
+              '${_does(player, 'gehst', 'geht')} an die Schatzkammer',
+            KroneAbility.masterBuilder when target == null =>
+              '${_does(player, 'baust', 'baut')} aus: ${other!.label}',
+            KroneAbility.masterBuilder =>
+              '${_does(player, 'reißt', 'reißt')} ab: ${other!.label} von '
+                  '${_whom(target!)}',
+            KroneAbility.basilisk =>
+              player == human
+                  ? 'Dein Basilisk versteinert alle anderen'
+                  : 'Der Basilisk von ${nameOf(player)} versteinert alle '
+                        'anderen',
             _ =>
               '${_does(player, 'verhinderst', 'verhindert')} mit dem '
                   '${event.ability.label}: ${other!.label}',
@@ -968,6 +1049,10 @@ class KroneController extends HostedTableController<KroneSnapshot> {
             KroneAbility.graveRobber =>
               '${_does(player, 'holst dir', 'holt sich')} $names aus früheren '
                   'Stichen',
+            KroneAbility.postStation =>
+              '${_does(player, 'nimmst', 'nimmt')} $names aus dem Stich',
+            KroneAbility.scholar =>
+              'Der Gelehrte kommt zu ${_whom(player)} zurück',
             _ => '${_does(player, 'nimmst', 'nimmt')} $names zurück',
           });
         });
@@ -1078,6 +1163,17 @@ class KroneController extends HostedTableController<KroneSnapshot> {
       KroneAbility.warBanner =>
         '${_does(player, 'legst', 'legt')} $length lang bis zu zwei Karten '
             'mehr',
+      KroneAbility.tavern =>
+        '${player == human ? 'Deine Karten' : 'Die Karten von ${nameOf(player)}'} '
+            '${switch (value) {
+              1 => 'sind in dieser Runde höher',
+              2 => 'zählen in dieser Runde mehrfach',
+              _ => 'sind in dieser Runde höher und zählen mehrfach',
+            }}',
+      KroneAbility.dungeon =>
+        handSizes[cast.target!] == 0
+            ? '${nameOf(cast.target!)} ist schon fertig, das Verlies bleibt leer'
+            : 'Das Verlies sperrt ${_them([cast.target!])} für $length',
       _ =>
         player == human
             ? 'Deine Karten sind $length lang um vier höher'

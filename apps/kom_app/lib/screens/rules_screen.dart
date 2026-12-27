@@ -87,7 +87,7 @@ class RulesScreen extends StatelessWidget {
           'welche mitspielen. Alle Karten werden reihum verteilt, übrige '
           'bekommen die Ersten links vom Geber. Eigene Fähigkeiten bekommen '
           'die Karten der Packs erst nach und nach, bisher gibt es sie in '
-          'den Packs 1 bis 5. In Pack 2 steckt die Startkarte.',
+          'den Packs 1 bis 6. In Pack 2 steckt die Startkarte.',
     ),
     (
       'Kartenwerte',
@@ -129,7 +129,7 @@ class RulesScreen extends StatelessWidget {
     ),
     (
       'Fähigkeiten',
-      'Bube, Dame, König und Joker aus den Packs 1 bis 5 zeigen eine Figur. '
+      'Bube, Dame, König und Joker aus den Packs 1 bis 6 zeigen eine Figur. '
           'Ihre Fähigkeit darfst du nutzen, wenn du die Karte legst, du musst '
           'aber nicht. Negative wirken immer. Jede wirkt nur einmal, danach '
           'ist die Figur grau, ebenso, solange du sie nicht nutzen kannst. '
@@ -159,6 +159,14 @@ class RulesScreen extends StatelessWidget {
           'später. Links unten steht, wie oft noch. Zauberspiegel und '
           'Kraftgürtel wählst du beim Legen, nach den anderen fragt die App. '
           'Hast du keine Karten mehr auf der Hand, nützen sie nichts mehr.',
+    ),
+    (
+      'Orte',
+      'Orte aus Pack 6 bleiben nach dem Stich vor dir liegen. Der erste ist '
+          'aktiv, jeder weitere liegt verdeckt daneben. In der Zwischenrunde '
+          'darfst du einmal wechseln. Sind beide gleich hoch, wird der alte '
+          'verdeckt, sonst kommt er weg. Solange du gesperrt bist, wirkt dein '
+          'Ort nicht.',
     ),
     (
       'Eingreifen',
