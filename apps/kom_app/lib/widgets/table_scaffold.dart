@@ -8,6 +8,7 @@ import '../screens/settings_screen.dart';
 import '../theme.dart';
 import 'hand_view.dart';
 import 'table_code.dart';
+import 'taunt_sound.dart';
 import 'taunts.dart';
 
 /// Kurze Vibration beim Auswählen.
@@ -75,10 +76,13 @@ class TableScaffold extends StatelessWidget {
   );
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    body: SafeArea(
-      child: LayoutBuilder(
-        builder: (context, box) => _layout(context, box.biggest),
+  Widget build(BuildContext context) => TauntSound(
+    game: game,
+    child: Scaffold(
+      body: SafeArea(
+        child: LayoutBuilder(
+          builder: (context, box) => _layout(context, box.biggest),
+        ),
       ),
     ),
   );

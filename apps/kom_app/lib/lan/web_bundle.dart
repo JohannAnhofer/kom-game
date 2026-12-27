@@ -59,6 +59,7 @@ String contentTypeOf(String path) => switch (path.split('.').last) {
   'wasm' => 'application/wasm',
   'png' => 'image/png',
   'webp' => 'image/webp',
+  'mp3' => 'audio/mpeg',
   'ttf' => 'font/ttf',
   'otf' => 'font/otf',
   _ => 'application/octet-stream',

@@ -63,6 +63,13 @@ class SettingsScreen extends StatelessWidget {
                   value: settings.taunts,
                   onChanged: (v) => settings.taunts = v,
                 ),
+                if (settings.taunts)
+                  SwitchRow(
+                    label: 'Sprüche hören',
+                    hint: 'Die Sprüche aus der Auswahl werden gesprochen',
+                    value: settings.tauntVoice,
+                    onChanged: (v) => settings.tauntVoice = v,
+                  ),
                 SwitchRow(
                   label: 'Höfliche Titel',
                   hint: 'Präsident: „Bettler“ statt „Arschloch“',
