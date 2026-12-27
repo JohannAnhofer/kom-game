@@ -150,7 +150,7 @@ class OnlineServer {
       ..headers.contentType = ContentType.text;
     if (status == HttpStatus.ok) {
       response.write(
-        'A Card of Magic: $tableCount Tische, $connectionCount Verbindungen\n',
+        'Cards of Magic: $tableCount Tische, $connectionCount Verbindungen\n',
       );
     }
     return response.close();

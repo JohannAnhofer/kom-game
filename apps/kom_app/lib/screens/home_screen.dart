@@ -142,7 +142,8 @@ class HomeScreen extends StatelessWidget {
                       3 => 'Schnapsen zu dritt mit Ansagen',
                       _ => 'Bauernschnapsen zu viert',
                     },
-                  GameKind.krone => '${GameKind.krone.label}: Wer wird König?',
+                  GameKind.krone =>
+                    '${GameKind.krone.label}: Der Kampf um die Krone',
                 },
               );
               final form = Column(
@@ -268,7 +269,11 @@ class KomIntro extends StatelessWidget {
             ),
           ),
         ),
-        Text(subtitle, style: const TextStyle(fontSize: 17)),
+        Text(
+          subtitle,
+          textAlign: TextAlign.center,
+          style: const TextStyle(fontSize: 17),
+        ),
         const SizedBox(height: 2),
         Text(
           'Version $appVersion ($appBuild)',

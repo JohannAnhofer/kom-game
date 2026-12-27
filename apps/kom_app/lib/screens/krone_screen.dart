@@ -7,7 +7,7 @@ import '../krone_controller.dart';
 import '../widgets/krone_table.dart';
 import 'local_table_screen.dart';
 
-/// Eine Partie Kronenkampf gegen die KI.
+/// Eine Partie Kingsrush gegen die KI.
 class KroneScreen extends StatelessWidget {
   const KroneScreen({super.key, required this.setup, this.resumeFrom});
 

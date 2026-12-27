@@ -1,4 +1,4 @@
-/// Spielkern für Kronenkampf: Ablegen wie bei Präsident mit bis zu zehn
+/// Spielkern für Kingsrush: Ablegen wie bei Präsident mit bis zu zehn
 /// verschiedenen Packs. Fähigkeiten haben bisher die Karten aus den Packs 1 bis
 /// 3.
 library;

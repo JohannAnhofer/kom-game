@@ -1,5 +1,5 @@
 name: krone_core
-description: Spielkern (Regeln, Spielablauf, KI) für Kronenkampf.
+description: Spielkern (Regeln, Spielablauf, KI) für Kingsrush.
 version: 0.1.0
 publish_to: none
 

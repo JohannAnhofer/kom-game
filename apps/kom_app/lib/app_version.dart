@@ -1,9 +1,9 @@
 /// Name der App, wie ihn die Spieler sehen. Er steht außerdem im
 /// Android-Manifest, in der `Info.plist` und in den Dateien unter `web`. Ein
 /// Test hält alle Stellen gleich.
-const String appName = 'A Card of Magic';
+const String appName = 'Cards of Magic';
 
 /// Version der App, wie sie auf dem Startbildschirm steht. Ein Test hält sie
 /// gleich mit `version` in der `pubspec.yaml`.
-const String appVersion = '0.22.1';
-const int appBuild = 34;
+const String appVersion = '0.22.2';
+const int appBuild = 35;

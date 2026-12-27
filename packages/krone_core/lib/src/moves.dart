@@ -2,7 +2,7 @@ import 'package:card_core/card_core.dart';
 
 import 'match.dart';
 
-/// Ein Zug in Kronenkampf.
+/// Ein Zug in Kingsrush.
 sealed class KroneMove {
   const KroneMove();
 
