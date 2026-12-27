@@ -209,6 +209,52 @@ class _FixedTable {
 }
 
 void main() {
+  testWidgets('verlorener Schnapser: der Vierziger zählt nicht mehr', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(320, 568);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final table = _FixedTable(
+      [
+        _c(_h, core.Rank.ace),
+        _c(_h, core.Rank.king),
+        _c(_h, core.Rank.queen),
+        _c(_h, core.Rank.ten),
+        _c(_s, core.Rank.ace),
+        _c(_k, core.Rank.ace),
+      ],
+      [_c(_d, core.Rank.king), _c(_d, core.Rank.queen)],
+    );
+    table.match
+      ..nameTrump(0, _c(_h, core.Rank.ace))
+      ..bid(0, core.Contract.schnapser.plain)
+      ..bid(1)
+      ..bid(2)
+      ..discard(0, [_c(_d, core.Rank.king), _c(_d, core.Rank.queen)])
+      ..kontra(1, said: false)
+      ..kontra(2, said: false);
+    for (final rank in [core.Rank.queen, core.Rank.king, core.Rank.ace]) {
+      table.match.play(0, _c(_h, rank));
+      while (table.match.toMove != 0) {
+        final cards = [...table.match.legalCards()]
+          ..sort(_FixedTable._byStrength);
+        table.match.play(table.match.toMove!, cards.first);
+      }
+    }
+    await table.show(tester);
+    table.game.askToClaim(true);
+    table.game.claim();
+    await table.settle(tester);
+    expect(find.text('Du schaffst den Schnapser nicht'), findsOneWidget);
+    expect(
+      find.textContaining('Der Vierziger zählt nur bis zum 2. Stich'),
+      findsOneWidget,
+    );
+    expect(tester.takeException(), isNull);
+    await table.close(tester);
+  });
+
   for (final size in const [
     Size(320, 568),
     Size(390, 844),

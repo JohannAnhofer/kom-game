@@ -13,15 +13,19 @@ import 'table_view.dart';
 
 /// Was für [contract] zu tun ist, in einem Satz.
 String contractHint(core.Contract contract, core.ContractSeats seats) {
-  final quick =
-      'in höchstens ${seats.pairs ? 'drei' : 'vier'} Stichen 66 Augen';
+  final quick = seats.pairs
+      ? 'mit einem Vierziger in einem Stich, mit einem Zwanziger in zwei, '
+            'sonst in drei Stichen'
+      : 'mit einem Vierziger in zwei Stichen, mit einem Zwanziger in drei, '
+            'sonst in vier Stichen';
   return switch (contract) {
     core.Contract.normal =>
       'Als Erster 66 Augen melden, sonst zählt der letzte Stich.',
     core.Contract.bettler =>
       'Ohne Trumpf keinen einzigen Stich machen. Alle gelegten Karten bleiben '
           'offen liegen.',
-    core.Contract.schnapser => 'Mit Trumpf $quick, ohne einen Stich abzugeben.',
+    core.Contract.schnapser =>
+      'Mit Trumpf 66 Augen, ohne einen Stich abzugeben: $quick.',
     core.Contract.zehnergang =>
       'Ohne Trumpf alle Stiche machen. Der Zehner ist die höchste Karte, das '
           'Ass die niedrigste.',
@@ -522,7 +526,7 @@ class _ResultPanel extends StatelessWidget {
           ? 'Du hast'
           : '${game.nameOf(p)} hat';
       return '$claimed 66 gemeldet, aber es sind nur '
-          '${board.eyes(board.sideOf(p))} Augen';
+          '${board.eyes(board.sideOf(p))} Augen$_expired';
     }
     final own = game.ownSide;
     final eyes = game.pairs
@@ -530,7 +534,21 @@ class _ResultPanel extends StatelessWidget {
         : '${board.eyes(0)} Augen allein, ${board.eyes(1)} bei den Gegnern';
     return board.result!.lastTrick
         ? '$eyes, der letzte Stich entscheidet'
-        : eyes;
+        : '$eyes$_expired';
+  }
+
+  /// Erklärt, warum eine Ansage beim verlorenen Schnapser nicht mitzählt.
+  String get _expired {
+    final board = game.board;
+    if (board.result!.declarerWon || board.tricksOf(0) == 0) return '';
+    final meld = board
+        .meldsOf(0)
+        .where((meld) => !board.meldCounts(meld))
+        .firstOrNull;
+    if (meld == null) return '';
+    final last = board.seats.quickTricksWith(meld);
+    return '. Der ${meld == 40 ? 'Vierziger' : 'Zwanziger'} zählt nur bis zum '
+        '$last. Stich';
   }
 
   List<int> get _winners {

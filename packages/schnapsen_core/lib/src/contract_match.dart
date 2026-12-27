@@ -199,6 +199,8 @@ class ContractMatch {
         throw IllegalMoveException('$card gehört zu keinem Paar');
       }
       play(player, card);
+      // Ein Schnapser kann mit der Ansage schon gewonnen sein.
+      if (phase != SchnapsenPhase.playing) return;
     }
     _add(ContractClaimed(player));
     _endRound(board.result!);
