@@ -19,6 +19,10 @@ class ContractController extends HostedTableController<ContractSnapshot> {
   /// Der abgespielte Stand der Runde.
   late ContractBoard board;
 
+  /// So viele Karten auf dem Tisch gehören zu fertigen Stichen. Nur beim
+  /// offenen Bettler bleiben sie liegen.
+  int settled = 0;
+
   /// Die eigene Hand, wie sie gerade zu sehen ist.
   List<Card> _hand = const [];
 
@@ -88,11 +92,12 @@ class ContractController extends HostedTableController<ContractSnapshot> {
       _yours && board.canClaim(human) && (selected.isEmpty || selectedMeld > 0);
 
   /// Die Karte, die den Stich gerade gewinnt.
-  TablePlay? get winning => pile.isEmpty
-      ? null
-      : pile[board.contract.winner([
-          for (final p in pile) p.cards.single,
-        ], board.trump)];
+  TablePlay? get winning {
+    final trick = pile.sublist(settled);
+    if (trick.isEmpty) return null;
+    final cards = [for (final p in trick) p.cards.single];
+    return trick[board.contract.winner(cards, board.trump)];
+  }
 
   /// Was die gewählte Karte beim Ausspielen ansagt: 0, 20 oder 40.
   int get selectedMeld => task != ContractStep.play || selected.isEmpty
@@ -213,6 +218,12 @@ class ContractController extends HostedTableController<ContractSnapshot> {
 
   @override
   List<ContractEvent> eventsOf(ContractSnapshot table) => table.events;
+
+  @override
+  void clearTable() {
+    super.clearTable();
+    settled = 0;
+  }
 
   @override
   void setUpRound(ContractSnapshot table) {
@@ -365,11 +376,19 @@ class ContractController extends HostedTableController<ContractSnapshot> {
           }
           _remarkOnResult();
         });
-        addStep(480, () => sweepTo = p);
+        // Erst beim Abspielen steht fest, welches Spiel läuft.
+        addStep(480, () {
+          if (!board.contract.open) sweepTo = p;
+        });
         addStep(120, () {
-          pile.clear();
-          sweepTo = null;
           message = null;
+          if (!board.contract.open) {
+            pile.clear();
+            sweepTo = null;
+          } else if (board.result == null) {
+            // Der letzte Stich bleibt hervorgehoben.
+            settled = pile.length;
+          }
         });
     }
   }

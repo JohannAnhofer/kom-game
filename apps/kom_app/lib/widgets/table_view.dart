@@ -17,6 +17,8 @@ class TableView extends StatelessWidget {
     required this.game,
     required this.seatLook,
     this.apart = false,
+    this.rowLength,
+    this.settled = 0,
     this.highlighted,
     this.corners = const [],
   });
@@ -29,6 +31,13 @@ class TableView extends StatelessWidget {
   /// Karten liegen einzeln vor ihrem Spieler (Stichspiele) statt als Stapel
   /// in der Mitte.
   final bool apart;
+
+  /// Im offenen Spiel bleiben alle Karten liegen: Jeder legt bis zu so viele in
+  /// eine Reihe vor sich.
+  final int? rowLength;
+
+  /// So viele der gelegten Karten gehören zu fertigen Stichen und sind dunkler.
+  final int settled;
 
   /// [TablePlay.id] der hervorgehobenen Karten.
   final int? highlighted;
@@ -56,16 +65,24 @@ class TableView extends StatelessWidget {
           size.height / 2 + (sideSeats ? 24 : 34),
         );
         final wide = size.width - (sideSeats ? 170 : 230);
-        final cardWidth = [
-          (size.shortestSide * 0.21).clamp(46.0, 110.0),
-          size.height * 0.3,
-          // Zwischen den seitlichen Plätzen müssen zwei Karten und eine
-          // Lücke für die beiden anderen Platz haben.
-          if (apart && sideSeats && game.playerCount > 2)
-            (size.width / 2 - _seatEdge) / 1.56,
-          // Mehr Karten brauchen auch über- und nebeneinander mehr Platz.
-          if (apart && game.playerCount > 4) size.height * 0.16 + 14,
-        ].reduce(min);
+        final rows = switch (rowLength) {
+          null => null,
+          final length => _Rows.fit(size, length, {
+            for (final p in game.seating) _side(p): places[p]!,
+          }),
+        };
+        final cardWidth =
+            rows?.cardWidth ??
+            [
+              (size.shortestSide * 0.21).clamp(46.0, 110.0),
+              size.height * 0.3,
+              // Zwischen den seitlichen Plätzen müssen zwei Karten und eine
+              // Lücke für die beiden anderen Platz haben.
+              if (apart && sideSeats && game.playerCount > 2)
+                (size.width / 2 - _seatEdge) / 1.56,
+              // Mehr Karten brauchen auch über- und nebeneinander mehr Platz.
+              if (apart && game.playerCount > 4) size.height * 0.16 + 14,
+            ].reduce(min);
         // Bis zu drei ältere Kombinationen schauen oben heraus. Auf niedrigen
         // Tischen rücken sie zusammen, statt unter den oberen Platz zu geraten.
         final above =
@@ -88,8 +105,17 @@ class TableView extends StatelessWidget {
                 play: play,
                 figureOf: game.figureOf,
                 age: apart ? 0 : game.pile.length - 1 - i,
+                settled: i < settled,
                 from: places[play.player]!,
-                centre: apart
+                centre: rows != null
+                    ? rows.place(
+                        _side(play.player),
+                        game.pile
+                            .take(i)
+                            .where((p) => p.player == play.player)
+                            .length,
+                      )
+                    : apart
                     ? centre +
                           (game.playerCount > 4
                               ? _ringOffset(
@@ -246,6 +272,103 @@ class TableView extends StatelessWidget {
   }
 }
 
+/// Die offenen Reihen vor den Spielern, wenn alle Karten liegen bleiben.
+class _Rows {
+  const _Rows(this.cardWidth, this.length, this._centres);
+
+  /// Größte Karten, mit denen jede Reihe zu [length] Karten Platz hat. [places]
+  /// sind die Plätze der Spieler nach Tischseite: 0 unten, 1 links, 2 oben,
+  /// 3 rechts.
+  factory _Rows.fit(Size size, int length, Map<int, Offset> places) {
+    // Breite einer Reihe und Höhe einer Karte, gemessen in Kartenbreiten.
+    final long = 1 + _step * (length - 1);
+    const high = cardAspect;
+    const half = SeatView.height / 2;
+    final middle = size.width / 2;
+    final largest = min(110.0, size.shortestSide * 0.21);
+
+    // Wie am echten Tisch: links und rechts unter den Plätzen, die eigene
+    // Reihe darunter, oben eine unter dem Platz gegenüber.
+    final sides = places[1]!.dy + half + _gap;
+    final corners = size.height - _cornerHeight;
+    // Die eigene Reihe liegt über den Anzeigen in den Ecken oder dazwischen.
+    final aboveCorners = (corners - sides - 2 * _gap) / 2 / high;
+    final betweenCorners = [
+      (size.height - sides - 2 * _gap) / 2 / high,
+      (corners - sides) / high,
+      (size.width - 2 * _cornerWidth) / long,
+    ].reduce(min);
+    final cross = [
+      largest,
+      (middle - _edge - _gap / 2) / long,
+      max(aboveCorners, betweenCorners),
+      if (places[2] case final top?) ...[
+        (sides - top.dy - half - 2 * _gap) / high,
+        (size.width - 2 * (SeatView.width + _gap)) / long,
+      ],
+    ].reduce(min);
+
+    // Auf niedrigen Tischen: alle Reihen nebeneinander unter den Plätzen.
+    final order = [
+      for (final side in const [1, 2, 0, 3])
+        if (places.containsKey(side)) side,
+    ];
+    final under =
+        [
+          for (final side in order)
+            if (side != 0) places[side]!.dy,
+        ].reduce(max) +
+        half +
+        _gap / 2;
+    final column = (size.width - 2 * _cornerWidth) / order.length;
+    final line = [
+      largest,
+      (column - _gap) / long,
+      (size.height - under - _gap / 2) / high,
+    ].reduce(min);
+
+    if (line >= cross) {
+      final y = (under + size.height - _gap / 2) / 2;
+      return _Rows(line, length, {
+        for (final (i, side) in order.indexed)
+          side: Offset(_cornerWidth + column * (i + 0.5), y),
+      });
+    }
+    final height = cross * high;
+    final aside = (_edge + middle - _gap / 2) / 2;
+    // Was an Höhe übrig bleibt, kommt zwischen die Reihen.
+    final bottom = cross <= aboveCorners ? corners - _gap : size.height - _gap;
+    final spare = max(0.0, bottom - sides - 2 * height - _gap);
+    return _Rows(cross, length, {
+      0: Offset(middle, sides + height * 1.5 + _gap + min(spare, height) / 2),
+      1: Offset(aside, sides + height / 2),
+      3: Offset(size.width - aside, sides + height / 2),
+      if (places[2] case final top?)
+        2: Offset(middle, top.dy + half + _gap + height / 2),
+    });
+  }
+
+  /// So viel von einer Karte schaut unter der nächsten hervor: Rang und Farbe.
+  static const _step = 0.42;
+  static const _gap = 6.0;
+
+  /// Bande des Tisches.
+  static const _edge = 16.0;
+
+  /// Anzeigen in den unteren Ecken samt Rand.
+  static const _cornerWidth = 98.0;
+  static const _cornerHeight = 70.0;
+
+  final double cardWidth;
+  final int length;
+  final Map<int, Offset> _centres;
+
+  /// Mitte der Karte Nummer [index] in der Reihe an der Tischseite [side].
+  Offset place(int side, int index) =>
+      _centres[side]! +
+      Offset((index - (length - 1) / 2) * _step * cardWidth, 0);
+}
+
 class _TablePainter extends CustomPainter {
   _TablePainter(this.cloth);
   final Cloth cloth;
@@ -340,6 +463,7 @@ class _PlayOnTable extends StatelessWidget {
     required this.play,
     required this.figureOf,
     required this.age,
+    required this.settled,
     required this.from,
     required this.centre,
     required this.highlighted,
@@ -354,6 +478,9 @@ class _PlayOnTable extends StatelessWidget {
 
   /// 0 = oberste Kombination.
   final int age;
+
+  /// Gehört im offenen Spiel zu einem fertigen Stich.
+  final bool settled;
   final Offset from;
   final Offset centre;
   final bool highlighted;
@@ -414,7 +541,7 @@ class _PlayOnTable extends StatelessWidget {
                   child: PlayingCard(
                     card: c,
                     width: cardWidth,
-                    dimmed: age > 0,
+                    dimmed: age > 0 || settled,
                     fresh: highlighted,
                     figure: figureOf(c),
                   ),
