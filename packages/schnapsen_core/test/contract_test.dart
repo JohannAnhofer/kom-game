@@ -105,9 +105,8 @@ void main() {
         ..bid(2, Contract.kontraschnapser.plain);
       // Ein Bauernschnapser ist gleich viel wert und geht nur von der Hand.
       expect(m.biddable(0), [Contract.bauernschnapser.fromHand]);
-      m
-        ..bid(0)
-        ..bid(1);
+      // Platz 1 hat schon weiter gesagt und kommt nicht mehr dran.
+      m.bid(0);
       expect(m.board.contract, Contract.kontraschnapser);
       expect(m.board.declarer, 2);
       m.discard(2, cards('pD pB'));
@@ -120,9 +119,7 @@ void main() {
         ..nameTrump(0, card('hA'))
         ..bid(0)
         ..bid(1)
-        ..bid(2, Contract.gang.plain)
-        ..bid(0)
-        ..bid(1);
+        ..bid(2, Contract.gang.plain);
       m.discard(2, cards('pD pB'));
       _noKontra(m);
       expect(m.toMove, 2);
@@ -143,8 +140,7 @@ void main() {
       expect(m.biddable(1), isNot(contains(Contract.trumpfringerl.plain)));
       m
         ..bid(1, Contract.farbenringerl.plain)
-        ..bid(2)
-        ..bid(0);
+        ..bid(2);
       expect(() => m.discard(1, cards('pB cD')),
           throwsA(isA<IllegalMoveException>()));
       m.discard(1, cards('cD cB'));
@@ -158,6 +154,45 @@ void main() {
       _playAll(m);
       expect(m.board.result!.declarerWon, isTrue);
       expect(m.scores, [0, 18, 0]);
+    });
+  });
+
+  group('nach „weiter“ ist man draußen', () {
+    test('der Rufer kann nicht mehr überbieten', () {
+      final m = _usual()
+        ..nameTrump(0, card('hA'))
+        ..bid(0)
+        ..bid(1, Contract.bettler.plain);
+      expect(m.toMove, 2);
+      m.bid(2);
+      expect(m.board.step, ContractStep.discard);
+      expect(m.board.declarer, 1);
+      // Wer angesagt hat, darf nach dem Talon weiter erhöhen.
+      expect(m.biddable(1), contains(Contract.gang.plain));
+    });
+
+    test('auch nach dem normalen Spiel ohne Talon', () {
+      final m = _usual()
+        ..nameTrump(0, card('hA'))
+        ..bid(0, Contract.normal.fromHand)
+        ..bid(1, Contract.bettler.plain)
+        ..bid(2);
+      expect(m.board.declarer, 1);
+      expect(m.board.step, ContractStep.discard);
+    });
+
+    test('wer überboten wurde, darf noch höher ansagen', () {
+      final m = _usual()
+        ..nameTrump(0, card('hA'))
+        ..bid(0, Contract.bettler.plain)
+        ..bid(1)
+        ..bid(2, Contract.zehnergang.plain);
+      expect(m.toMove, 0);
+      m.bid(0, Contract.gang.plain);
+      expect(m.toMove, 2, reason: 'Platz 1 ist draußen');
+      m.bid(2);
+      expect(m.board.declarer, 0);
+      expect(m.board.contract, Contract.gang);
     });
   });
 
@@ -505,14 +540,18 @@ void main() {
       expect(m.scores, won ? [9, 0, 0] : [0, 9, 9]);
     });
 
-    test('auch vom normalen Spiel aus', () {
+    test('nicht vom normalen Spiel aus', () {
       final m = _usual()
         ..nameTrump(0, card('hA'))
         ..bid(0)
         ..bid(1)
-        ..bid(2)
-        ..bid(0, Contract.schnapser.plain);
-      expect(m.board.contract, Contract.schnapser);
+        ..bid(2);
+      expect(m.board.step, ContractStep.discard);
+      expect(m.biddable(0), isEmpty);
+      expect(
+        () => m.bid(0, Contract.schnapser.plain),
+        throwsA(isA<IllegalMoveException>()),
+      );
     });
 
     test('für ein Ringerl zählen auch die Karten aus dem Talon', () {
@@ -532,7 +571,7 @@ void main() {
       for (final (match, allowed) in [(m, false), (n, true)]) {
         match
           ..nameTrump(0, card('hA'))
-          ..bid(0)
+          ..bid(0, Contract.bettler.plain)
           ..bid(1)
           ..bid(2);
         expect(
@@ -556,7 +595,7 @@ void main() {
         'hB cK',
       )
         ..nameTrump(0, card('hA'))
-        ..bid(0)
+        ..bid(0, Contract.bettler.plain)
         ..bid(1)
         ..bid(2);
       for (final bot in [

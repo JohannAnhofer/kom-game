@@ -400,8 +400,9 @@ class RulesScreen extends StatelessWidget {
     (
       'Zu dritt: Ansagen',
       'Reihum sagt jeder ein Spiel an oder „weiter“. Jede Ansage muss mehr '
-          'wert sein als die letzte. Sagen alle anderen weiter, gilt sie. '
-          'Sagt niemand etwas an, spielt der Rufer allein ein normales Spiel.',
+          'wert sein als die letzte. Wer weiter oder das normale Spiel gesagt '
+          'hat, darf in dieser Runde nichts mehr ansagen. Sagen alle anderen '
+          'weiter, gilt die letzte Ansage. Sagt niemand etwas an, spielt der Rufer allein ein normales Spiel.',
     ),
     (
       'Zu dritt: Ohne Talon',
@@ -417,8 +418,9 @@ class RulesScreen extends StatelessWidget {
     ),
     (
       'Zu dritt: Erhöhen',
-      'Wer den Talon genommen hat, darf vor dem Ablegen noch auf ein höheres '
-          'Spiel gehen, zum Beispiel vom Bettler auf den Gang. Überbieten kann '
+      'Wer ein Spiel angesagt und den Talon genommen hat, darf vor dem '
+          'Ablegen noch auf ein höheres gehen, zum Beispiel vom Bettler auf '
+          'den Gang. Vom normalen Spiel aus geht das nicht. Überbieten kann '
           'das niemand mehr, spritzen schon.',
     ),
     (
@@ -449,8 +451,8 @@ class RulesScreen extends StatelessWidget {
       'Zwei Paare spielen gegeneinander, Partner sitzen sich gegenüber. Jeder '
           'hat fünf Karten, einen Talon gibt es nicht. Links vom Geber sitzt '
           'der Rufer und bestimmt wie zu dritt den Trumpf. Danach wird reihum '
-          'angesagt. Ohne Ansage spielen Rufer und Partner ein normales '
-          'Spiel.',
+          'angesagt; wer weiter sagt, darf in dieser Runde nichts mehr '
+          'ansagen. Ohne Ansage spielen Rufer und Partner ein normales Spiel.',
     ),
     (
       'Zu viert: Der Partner',
