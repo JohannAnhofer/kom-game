@@ -17,6 +17,7 @@ class TableView extends StatelessWidget {
     required this.game,
     required this.seatLook,
     this.apart = false,
+    this.laidOut = false,
     this.rowLength,
     this.settled = 0,
     this.highlighted,
@@ -31,6 +32,10 @@ class TableView extends StatelessWidget {
   /// Karten liegen einzeln vor ihrem Spieler (Stichspiele) statt als Stapel
   /// in der Mitte.
   final bool apart;
+
+  /// Statt eines Stichs liegt eine offene Hand in der Mitte. Von jeder Karte
+  /// sind Rang und Farbe zu sehen.
+  final bool laidOut;
 
   /// Im offenen Spiel bleiben alle Karten liegen: Jeder legt bis zu so viele in
   /// eine Reihe vor sich.
@@ -80,6 +85,9 @@ class TableView extends StatelessWidget {
               // Lücke für die beiden anderen Platz haben.
               if (apart && sideSeats && game.playerCount > 2)
                 (size.width / 2 - _seatEdge) / 1.56,
+              if (laidOut)
+                for (final play in game.pile)
+                  wide / (1 + 0.4 * (play.cards.length - 1)),
               // Mehr Karten brauchen auch über- und nebeneinander mehr Platz.
               if (apart && game.playerCount > 4) size.height * 0.16 + 14,
             ].reduce(min);
@@ -115,7 +123,7 @@ class TableView extends StatelessWidget {
                             .where((p) => p.player == play.player)
                             .length,
                       )
-                    : apart
+                    : apart && !laidOut
                     ? centre +
                           (game.playerCount > 4
                               ? _ringOffset(

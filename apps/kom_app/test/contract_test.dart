@@ -765,6 +765,102 @@ void main() {
     await table.close(tester);
   });
 
+  for (final size in const [
+    Size(320, 568),
+    Size(390, 844),
+    Size(667, 375),
+    Size(820, 1180),
+  ]) {
+    for (final good in [true, false]) {
+      testWidgets(
+        '$size: Gang auflegen, ${good ? 'gewonnen' : 'zu widerlegen'}',
+        (tester) async {
+          _setSize(tester, size);
+          final table = _FixedTable(
+            [
+              _c(_h, core.Rank.ace),
+              _c(_h, good ? core.Rank.ten : core.Rank.queen),
+              _c(_s, core.Rank.ace),
+              _c(_s, core.Rank.ten),
+              _c(_k, core.Rank.ace),
+              _c(_d, core.Rank.ace),
+            ],
+            [_c(_d, core.Rank.jack), _c(_d, core.Rank.queen)],
+          );
+          final game = table.game;
+          table
+            ..act(0, core.ContractMove.trump(_c(_h, core.Rank.ace)))
+            ..act(0, core.ContractMove.bid(core.Contract.gang.fromHand))
+            ..act(1, const core.ContractMove.bid())
+            ..act(2, const core.ContractMove.bid());
+          await table.show(tester);
+          expect(find.text('Aufgelegt'), findsNothing);
+          for (final seat in [1, 2]) {
+            table.act(seat, const core.ContractMove.kontra(said: false));
+          }
+          await table.settle(tester);
+          expect(find.text('Du spielst an'), findsOneWidget);
+
+          // Die Taste bleibt auch mit einer gewählten Karte da.
+          game.toggle(_c(_s, core.Rank.ace));
+          await tester.pump();
+          expect(find.text('Legen'), findsOneWidget);
+          final prompt = tester.renderObject<RenderParagraph>(
+            find.text('Noch einmal tippen'),
+          );
+          expect(prompt.didExceedMaxLines, isFalse);
+
+          await tester.tap(find.text('Aufgelegt'));
+          await tester.pump();
+          final question = tester.renderObject<RenderParagraph>(
+            find.text('Sicher nicht zu verlieren?'),
+          );
+          expect(question.didExceedMaxLines, isFalse);
+          await tester.tap(find.text('Nein'));
+          await tester.pump();
+          expect(table.match.board.laidDown, isNull);
+          await tester.tap(find.text('Aufgelegt'));
+          await tester.pump();
+          await tester.tap(find.text('Aufgelegt'));
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 500));
+          expect(table.match.board.laidDown!.holds, good);
+          expect(tester.takeException(), isNull);
+          await table.settle(tester);
+
+          if (good) {
+            expect(find.text('Du schaffst den Gang ohne Talon'), findsOne);
+            expect(find.text('Aufgelegt: nicht mehr zu verlieren'), findsOne);
+            expect(find.text('+10'), findsOneWidget);
+          } else {
+            expect(
+              find.text('Du schaffst den Gang ohne Talon nicht'),
+              findsOneWidget,
+            );
+            expect(
+              find.textContaining('einen Stich mit Herz König'),
+              findsOneWidget,
+            );
+            expect(find.text('+10'), findsNWidgets(2));
+          }
+          expect(game.hand, isEmpty);
+          expect(tester.takeException(), isNull);
+          await table.close(tester);
+        },
+      );
+    }
+  }
+
+  testWidgets('beim Bettler lässt sich nicht auflegen', (tester) async {
+    _setSize(tester, const Size(390, 844));
+    final table = _FixedTable.beggar(3, 0);
+    await table.show(tester);
+    expect(table.game.task, core.ContractStep.play);
+    expect(find.text('Legen'), findsOneWidget);
+    expect(find.text('Aufgelegt'), findsNothing);
+    await table.close(tester);
+  });
+
   testWidgets('verzählt beim Melden', (tester) async {
     _setSize(tester, const Size(320, 568));
     final table = _FixedTable(

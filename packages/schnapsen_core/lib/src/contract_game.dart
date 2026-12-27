@@ -52,6 +52,8 @@ class ContractMoveMessage extends MoveMessage {
         return ContractMove.play(cards.single);
       case 'claim' when cards.length <= 1:
         return ContractMove.claim(cards.firstOrNull);
+      case 'layDown' when cards.isEmpty:
+        return const ContractMove.layDown();
       case 'kontra' || noKontra:
         return ContractMove.kontra(said: message.action != noKontra);
       case pass:
@@ -184,6 +186,8 @@ Duration contractShowTime(ContractEvent event) => Duration(
         ContractBid(:final call) => call == null ? 700 : 1700,
         ContractDoubled(:final said) => said ? 1700 : 300,
         ContractClaimed() => 1500,
+        // Genug Zeit, um die offenen Karten anzusehen.
+        ContractLaidDown() => 3500,
         ContractTalonTaken() => 1400,
         ContractDiscarded() => 500,
         ContractPlayed(:final meld) => meld > 0 ? 1500 : 520,

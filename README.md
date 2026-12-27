@@ -220,6 +220,7 @@ Auch als „German Whist“ bekannt.
 - Schnapser und Kontraschnapser: 66 Augen, ohne einen Stich abzugeben, und zwar mit einem Vierziger in zwei Stichen, mit einem Zwanziger in drei oder nur aus Stichen in vier (`ContractSeats.quickTricksWith`). Hat der Spieler schon mehr Stiche, zählt die Ansage nicht mehr und lässt sich auch nicht mehr machen. Verloren ist damit noch nichts, die Augen aus den Stichen allein können noch reichen. Für ein Ringerl müssen alle fünf Karten der Farbe schon beim Ansagen auf der Hand sein.
 - Vor dem ersten Ausspielen dürfen die Gegner der Reihe nach spritzen (doppelt), danach darf der Alleinspieler zurückspritzen (vierfach). Der Zuschlag ohne Talon wird mit vervielfacht.
 - Augen und Stiche sind verdeckt wie zu zweit, einsehbar sind alle Stiche der eigenen Seite, von der anderen nur der erste. Im normalen Spiel und beim Schnapser meldet man 66 selbst. Verzählt im normalen Spiel: 2 Punkte für die andere Seite, ohne Stich 3. Bei der letzten Gelegenheit, mit Ansage oder nach dem letzten erlaubten Stich, zählt ein Schnapser auch ohne Melden.
+- „Aufgelegt“: Wer ein angesagtes Spiel über dem Bettler spielt, darf nach dem Spritzen, sooft er dran ist, seine Karten offen auflegen. Die Runde ist damit vorbei. `ContractProof` prüft gegen die wirklichen Karten der anderen, die gemeinsam so gut wie möglich dagegenspielen: Ist das Spiel nicht zu verlieren, zählt es als gewonnen, sonst als verloren, je mit Zuschlag und Spritzen. Die KI ab „Mittel“ legt nur auf, wenn ihr bei jeder Kartenverteilung alle Stiche sicher sind, bei Schnapser und Kontraschnapser nie.
 - Verliert der Alleinspieler, bekommt jeder Gegner die Punkte. Partie bis 24 Punkte, Bummerl wie zu zweit.
 
 ## Regeln Schnapsen zu viert (Stand 27.12.2026)
@@ -230,6 +231,7 @@ Auch als „German Whist“ bekannt.
 - Schnapser und Kontraschnapser: 66 Augen mit einem Vierziger in einem Stich, mit einem Zwanziger in zwei oder nur aus Stichen in drei.
 - Ein Ringerl ist mit der Ansage gewonnen und wird nicht ausgespielt.
 - Spritzen und 66 melden wie zu dritt. Zurückspritzen darf auch der Partner, außer beim Bettler.
+- „Aufgelegt“ wie zu dritt. Der Partner hilft dabei, so gut er kann.
 - Die Punkte bekommt das Paar. Partie bis 24 Punkte, Bummerl wie zu zweit.
 - Nicht enthalten: Mitziehen mit einer gleichwertigen Ansage.
 
