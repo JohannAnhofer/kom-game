@@ -1976,7 +1976,7 @@ extension _Abilities on KroneRound {
   void _takeBack(Claim claim) {
     final Claim(:owner, :ability, :card, :play) = claim;
     final factor = _factor(owner, ability);
-    final beaten = play != _trick.last;
+    final beaten = play.player != _trickWinner;
     final own = [
       for (final e in _trick)
         if (e.player == owner) ...e.cards,

@@ -51,25 +51,91 @@ void main() {
       [for (final r in s.readings(cards)) (r.rank, r.size)];
   int roll(KroneRound r) => r.events.whereType<KroneCast>().last.roll;
 
-  test('Flügelschuhe: Wer gestochen wurde, ist noch einmal dran', () {
+  int winner(KroneRound r) => r.events.whereType<KroneTrickWon>().last.player;
+
+  test('Flügelschuhe: Wer gelegt hat, holt sich den Stich', () {
+    // Stechen könnte er nicht mehr: Auf der Hand ist nichts über der 2.
     final r = _withItem(wingedShoes, [
       cs('♠3 ♠9 ♠A'),
-      cs('♠5 ♥5'),
+      cs('♠2 ♥5'),
+      cs('♦5 ♦7'),
+      cs('♦6 ♦10'),
+    ])
+      ..lay(0, [c('♠3')])
+      ..lay(1, [c('♠2')]);
+    final q = r.question!;
+    expect((q.player, q.ability), (0, KroneAbility.wingedShoes));
+    r.answer(0, [0]);
+    expect(winner(r), 0);
+    expect(r.laidBy(0), isEmpty);
+    expect(r.hand(0), cs('♠9 ♠A'));
+    // Er spielt den nächsten Stich an.
+    expect((r.toMove, r.toBeat), (0, null));
+  });
+
+  test('Flügelschuhe: auch gegen die Wächterin', () {
+    final r = _withItem(wingedShoes, [
+      cs('♠3 ♠9'),
+      [guard, c('♥5')],
+      cs('♦5 ♦7'),
+      cs('♦6 ♦10'),
+    ])
+      ..lay(0, [c('♠3')])
+      ..lay(1, [guard]);
+    expect(r.question!.ability, KroneAbility.wingedShoes);
+    r.answer(0, [0]);
+    expect(winner(r), 0);
+  });
+
+  test('Flügelschuhe: schon in dem Stich, in dem sie gelegt werden', () {
+    final r = newRound([
+      [wingedShoes, ...cs('♠3 ♠9')],
+      cs('♠A ♥5'),
+      cs('♦5 ♦7'),
+      cs('♦6 ♦10'),
+    ])
+      ..lay(0, [wingedShoes])
+      ..lay(1, [c('♠A')]);
+    expect(r.question!.ability, KroneAbility.wingedShoes);
+    r.answer(0, [0]);
+    expect(winner(r), 0);
+  });
+
+  test('Flügelschuhe: nicht, wer in dem Stich nur gepasst hat', () {
+    final r = _withItem(wingedShoes, [
+      cs('♠3 ♠4 ♠A'),
+      cs('♠5 ♥5 ♥6'),
       cs('♦5 ♦7'),
       cs('♦6 ♦10'),
     ])
       ..lay(0, [c('♠3')])
       ..lay(1, [c('♠5')])
       ..pass(2)
-      ..pass(3);
+      ..pass(3)
+      ..answer(0, []);
+    expect(winner(r), 1);
+    r.lay(1, [c('♥5')]);
+    while (r.toBeat != null) {
+      r.pass(r.toMove!);
+    }
+    expect(r.question, isNull);
+    expect(winner(r), 1);
+    expect(r.laidBy(0), [wingedShoes]);
+  });
+
+  test('Flügelschuhe: Der Wiedergänger gilt dann als nicht gestochen', () {
+    final r = _withItem(wingedShoes, [
+      [revenant, c('♠3')],
+      cs('♠2 ♥5'),
+      cs('♦5 ♦7'),
+      cs('♦6 ♦10'),
+    ])
+      ..lay(0, [revenant])
+      ..lay(1, [c('♠2')])
+      ..answer(0, [0]);
     final q = r.question!;
-    expect((q.player, q.ability), (0, KroneAbility.wingedShoes));
-    r.answer(0, [0]);
-    expect(r.toMove, 0);
-    expect(r.laidBy(0), isEmpty);
-    r.lay(0, [c('♠9')]);
-    // Die anderen waren schon dran.
-    expect(r.events.whereType<KroneTrickWon>().last.player, 0);
+    expect(q.ability, KroneAbility.revenant);
+    expect(q.cards, containsAll([revenant, c('♠2')]));
   });
 
   test('Flügelschuhe: behalten geht auch', () {

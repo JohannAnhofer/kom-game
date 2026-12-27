@@ -59,7 +59,7 @@ String kroneAsk(
   core.KroneAbility.fence => 'Wer bekommt was?',
   core.KroneAbility.graveRobber => 'Was holst du dir?',
   core.KroneAbility.stringPuller => 'Bestimmst du mit?',
-  core.KroneAbility.wingedShoes => 'Noch einmal legen?',
+  core.KroneAbility.wingedShoes => 'Holst du dir den Stich?',
   core.KroneAbility.snakeDagger => 'Sperrst du ${nameOf(question.to!)}?',
   core.KroneAbility.cornucopia => 'Was nimmst du an?',
   core.KroneAbility.worldKey => 'Danach eine Nebenrunde?',
@@ -208,8 +208,8 @@ class KroneQuestionPanel extends StatelessWidget {
       '${game.nameOf(question.to!)} nutzt gleich eine Fähigkeit. Du kannst '
           'einmal bestimmen, was sie tut.',
     core.KroneAbility.wingedShoes =>
-      'Deine Karten sind gestochen. Mit den Flügelschuhen bist du noch einmal '
-          'dran.',
+      'Deine Karten sind gestochen. Mit den Flügelschuhen gewinnst du den '
+          'Stich trotzdem.',
     core.KroneAbility.snakeDagger =>
       'Du hast seine Karten gestochen. '
           '${question.options.length == 1 ? 'Mit dem Dolch sperrst du ihn für eine Runde.' : 'Der Dolch reicht noch für zweimal.'}',

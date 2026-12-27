@@ -102,8 +102,13 @@ class KroneRound {
   int? _side;
   int _winner = 0;
 
-  /// Wer die Flügelschuhe in diesem Stich lieber behält.
-  final Set<int> _staysOut = {};
+  /// Wer die Flügelschuhe in diesem Stich lieber behält, und wer ihn sich
+  /// zuletzt mit ihnen geholt hat.
+  final Set<int> _keepsShoes = {};
+  int? _shoesWinner;
+
+  /// Wer den laufenden Stich nach jetzigem Stand gewinnt.
+  int get _trickWinner => _shoesWinner ?? _trick.last.player;
 
   /// Die Fähigkeit, die gerade wirkt, und wer die der gelegten Karten statt
   /// ihres Besitzers lenkt.
@@ -887,21 +892,24 @@ class KroneRound {
             : KronePassed(next, automatic: true),
       );
     }
-    if (_offerShoes(player)) return;
+    if (_offerShoes()) return;
+    _finishTrick();
+  }
+
+  void _finishTrick() {
     // Die Diebin hat Vorrang vor dem Wiedergänger, der Hehler kommt zuletzt.
     _claims.sort((a, b) => a.ability.index.compareTo(b.ability.index));
     _endTrick();
   }
 
-  /// Wer gestochen wurde und Flügelschuhe hat, kann noch einmal an die Reihe
-  /// kommen. Ob jemand gefragt wird.
-  bool _offerShoes(int player) {
-    final last = _trick.last.player;
-    for (final p in _after(last)) {
-      if (!isPlaying(p) || _staysOut.contains(p)) continue;
+  /// Wer im Stich gelegt hat und Flügelschuhe besitzt, kann ihn sich damit
+  /// holen, egal wer gestochen hat. Ob jemand gefragt wird.
+  bool _offerShoes() {
+    for (final p in _after(_trickWinner)) {
+      if (!isPlaying(p) || _keepsShoes.contains(p)) continue;
       if (!_trick.any((play) => play.player == p)) continue;
       final shoes = _ready(p, KroneAbility.wingedShoes).firstOrNull;
-      if (shoes == null || situation(p).plays(_hands[p]).isEmpty) continue;
+      if (shoes == null) continue;
       _ask(
         KroneQuestion(
           _decider(p),
@@ -914,12 +922,14 @@ class KroneRound {
         ),
         (choices) {
           if (choices.isEmpty) {
-            _staysOut.add(p);
-            return _advance(player);
+            _keepsShoes.add(p);
+          } else {
+            _useItem(shoes);
+            _shoesWinner = p;
+            // Der Stich gehört jetzt jemand anderem: Das ist eine neue Frage.
+            _keepsShoes.clear();
           }
-          _useItem(shoes);
-          _acted.remove(p);
-          _turnTo(p);
+          if (!_offerShoes()) _finishTrick();
         },
       );
       return true;
@@ -934,14 +944,15 @@ class KroneRound {
       _first([() => _redeem(claim), _endTrick]);
       return;
     }
-    final last = _trick.last.player;
+    final last = _trickWinner;
     _events.add(KroneTrickWon(last));
     _trick.clear();
     _pile.addAll(_table);
     _table.clear();
     _acted.clear();
     _skipped.clear();
-    _staysOut.clear();
+    _keepsShoes.clear();
+    _shoesWinner = null;
     _forced = null;
     _traps.removeWhere((t) => !isPlaying(t.owner));
     // Nach einer Nebenrunde zählt, wer den eigentlichen Stich gewonnen hat.
