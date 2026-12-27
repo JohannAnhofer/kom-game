@@ -44,7 +44,7 @@ class TauntVoice {
     _next = taunt;
     if (_speaking) return;
     _speaking = true;
-    while (_next case final current?) {
+    for (var current = _next; current != null; current = _next) {
       _next = null;
       try {
         await _play(current);
