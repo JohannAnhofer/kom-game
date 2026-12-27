@@ -131,7 +131,7 @@ class KroneTable extends StatelessWidget {
         if (game.situation.needsDragon) return 'Hier hilft nur noch der Drache';
         return '${_count(toBeat.size)} ${_height(toBeat.rank)}';
       default:
-        if (game.canJumpIn) return 'Du kannst die Jägerin schon legen';
+        if (game.canJumpIn) return 'Jägerin jetzt möglich';
         final p = game.active;
         return p == null || p == _human ? '' : '${game.nameOf(p)} ist dran';
     }

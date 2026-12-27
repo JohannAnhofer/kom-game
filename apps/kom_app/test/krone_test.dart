@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:math';
 
+import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kom_app/app_settings.dart';
 import 'package:kom_app/card_table_controller.dart';
@@ -1692,7 +1693,7 @@ void main() {
         return _FixedTable(match, quickSelect: false);
       }
 
-      const hint = 'Du kannst die Jägerin schon legen';
+      const hint = 'Jägerin jetzt möglich';
 
       testWidgets('legen und dabei andere überspringen', (tester) async {
         _setSize(tester, const Size(320, 568));
@@ -1700,7 +1701,10 @@ void main() {
         await table.show(tester);
         final game = table.game;
         expect((game.active, game.stage), (2, TableStage.watching));
-        expect(find.text(hint), findsOneWidget);
+        final prompt = tester.renderObject<RenderParagraph>(
+          find.descendant(of: find.text(hint), matching: find.byType(RichText)),
+        );
+        expect(prompt.didExceedMaxLines, isFalse);
         expect(game.canPass, isFalse);
         // Andere Karten gehen nur zusammen mit ihr.
         game.toggle(_plain('♠2'));
