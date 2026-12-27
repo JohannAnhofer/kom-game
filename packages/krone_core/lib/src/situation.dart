@@ -438,6 +438,7 @@ class KroneSituation {
               mimicked: mimicked,
               used: used((size - more).clamp(least, most), ties: ties).toSet(),
               items: items,
+              belts: belt,
             );
           }
         }
@@ -494,7 +495,10 @@ class KroneSituation {
       }
       // Eine Vampirin macht die Damen neben ihr zu Jokern.
       final boss = having(KroneAbility.gangBoss);
-      final led = rank == Rank.queen && boss.isNotEmpty ? cards.length ~/ 2 : 0;
+      // Der Gelehrte zählt mit dem, was er von ihr gelernt hat, die Könige.
+      final leads =
+          boss.any((c) => rank == Rank.queen || learned.containsKey(c));
+      final led = leads ? cards.length ~/ 2 : 0;
       final up = rank == Rank.queen && cards.any(risen.contains)
           ? Rank.joker.index - rank.index
           : lift + led;

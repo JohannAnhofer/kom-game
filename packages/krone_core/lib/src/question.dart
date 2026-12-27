@@ -125,7 +125,8 @@ class KroneQuestion {
   /// mehreren Fähigkeiten gehört zu jeder Karte die Nummer der ihren.
   final List<List<int>> options;
 
-  /// Bei der Frage nach einem Spieler: 2, wenn die Fähigkeit doppelt wirkt.
+  /// Bei der Frage nach einem Spieler und beim Gelehrten: 2, wenn die Fähigkeit
+  /// doppelt wirkt.
   final int limit;
 
   /// So viele Karten sind abzugeben.

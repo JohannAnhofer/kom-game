@@ -21,6 +21,7 @@ class KronePlay extends KroneMove {
     this.mimicked,
     this.used = const {},
     this.items = const [],
+    this.belts = 0,
   });
 
   /// [cards] ohne Fähigkeiten: gleiche Höhe, jede zählt einfach.
@@ -48,6 +49,10 @@ class KronePlay extends KroneMove {
   /// Zauberspiegel und Kraftgürtel, die mithelfen, bei zwei Malen doppelt. Auch
   /// das steht nur in Vorschlägen.
   final List<Card> items;
+
+  /// Die letzten so vielen der [items] helfen als Kraftgürtel, die davor als
+  /// Zauberspiegel. Der Gelehrte kann beides zugleich sein.
+  final int belts;
 
   /// Ob dieselben Karten dasselbe bedeuten.
   bool means(KronePlay other) =>

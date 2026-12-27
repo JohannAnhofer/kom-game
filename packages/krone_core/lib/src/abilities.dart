@@ -56,8 +56,8 @@ enum KroneAbility {
     'Überspringe beliebig viele Spieler direkt nach dir. Sie sind in diesem '
         'Stich nicht mehr dran und in der Runde darauf gesperrt. Solange du im '
         'Stich noch nichts gelegt und nicht gepasst hast, darfst du sie auch '
-        'legen, wenn jemand anderes dran ist. Dann überspringst du alle, die '
-        'vor dir dran gewesen wären.',
+        'legen, wenn jemand anderes dran ist. Dann überspringst du statt '
+        'dessen alle, die vor dir dran gewesen wären.',
     doubles: true,
   ),
   guard(
@@ -130,7 +130,8 @@ enum KroneAbility {
     KroneUse.acts,
     'Der Drache und die Joker, die du mit ihm legst, stechen auch Joker. Was '
         'die anderen in diesem Stich mit Fähigkeiten bewirkt haben, endet '
-        'sofort. Du darfst ihn auch legen, wenn du gesperrt bist.',
+        'sofort, nur ihre Orte bleiben. Du darfst ihn auch legen, wenn du '
+        'gesperrt bist.',
   ),
 
   // --- Pack 2 --------------------------------------------------------------
@@ -179,9 +180,9 @@ enum KroneAbility {
     'Wellenbrecher',
     [KroneKind.counter],
     KroneUse.acts,
-    'Bestimme bis zu zwei Karten mit Fähigkeit, egal wo sie sind. Sie '
-        'verlieren sie für den Rest der Runde. Was sie gerade bewirken, endet '
-        'sofort.',
+    'Bestimme bis zu zwei Karten mit Fähigkeit, egal wo sie sind, nur keine '
+        'Orte. Sie verlieren sie für den Rest der Runde. Was sie gerade '
+        'bewirken, endet sofort.',
     doubles: true,
   ),
   loadmaster(
@@ -529,7 +530,8 @@ enum KroneAbility {
     KroneUse.held,
     'Nutzt jemand eine Fähigkeit, kannst du den Runenschild aus der Hand '
         'ablegen und sie verhindern. Verbraucht ist sie trotzdem. Was schon '
-        'beim Legen zählt, kann er nicht verhindern.',
+        'beim Legen zählt, kann er nicht verhindern. Ein Ort bleibt liegen, '
+        'er wirkt nur dieses eine Mal nicht.',
   ),
   banSeal(
     'Bannsiegel',
@@ -611,13 +613,14 @@ enum KroneAbility {
     'Schenke jedem Mitspieler eine Karte ab Bube, keine negative. Wurde das '
         'Wirtshaus schon ausgespielt, darf es jede Karte sein, und du musst '
         'niemandem etwas geben.',
+    doubles: true,
   ),
   treasury(
     'Schatzkammer',
     [KroneKind.place, KroneKind.counter],
     KroneUse.acts,
-    'Solange sie dein aktiver Ort ist, kannst du nach jedem Stich eine deiner '
-        'Karten hineinlegen, höchstens zwei zusammen. Dort trifft sie keine '
+    'Solange sie dein aktiver Ort ist, kannst du nach jedem Stich Karten '
+        'hineinlegen, höchstens zwei zusammen. Dort trifft sie keine '
         'Fähigkeit, und niemand sieht oder fordert sie. Ausspielen kannst du '
         'sie jederzeit.',
   ),
@@ -633,7 +636,7 @@ enum KroneAbility {
     [KroneKind.place, KroneKind.support],
     KroneUse.acts,
     'Solange sie dein aktiver Ort ist, darfst du am Ende jedes Stichs eine '
-        'Karte bis 10 daraus nehmen. Wurde die Eilbotin schon genutzt, auch '
+        'Karte bis 10 daraus nehmen, zum ersten Mal im nächsten. Wurde die Eilbotin schon genutzt, auch '
         'einen Buben.',
   ),
   tavern(
@@ -653,6 +656,7 @@ enum KroneAbility {
     'Bestimme eine Karte und wirf den Vierer-Würfel, eine 1 zählt als 5. Um so '
         'viel ist sie bis zum nächsten Austeilen niedriger. Mit Karten ihrer '
         'alten Höhe gelegt, macht sie auch die so viel niedriger.',
+    doubles: true,
   ),
   scholar(
     'Gelehrter',
@@ -662,6 +666,7 @@ enum KroneAbility {
         'du sie ihm beibringen: einmal, nachdem du sie genutzt hast, sonst '
         'statt sie zu nutzen. Nach zweien kommt er auf deine Hand zurück und '
         'hat beide zugleich.',
+    doubles: true,
   ),
   dungeon(
     'Verlies',
@@ -677,14 +682,15 @@ enum KroneAbility {
     [KroneKind.support, KroneKind.attack],
     KroneUse.acts,
     'Reiße einen aktiven Ort ab. Oder lege ihn am Ende des Stichs neben deinen '
-        'eigenen: Der wirkt dann doppelt, solange er aktiv ist.',
+        'eigenen: Solange der aktiv ist, wirkt er stärker oder in jeder Runde.',
+    doubles: true,
   ),
   basilisk(
     'Basilisk',
     [KroneKind.attack],
     KroneUse.acts,
-    'Alle Mitspieler sind die nächsten zwei Runden gesperrt. Bis dahin kannst '
-        'du selbst keine Fähigkeiten nutzen. Keine andere Fähigkeit kann ihm '
+    'Niemand sticht ihn mehr, und alle Mitspieler sind die nächsten zwei '
+        'Runden gesperrt. Bis dahin kannst du selbst keine Fähigkeiten nutzen. Keine andere Fähigkeit kann ihm '
         'etwas anhaben, und zeigen musst du ihn auch nicht.',
     once: true,
   );

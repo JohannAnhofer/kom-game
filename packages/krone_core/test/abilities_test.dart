@@ -223,10 +223,8 @@ void main() {
       expect(skipped(r), [
         [1, 2],
       ]);
-      // Danach geht es um die, die noch nach ihr kommen.
-      expect(r.toMove, 3);
-      expect(r.question!.players, [4]);
-      r.answer(3, []);
+      // Wer nach ihr kommt, ist ganz normal dran.
+      expect(r.question, isNull);
       expect(r.toMove, 4);
       r.pass(4);
       // Platz 1 und 2 waren nicht mehr dran und sind jetzt gesperrt.
@@ -254,7 +252,8 @@ void main() {
       expect(skipped(r), [
         [0, 1],
       ]);
-      expect(r.toBeat!.size, 2);
+      expect(r.events.whereType<KronePlayed>().last.size, 2);
+      expect(r.question, isNull);
     });
 
     test('nicht mehr, wenn man gelegt oder gepasst hat oder gesperrt ist', () {
@@ -308,10 +307,10 @@ void main() {
         (c) => kroneAbilityOf(c) == KroneAbility.figurehead,
       );
       final r = newRound([
-        [figurehead, ...cs('♠3 ♥3 ♦3')],
+        [figurehead, ...cs('♠3 ♥3 ♥A')],
         cs('♠4 ♥4 ♠A'),
         [huntress, ...cs('♠5 ♥5')],
-        cs('♠6 ♥6 ♦6'),
+        cs('♠6 ♥6 ♦A'),
       ]);
       playTrick(r, 0, figurehead);
       expect(r.toMove, 0);
@@ -321,8 +320,10 @@ void main() {
       expect(skipped(r), [
         [1],
       ]);
-      expect(r.question!.players, [3]);
-      r.answer(2, []);
+      expect(r.question, isNull);
+      expect(r.toMove, 3);
+      r.pass(3);
+      expect(r.toMove, 0);
       expect(r.lockedFor(0), 0);
     });
   });

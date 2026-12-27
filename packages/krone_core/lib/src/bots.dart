@@ -113,7 +113,7 @@ List<int> _anyAnswer(KroneQuestion question, Random random) {
     case KroneAsk.option:
       return [random.nextInt(question.options.length)];
     case KroneAsk.cards || KroneAsk.discard:
-      return cards.take(1 + random.nextInt(question.limit)).toList();
+      return cards.take(1 + random.nextInt(max(1, question.limit))).toList();
     case KroneAsk.gift:
       if (question.need.isNotEmpty) {
         final needed = cards.firstWhere(
@@ -324,24 +324,29 @@ class KroneMediumBot extends KroneBot {
       case KroneAbility.treasury:
         return byWorth([
           for (final (i, c) in cards.indexed)
-            if (!situation.stored.contains(c) && isStrong(i)) i,
-        ]).reversed.take(1).toList();
+            if (question.single.contains(c) && isStrong(i)) i,
+        ]).reversed.take(question.limit).toList();
       case KroneAbility.monastery || KroneAbility.schemer:
         return byWorth([
           for (final (i, c) in cards.indexed)
             if (!view.hand.contains(c)) i,
-        ]).reversed.take(1).toList();
+        ]).reversed.take(question.limit).toList();
       case KroneAbility.postStation:
         // Jede Karte mehr muss man auch wieder loswerden.
         return const [];
       case KroneAbility.tavern when question.options.first.length > 1:
         return question.options.single.last == 1 ? const [0] : const [];
       case KroneAbility.cook:
-        return [byWorth().first];
+        return byWorth().take(question.limit).toList();
       case KroneAbility.masterBuilder:
         if (question.ask == KroneAsk.cards) {
-          final foreign = question.owners.indexWhere((p) => p != question.on);
-          return [max(0, foreign)];
+          final foreign = [
+            for (final (i, p) in question.owners.indexed)
+              if (p != question.on) i,
+          ];
+          return foreign.isEmpty
+              ? const [0]
+              : foreign.take(question.limit).toList();
         }
         // Den eigenen Ort reißt man nicht ab.
         return question.options.first.single == 1 && view.hasPlace

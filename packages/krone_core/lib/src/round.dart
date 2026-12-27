@@ -139,6 +139,9 @@ class KroneRound {
   /// dazwischengedrängt hat.
   final List<int> _jumped = [];
 
+  /// Orte, deren Wirkung der Runenschild für den laufenden Stich verhindert hat.
+  final Set<Card> _quelled = {};
+
   /// Karten, deren Fähigkeit verbraucht ist.
   final Set<Card> _spent = {};
 
@@ -236,15 +239,18 @@ class KroneRound {
   /// Schatzkammer die Karten darin und beim Gelehrten, was er schon kann.
   Map<Card, int> get uses => {
         for (final l in _laid)
-          if (l.uses + l.stored.length + l.lessons.length case final n
-              when n > 0)
-            l.card: n,
+          if (_usesOf(l.card) case final n when n > 0) l.card: n,
         if (_ring case final ring?
             when !_spent.contains(ring.card) &&
                 _hands[ring.player].contains(ring.card) &&
                 ring.free - _time >= 2)
           ring.card: (ring.free - _time) ~/ 2,
       };
+
+  /// Der Gelehrte kann mit mehreren Fähigkeiten zugleich liegen.
+  int _usesOf(Card card) => _laid
+      .where((l) => l.card == card)
+      .fold(0, (n, l) => n + l.uses + l.stored.length + l.lessons.length);
 
   /// Vampirinnen, die schon Joker sind.
   Set<Card> get risen => Set.unmodifiable(_risen);
@@ -254,14 +260,14 @@ class KroneRound {
 
   /// Karten, die vor [player] liegen, siehe auch [closed]. Der Baumeister folgt
   /// auf den Ort, den er ausbaut.
-  List<Card> laidBy(int player) => [
+  List<Card> laidBy(int player) => {
         for (final l in _laid)
           if (l.player == player) ...[
             l.card,
             if (l.builder case final builder?) builder,
           ],
         ..._hands[player].where((c) => kroneLiesOpen(c) && !_spent.contains(c)),
-      ];
+      }.toList();
 
   /// Ob [player] einen aktiven Ort hat.
   bool hasPlace(int player) => _openPlaceOf(player) != null;
@@ -371,18 +377,23 @@ class KroneRound {
       };
 
   /// Karten mit [ability], die offen vor [player] liegen und wirken können, bei
-  /// Orten nur der aktive.
-  Iterable<Laid> _ready(int player, KroneAbility ability) =>
-      _isSilenced(player) || _isBetrayed(player) && !ability.isNegative
-          ? const []
-          : _laid.where(
-              (l) =>
-                  l.player == player &&
-                  l.ability == ability &&
-                  l.open &&
-                  !_effects.any((e) => _hushes(e) && e.card == l.card) &&
-                  !_muted(player).contains(l.card.suit),
-            );
+  /// Orten nur der aktive. Seinen Ort nutzt man auch, wenn man gesperrt ist
+  /// oder keine Fähigkeiten hat, außer durch den Basilisken und in der
+  /// Nebenrunde eines anderen.
+  Iterable<Laid> _ready(int player, KroneAbility ability) => (ability.isPlace
+          ? _side != null && _side != player ||
+              _isPetrified(player, KroneMark.silenced)
+          : _isSilenced(player) || _isBetrayed(player) && !ability.isNegative)
+      ? const []
+      : _laid.where(
+          (l) =>
+              l.player == player &&
+              l.ability == ability &&
+              l.open &&
+              !_quelled.contains(l.card) &&
+              !_effects.any((e) => _hushes(e) && e.card == l.card) &&
+              !_muted(player).contains(l.card.suit),
+        );
 
   /// Wie oft der Ort [place] für [player] gerade wirkt: 0, 1 oder ausgebaut 2.
   int _placeOf(int player, KroneAbility place) =>
@@ -542,7 +553,11 @@ class KroneRound {
     final beat = toBeat?.player;
     return beat == null || beat == player || _isShielded(player)
         ? 0
-        : 2 * _placeOf(beat, KroneAbility.cityWall);
+        : switch (_placeOf(beat, KroneAbility.cityWall)) {
+            0 => 0,
+            // Ausgebaut ist sie um eins höher.
+            final factor => 1 + factor,
+          };
   }
 
   // --- Züge ----------------------------------------------------------------
@@ -583,7 +598,7 @@ class KroneRound {
           if (isPlaying(p) && !hasActed(p) && !_skipped.contains(p)) p,
       ]);
     }
-    _lay(player, reading);
+    _put(player, reading);
     _run();
   }
 
@@ -878,6 +893,39 @@ class KroneRound {
     }
   }
 
+  /// Wie [_lay]. Geht der Zug nur dank des eigenen Orts, kann der Runenschild
+  /// das verhindern. Dann bleiben die Karten auf der Hand.
+  void _put(int player, KronePlay play) {
+    final place = _helpingPlace(player, play);
+    if (place == null) return _lay(player, play);
+    void prevented() {
+      _quelled.add(place.card);
+      _jumped.clear();
+      // Mit der Jägerin war er gar nicht an der Reihe.
+      if (mayJumpIn(player)) return;
+      if (situation(player).plays(_hands[player]).isNotEmpty) {
+        return _turnTo(player);
+      }
+      _acted.add(player);
+      _events.add(KronePassed(player, automatic: true));
+      _advance(player);
+    }
+
+    _announce(
+      Acting(player, place.card, place.ability, prevented: prevented),
+      () => _lay(player, play),
+    );
+  }
+
+  /// Der aktive Ort von [player], wenn [play] ohne ihn nicht erlaubt wäre.
+  Laid? _helpingPlace(int player, KronePlay play) {
+    final place = _openPlaceOf(player);
+    if (place == null || !_quelled.add(place.card)) return null;
+    final needed = !situation(player).allows(play);
+    _quelled.remove(place.card);
+    return needed ? place : null;
+  }
+
   /// Legt die Karten von [play], das hier erlaubt sein muss.
   void _lay(int player, KronePlay play) {
     _moves++;
@@ -895,11 +943,21 @@ class KroneRound {
       size: play.size,
       copied: play.copied,
       mimicked: play.mimicked,
-      unbeatable: effects.any((e) => e.$2 == KroneAbility.guard),
+      // Nach dem Basilisken sticht in diesem Stich niemand mehr.
+      unbeatable: effects.any(
+        (e) => e.$2 == KroneAbility.guard || e.$2 == KroneAbility.basilisk,
+      ),
     );
     _events.add(played);
-    for (final l in _laid.where((l) => play.items.contains(l.card)).toList()) {
-      _useItem(l, play.items.where((c) => c == l.card).length);
+    final mirrors = play.items.length - play.belts;
+    for (final (ability, items) in [
+      (KroneAbility.magicMirror, play.items.take(mirrors)),
+      (KroneAbility.strengthBelt, play.items.skip(mirrors)),
+    ]) {
+      for (final l in _laid.toList()) {
+        final times = items.where((c) => c == l.card).length;
+        if (l.ability == ability && times > 0) _useItem(l, times);
+      }
     }
     if (effects.any((e) => e.$2 == KroneAbility.dragon)) _shatter(player);
     _trick.add(played);
@@ -907,7 +965,9 @@ class KroneRound {
     _table.addAll(play.cards.where((c) => !kroneUntouchable(c)));
     _seen.addAll([
       for (final c in play.cards)
-        if (_own(c) case final ability?) ability,
+        // Die Eilbotin zählt erst, wenn sie genutzt wird.
+        if (_own(c) case final ability? when ability != KroneAbility.courier)
+          ability,
     ]);
     _first([
       if (_stillPlaying > 1) ...[
@@ -935,6 +995,7 @@ class KroneRound {
         ],
       ],
       () => _settle(player),
+      () => _wallUp(player),
       () => _advance(player),
     ]);
   }
@@ -1082,7 +1143,9 @@ class KroneRound {
 
   void _finishTrick() {
     // Die Diebin hat Vorrang vor dem Wiedergänger, der Hehler kommt zuletzt.
-    _claims.sort((a, b) => a.ability.index.compareTo(b.ability.index));
+    // Orte liegen da schon: Niemand kann sie aus dem Stich nehmen.
+    int order(Claim c) => c.ability.index - (c.ability.isPlace ? 1000 : 0);
+    _claims.sort((a, b) => order(a).compareTo(order(b)));
     _endTrick();
   }
 
@@ -1138,6 +1201,7 @@ class KroneRound {
     _table.clear();
     _acted.clear();
     _skipped.clear();
+    _quelled.clear();
     _keepsShoes.clear();
     _shoesWinner = null;
     _forced = null;
@@ -1210,7 +1274,9 @@ class KroneRound {
       if (e.until > _time) return false;
       // Mit dem Schutz ist auch die Galionsfigur fort.
       if (e.mark == KroneMark.shielded) {
-        _laid.removeWhere((l) => l.card == e.source);
+        _laid.removeWhere(
+          (l) => l.card == e.source && l.ability == KroneAbility.figurehead,
+        );
         _events.add(KroneGone(e.target, e.source));
       }
       if (e.mark == KroneMark.shackled) _due.add(e.card!);
@@ -1234,20 +1300,24 @@ class KroneRound {
   }) {
     if (quiet >= order.length) return;
     final p = order[at % order.length];
+    final locked = _isLocked(p);
     void next({required bool used}) => _interlude(
           order,
           at + 1,
-          first: false,
+          first: first && locked,
           quiet: used ? 0 : quiet + 1,
         );
     // Auch wer für den Klabautermann aussetzt, darf nichts tun.
-    if (!isPlaying(p) || _isLocked(p) || _handsOn == p) {
+    if (!isPlaying(p) || _handsOn == p) {
       return _interlude(order, at + 1, first: first, quiet: quiet + 1);
     }
     final puppet = _puppet?.target == p ? _puppet : null;
     final cards = puppet?.acted ?? false
         ? const <(Card, KroneAbility)>[]
-        : _interludeCards(p, first: first);
+        : locked
+            // Gesperrt darf man noch an seine Orte.
+            ? _places(p)
+            : _interludeCards(p, first: first);
     if (cards.isEmpty) return next(used: false);
     puppet?.acted = true;
     _moves++;

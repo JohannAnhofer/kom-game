@@ -268,43 +268,69 @@ class KroneQuestionPanel extends StatelessWidget {
     core.KroneAbility.courier =>
       'Alles, was gerade für eine Zeit läuft, dauert nur noch halb so lange, '
           'auch deines.',
-    core.KroneAbility.cook => 'Du musst nichts geben.',
+    core.KroneAbility.cook =>
+      '${question.limit == 1 ? '' : 'Bis zu zwei Karten. '}Du musst nichts '
+          'geben.',
     core.KroneAbility.treasury => [
-      '${question.limit == 1 ? 'Eine Karte' : 'Bis zu zwei Karten'} hinein oder '
-          'wieder heraus.',
+      switch (question.limit) {
+        0 => 'Sie ist voll. Heraus darf, was du willst.',
+        1 => 'Eine Karte hinein, heraus so viele, wie du willst.',
+        final n => 'Bis zu $n Karten hinein, heraus so viele, wie du willst.',
+      },
       if (_stored.isNotEmpty) 'Darin: ${KroneController.inWords(_stored)}.',
     ].join(' '),
-    core.KroneAbility.monastery =>
-      '${question.limit == 1 ? 'Sie hat' : 'Bis zu zwei Karten haben'} in '
-          'dieser Runde keine Fähigkeit.',
-    core.KroneAbility.postStation =>
-      '${question.limit == 1 ? 'Eine Karte' : 'Bis zu zwei Karten'} aus dem '
-          'Stich für deine Hand.',
+    core.KroneAbility.monastery => 'Sie hat in dieser Runde keine Fähigkeit.',
+    core.KroneAbility.postStation => 'Eine Karte aus dem Stich für deine Hand.',
     core.KroneAbility.tavern when question.optional =>
       'Du hast ${_tavern(question.options.single.last)}. Weil die Köchin schon '
           'da war, darfst du einmal neu würfeln.',
     core.KroneAbility.tavern =>
       'Du hast eine 3 und suchst dir aus, was in dieser Runde gilt.',
     core.KroneAbility.schemer =>
-      'Der Vierer-Würfel zeigt, um wie viel. Das gilt bis zum nächsten '
+      '${question.limit == 1 ? '' : 'Bis zu zwei Karten, jede mit eigenem Wurf. '}'
+          'Der Vierer-Würfel zeigt, um wie viel. Das gilt bis zum nächsten '
           'Austeilen.',
     core.KroneAbility.scholar => [
       'Er lernt ${question.cause!.label}.',
       switch (question.options) {
         [[0]] => 'Du nutzt die Fähigkeit trotzdem auch selbst.',
         [[1]] => 'Du nutzt die Fähigkeit dann nicht selbst.',
+        _ when question.limit > 1 =>
+          'Zwei der vier, die er lernt, darfst du vorher auch nutzen.',
         _ => 'Nur eine der beiden, die er lernt, darfst du vorher auch nutzen.',
       },
     ].join(' '),
     core.KroneAbility.masterBuilder when question.ask == core.KroneAsk.cards =>
-      'Du reißt ihn ab.',
+      question.limit == 1 ? 'Du reißt ihn ab.' : 'Du reißt bis zu zwei ab.',
     core.KroneAbility.masterBuilder => switch (question.options) {
-      [[0]] => 'Dein Ort wirkt dann doppelt, solange er aktiv ist.',
+      [[1]] when game.mayDouble(question) =>
+        'Du kannst bis zu zwei aktive Orte abreißen.',
       [[1]] => 'Du kannst einen aktiven Ort abreißen.',
-      _ => 'Ausgebaut wirkt dein Ort doppelt, solange er aktiv ist.',
+      _ => _upgrade(),
     },
     _ => '',
   };
+
+  /// Was es bringt, den eigenen Ort auszubauen.
+  String _upgrade() {
+    final place = question.on == KroneController.human ? game.place : null;
+    final ability = place == null ? null : game.situation.ownAbilityOf(place);
+    return switch (ability) {
+      core.KroneAbility.tiltyard =>
+        'Ausgebaut stichst du auch mit Karten, die um eins niedriger sind.',
+      core.KroneAbility.fairyGrove =>
+        'Ausgebaut stichst du auch mit zwei Karten weniger.',
+      core.KroneAbility.cityWall =>
+        'Ausgebaut müssen die anderen um drei höher sein.',
+      core.KroneAbility.barracks =>
+        'Ausgebaut stichst du mit bis zu vier Karten mehr.',
+      core.KroneAbility.treasury => 'Ausgebaut passen vier Karten hinein.',
+      core.KroneAbility.postStation =>
+        'Ausbauen bringt bei der Poststation nichts.',
+      final ability? => 'Ausgebaut: ${ability.label} wirkt jede Runde.',
+      null => 'Ausgebaut wirkt dein Ort stärker oder in jeder Runde.',
+    };
+  }
 
   /// Was aus dem jetzigen Ort wird, wenn man wechselt.
   String _move() {

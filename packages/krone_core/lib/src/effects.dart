@@ -152,8 +152,12 @@ class Laid {
   /// Der Baumeister neben diesem Ort.
   Card? builder;
 
-  /// So oft wirkt ein Ort: 2, wenn der Baumeister ihn ausgebaut hat.
-  int get factor => builder == null ? 1 : 2;
+  /// Ob ihn die Schwarzmagierin verdoppelt hat.
+  bool doubled = false;
+
+  /// So oft wirkt er: 2, wenn ihn die Schwarzmagierin verdoppelt oder einen Ort
+  /// der Baumeister ausgebaut hat.
+  int get factor => doubled || builder != null ? 2 : 1;
 
   /// Ab dann, in halben Runden, wirkt ein Ort wieder, der es nur jede zweite
   /// Runde tut.
@@ -162,9 +166,9 @@ class Laid {
   /// Was in der Schatzkammer liegt. Gezählt wird es weiter zur Hand.
   final Set<Card> stored = {};
 
-  /// Was der Gelehrte schon kann, und ob eine davon auch genutzt wurde.
+  /// Was der Gelehrte schon kann, und wie viele davon auch genutzt wurden.
   final List<KroneAbility> lessons = [];
-  bool practised = false;
+  int practised = 0;
 }
 
 /// Eine Falle der Fallenstellerin [source] für den Nächsten, der [owner]

@@ -754,7 +754,10 @@ void main() {
         players: players,
         cards: cards,
         owners: owners,
-        single: ask == core.KroneAsk.cards ? cards.toSet() : const {},
+        // Ist die Schatzkammer voll, geht es nur noch heraus.
+        single: ask == core.KroneAsk.cards && limit > 0
+            ? cards.toSet()
+            : const {},
         sets: sets,
         options: options,
         limit: limit,
@@ -1042,13 +1045,13 @@ void main() {
               ],
             ),
         for (final (ability, limit) in const [
+          (core.KroneAbility.treasury, 0),
           (core.KroneAbility.treasury, 1),
-          (core.KroneAbility.treasury, 2),
+          (core.KroneAbility.treasury, 4),
           (core.KroneAbility.monastery, 1),
-          (core.KroneAbility.monastery, 2),
           (core.KroneAbility.postStation, 1),
-          (core.KroneAbility.postStation, 2),
           (core.KroneAbility.schemer, 1),
+          (core.KroneAbility.schemer, 2),
         ])
           ask(core.KroneAsk.cards, ability, cards: cards, limit: limit),
         ask(
@@ -1059,7 +1062,14 @@ void main() {
           to: 1,
           optional: false,
         ),
-        ask(core.KroneAsk.cards, core.KroneAbility.cook, cards: cards, to: 1),
+        for (final limit in const [1, 2])
+          ask(
+            core.KroneAsk.cards,
+            core.KroneAbility.cook,
+            cards: cards,
+            limit: limit,
+            to: 1,
+          ),
         ask(
           core.KroneAsk.option,
           core.KroneAbility.courier,
@@ -1096,29 +1106,33 @@ void main() {
             [1],
           ],
         ]) ...[
-          ask(
-            core.KroneAsk.option,
-            core.KroneAbility.scholar,
-            cards: [few.first],
-            cause: core.kroneAbilityOf(few.first),
-            options: options,
-          ),
+          for (final limit in const [1, 2])
+            ask(
+              core.KroneAsk.option,
+              core.KroneAbility.scholar,
+              cards: [few.first],
+              cause: core.kroneAbilityOf(few.first),
+              options: options,
+              limit: limit,
+            ),
           ask(
             core.KroneAsk.option,
             core.KroneAbility.masterBuilder,
             options: options,
           ),
         ],
-        ask(
-          core.KroneAsk.cards,
-          core.KroneAbility.masterBuilder,
-          cards: [
-            _figure(core.KroneAbility.tavern),
-            _figure(core.KroneAbility.dungeon),
-            _figure(core.KroneAbility.cityWall),
-          ],
-          owners: const [0, 1, 3],
-        ),
+        for (final limit in const [1, 2])
+          ask(
+            core.KroneAsk.cards,
+            core.KroneAbility.masterBuilder,
+            cards: [
+              _figure(core.KroneAbility.tavern),
+              _figure(core.KroneAbility.dungeon),
+              _figure(core.KroneAbility.cityWall),
+            ],
+            owners: const [0, 1, 3],
+            limit: limit,
+          ),
       ];
       _setSize(tester, const Size(320, 568));
       for (final question in questions) {

@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:krone_core/krone_core.dart';
 import 'package:test/test.dart';
 
@@ -129,45 +131,165 @@ void main() {
       expect(r.laidBy(0), isEmpty);
     });
 
-    test('Der Drache verhindert, dass sie liegen bleiben', () {
+    test('Drache und Diebin halten sie nicht auf', () {
       final r = newRound([
         [tiltyard, ...cs('♠3')],
+        [thief, c('♥3')],
         [dragon, ...low],
-        low,
         low,
       ])
         ..lay(0, [tiltyard])
-        ..lay(1, [dragon]);
+        ..lay(1, [thief])
+        ..lay(2, [dragon]);
       _finish(r);
-      expect(r.laidBy(0), isEmpty);
+      expect(r.laidBy(0), [tiltyard]);
+      expect(r.question, isNull);
     });
 
-    test('Der Wellenbrecher räumt sie ab', () {
+    test('Diebin und Hehler finden sie nicht im Stich', () {
+      final fence = kroneDeck.firstWhere(
+        (c) => kroneAbilityOf(c) == KroneAbility.fence,
+      );
+      for (final card in [thief, fence]) {
+        final r = newRound([
+          [tiltyard, ...cs('♠3')],
+          [card, c('♥3')],
+          low,
+          low,
+        ])
+          ..lay(0, [tiltyard])
+          ..lay(1, [card]);
+        _finish(r);
+        expect(r.laidBy(0), [tiltyard]);
+        expect(r.question?.cards ?? const [], isNot(contains(tiltyard)));
+      }
+    });
+
+    test('Der Drache beendet nicht, was sie in dieser Runde bewirken', () {
+      final r = _until(
+        (seed) => _withPlace(
+          tavern,
+          [
+            cs('♠3 ♠4'),
+            [dragon, ...low],
+            low,
+            low,
+          ],
+          seed: seed,
+        ),
+        (r) => r.situation(0).shift == 1,
+      )
+        ..lay(0, [c('♠3')])
+        ..lay(1, [dragon]);
+      expect(r.events.whereType<KroneShattered>(), isEmpty);
+    });
+
+    test('Der Wellenbrecher kann sie nicht bestimmen', () {
       final breakwater = c('♥K', pack: 2);
       final r = _withPlace(tiltyard, [
         cs('♠3 ♠4'),
         [breakwater, ...low],
-        low,
+        [thief, tavern, c('♥3')],
         low,
       ])
         ..lay(0, [c('♠3')])
-        ..lay(1, [breakwater])
-        ..choose([tiltyard]);
-      expect(r.laidBy(0), isEmpty);
+        ..lay(1, [breakwater]);
+      expect(r.question!.cards, [thief]);
     });
 
-    test('Der Runenschild kann sie beim Hinlegen verhindern', () {
-      final r = newRound([
-        [tiltyard, ...cs('♠3')],
-        [runeShield, ...low],
-        low,
-        low,
-      ])
-        ..lay(0, [tiltyard]);
+    test('Wer gesperrt ist, darf sie weiter nutzen', () {
+      final r = _until(
+        (seed) => newRound([
+          [monastery, barracks, ...cs('♠3 ♠4 ♠5')],
+          [jailer, thief, ...low],
+          cs('♥3 ♥4 ♥5'),
+          cs('♣3 ♣4 ♣5'),
+        ], seed: seed)
+          ..lay(0, [monastery])
+          ..lay(1, [jailer])
+          ..choose([0]),
+        (r) => last<KroneJailed>(r).roll == 6,
+      );
       _finish(r);
-      expect(r.question!.ability, KroneAbility.runeShield);
-      r.answer(1, [0]);
-      expect(r.laidBy(0), isEmpty);
+      expect(r.lockedFor(0), greaterThan(0));
+      expect(r.laidBy(0), [monastery]);
+      // Das Kloster fragt trotz der Sperre.
+      expect((r.toMove, r.question!.ability), (0, KroneAbility.monastery));
+      r.choose([thief]);
+      expect(r.situation(1).abilityOf(thief), isNull);
+    });
+
+    group('Runenschild', () {
+      List<List<Card>> hands(List<Card> mine) => [
+            mine,
+            [runeShield, ...cs('♥3 ♥4 ♥9')],
+            low,
+            cs('♣3 ♣4 ♣5'),
+          ];
+
+      test('verhindert nicht, dass sie liegen bleiben', () {
+        final r = newRound(hands([tiltyard, ...cs('♠3')]))..lay(0, [tiltyard]);
+        _finish(r);
+        expect(r.question, isNull);
+        expect(r.laidBy(0), [tiltyard]);
+      });
+
+      test('verhindert einmal, was das Kloster bewirkt', () {
+        final r = _withPlace(monastery, hands(cs('♠3 ♠4 ♠5 ♠6')));
+        r.choose([runeShield]);
+        expect((r.toMove, r.question!.ability), (1, KroneAbility.runeShield));
+        expect(r.question!.cause, KroneAbility.monastery);
+        r.answer(1, [0]);
+        expect(r.events.whereType<KroneFeat>().last.ability,
+            KroneAbility.runeShield);
+        // Der Ort bleibt.
+        expect(r.laidBy(0), [monastery]);
+        expect(r.toMove, 0);
+      });
+
+      test('Ohne den Turnierplatz bleiben die Karten auf der Hand', () {
+        final r = newRound([
+          [tiltyard, ...cs('♠3 ♠4 ♠9 ♠10')],
+          [runeShield, ...cs('♥9 ♥4')],
+          low,
+          cs('♣3 ♣4 ♣5'),
+        ])
+          ..lay(0, [tiltyard]);
+        _finish(r);
+        r.lay(0, [c('♠3')]);
+        while (r.toMove != 1) {
+          r.pass(r.toMove!);
+        }
+        r.lay(1, [c('♥9')]);
+        _finish(r);
+        // Platz 1 spielt an, danach sticht Platz 0 eine 4 mit einer 4.
+        r.lay(1, [c('♥4')]);
+        while (r.toMove != 0) {
+          r.pass(r.toMove!);
+        }
+        r.lay(0, [c('♠4')]);
+        expect((r.toMove, r.question!.cause), (1, KroneAbility.tiltyard));
+        r.answer(1, [0]);
+        expect(r.hand(0), contains(c('♠4')));
+        expect((r.toMove, r.question), (0, null));
+        expect(as(r, 0, [c('♠4')]), isEmpty);
+        // Höhere Karten gehen weiterhin.
+        r.lay(0, [c('♠9')]);
+        _finish(r);
+        expect(r.situation(0).tilt, 1);
+      });
+
+      test('Die Stadtmauer fällt für einen Stich', () {
+        final r = _withPlace(cityWall, hands(cs('♠3 ♠4 ♠5')))
+          ..lay(0, [c('♠3')]);
+        expect(r.question!.cause, KroneAbility.cityWall);
+        r.answer(1, [0]);
+        expect(r.situation(1).wall, 0);
+        expect(r.laidBy(0), [cityWall]);
+        _finish(r);
+        r.lay(0, [c('♠4')]);
+        expect(r.situation(1).wall, 2);
+      });
     });
   });
 
@@ -244,6 +366,7 @@ void main() {
       if (post) {
         r.lay(0, [postStation]);
         _finish(r);
+        r.answer(0, []);
       }
       r
         ..lay(0, [c('♠3')])
@@ -255,7 +378,9 @@ void main() {
         if (r.toBeat == null) return r;
         r.pass(r.toMove!);
       }
-      if (post) r.answer(0, []);
+      if (post && r.question!.ability == KroneAbility.postStation) {
+        r.answer(0, []);
+      }
       return r;
     }
 
@@ -279,7 +404,7 @@ void main() {
       expect(r.lockedFor(2), 1);
     });
 
-    test('fragt nur, wenn etwas läuft', () {
+    test('geht auch, wenn gerade nichts läuft', () {
       final r = newRound([
         [courier, ...cs('♠3 ♠4')],
         low,
@@ -288,7 +413,14 @@ void main() {
       ])
         ..lay(0, [c('♠3')]);
       _finish(r);
-      expect(r.question, isNull);
+      expect(r.question!.ability, KroneAbility.courier);
+      r.answer(0, []);
+      expect(r.hand(0), contains(courier));
+      r.lay(0, [c('♠4')]);
+      _finish(r);
+      r.answer(0, [0]);
+      expect(r.hand(0), isNot(contains(courier)));
+      expect(r.statuses, isEmpty);
     });
   });
 
@@ -380,6 +512,20 @@ void main() {
       expect(r.storedBy(0), isEmpty);
     });
 
+    test('Zwei auf einmal gehen auch', () {
+      final r = _withPlace(treasury, [cs('♠3 ♠4 ♠5 ♠6'), low, low, low]);
+      expect(r.question!.limit, 2);
+      expect(() => r.answer(0, [0, 1, 2]), illegal);
+      r.choose(cs('♠5 ♠6'));
+      expect(r.storedBy(0), cs('♠5 ♠6').toSet());
+      r.lay(0, [c('♠3')]);
+      _finish(r);
+      // Voll: Jetzt geht nur noch etwas heraus, auch beide zusammen.
+      expect(r.question!.limit, 0);
+      r.choose(cs('♠5 ♠6'));
+      expect(r.storedBy(0), isEmpty);
+    });
+
     test('Höchstens zwei, herausnehmen geht auch', () {
       final r = filled(cs('♠3 ♠4 ♠5 ♠6 ♠7'), [low, low, low]);
       r.lay(0, [c('♠3')]);
@@ -465,6 +611,42 @@ void main() {
       expect(r.hand(0), cs('♠9 ♦10'));
       expect(last<KroneTaken>(r).ability, KroneAbility.postStation);
       expect(r.toMove, 2);
+    });
+
+    test('wirkt noch nicht in dem Stich, in dem sie gelegt wird', () {
+      final r = newRound([
+        cs('♠3 ♠4'),
+        [postStation, ...cs('♥3')],
+        low,
+        low,
+      ])
+        ..lay(0, [c('♠3')])
+        ..lay(1, [postStation]);
+      _finish(r);
+      expect(r.laidBy(1), [postStation]);
+      expect(r.question, isNull);
+      r.lay(1, [c('♥3')]);
+    });
+
+    test('Buben gibt es erst, wenn die Eilbotin genutzt wurde', () {
+      for (final used in [false, true]) {
+        final r = newRound([
+          [postStation, ...cs('♣B ♠4')],
+          [courier, ...cs('♥3 ♥4')],
+          low,
+          low,
+        ])
+          ..lay(0, [postStation]);
+        _finish(r);
+        expect(r.question!.ability, KroneAbility.courier);
+        r
+          ..answer(1, [if (used) 0])
+          ..lay(0, cs('♣B'));
+        // Nur ausgespielt zählt sie nicht.
+        if (!used) r.lay(1, [courier]);
+        _finish(r);
+        expect(r.question?.cards, used ? cs('♣B') : null);
+      }
     });
 
     test('kommt nach Diebin und Hehler', () {
@@ -660,6 +842,72 @@ void main() {
       expect(play.used, {scholar});
     });
 
+    test('Bandenchefin: Je zwei Könige erhöhen', () {
+      final s = KroneSituation(
+        learned: {
+          scholar: [KroneAbility.gangBoss, KroneAbility.guard],
+        },
+      );
+      expect(
+        [
+          for (final cards in [
+            [scholar],
+            [scholar, ...cs('♥K')],
+          ])
+            s.readings(cards).single.rank,
+        ],
+        [Rank.king, Rank.ace],
+      );
+    });
+
+    test('Mit der Wächterin sticht ihn niemand', () {
+      final r = withScholar([guard, thief, ...cs('♠3 ♠4')]);
+      _finish(r);
+      r
+        ..lay(0, [guard])
+        ..answer(0, [0]);
+      _finish(r);
+      r
+        ..lay(0, [thief])
+        ..answer(0, [0]);
+      _finish(r);
+      r.lay(0, [scholar]);
+      expect(r.toBeat?.unbeatable ?? true, isTrue);
+      expect(last<KronePlayed>(r).unbeatable, isTrue);
+    });
+
+    test('lernt auch, was liegen bleibt, sogar beides zugleich', () {
+      final mirror = c('♦B', pack: 5);
+      final belt = c('♣B', pack: 5);
+      expect(
+        [kroneAbilityOf(mirror), kroneAbilityOf(belt)],
+        [KroneAbility.magicMirror, KroneAbility.strengthBelt],
+      );
+      final r = withScholar([mirror, belt, ...cs('♠3 ♠4 ♠5 ♠6')]);
+      _finish(r);
+      r
+        ..lay(0, [mirror])
+        ..answer(0, [0]);
+      // Er liegt da und wirkt, und der Gelehrte kann es auch.
+      expect(r.laidBy(0), [scholar, mirror]);
+      expect(r.spent, isNot(contains(mirror)));
+      _finish(r);
+      r
+        ..lay(0, [belt])
+        ..answer(0, [0]);
+      expect(r.laidBy(0), [mirror]);
+      _finish(r);
+      r.lay(0, [scholar]);
+      expect(r.laidBy(0), [mirror, scholar]);
+      expect(r.uses, {mirror: 2, scholar: 4});
+      _backTo(r, 0);
+      r.lay(0, [c('♠3')], rank: Rank.five, size: 1);
+      // Nur den Gürtel hat er gebraucht, den Spiegel nicht.
+      expect(r.uses, {mirror: 2, scholar: 2});
+      expect(r.situation(0).mirrors, {mirror: 2, scholar: 2});
+      expect(r.situation(0).belts, isEmpty);
+    });
+
     test('Orte und den Wiedergänger lernt er nicht', () {
       final r = withScholar([tiltyard, revenant, ...cs('♠3')]);
       _finish(r);
@@ -737,7 +985,7 @@ void main() {
       _finish(r);
       expect(r.laidBy(0), [cityWall, masterBuilder]);
       r.lay(0, [c('♠3')]);
-      expect(r.situation(1).wall, 4);
+      expect(r.situation(1).wall, 3);
     });
 
     test('reißt den Ort eines anderen sofort ab', () {
@@ -800,6 +1048,169 @@ void main() {
     });
   });
 
+  test('Baumeister: Kloster, Wirtshaus und Verlies wirken jede Runde', () {
+    for (final place in [monastery, tavern, dungeon]) {
+      final r = newRound([
+        [place, masterBuilder, ...cs('♠3 ♠4 ♠5 ♠6 ♠7')],
+        [huntress, ...low],
+        [...low, c('♦6')],
+        [...low, c('♦7')],
+      ])
+        ..lay(0, [place]);
+      _backTo(r, 0);
+      r
+        ..lay(0, [masterBuilder])
+        ..answer(0, [0]);
+      for (final (i, next) in cs('♠3 ♠4 ♠5').indexed) {
+        _finish(r);
+        if (place == monastery) {
+          expect(r.question!.limit, 1);
+          r.answer(0, []);
+        } else {
+          while (r.question != null) {
+            r.answer(0, [0]);
+          }
+          final casts = r.events.whereType<KroneCast>();
+          expect(casts, hasLength(2 + i));
+          expect(casts.last.rounds, 1);
+          expect(r.situation(0).shift, lessThan(2));
+          expect(r.situation(0).more, lessThan(2));
+        }
+        r.lay(0, [next]);
+      }
+    }
+  });
+
+  group('Schwarzmagierin', () {
+    final darkMage = c('♦D', pack: 3);
+
+    /// Platz 0 hat die Schwarzmagierin vor sich und ist dran.
+    KroneRound doubling(List<Card> hand, List<List<Card>> others) =>
+        _withPlace(darkMage, [hand, ...others]);
+
+    test('verdoppelt den Intriganten: zwei Karten', () {
+      final r = doubling([
+        schemer,
+        ...cs('♠3')
+      ], [
+        cs('♥A ♥4'),
+        cs('♦2 ♦4'),
+        low,
+      ])
+        ..lay(0, [schemer]);
+      expect(r.question!.limit, 2);
+      r.choose(cs('♥A ♦2'));
+      expect(r.situation(0).lifts.keys, unorderedEquals(cs('♥A ♦2')));
+      expect(r.events.whereType<KroneCast>(), hasLength(2));
+      expect(r.laidBy(0), isEmpty);
+    });
+
+    test('verdoppelt den Gelehrten: vier Fähigkeiten, zwei davon genutzt', () {
+      final r = doubling(
+        [scholar, thief, huntress, guard, schemer, ...cs('♠3 ♠4')],
+        [low, low, low],
+      )..lay(0, [scholar]);
+      expect(r.laidBy(0), [scholar]);
+      _finish(r);
+      for (final (card, choices) in [
+        (guard, 1),
+        (huntress, 2),
+        (thief, 1),
+      ]) {
+        r.lay(0, [card]);
+        expect(r.question!.options, hasLength(choices), reason: '$card');
+        r.answer(0, [0]);
+        _backTo(r, 0);
+        expect(r.hand(0), isNot(contains(scholar)));
+      }
+      r
+        ..lay(0, [schemer])
+        ..answer(0, [0]);
+      expect(r.hand(0), contains(scholar));
+      expect(r.situation(0).abilitiesOf(scholar), [
+        KroneAbility.guard,
+        KroneAbility.huntress,
+        KroneAbility.thief,
+        KroneAbility.schemer,
+      ]);
+    });
+
+    test('verdoppelt das Abreißen, aber nicht das Ausbauen', () {
+      KroneRound places() {
+        final r = newRound([
+          [darkMage, masterBuilder, ...cs('♠3 ♠4 ♠5')],
+          [cityWall, ...low],
+          [tavern, ...low],
+          low,
+        ])
+          ..lay(0, [darkMage]);
+        _finish(r);
+        r
+          ..lay(0, [c('♠3')])
+          ..lay(1, [cityWall])
+          ..lay(2, [tavern]);
+        _backTo(r, 2);
+        r.lay(2, [c('♦3')]);
+        _backTo(r, 0);
+        return r..lay(0, [masterBuilder]);
+      }
+
+      final r = places();
+      expect(r.question!.options, [
+        [1],
+      ]);
+      r.answer(0, [0]);
+      expect(r.question!.limit, 2);
+      r.answer(0, [0, 1]);
+      expect([r.laidBy(1), r.laidBy(2), r.laidBy(0)], everyElement(isEmpty));
+      // Bei nur einem bleibt sie liegen.
+      final one = places()
+        ..answer(0, [0])
+        ..answer(0, [1]);
+      expect([
+        one.laidBy(1),
+        one.laidBy(2)
+      ], [
+        [cityWall],
+        isEmpty,
+      ]);
+      expect(one.laidBy(0), [darkMage]);
+    });
+
+    test('verdoppelt die Köchin nur nach dem Wirtshaus', () {
+      for (final after in [false, true]) {
+        final r = newRound([
+          [darkMage, cook, ...cs('♠3 ♠B ♥B ♥D ♥2')],
+          [tavern, ...low],
+          low,
+          low,
+        ])
+          ..lay(0, [darkMage]);
+        _finish(r);
+        if (after) {
+          r
+            ..lay(0, [c('♠3')])
+            ..lay(1, [tavern]);
+          _backTo(r, 1);
+          r.lay(1, [c('♦3')]);
+          _backTo(r, 0);
+        }
+        r.lay(0, [cook]);
+        expect(r.question!.limit, after ? 2 : 1);
+        if (!after) {
+          expect(r.question!.isGift, isTrue);
+          continue;
+        }
+        r.choose(cs('♠B ♥B'));
+        expect(r.hand(1), containsAll(cs('♠B ♥B')));
+        // Für die anderen gilt es auch noch.
+        expect(r.question!.limit, 2);
+        r.choose(cs('♥D'));
+        expect(r.laidBy(0), isEmpty);
+      }
+    });
+  });
+
   group('Basilisk', () {
     test('sperrt alle anderen für die nächsten zwei Runden', () {
       final r = newRound([
@@ -822,18 +1233,36 @@ void main() {
       expect(r.toMove, 1);
     });
 
-    test('Der Drache löst die Sperre nicht, und er kommt nicht zurück', () {
+    test('Niemand sticht ihn mehr, auch nicht der Drache', () {
       final r = newRound([
-        [basilisk, ...cs('♠3 ♠4 ♠5')],
-        [dragon, thief, ...low],
-        low,
-        low,
+        cs('♠3 ♠4 ♠5'),
+        [basilisk, ...low],
+        [dragon, ...low],
+        [huntress, ...low],
       ])
-        ..lay(0, [basilisk])
-        ..lay(1, [dragon]);
-      _finish(r);
-      expect(r.lockedFor(1), 2);
-      expect(r.toMove, 0);
+        ..lay(0, [c('♠3')])
+        ..lay(1, [basilisk]);
+      expect(last<KroneTrickWon>(r).player, 1);
+      expect([for (var p = 0; p < 4; p++) r.lockedFor(p)], [2, 0, 2, 2]);
+      expect(r.toMove, 1);
+    });
+
+    test('geht nicht als Tribut weg', () {
+      final r = KroneRound(
+        hands: [
+          cs('♠3 ♠4 ♠5'),
+          low,
+          low,
+          [basilisk, ...cs('♥3 ♥A ♥K')],
+        ],
+        lastFinishOrder: [0, 1, 2, 3],
+        random: Random(1),
+      );
+      while (r.question?.isGift ?? false) {
+        r.answer(r.toMove!, [for (var i = 0; i < r.question!.count; i++) i]);
+      }
+      expect(r.hand(3), contains(basilisk));
+      expect(r.hand(0), contains(c('♥A')));
     });
 
     test('Niemand sieht oder fordert ihn, und nichts erniedrigt ihn', () {

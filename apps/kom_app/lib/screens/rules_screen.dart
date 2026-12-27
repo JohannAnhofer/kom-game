@@ -140,8 +140,9 @@ class RulesScreen extends StatelessWidget {
       'Sie darfst du als Einzige legen, wenn jemand anderes dran ist, allein '
           'oder mit anderen Karten. Das geht, solange du im Stich noch nichts '
           'gelegt und nicht gepasst hast und nicht gesperrt bist. Stechen '
-          'musst du trotzdem. Die Computerspieler lassen dir dafür etwas mehr '
-          'Zeit.',
+          'musst du trotzdem. Alle, die vor dir dran gewesen wären, sind '
+          'übersprungen, weitere nicht. Die Computerspieler lassen dir dafür '
+          'etwas mehr Zeit.',
     ),
     (
       'Sperren',
@@ -173,14 +174,15 @@ class RulesScreen extends StatelessWidget {
       'Orte aus Pack 6 bleiben nach dem Stich vor dir liegen. Der erste ist '
           'aktiv, jeder weitere liegt verdeckt daneben. In der Zwischenrunde '
           'darfst du einmal wechseln. Sind beide gleich hoch, wird der alte '
-          'verdeckt, sonst kommt er weg. Solange du gesperrt bist, wirkt dein '
-          'Ort nicht.',
+          'verdeckt, sonst kommt er weg. Dein Ort wirkt auch, wenn du gesperrt '
+          'bist. Entfernen kann ihn nur der Baumeister.',
     ),
     (
       'Eingreifen',
       'Hat jemand den Runenschild, sagt die App jede Fähigkeit an, bevor sie '
           'wirkt. Wer ihn hat, kann sie drei Sekunden lang verhindern, mit der '
-          'Taste oder einem Tipp auf die leuchtende Karte. Wer ihn hat, '
+          'Taste oder einem Tipp auf die leuchtende Karte. Ein Ort bleibt '
+          'dabei liegen und wirkt nur dieses eine Mal nicht. Wer ihn hat, '
           'verrät die App den anderen nicht.',
     ),
     (
