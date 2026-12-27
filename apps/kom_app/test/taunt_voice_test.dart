@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:math';
 
 import 'package:card_core/card_core.dart' show Taunt, tauntMenu;
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kom_app/app_settings.dart';
 import 'package:kom_app/game_controller.dart';
@@ -22,6 +23,60 @@ List<Taunt> _listen() {
   tauntVoice = TauntVoice((t) async => heard.add(t));
   addTearDown(() => tauntVoice = before);
   return heard;
+}
+
+/// Ersetzt den Player des Geräts: Jede Aufnahme ist sofort zu Ende. Liefert die
+/// Namen der abgespielten Dateien.
+List<String> _fakeDevice() {
+  final messenger =
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+  final temp = Directory.systemTemp.createTempSync('taunts');
+  final played = <String>[];
+  final sinks = <String, MockStreamHandlerEventSink>{};
+  final sources = <String, String>{};
+  const paths = MethodChannel('plugins.flutter.io/path_provider');
+  const global = MethodChannel('xyz.luan/audioplayers.global');
+  const globalEvents = EventChannel('xyz.luan/audioplayers.global/events');
+  const players = MethodChannel('xyz.luan/audioplayers');
+  messenger
+    ..setMockStreamHandler(
+      globalEvents,
+      MockStreamHandler.inline(onListen: (_, _) {}),
+    )
+    ..setMockMethodCallHandler(paths, (_) async => temp.path)
+    ..setMockMethodCallHandler(global, (_) async => 1)
+    ..setMockMethodCallHandler(players, (call) async {
+      final args = call.arguments as Map;
+      final id = args['playerId'] as String;
+      switch (call.method) {
+        case 'create':
+          messenger.setMockStreamHandler(
+            EventChannel('xyz.luan/audioplayers/events/$id'),
+            MockStreamHandler.inline(
+              onListen: (_, events) {
+                sinks[id] = events;
+              },
+            ),
+          );
+        case 'setSourceUrl':
+          sources[id] = Uri.parse(args['url'] as String).pathSegments.last;
+          sinks[id]!.success({'event': 'audio.onPrepared', 'value': true});
+        case 'resume':
+          played.add(sources[id]!);
+          sinks[id]!.success({'event': 'audio.onComplete'});
+        case 'getCurrentPosition' || 'getDuration':
+          return 0;
+      }
+      return 1;
+    });
+  addTearDown(() {
+    for (final channel in [paths, global, players]) {
+      messenger.setMockMethodCallHandler(channel, null);
+    }
+    messenger.setMockStreamHandler(globalEvents, null);
+    temp.deleteSync(recursive: true);
+  });
+  return played;
 }
 
 Future<GameController> _open(WidgetTester tester, AppSettings settings) async {
@@ -73,6 +128,17 @@ void main() {
     await pumpEventQueue();
     unawaited(voice.say(Taunt.profi));
     expect(heard.last, Taunt.profi);
+  });
+
+  testWidgets('die Aufnahmen werden auf dem Gerät abgespielt', (tester) async {
+    final played = _fakeDevice();
+    await tester.runAsync(() async {
+      final voice = TauntVoice.recorded();
+      final done = voice.say(Taunt.angst);
+      unawaited(voice.say(Taunt.respekt));
+      await done;
+    });
+    expect(played, ['angst.mp3', 'respekt.mp3']);
   });
 
   testWidgets('eine hängende Aufnahme macht die Stimme nicht stumm', (

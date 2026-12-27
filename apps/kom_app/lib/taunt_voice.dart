@@ -26,12 +26,15 @@ const recordedTaunts = {
 };
 
 /// Spricht die Sprüche am Tisch. Tests setzen eine stumme Stimme ein.
-TauntVoice tauntVoice = TauntVoice(_playRecording);
+TauntVoice tauntVoice = TauntVoice.recorded();
 
 /// Spricht Sprüche nacheinander, damit eine schnelle Antwort niemandem ins
 /// Wort fällt. Während einer spricht, wartet höchstens der neueste.
 class TauntVoice {
   TauntVoice(this._play);
+
+  /// Spielt die Aufnahmen auf diesem Gerät ab.
+  TauntVoice.recorded() : _play = _playRecording;
 
   /// Spielt eine Aufnahme ab und ist fertig, wenn sie zu Ende ist.
   final Future<void> Function(Taunt) _play;
@@ -87,11 +90,13 @@ Future<void> _playRecording(Taunt taunt) async {
   } else {
     source = AssetSource(path);
   }
-  // Sonst bekommt jeder Spruch einen eigenen Player: Auf iPhone und iPad räumt ein
-  // Player erst nach der Meldung „fertig“ auf und verwirft dabei auch eine
-  // Aufnahme, die inzwischen neu geladen wird. Das Laden endet dann nie.
+  // Auf den Geräten bekommt jeder Spruch einen eigenen Player: Auf iPhone und
+  // iPad räumt ein Player erst nach der Meldung „fertig“ auf und könnte dabei
+  // eine Aufnahme verwerfen, die gerade neu geladen wird.
   final player = kIsWeb ? _webPlayer ??= AudioPlayer() : AudioPlayer();
   try {
+    // Kein `timeout` mit `onTimeout` direkt auf `finished`: Dahinter steckt ein
+    // `Future<AudioEvent>`, und ein leeres `onTimeout` bricht zur Laufzeit ab.
     final finished = player.onPlayerComplete.first;
     await Future.wait([
       player.play(source, ctx: _context),
