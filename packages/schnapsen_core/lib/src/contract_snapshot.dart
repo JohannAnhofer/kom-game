@@ -46,6 +46,14 @@ class ContractSnapshot {
             ContractDoubled() =>
               ContractDoubled(turned(e.player), said: e.said),
             ContractClaimed() => ContractClaimed(turned(e.player)),
+            ContractLaidDown(:final beatenBy) => ContractLaidDown(
+                turned(e.player),
+                [for (var p = 0; p < n; p++) e.hands[(p + seat) % n]],
+                holds: e.holds,
+                beatenBy: beatenBy == null
+                    ? null
+                    : (turned(beatenBy.$1), beatenBy.$2),
+              ),
             ContractTalonTaken() =>
               ContractTalonTaken(turned(e.player), e.cards),
             ContractDiscarded() => ContractDiscarded(turned(e.player), e.cards),
@@ -87,6 +95,22 @@ class ContractSnapshot {
                 ['double', final int p, final bool said] =>
                   ContractDoubled(p, said: said),
                 ['claim', final int p] => ContractClaimed(p),
+                ['open', final int p, final List hands, final bool holds] =>
+                  ContractLaidDown(p, _hands(hands), holds: holds),
+                [
+                  'open',
+                  final int p,
+                  final List hands,
+                  false,
+                  final int taker,
+                  final int id,
+                ] =>
+                  ContractLaidDown(
+                    p,
+                    _hands(hands),
+                    holds: false,
+                    beatenBy: (taker, schnapsenDeck[id]),
+                  ),
                 ['talon', final int p, final cards] =>
                   ContractTalonTaken(p, _cards(cards)),
                 ['discard', final int p, final cards] =>
@@ -119,6 +143,9 @@ class ContractSnapshot {
       ? null
       : [for (final id in ids as List) schnapsenDeck[id as int]];
 
+  static List<List<Card>> _hands(List hands) =>
+      [for (final hand in hands) _cards(hand)!];
+
   static List<int>? _ids(List<Card>? cards) =>
       cards == null ? null : [for (final c in cards) c.id];
 
@@ -145,6 +172,16 @@ class ContractSnapshot {
                 ],
               ContractDoubled() => ['double', e.player, e.said],
               ContractClaimed() => ['claim', e.player],
+              ContractLaidDown(:final beatenBy) => [
+                  'open',
+                  e.player,
+                  [for (final hand in e.hands) _ids(hand)],
+                  e.holds,
+                  if (beatenBy case (final taker, final card)) ...[
+                    taker,
+                    card.id,
+                  ],
+                ],
               ContractTalonTaken() => ['talon', e.player, _ids(e.cards)],
               ContractDiscarded() => ['discard', e.player, _ids(e.cards)],
               ContractPlayed() => ['play', e.player, e.card.id, e.meld],

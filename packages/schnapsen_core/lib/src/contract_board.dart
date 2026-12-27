@@ -1,6 +1,7 @@
 import 'package:card_core/card_core.dart';
 
 import 'contract.dart';
+import 'contract_proof.dart';
 import 'rules.dart';
 
 /// Ein Ereignis in einer Runde mit Ansagen.
@@ -60,6 +61,27 @@ class ContractDoubled extends ContractEvent {
 /// Hat gemeldet, 66 Augen zu haben.
 class ContractClaimed extends ContractEvent {
   const ContractClaimed(super.player);
+}
+
+/// Hat „Aufgelegt“ gerufen und die Karten offen hingelegt, weil das Spiel nicht
+/// mehr zu verlieren sei. Damit ist die Runde vorbei.
+class ContractLaidDown extends ContractEvent {
+  const ContractLaidDown(
+    super.player,
+    this.hands, {
+    required this.holds,
+    this.beatenBy,
+  });
+
+  /// Was jeder Spieler noch auf der Hand hatte.
+  final List<List<Card>> hands;
+
+  /// Ob es stimmt, siehe [ContractProof].
+  final bool holds;
+
+  /// Wer sonst mit welcher Karte einen Stich macht; `null`, wenn nur die Augen
+  /// nicht reichen.
+  final (int, Card)? beatenBy;
 }
 
 /// Was in einer Runde gerade ansteht.
@@ -170,6 +192,9 @@ class ContractBoard {
         final p => eyes(sideOf(p)) < schnapsenGoal,
       };
 
+  /// Gesetzt, wenn der Alleinspieler aufgelegt hat. Damit ist die Runde vorbei.
+  ContractLaidDown? laidDown;
+
   final List<ContractPlayed> trick = [];
 
   /// Stiche je Spieler.
@@ -224,6 +249,14 @@ class ContractBoard {
       contract.melds &&
       (contract == Contract.normal || player == declarer) &&
       tricksOf(sideOf(player)) > 0;
+
+  /// Ob [player] „Aufgelegt“ rufen darf: der Alleinspieler, sooft er dran ist,
+  /// auch mitten im Stich.
+  bool canLayDown(int player) =>
+      step == ContractStep.play &&
+      player == _turn &&
+      player == declarer &&
+      contract.canLayDown;
 
   /// Augen aus Stichen und Ansagen. Ansagen zählen erst mit einem Stich und bei
   /// einem Schnapser nur, solange [meldCounts] gilt.
@@ -345,6 +378,8 @@ class ContractBoard {
         ]);
       case ContractClaimed():
         claimedBy = p;
+      case ContractLaidDown():
+        laidDown = event;
       case ContractPlayed(:final meld):
         trick.add(event);
         if (meld > 0) _melds[sideOf(p)].add(meld);
@@ -359,6 +394,7 @@ class ContractBoard {
         _turn = p;
     }
     if (event is ContractClaimed ||
+        event is ContractLaidDown ||
         event is ContractTrickWon ||
         contract.goal == ContractGoal.quick && event is ContractPlayed) {
       result = _decide(event);
@@ -375,6 +411,7 @@ class ContractBoard {
           points: ((points ?? contract.points) + call.bonus) * factor,
           lastTrick: lastTrick,
         );
+    if (last is ContractLaidDown) return end(last.holds);
     switch (contract.goal) {
       case ContractGoal.normal:
         final claimed = last is ContractClaimed;

@@ -8,7 +8,7 @@ import 'contract_match.dart';
 import 'contract_search.dart';
 import 'rules.dart';
 
-enum ContractAction { trump, bid, discard, kontra, play, claim }
+enum ContractAction { trump, bid, discard, kontra, play, claim, layDown }
 
 /// Was ein Spieler am Zug tun kann.
 class ContractMove {
@@ -35,6 +35,13 @@ class ContractMove {
   ContractMove.claim([Card? card])
       : action = ContractAction.claim,
         cards = [if (card != null) card],
+        call = null,
+        said = false;
+
+  /// Ruft „Aufgelegt“.
+  const ContractMove.layDown()
+      : action = ContractAction.layDown,
+        cards = const [],
         call = null,
         said = false;
 
@@ -68,6 +75,8 @@ class ContractMove {
         match.play(player, cards.single);
       case ContractAction.claim:
         match.claim(player, cards.firstOrNull);
+      case ContractAction.layDown:
+        match.layDown(player);
     }
   }
 
@@ -125,6 +134,51 @@ class ContractView {
         : move;
   }
 
+  /// Ob beim Anspielen sicher ist, dass alle übrigen Stiche gelingen, egal wie
+  /// die unbekannten Karten verteilt sind. Schnapser rechnet das nicht durch.
+  bool get isSafe {
+    if (!board.canLayDown(seat) ||
+        board.trick.isNotEmpty ||
+        board.contract.goal != ContractGoal.allTricks) {
+      return false;
+    }
+    final gone = {
+      ...dealt,
+      for (final e in events)
+        ...switch (e) {
+          ContractTalonTaken(:final cards?) => cards,
+          ContractPlayed(:final card) => [card],
+          _ => const <Card>[],
+        },
+    };
+    int strength(Card c) => board.contract.strength(c.rank);
+    for (final suit in {
+      for (final c in hand) c.suit,
+      if (board.trump case final trump?) trump,
+    }) {
+      final own = [
+        for (final c in hand)
+          if (c.suit == suit) strength(c),
+      ]..sort((a, b) => b - a);
+      final others = [
+        for (final c in schnapsenDeck)
+          if (c.suit == suit && !gone.contains(c)) strength(c),
+      ];
+      // Von oben gespielt, fällt mit jeder Karte mindestens eine fremde. Bis
+      // keine mehr da ist, muss jede eigene höher sein als alle fremden.
+      for (final (i, s) in own.indexed) {
+        if (i < others.length && others.any((o) => o > s)) return false;
+      }
+      // Bleibt ein fremder Trumpf übrig, sticht er eine andere Farbe.
+      if (suit == board.trump &&
+          own.length < others.length &&
+          own.length < hand.length) {
+        return false;
+      }
+    }
+    return true;
+  }
+
   late final List<Card> legal =
       board.contract.legal(hand, board.trickCards, board.trump);
 }
@@ -146,6 +200,7 @@ List<Card> contractHandAfter(List<Card> hand, ContractEvent event, int seat) {
     ContractBid() ||
     ContractDoubled() ||
     ContractClaimed() ||
+    ContractLaidDown() ||
     ContractTrickWon() =>
       hand,
   };

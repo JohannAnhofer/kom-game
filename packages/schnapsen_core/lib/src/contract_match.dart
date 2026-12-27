@@ -4,6 +4,7 @@ import 'package:card_core/card_core.dart';
 
 import 'contract.dart';
 import 'contract_board.dart';
+import 'contract_proof.dart';
 import 'match.dart' show SchnapsenPhase;
 import 'rules.dart';
 
@@ -203,6 +204,25 @@ class ContractMatch {
       if (phase != SchnapsenPhase.playing) return;
     }
     _add(ContractClaimed(player));
+    _endRound(board.result!);
+  }
+
+  /// Ruft „Aufgelegt“ und beendet damit die Runde: Ist das Spiel gegen die
+  /// Karten der anderen nicht zu verlieren, ist es gewonnen, sonst verloren.
+  void layDown(int player) {
+    _check(player, ContractStep.play);
+    if (!board.canLayDown(player)) {
+      throw IllegalMoveException('Auflegen geht bei diesem Spiel nicht');
+    }
+    final proof = ContractProof(board, _hands);
+    _add(
+      ContractLaidDown(
+        player,
+        [for (final hand in _hands) List.of(hand)],
+        holds: proof.holds,
+        beatenBy: proof.beatenBy,
+      ),
+    );
     _endRound(board.result!);
   }
 
