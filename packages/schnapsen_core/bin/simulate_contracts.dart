@@ -29,6 +29,7 @@ void main(List<String> args) {
   final raised = [0, 0];
   final kontra = [0, 0];
   final re = [0, 0];
+  final laidDown = [0, 0];
   var slowest = Duration.zero;
   for (var d = 0; d < deals; d++) {
     final deck = shuffled(schnapsenDeck, random);
@@ -57,6 +58,7 @@ void main(List<String> args) {
         ),
         (kontra, factor > 1),
         (re, factor > 2),
+        (laidDown, match.board.laidDown != null),
       ]) {
         if (!applies) continue;
         counts[0]++;
@@ -79,6 +81,7 @@ void main(List<String> args) {
   print('ohne Talon ${hand[0]}, davon ${hand[1]} gewonnen; '
       'erhöht ${raised[0]}, davon ${raised[1]} gewonnen; '
       'gespritzt ${kontra[0]}, davon ${kontra[1]} trotzdem gewonnen; '
-      'zurückgespritzt ${re[0]}, davon ${re[1]} gewonnen');
+      'zurückgespritzt ${re[0]}, davon ${re[1]} gewonnen; '
+      'aufgelegt ${laidDown[0]}, davon ${laidDown[1]} gewonnen');
   print('längste Bedenkzeit: ${slowest.inMilliseconds} ms');
 }

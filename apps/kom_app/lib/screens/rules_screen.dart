@@ -455,6 +455,7 @@ class RulesScreen extends StatelessWidget {
           'Rufer an, ohne Trumpf der Alleinspieler.',
     ),
     ('Zu dritt: 66 melden', _claiming),
+    ('Zu dritt: Aufgelegt', _layingDown),
     (
       'Zu dritt: Die Spiele',
       _contracts(ContractSeats.three, 'Nur für den Rufer.'),
@@ -489,6 +490,10 @@ class RulesScreen extends StatelessWidget {
     ),
     ('Zu viert: 66 melden', _claiming),
     (
+      'Zu viert: Aufgelegt',
+      '$_layingDown Dein Partner hilft dir dabei, so gut er kann.',
+    ),
+    (
       'Zu viert: Die Spiele',
       _contracts(ContractSeats.four, 'Nur für den Rufer und seinen Partner.'),
     ),
@@ -510,6 +515,14 @@ class RulesScreen extends StatelessWidget {
       'mehr ansagen. Danach brauchst du die 66 '
       'Augen aus den Stichen allein. Bei der letzten Gelegenheit zählt ein '
       'Schnapser auch ohne Melden.';
+
+  static const _layingDown =
+      'Glaubst du, dass du dein angesagtes Spiel nicht mehr verlieren kannst, '
+      'tippe auf „Aufgelegt“, sobald du dran bist. Das geht bei allen Spielen, '
+      'die mehr wert sind als ein Bettler. Deine Karten liegen dann offen auf '
+      'dem Tisch, und die Runde ist vorbei. Können die anderen dich mit ihren '
+      'Karten nicht schlagen, bekommst du die Punkte, sonst bekommen sie die '
+      'anderen.';
 
   static String _contracts(ContractSeats seats, String callerOnly) => [
     for (final c in Contract.values)

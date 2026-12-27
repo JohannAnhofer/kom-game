@@ -78,6 +78,10 @@ enum Contract {
   /// sich, und dort bleiben sie bis zum Ende der Runde liegen.
   bool get open => goal == ContractGoal.noTrick;
 
+  /// Ob der Alleinspieler seine Karten auflegen darf: nur bei einem angesagten
+  /// Spiel, das mehr wert ist als ein Bettler.
+  bool get canLayDown => points > bettler.points;
+
   bool get melds => goal == ContractGoal.normal || goal == ContractGoal.quick;
 
   /// Stärke eines Rangs. Beim Zehnergang ist das Ass die niedrigste Karte.

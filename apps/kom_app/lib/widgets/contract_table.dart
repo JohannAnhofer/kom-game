@@ -105,6 +105,7 @@ class ContractTable extends StatelessWidget {
         game: game,
         seatLook: _seat,
         apart: true,
+        laidOut: game.board.laidDown != null,
         rowLength: _open ? game.board.seats.handSize : null,
         settled: game.settled,
         highlighted: game.winning?.id,
@@ -168,6 +169,13 @@ class ContractTable extends StatelessWidget {
         '66 melden',
         no: () => game.askToClaim(false),
         yes: thump(game.claim),
+      );
+    }
+    if (game.confirmingLayDown) {
+      return confirmActions(
+        'Aufgelegt',
+        no: () => game.askToLayDown(false),
+        yes: thump(game.layDown),
       );
     }
     final confirm = game.canConfirm ? thump(game.confirm) : null;
@@ -239,13 +247,32 @@ class ContractTable extends StatelessWidget {
         ];
       default:
         final meld = game.selectedMeld;
+        // Neben „66“ und „40 ansagen“ ist auf schmalen Handys kein Platz.
+        final layDown = game.canLayDown && meld == 0;
+        const narrow = EdgeInsets.symmetric(horizontal: 12);
         return [
           if (game.canClaim)
             ClaimButton(onPressed: () => game.askToClaim(true)),
-          FilledButton(
-            onPressed: confirm,
-            child: Text(meld > 0 ? '$meld ansagen' : 'Legen'),
-          ),
+          if (layDown)
+            OutlinedButton(
+              style: OutlinedButton.styleFrom(padding: narrow),
+              onPressed: () => game.askToLayDown(true),
+              child: const Text('Aufgelegt'),
+            ),
+          // Ohne gewählte Karte ließe sich ohnehin nichts legen.
+          if (!layDown || confirm != null) ...[
+            if (layDown) const SizedBox(width: 6),
+            FilledButton(
+              style: layDown
+                  ? FilledButton.styleFrom(
+                      padding: narrow,
+                      minimumSize: const Size(64, 48),
+                    )
+                  : null,
+              onPressed: confirm,
+              child: Text(meld > 0 ? '$meld ansagen' : 'Legen'),
+            ),
+          ],
         ];
     }
   }
@@ -302,7 +329,12 @@ class ContractTable extends StatelessWidget {
       final meld = game.selectedMeld;
       return meld > 0 ? '$meld ansagen und 66 melden?' : 'Hast du 66 Augen?';
     }
-    if (game.selected.isNotEmpty) return 'Noch einmal tippen zum Legen';
+    if (game.confirmingLayDown) return 'Sicher nicht zu verlieren?';
+    if (game.selected.isNotEmpty) {
+      return game.canLayDown && game.selectedMeld == 0
+          ? 'Noch einmal tippen'
+          : 'Noch einmal tippen zum Legen';
+    }
     final board = game.board;
     if (board.trick.isEmpty) return 'Du spielst an';
     final led = board.trick.first.card.suit;
@@ -468,6 +500,10 @@ class _ResultPanel extends StatelessWidget {
           const SizedBox(height: 6),
           Text(_outcome, textAlign: TextAlign.center, style: _text),
         ],
+        if (game.board.laidDown case final laid?) ...[
+          const SizedBox(height: 6),
+          Text(_proof(laid), textAlign: TextAlign.center, style: _text),
+        ],
         if (_eyes case final eyes?) ...[
           const SizedBox(height: 6),
           Text(eyes, textAlign: TextAlign.center, style: _text),
@@ -478,6 +514,19 @@ class _ResultPanel extends StatelessWidget {
         ],
         const SizedBox(height: 10),
         _ScoreTable(game: game, withRound: true),
+        if (game.board.laidDown case final laid?) ...[
+          const SizedBox(height: 10),
+          Wrap(
+            alignment: WrapAlignment.center,
+            spacing: 14,
+            runSpacing: 8,
+            children: [
+              for (final p in {laid.player, ?laid.beatenBy?.$1})
+                if (laid.hands[p].isNotEmpty)
+                  _OpenHand(name: game.nameOf(p), cards: laid.hands[p]),
+            ],
+          ),
+        ],
         if (over) ...[
           const SizedBox(height: 10),
           Text(_bummerl, textAlign: TextAlign.center, style: _text),
@@ -512,6 +561,17 @@ class _ResultPanel extends StatelessWidget {
     return '${game.nameOf(board.declarer)} $verb $what$talon$not';
   }
 
+  /// Ob das aufgelegte Spiel wirklich nicht zu verlieren war.
+  String _proof(core.ContractLaidDown laid) {
+    if (laid.holds) return 'Aufgelegt: nicht mehr zu verlieren';
+    if (laid.beatenBy case (final p, final card)) {
+      final makes = p == ContractController.human ? 'machst' : 'macht';
+      return 'Aufgelegt, aber ${p == ContractController.human ? 'du' : game.nameOf(p)} '
+          '$makes einen Stich mit ${cardName(card)}';
+    }
+    return 'Aufgelegt, aber es werden keine 66 Augen';
+  }
+
   String? get _factor => switch (game.board.factor) {
     2 => 'Gespritzt: Es zählt doppelt',
     4 => 'Zurückgespritzt: Es zählt vierfach',
@@ -520,7 +580,7 @@ class _ResultPanel extends StatelessWidget {
 
   String? get _eyes {
     final board = game.board;
-    if (!board.contract.melds) return null;
+    if (!board.contract.melds || board.laidDown != null) return null;
     if (board.claimedBy case final p? when board.claimFailed) {
       final claimed = p == ContractController.human
           ? 'Du hast'
@@ -593,6 +653,23 @@ class _ResultPanel extends StatelessWidget {
       if (two.isNotEmpty) 'Schneider! Zwei Bummerl für ${names(two)}',
     ].join('. ');
   }
+}
+
+/// Was jemand noch auf der Hand hatte, als aufgelegt wurde.
+class _OpenHand extends StatelessWidget {
+  const _OpenHand({required this.name, required this.cards});
+  final String name;
+  final List<core.Card> cards;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      Text(name, style: const TextStyle(fontSize: 16)),
+      const SizedBox(height: 4),
+      OverlappingCards(core.schnapsenSorted(cards)),
+    ],
+  );
 }
 
 /// Alle Spieler oder Paare mit Punkten, nach einer Runde auch mit dem Zuwachs.

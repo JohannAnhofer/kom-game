@@ -147,13 +147,13 @@ class _TricksSheet extends StatelessWidget {
           alignment: WrapAlignment.center,
           spacing: 14,
           runSpacing: 10,
-          children: [for (final cards in tricks) _TrickCards(cards)],
+          children: [for (final cards in tricks) OverlappingCards(cards)],
         );
 }
 
-/// Ein Stich, die Karten halb übereinander.
-class _TrickCards extends StatelessWidget {
-  const _TrickCards(this.cards);
+/// Kleine Karten nebeneinander, halb übereinander.
+class OverlappingCards extends StatelessWidget {
+  const OverlappingCards(this.cards, {super.key});
   final List<core.Card> cards;
 
   static const _width = 50.0;

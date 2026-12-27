@@ -35,6 +35,9 @@ class ContractController extends HostedTableController<ContractSnapshot> {
   /// Ob er gerade gefragt wird, ob er wirklich 66 melden will.
   bool confirmingClaim = false;
 
+  /// Ob er gerade gefragt wird, ob er wirklich auflegen will.
+  bool confirmingLayDown = false;
+
   List<int> get scores => shown.scores;
   int get dealer => received.dealer;
 
@@ -91,8 +94,12 @@ class ContractController extends HostedTableController<ContractSnapshot> {
   bool get canClaim =>
       _yours && board.canClaim(human) && (selected.isEmpty || selectedMeld > 0);
 
+  /// Ob der Mensch „Aufgelegt“ rufen darf, ob es stimmt oder nicht.
+  bool get canLayDown => _yours && board.canLayDown(human);
+
   /// Die Karte, die den Stich gerade gewinnt.
   TablePlay? get winning {
+    if (board.laidDown != null) return null;
     final trick = pile.sublist(settled);
     if (trick.isEmpty) return null;
     final cards = [for (final p in trick) p.cards.single];
@@ -114,7 +121,7 @@ class ContractController extends HostedTableController<ContractSnapshot> {
   @override
   void toggle(Card card) {
     if (!canSelect || !playableCards.contains(card)) return;
-    confirmingClaim = raising = false;
+    confirmingClaim = confirmingLayDown = raising = false;
     chosen = null;
     if (task == ContractStep.discard) {
       if (!selected.remove(card)) {
@@ -199,10 +206,20 @@ class ContractController extends HostedTableController<ContractSnapshot> {
     }
   }
 
+  /// Fragt nach, ob wirklich aufgelegt werden soll, oder lässt es bleiben.
+  void askToLayDown(bool ask) {
+    confirmingLayDown = ask && canLayDown;
+    notifyListeners();
+  }
+
+  void layDown() {
+    if (canLayDown && confirmingLayDown) _submit(const ContractMove.layDown());
+  }
+
   void _submit(ContractMove move) {
     selected.clear();
     chosen = null;
-    confirmingClaim = raising = false;
+    confirmingClaim = confirmingLayDown = raising = false;
     submit((at) => ContractMoveMessage(at, move));
   }
 
@@ -231,7 +248,7 @@ class ContractController extends HostedTableController<ContractSnapshot> {
     board = ContractBoard(seats, caller: table.caller);
     _hand = [...table.dealt.take(ContractSeats.firstCards)];
     chosen = null;
-    confirmingClaim = raising = false;
+    confirmingClaim = confirmingLayDown = raising = false;
     dealtHandSize = seats.handSize + seats.talonSize;
     handSizes = List.filled(seats.players, seats.handSize);
   }
@@ -336,6 +353,17 @@ class ContractController extends HostedTableController<ContractSnapshot> {
           board.apply(event);
           active = p;
           message = _does(p, 'meldest 66', 'meldet 66');
+          _remarkOnResult();
+        });
+      case ContractLaidDown(:final hands):
+        addStep(time, () {
+          board.apply(event);
+          active = p;
+          if (p == human) _hand = const [];
+          // Die offenen Karten kommen an die Stelle des angefangenen Stichs.
+          pile.clear();
+          addToPile(p, schnapsenSorted(hands[p]));
+          message = '${nameOf(p)}: Aufgelegt!';
           _remarkOnResult();
         });
       case ContractPlayed(:final card, :final meld):
