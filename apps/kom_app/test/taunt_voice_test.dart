@@ -1,0 +1,133 @@
+import 'dart:async';
+import 'dart:io';
+import 'dart:math';
+
+import 'package:card_core/card_core.dart' show Taunt, tauntMenu;
+import 'package:flutter_test/flutter_test.dart';
+import 'package:kom_app/app_settings.dart';
+import 'package:kom_app/game_controller.dart';
+import 'package:kom_app/screens/game_screen.dart';
+import 'package:kom_app/screens/settings_screen.dart';
+import 'package:kom_app/taunt_voice.dart';
+import 'package:kom_app/theme.dart';
+import 'package:kom_games/kom_games.dart';
+import 'package:material_ui/material_ui.dart';
+
+import 'helpers.dart';
+
+/// Merkt sich, was gesprochen wird.
+List<Taunt> _listen() {
+  final heard = <Taunt>[];
+  final before = tauntVoice;
+  tauntVoice = TauntVoice((t) async => heard.add(t));
+  addTearDown(() => tauntVoice = before);
+  return heard;
+}
+
+Future<GameController> _open(WidgetTester tester, AppSettings settings) async {
+  tester.view.physicalSize = const Size(390, 844);
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.reset);
+  const setup = GameSetup();
+  final game = GameController(setup, random: Random(3));
+  await tester.pumpWidget(
+    SettingsScope(
+      settings: settings,
+      child: MaterialApp(
+        theme: komTheme(Cloth.petrol),
+        home: GameScreen(setup: setup, controller: game),
+      ),
+    ),
+  );
+  return game;
+}
+
+void main() {
+  test('zu jedem Spruch im Menü gibt es genau eine Aufnahme', () {
+    expect(recordedTaunts, {for (final l in tauntMenu.values) ...l});
+    final files = Directory('assets/taunts')
+        .listSync()
+        .map((f) => f.uri.pathSegments.last)
+        .where((name) => name.endsWith('.mp3'));
+    expect(files.toSet(), {for (final t in recordedTaunts) '${t.name}.mp3'});
+  });
+
+  test('Sprüche fallen einander nicht ins Wort', () async {
+    final heard = <Taunt>[];
+    final ends = <Completer<void>>[];
+    final voice = TauntVoice((t) {
+      heard.add(t);
+      ends.add(Completer());
+      return ends.last.future;
+    });
+    unawaited(voice.say(Taunt.oma));
+    unawaited(voice.say(Taunt.klappe));
+    unawaited(voice.say(Taunt.kaffee)); // Ohne Aufnahme.
+    unawaited(voice.say(Taunt.rache));
+    expect(heard, [Taunt.oma]);
+    // Auch nach einem Fehler geht es weiter.
+    ends.last.completeError('kaputt');
+    await pumpEventQueue();
+    expect(heard, [Taunt.oma, Taunt.rache]);
+    ends.last.complete();
+    await pumpEventQueue();
+    unawaited(voice.say(Taunt.profi));
+    expect(heard.last, Taunt.profi);
+  });
+
+  testWidgets('jeder neue Spruch am Tisch wird einmal gesprochen', (
+    tester,
+  ) async {
+    final heard = _listen();
+    final game = await _open(tester, await testSettings());
+    heard.clear();
+    for (final (seat, taunt) in const [
+      (1, Taunt.oma),
+      (0, Taunt.klappe),
+      (1, Taunt.oma),
+    ]) {
+      game.taunts.say(seat, taunt);
+      await tester.pump();
+    }
+    expect(heard, [Taunt.oma, Taunt.klappe, Taunt.oma]);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  for (final off in ['taunts', 'tauntVoice']) {
+    testWidgets('$off ausgeschaltet: nichts zu hören', (tester) async {
+      final heard = _listen();
+      final game = await _open(tester, await testSettings({off: false}));
+      game.taunts.say(1, Taunt.oma);
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(heard, isEmpty);
+      expect(
+        find.text(Taunt.oma.text),
+        off == 'taunts' ? findsNothing : findsOneWidget,
+      );
+      await tester.pumpWidget(const SizedBox());
+    });
+  }
+
+  testWidgets('Ton lässt sich in den Einstellungen abschalten', (tester) async {
+    tester.view.physicalSize = const Size(390, 1200);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final settings = await testSettings();
+    await tester.pumpWidget(
+      SettingsScope(
+        settings: settings,
+        child: MaterialApp(
+          theme: komTheme(Cloth.petrol),
+          home: const SettingsScreen(),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Sprüche hören'));
+    await tester.pumpAndSettle();
+    expect((await AppSettings.load()).tauntVoice, isFalse);
+    // Ohne Sprüche gibt es auch nichts zu hören.
+    await tester.tap(find.text('Sprüche am Tisch'));
+    await tester.pumpAndSettle();
+    expect(find.text('Sprüche hören'), findsNothing);
+  });
+}

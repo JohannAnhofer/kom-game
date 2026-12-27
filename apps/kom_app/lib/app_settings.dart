@@ -29,6 +29,7 @@ class AppSettings extends ChangeNotifier {
     _quickSelect = _bool('quickSelect', true);
     _haptics = _bool('haptics', true);
     _taunts = _bool('taunts', true);
+    _tauntVoice = _bool('tauntVoice', true);
     _playerName = switch (_prefs.get('playerName')) {
       final String name => core.cleanName(name),
       _ => '',
@@ -79,6 +80,11 @@ class AppSettings extends ChangeNotifier {
   late bool _taunts;
   bool get taunts => _taunts;
   set taunts(bool v) => _store('taunts', _taunts = v);
+
+  /// Sprüche auch hören, soweit es Aufnahmen gibt.
+  late bool _tauntVoice;
+  bool get tauntVoice => _tauntVoice;
+  set tauntVoice(bool v) => _store('tauntVoice', _tauntVoice = v);
 
   /// Name am gemeinsamen Tisch; leer, solange keiner eingegeben wurde.
   late String _playerName;

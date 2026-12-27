@@ -118,6 +118,8 @@ Für ein Handy im selben WLAN statt `localhost` die Adresse des Rechners einsetz
 Alle Texte und Anlässe stehen in `packages/card_core/lib/src/table/taunts.dart`. Neue Sprüche brauchen dort nur eine Zeile (höchstens 31 Zeichen) und einen Platz im Menü oder bei einem Anlass.
 Was die KI von sich aus sagt, rechnet jedes Gerät selbst aus dem Spielverlauf aus (`BotTalk`). Deshalb müssen alle Geräte dieselben Anlässe in derselben Reihenfolge melden, und jede Änderung daran braucht eine neue `tableProtocolVersion`.
 
+Die Sprüche aus dem Menü gibt es auch zu hören. Eine Aufnahme liegt als `apps/kom_app/assets/taunts/<name>.mp3` (Name aus `Taunt`) und steht in `recordedTaunts` (`lib/taunt_voice.dart`). Alle anderen Sprüche bleiben stumm. Abschalten lässt sich der Ton in den Einstellungen.
+
 ## Web-Version
 
 Bei jedem Push auf `main` baut der Workflow `.github/workflows/web.yml` die App als Web-App und stellt sie auf GitHub Pages bereit:
