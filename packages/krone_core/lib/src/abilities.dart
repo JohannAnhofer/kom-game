@@ -412,8 +412,8 @@ enum KroneAbility {
     'Verräter',
     [KroneKind.negative],
     KroneUse.held,
-    'Solange du ihn auf der Hand hast, kannst du keine Fähigkeiten nutzen. '
-        'Negative treffen dich trotzdem.',
+    'Solange du ihn auf der Hand hast, kannst du nur Fähigkeiten nutzen, die '
+        'negativ sind.',
     once: true,
   ),
   graveRobber(
@@ -475,10 +475,10 @@ enum KroneAbility {
     'Weltenschlüssel',
     [KroneKind.support],
     KroneUse.acts,
-    'Er bleibt vor dir liegen. Zu Beginn einer Runde kannst du ihn ablegen und '
-        'eine Nebenrunde eröffnen: Du spielst einen zusätzlichen Stich an, in '
-        'dem nur du Fähigkeiten nutzen kannst. Danach folgt der eigentliche '
-        'Stich.',
+    'Er bleibt vor dir liegen. Zu Beginn einer Runde kannst du ihn ablegen. '
+        'Nach dem Stich spielst du dann einen zusätzlichen an, in dem nur du '
+        'Fähigkeiten nutzen kannst. In der nächsten Runde beginnt, wer den '
+        'eigentlichen Stich gewonnen hat.',
   ),
   cursedRing(
     'Unglücksring',
@@ -486,7 +486,8 @@ enum KroneAbility {
     KroneUse.held,
     'Er liegt offen vor dir. Der Vierer-Würfel zeigt, wie viele Runden du Zeit '
         'hast, ihn auszuspielen. Hast du ihn dann noch, bist du genauso lange '
-        'gesperrt. Danach beginnt es von vorn.',
+        'gesperrt. Danach beginnt es von vorn. Die anderen können ihn von dir '
+        'fordern.',
     once: true,
   ),
   shackle(
@@ -503,9 +504,10 @@ enum KroneAbility {
     'Goldzepter',
     [KroneKind.support],
     KroneUse.acts,
-    'Bestimme eine deiner Karten und wirf den Vierer-Würfel, eine 1 zählt als '
-        '5. Um so viel ist sie für den Rest der Runde höher. Legst du sie mit '
-        'Karten ihrer alten Höhe, sind auch die so viel höher.',
+    'Bestimme eine Karte, deine oder die eines anderen, und wirf den '
+        'Vierer-Würfel, eine 1 zählt als 5. Um so viel ist sie bis zum '
+        'nächsten Austeilen höher. Mit Karten ihrer alten Höhe gelegt, macht '
+        'sie auch die so viel höher.',
   ),
   lodestone(
     'Magnetstein',
@@ -513,7 +515,7 @@ enum KroneAbility {
     KroneUse.acts,
     'Jeder Mitspieler zeigt dir eine Karte mit Fähigkeit, keinen Buben und '
         'keine negative. Bei jedem kannst du einmal eine andere verlangen. '
-        'Zwei davon darfst du nehmen.',
+        'Zwei davon darfst du nehmen, ihre Fähigkeiten sind dann erneuert.',
     doubles: true,
   ),
   runeShield(

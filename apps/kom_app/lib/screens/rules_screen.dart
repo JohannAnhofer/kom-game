@@ -132,8 +132,8 @@ class RulesScreen extends StatelessWidget {
       'Bube, Dame, König und Joker aus den Packs 1 bis 5 zeigen eine Figur. '
           'Ihre Fähigkeit darfst du nutzen, wenn du die Karte legst, du musst '
           'aber nicht. Negative wirken immer. Jede wirkt nur einmal, danach '
-          'ist die Figur grau. Halte eine Karte auf der Hand gedrückt, um ihre '
-          'Regel zu lesen.',
+          'ist die Figur grau, ebenso, solange du sie nicht nutzen kannst. '
+          'Halte eine Karte auf der Hand gedrückt, um ihre Regel zu lesen.',
     ),
     (
       'Sperren',

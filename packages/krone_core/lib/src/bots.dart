@@ -422,9 +422,15 @@ class KroneMediumBot extends KroneBot {
         // Zuerst geht es darum, wer eine andere zeigen soll.
         if (nearlyDone || question.single.isEmpty) return const [];
         return byWorth().reversed.where(isStrong).take(question.limit).toList();
-      case KroneAbility.shackle || KroneAbility.goldenScepter:
+      case KroneAbility.shackle:
         // Niedrige Karten wird man am schwersten los.
         return [byWorth().first];
+      case KroneAbility.goldenScepter:
+        // Den anderen hilft man damit nicht.
+        return byWorth()
+            .where((i) => view.hand.contains(cards[i]))
+            .take(1)
+            .toList();
       case KroneAbility.twinBlade:
         // Danach verlangen die anderen immer die höchste.
         return question.to == null

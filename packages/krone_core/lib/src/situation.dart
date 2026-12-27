@@ -19,6 +19,7 @@ class KroneSituation {
     this.shift = 0,
     this.dragonOnly = false,
     this.silenced = false,
+    this.betrayed = false,
     this.mustBeat = false,
     this.swapped = const {},
     this.lifts = const {},
@@ -53,6 +54,7 @@ class KroneSituation {
       shift: json['shift']! as int,
       dragonOnly: json['dragonOnly']! as bool,
       silenced: json['silenced']! as bool,
+      betrayed: json['betrayed']! as bool,
       mustBeat: json['mustBeat']! as bool,
       swapped: numbers('swapped').map(
         (card, index) => MapEntry(card, KroneAbility.values[index]),
@@ -102,8 +104,11 @@ class KroneSituation {
   /// Der Spieler ist gesperrt oder übersprungen: Nur der Drache hilft.
   final bool dragonOnly;
 
-  /// Der Spieler kann keine Fähigkeiten nutzen, negative wirken trotzdem.
+  /// Der Spieler kann keine Fähigkeiten nutzen, rein negative wirken trotzdem.
   final bool silenced;
+
+  /// Der Spieler hat den Verräter und kann nur negative Fähigkeiten nutzen.
+  final bool betrayed;
 
   /// Wer stechen kann, darf nicht passen.
   final bool mustBeat;
@@ -144,6 +149,7 @@ class KroneSituation {
       'shift': shift,
       'dragonOnly': dragonOnly,
       'silenced': silenced,
+      'betrayed': betrayed,
       'mustBeat': mustBeat,
       if (swapped.isNotEmpty)
         'swapped': numbers(swapped.map((c, a) => MapEntry(c, a.index))),
@@ -165,11 +171,12 @@ class KroneSituation {
 
   /// Die Fähigkeit, die [card] jetzt noch hat.
   KroneAbility? abilityOf(Card card) {
-    if (spent.contains(card)) return null;
     final ability = ownAbilityOf(card);
-    return (silenced || isMuted(card)) && !(ability?.isPurelyNegative ?? false)
-        ? null
-        : ability;
+    if (ability == null || spent.contains(card)) return null;
+    if (ability.isPurelyNegative) return ability;
+    final stopped =
+        silenced || isMuted(card) || betrayed && !ability.isNegative;
+    return stopped ? null : ability;
   }
 
   /// [card] zählt beim Legen nicht mit.

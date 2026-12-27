@@ -71,6 +71,7 @@ class KroneTable extends StatelessWidget {
         card,
         game.situation.ownAbilityOf(card)!,
         spent: game.isSpent(card),
+        idle: game.isIdle(card),
       ),
       actions: _actions(context),
     ),
@@ -79,6 +80,7 @@ class KroneTable extends StatelessWidget {
   bool get _hasEffects =>
       game.bans.isNotEmpty ||
       game.lifted.isNotEmpty ||
+      game.situation.betrayed ||
       game.statusesOf(_human).isNotEmpty ||
       game.laidBy(_human).isNotEmpty;
 
@@ -87,7 +89,7 @@ class KroneTable extends StatelessWidget {
     for (var p = 0; p < game.playerCount; p++)
       if ([
             ...game.statusesOf(p).map(longStatus),
-            ...game.laidBy(p).map(kroneCardName),
+            ...game.laidBy(p).map(game.nameOfCard),
           ]
           case final all when all.isNotEmpty)
         '${game.nameOf(p)}: ${all.join(', ')}',
@@ -110,12 +112,12 @@ class KroneTable extends StatelessWidget {
         if (toBeat == null) {
           return switch (game.situation.only) {
             null => 'Du spielst an',
-            final card => 'Du spielst mit ${kroneCardName(card)} an',
+            final card => 'Du spielst mit ${game.nameOfCard(card)} an',
           };
         }
         final over = rankName(toBeat.rank);
         if (game.situation.only case final card?) {
-          return 'Gefesselt, nur mit ${kroneCardName(card)} über $over';
+          return 'Gefesselt, nur mit ${game.nameOfCard(card)} über $over';
         }
         if (game.situation.mustBeat) {
           return 'Du musst stechen, höher als $over';
@@ -291,7 +293,7 @@ class KroneTable extends StatelessWidget {
         '$score Punkte',
         if (place != null) 'fertig auf Platz ${place + 1}' else '$cards Karten',
         ...statuses.map(longStatus),
-        for (final c in laid) 'vor sich: ${kroneCardName(c)}',
+        for (final c in laid) 'vor sich: ${game.nameOfCard(c)}',
         if (resting) 'setzt aus' else if (passed && !satOut) 'passt',
         if (active) 'ist dran',
       ].join(', '),
@@ -303,7 +305,7 @@ class KroneTable extends StatelessWidget {
           : resting
           ? 'setzt aus'
           : 'passt',
-      signs: [for (final c in laid) kroneIcon(core.kroneAbilityOf(c)!)],
+      signs: [for (final c in laid) kroneIcon(game.situation.ownAbilityOf(c)!)],
       place: place,
       sash: switch (title) {
         core.KroneTitle.king => const [
@@ -470,8 +472,10 @@ class _EffectPanel extends StatelessWidget {
       core.KroneAbility.banSeal =>
         '$by: ${rankName(core.Rank.values[cast.value!])}',
       core.KroneAbility.shackle =>
-        '${game.nameOf(cast.target!)}: ${kroneCardName(cast.card!)}',
-      core.KroneAbility.goldenScepter => '$by: ${kroneCardName(cast.card!)}',
+        '${game.nameOf(cast.target!)}: ${game.nameOfCard(cast.card!)}',
+      core.KroneAbility.goldenScepter =>
+        '${game.nameOf(cast.target ?? cast.player)}: '
+            '${game.nameOfCard(cast.card!)}',
       _ => by,
     };
   }
@@ -501,7 +505,7 @@ class _EffectPanel extends StatelessWidget {
         core.Die.d8,
         [roll],
         rounds,
-        'Verboten: ${kroneCardName(card)}',
+        'Verboten: ${game.nameOfCard(card)}',
       ),
       core.KroneWard(:final player, :final attack, :final roll) => (
         core.KroneAbility.ward,
@@ -806,32 +810,38 @@ class _EffectsCorner extends StatelessWidget {
   const _EffectsCorner({required this.game});
   final KroneController game;
 
-  String _laidNote(core.Card card) => switch (core.kroneAbilityOf(card)) {
-    core.KroneAbility.klabauter => ': Höhe −1',
-    core.KroneAbility.darkMage => ': ×2',
-    _ => switch (game.usesOf(card)) {
-      null => '',
-      final n when core.kroneLiesOpen(card) => ': noch $n',
-      final n => n > 1 ? ': $n×' : '',
-    },
-  };
+  String _laidNote(core.Card card) =>
+      switch (game.situation.ownAbilityOf(card)) {
+        core.KroneAbility.klabauter => ': Höhe −1',
+        core.KroneAbility.darkMage => ': ×2',
+        _ => switch (game.usesOf(card)) {
+          null => '',
+          final n when core.kroneLiesOpen(card) => ': noch $n',
+          final n => n > 1 ? ': $n×' : '',
+        },
+      };
 
   @override
   Widget build(BuildContext context) {
     const human = KroneController.human;
     final lines = [
+      if (game.situation.betrayed)
+        (
+          'Verräter: machtlos',
+          'mit dem Verräter auf der Hand nur negative Fähigkeiten',
+        ),
       for (final s in game.statusesOf(human)) (shortStatus(s), longStatus(s)),
       for (final MapEntry(key: card, value: left) in game.bans.entries)
         (
-          'Verbot ${kroneCardName(card)}: $left',
-          '${kroneCardName(card)} verboten für ${KroneController.rounds(left)}',
+          'Verbot ${game.nameOfCard(card)}: $left',
+          '${game.nameOfCard(card)} verboten für ${KroneController.rounds(left)}',
         ),
       for (final MapEntry(key: card, value: amount) in game.lifted.entries)
         ('${cardName(card)}: +$amount', '${cardName(card)} um $amount höher'),
       for (final card in game.laidBy(human))
         (
-          '${kroneCardName(card)}${_laidNote(card)}',
-          'vor dir: ${kroneCardName(card)}${switch (game.usesOf(card)) {
+          '${game.nameOfCard(card)}${_laidNote(card)}',
+          'vor dir: ${game.nameOfCard(card)}${switch (game.usesOf(card)) {
             null => '',
             final n when core.kroneLiesOpen(card) => ', noch ${KroneController.rounds(n)} Zeit',
             final n => ', noch ${n}mal',

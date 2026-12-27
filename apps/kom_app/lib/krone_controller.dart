@@ -6,7 +6,8 @@ import 'package:material_ui/material_ui.dart' show Icons;
 import 'card_table_controller.dart';
 import 'hosted_table_controller.dart';
 import 'widgets/krone_figures.dart';
-import 'widgets/playing_card.dart' show CardFigure, rankName, suitName;
+import 'widgets/playing_card.dart'
+    show CardFigure, cardName, rankName, suitName;
 
 /// Karten, die eine Fähigkeit gerade zeigt.
 class KroneReveal {
@@ -185,8 +186,8 @@ class KroneController extends HostedTableController<KroneSnapshot> {
       if (hand.contains(card)) card: amount,
   };
 
-  static bool isDarkMage(Card card) =>
-      kroneAbilityOf(card) == KroneAbility.darkMage;
+  bool isDarkMage(Card card) =>
+      situation.ownAbilityOf(card) == KroneAbility.darkMage;
 
   /// Ob die Schwarzmagierin verdoppeln kann, worum es in [question] geht.
   bool mayDouble(KroneQuestion question) =>
@@ -204,13 +205,25 @@ class KroneController extends HostedTableController<KroneSnapshot> {
 
   bool isSpent(Card card) => situation.spent.contains(card);
 
+  /// Ob [card] auf der Hand gerade nichts bewirkt, obwohl ihre Fähigkeit nicht
+  /// verbraucht ist, z. B. wegen des Verräters.
+  bool isIdle(Card card) =>
+      hand.contains(card) &&
+      !isSpent(card) &&
+      situation.ownAbilityOf(card) != null &&
+      situation.abilityOf(card) == null;
+
+  /// Name von [card]: der Figur, deren Fähigkeit sie jetzt hat, oder ihrer Höhe.
+  String nameOfCard(Card card) =>
+      situation.ownAbilityOf(card)?.label ?? cardName(card);
+
   @override
   CardFigure? figureOf(Card card) => switch (situation.ownAbilityOf(card)) {
     null => null,
     final ability => CardFigure(
       name: ability.label,
       icon: situation.risen.contains(card) ? Icons.star : kroneIcon(ability),
-      spent: isSpent(card) && !situation.risen.contains(card),
+      spent: isIdle(card) || isSpent(card) && !situation.risen.contains(card),
     ),
   };
 
@@ -679,7 +692,7 @@ class KroneController extends HostedTableController<KroneSnapshot> {
           event,
           time,
           '${_does(player, 'verbietest', 'verbietet')} '
-          '${kroneCardName(card)} für ${rounds(event.rounds)}',
+          '${nameOfCard(card)} für ${rounds(event.rounds)}',
         );
       case KroneWard(:final player, :final attack):
         final length = rounds(event.rounds);
@@ -722,14 +735,14 @@ class KroneController extends HostedTableController<KroneSnapshot> {
         addStep(time, () {
           if (kroneLiesOpen(card)) {
             _announce(
-              '${_does(player, 'hast', 'hat')} den ${kroneCardName(card)}',
+              '${_does(player, 'hast', 'hat')} den ${nameOfCard(card)}',
             );
           } else {
             _staying.add(card);
             _announce(
               isDarkMage(card)
                   ? 'Schwarzmagierin wirkt bald doppelt für ${_whom(player)}'
-                  : '${kroneCardName(card)} bleibt vor ${_whom(player)} liegen',
+                  : '${nameOfCard(card)} bleibt vor ${_whom(player)} liegen',
             );
           }
         });
@@ -737,7 +750,7 @@ class KroneController extends HostedTableController<KroneSnapshot> {
         _show(
           time,
           KroneReveal(
-            kroneCardName(card),
+            nameOfCard(card),
             '${_does(player, 'verdoppelst', 'verdoppelt')} damit: '
             '${doubled.label}',
             [card],
@@ -748,11 +761,11 @@ class KroneController extends HostedTableController<KroneSnapshot> {
         addStep(
           time,
           () => _announce(
-            '${kroneCardName(card)} vor ${_whom(player)} ist verbraucht',
+            '${nameOfCard(card)} vor ${_whom(player)} ist verbraucht',
           ),
         );
       case KroneStripped(:final player, :final cards):
-        final names = inWords([for (final c in cards) kroneCardName(c)]);
+        final names = inWords([for (final c in cards) nameOfCard(c)]);
         _show(
           time,
           KroneReveal(
@@ -771,7 +784,7 @@ class KroneController extends HostedTableController<KroneSnapshot> {
         _show(
           time,
           KroneReveal(ability.label, what, cards),
-          '$what ${inWords([for (final c in cards) kroneCardName(c)])}',
+          '$what ${inWords([for (final c in cards) nameOfCard(c)])}',
           () => handSizes[player] -= cards.length,
         );
       case KroneHanded(:final from, :final to, :final count, :final ability):
@@ -809,9 +822,9 @@ class KroneController extends HostedTableController<KroneSnapshot> {
           _announce(
             event.ability == KroneAbility.twinBlade
                 ? '${_does(player, 'nennst', 'nennt')} '
-                      '${kroneCardName(card)}: $result'
+                      '${nameOfCard(card)}: $result'
                 : '${_does(player, 'forderst', 'fordert')} von '
-                      '${_whom(target)} ${kroneCardName(card)}: $result',
+                      '${_whom(target)} ${nameOfCard(card)}: $result',
           );
         });
       case KroneCast(ability: KroneAbility.goldenScepter, :final player):
@@ -819,7 +832,7 @@ class KroneController extends HostedTableController<KroneSnapshot> {
         _showEffect(
           event,
           time,
-          '${kroneCardName(event.card!)} von ${_whom(player)} ist um '
+          '${nameOfCard(event.card!)} von ${_whom(event.target ?? player)} ist um '
           '${kroneOneAsFive(event.roll)} höher',
         );
       case KroneCast():
@@ -884,11 +897,14 @@ class KroneController extends HostedTableController<KroneSnapshot> {
           announced = null;
         });
       case KroneItemUsed(:final player, :final card, :final left):
+        final isKey = situation.ownAbilityOf(card) == KroneAbility.worldKey;
         addStep(
           time,
           () => _announce(
-            '${_does(player, 'nutzt', 'nutzt')} ${kroneCardName(card)}'
-            '${left == 0 ? '' : ', noch $left×'}',
+            isKey
+                ? '${_does(player, 'kündigst', 'kündigt')} eine Nebenrunde an'
+                : '${_does(player, 'nutzt', 'nutzt')} ${nameOfCard(card)}'
+                      '${left == 0 ? '' : ', noch $left×'}',
           ),
         );
       case KroneReseated(:final player, :final seating):
@@ -942,7 +958,7 @@ class KroneController extends HostedTableController<KroneSnapshot> {
           );
         });
       case KroneTaken(:final player, :final cards):
-        final names = inWords([for (final c in cards) kroneCardName(c)]);
+        final names = inWords([for (final c in cards) nameOfCard(c)]);
         addStep(time, () {
           _takeFromPile(player, cards);
           _announce(switch (event.ability) {
@@ -968,7 +984,7 @@ class KroneController extends HostedTableController<KroneSnapshot> {
             freshCards = {if (to == human) ...cards! else event.collector};
           }
           final what = involved
-              ? inWords([for (final c in cards!) kroneCardName(c)])
+              ? inWords([for (final c in cards!) nameOfCard(c)])
               : event.count == 1
               ? 'eine Karte'
               : 'zwei Karten';
@@ -1014,14 +1030,14 @@ class KroneController extends HostedTableController<KroneSnapshot> {
   }
 
   /// Was gelegte Karten bedeuten, wenn man es ihnen nicht ansieht.
-  static String? _explain(KronePlayed play) {
+  String? _explain(KronePlayed play) {
     final count = play.size == 1 ? '' : '${play.size} × ';
     if (play.mimicked case final mimicked?) {
       return 'Der Doppelgänger wirkt wie: ${kroneAbilityOf(mimicked)!.label}';
     }
     final copied = play.copied;
     if (copied != null) {
-      final ability = kroneAbilityOf(copied);
+      final ability = situation.ownAbilityOf(copied);
       return 'Der Gestaltwandler zählt als $count${rankName(play.rank)}'
           '${ability == null ? '' : ' mit ${ability.label}'}';
     }
@@ -1057,7 +1073,7 @@ class KroneController extends HostedTableController<KroneSnapshot> {
             'auszuspielen',
       KroneAbility.shackle =>
         '${_does(cast.target!, 'darfst', 'darf')} $length lang nur mit '
-            '${kroneCardName(cast.card!)} legen',
+            '${nameOfCard(cast.card!)} legen',
       KroneAbility.warBanner =>
         '${_does(player, 'legst', 'legt')} $length lang bis zu zwei Karten '
             'mehr',

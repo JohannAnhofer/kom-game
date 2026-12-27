@@ -62,7 +62,7 @@ String kroneAsk(
   core.KroneAbility.wingedShoes => 'Noch einmal legen?',
   core.KroneAbility.snakeDagger => 'Sperrst du ${nameOf(question.to!)}?',
   core.KroneAbility.cornucopia => 'Was nimmst du an?',
-  core.KroneAbility.worldKey => 'Nebenrunde eröffnen?',
+  core.KroneAbility.worldKey => 'Danach eine Nebenrunde?',
   core.KroneAbility.shackle => 'Welche Karte fesselst du?',
   core.KroneAbility.goldenScepter => 'Welche Karte erhöhst du?',
   core.KroneAbility.lodestone when question.single.isEmpty =>
@@ -215,12 +215,13 @@ class KroneQuestionPanel extends StatelessWidget {
           '${question.options.length == 1 ? 'Mit dem Dolch sperrst du ihn für eine Runde.' : 'Der Dolch reicht noch für zweimal.'}',
     core.KroneAbility.cornucopia => 'Das schenken dir die anderen.',
     core.KroneAbility.worldKey =>
-      'Du spielst einen zusätzlichen Stich an, in dem nur du Fähigkeiten '
-          'nutzt.',
+      'Nach diesem Stich spielst du einen zusätzlichen an, in dem nur du '
+          'Fähigkeiten nutzt.',
     core.KroneAbility.shackle =>
       'Wer sie hat, darf einige Runden nur mit ihr legen.',
     core.KroneAbility.goldenScepter =>
-      'Der Vierer-Würfel zeigt, um wie viel. Das gilt bis zum Ende der Runde.',
+      'Der Vierer-Würfel zeigt, um wie viel. Das gilt bis zum nächsten '
+          'Austeilen.',
     core.KroneAbility.lodestone when question.single.isEmpty =>
       'Tippe an, was du nicht willst. Das geht bei jedem einmal.',
     core.KroneAbility.lodestone => 'Bis zu ${question.limit} Karten.',
@@ -255,8 +256,8 @@ class KroneQuestionPanel extends StatelessWidget {
           if (rankOf(c) > tied &&
               !(question.ability == null
                   ? core.kronePurelyNegative(c)
-                  : core.kroneLiesOpen(c)))
-            core.kroneAbilityOf(c)?.label ?? cardName(c),
+                  : core.kroneAbilityOf(c) == core.KroneAbility.klabauter))
+            game.nameOfCard(c),
     ];
     final many = question.count + sure.length > 1;
     final count = question.count == 1 ? 'eine' : '${question.count}';
@@ -343,6 +344,15 @@ class KroneQuestionPanel extends StatelessWidget {
             context,
           ),
           core.KroneAsk.cards when question.owners.isNotEmpty => _shown(),
+          core.KroneAsk.cards
+              when question.ability == core.KroneAbility.goldenScepter &&
+                  !foreign =>
+            _CardPicker(
+              key: ObjectKey(question),
+              game: game,
+              question: question,
+              byOwner: true,
+            ),
           core.KroneAsk.cards ||
           core.KroneAsk.pair when question.cards.length > 14 => _CardPicker(
             key: ObjectKey(question),
@@ -359,7 +369,8 @@ class KroneQuestionPanel extends StatelessWidget {
             padding: const EdgeInsets.only(top: 8),
             child: Text(
               KroneController.inWords([
-                for (final i in game.choices) kroneCardName(question.cards[i]),
+                for (final i in game.choices)
+                  game.nameOfCard(question.cards[i]),
               ]),
               textAlign: TextAlign.center,
               style: const TextStyle(fontSize: 15, color: KomColors.brass),
@@ -432,7 +443,7 @@ class KroneQuestionPanel extends StatelessWidget {
   Widget _abilities(BuildContext context) => _wrap([
     for (final (i, o) in question.options.indexed)
       _choice(context, i, switch ((
-        core.kroneAbilityOf(question.cards[i])!,
+        game.situation.ownAbilityOf(question.cards[i])!,
         core.KroneAbility.values[o.single],
       )) {
         (final own, final used) when own == used => own.label,
@@ -582,22 +593,34 @@ class _CardChoices extends StatelessWidget {
 
 /// Eine von vielen Karten: zuerst die Höhe, dann die Karte.
 class _CardPicker extends StatefulWidget {
-  const _CardPicker({super.key, required this.game, required this.question});
+  const _CardPicker({
+    super.key,
+    required this.game,
+    required this.question,
+    this.byOwner = false,
+  });
 
   final KroneController game;
   final core.KroneQuestion question;
+
+  /// Eigene Karten und die der anderen stehen getrennt.
+  final bool byOwner;
 
   @override
   State<_CardPicker> createState() => _CardPickerState();
 }
 
 class _CardPickerState extends State<_CardPicker> {
-  late core.Rank _rank = widget.question.cards.last.rank;
+  late core.Rank _rank = widget.byOwner
+      ? widget.question.cards.first.rank
+      : widget.question.cards.last.rank;
 
   @override
   Widget build(BuildContext context) {
     final cards = widget.question.cards;
-    final ranks = {for (final c in cards) c.rank};
+    final present = {for (final c in cards) c.rank};
+    final shown = cards.indexed.where((e) => e.$2.rank == _rank);
+    bool isMine((int, core.Card) e) => widget.game.hand.contains(e.$2);
     return Column(
       children: [
         Wrap(
@@ -605,7 +628,7 @@ class _CardPickerState extends State<_CardPicker> {
           spacing: 6,
           runSpacing: 0,
           children: [
-            for (final rank in ranks)
+            for (final rank in core.Rank.values.where(present.contains))
               _Choice(
                 text: rank.label,
                 selected: rank == _rank,
@@ -617,10 +640,20 @@ class _CardPickerState extends State<_CardPicker> {
           ],
         ),
         const SizedBox(height: 10),
-        _CardChoices(
-          game: widget.game,
-          cards: cards.indexed.where((e) => e.$2.rank == _rank),
-        ),
+        if (widget.byOwner)
+          for (final (title, some) in [
+            ('Deine', shown.where(isMine)),
+            ('Von den anderen', shown.where((e) => !isMine(e))),
+          ])
+            if (some.isNotEmpty) ...[
+              Text(title, style: const TextStyle(fontSize: 15)),
+              const SizedBox(height: 4),
+              _CardChoices(game: widget.game, cards: some),
+              const SizedBox(height: 10),
+            ] else
+              ...[]
+        else
+          _CardChoices(game: widget.game, cards: shown),
       ],
     );
   }
@@ -658,19 +691,27 @@ class KroneReadingPanel extends StatelessWidget {
   const KroneReadingPanel({super.key, required this.game});
   final KroneController game;
 
-  static String label(core.KronePlay play) {
+  /// [nameOf] weiß, welche Fähigkeit eine getauschte Karte jetzt hat.
+  static String label(
+    core.KronePlay play, [
+    String Function(core.Card) nameOf = kroneCardName,
+  ]) {
     final rank = rankName(play.rank);
     final what = play.size == 1 ? rank : '${play.size} × $rank';
-    String? ability(core.Card? borrowed) =>
-        borrowed == null ? null : core.kroneAbilityOf(borrowed)?.label;
-    final shape = ability(play.copied);
-    final mimicked = ability(play.mimicked);
+    final shape = switch (play.copied) {
+      final copied? when core.kroneAbilityOf(copied) != null => nameOf(copied),
+      _ => null,
+    };
+    final mimicked = switch (play.mimicked) {
+      null => null,
+      final card => core.kroneAbilityOf(card)?.label,
+    };
     return [
       shape == null ? what : '$what mit $shape',
       if (mimicked != null) 'Doppelgänger wie $mimicked',
       for (final item in play.items.toSet())
         [
-          'mit ${kroneCardName(item)}',
+          'mit ${nameOf(item)}',
           if (play.items.where((i) => i == item).length > 1) 'zweimal',
         ].join(' '),
     ].join(', ');
@@ -692,7 +733,10 @@ class KroneReadingPanel extends StatelessWidget {
                 thumpHaptic(context);
                 game.playAs(reading);
               },
-              child: Text(label(reading), textAlign: TextAlign.center),
+              child: Text(
+                label(reading, game.nameOfCard),
+                textAlign: TextAlign.center,
+              ),
             ),
           ),
         ),
