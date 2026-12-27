@@ -1782,7 +1782,7 @@ void main() {
   testWidgets('Einstellungen, Regeln und Fortsetzen', (tester) async {
     _setSize(tester, const Size(320, 568));
     await tester.pumpWidget(KomApp(settings: await testSettings()));
-    await _tapText(tester, 'Kronenkampf');
+    await _tapText(tester, 'Kingsrush');
     expect(find.text('Schwer'), findsNothing);
     await _tapText(tester, '10');
     expect(find.text('Etwa 42 Karten für jeden'), findsOneWidget);
@@ -1857,7 +1857,7 @@ void main() {
     await tester.pump();
     await tester.pump();
     await tester.scrollUntilVisible(
-      find.text('Kronenkampf: 4 Runden mit den Packs 1 und 3'),
+      find.text('Kingsrush: 4 Runden mit den Packs 1 und 3'),
       100,
       scrollable: find.byType(Scrollable).first,
     );

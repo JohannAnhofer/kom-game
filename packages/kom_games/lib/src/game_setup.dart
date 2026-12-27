@@ -12,7 +12,7 @@ enum GameKind {
   praesident('Präsident'),
   whist('Whist'),
   schnapsen('Schnapsen'),
-  krone('Kronenkampf');
+  krone('Kingsrush');
 
   const GameKind(this.label);
   final String label;
@@ -87,7 +87,7 @@ enum BotLevel {
     BotLevel.hard => ContractBot.hard(),
   };
 
-  /// Kronenkampf kennt noch kein „Schwer“, siehe [KroneSetup.levels].
+  /// Kingsrush kennt noch kein „Schwer“, siehe [KroneSetup.levels].
   KroneBot createKrone() => switch (this) {
     BotLevel.easy => KroneEasyBot(),
     BotLevel.medium || BotLevel.hard => KroneMediumBot(),
@@ -558,7 +558,7 @@ class SavedSchnapsen {
   };
 }
 
-/// Was vor einer Partie Kronenkampf gewählt wird.
+/// Was vor einer Partie Kingsrush gewählt wird.
 class KroneSetup {
   KroneSetup({
     this.players = 4,
@@ -603,7 +603,7 @@ class KroneSetup {
   };
 }
 
-/// Spielstand von Kronenkampf zwischen zwei Runden. Der Mensch sitzt auf
+/// Spielstand von Kingsrush zwischen zwei Runden. Der Mensch sitzt auf
 /// Platz 0.
 class SavedKrone {
   const SavedKrone({

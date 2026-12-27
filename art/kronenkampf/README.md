@@ -1,4 +1,4 @@
-# Figuren von Kronenkampf
+# Figuren von Kingsrush
 
 Die Bilder auf den Fähigkeitskarten und die kleinen Zeichen am linken Kartenrand sind selbst gezeichnet, als SVG aus Python heraus.
 

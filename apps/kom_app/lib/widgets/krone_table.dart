@@ -19,7 +19,7 @@ String packsInWords(List<int> packs) => packs.length == 1
     : 'den Packs ${packs.take(packs.length - 1).join(', ')} '
           'und ${packs.last}';
 
-/// Die Spielfläche einer Partie Kronenkampf.
+/// Die Spielfläche einer Partie Kingsrush.
 class KroneTable extends StatelessWidget {
   const KroneTable({
     super.key,

@@ -17,7 +17,7 @@ class KroneReveal {
   final List<Card> cards;
 }
 
-/// Ein Tisch mit Kronenkampf.
+/// Ein Tisch mit Kingsrush.
 class KroneController extends HostedTableController<KroneSnapshot> {
   KroneController({
     required super.first,

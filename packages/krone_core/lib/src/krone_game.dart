@@ -43,7 +43,7 @@ class KroneMoveMessage extends MoveMessage {
   static const answerName = 'answer';
 }
 
-/// Kronenkampf am gemeinsamen Tisch.
+/// Kingsrush am gemeinsamen Tisch.
 class KroneGame extends TableGame {
   const KroneGame({
     required this.settings,
