@@ -75,6 +75,22 @@ void main() {
     expect(heard.last, Taunt.profi);
   });
 
+  testWidgets('eine hängende Aufnahme macht die Stimme nicht stumm', (
+    tester,
+  ) async {
+    final heard = <Taunt>[];
+    final voice = TauntVoice((t) {
+      heard.add(t);
+      return t == Taunt.oma ? Completer<void>().future : Future.value();
+    });
+    unawaited(voice.say(Taunt.oma));
+    unawaited(voice.say(Taunt.rache));
+    await tester.pump(TauntVoice.patience);
+    expect(heard, [Taunt.oma, Taunt.rache]);
+    unawaited(voice.say(Taunt.profi));
+    expect(heard.last, Taunt.profi);
+  });
+
   testWidgets('jeder neue Spruch am Tisch wird einmal gesprochen', (
     tester,
   ) async {

@@ -36,6 +36,10 @@ class TauntVoice {
   /// Spielt eine Aufnahme ab und ist fertig, wenn sie zu Ende ist.
   final Future<void> Function(Taunt) _play;
 
+  /// Länger dauert keine Aufnahme. Hängt eine, geht es mit der nächsten weiter,
+  /// sonst bliebe die Stimme bis zum Neustart der App stumm.
+  static const patience = Duration(seconds: 8);
+
   Taunt? _next;
   bool _speaking = false;
 
@@ -47,7 +51,7 @@ class TauntVoice {
     for (var current = _next; current != null; current = _next) {
       _next = null;
       try {
-        await _play(current);
+        await _play(current).timeout(patience);
       } catch (e) {
         // Ohne Ton geht das Spiel genauso weiter.
         debugPrint('Spruch „${current.name}“ lässt sich nicht abspielen: $e');
@@ -57,7 +61,9 @@ class TauntVoice {
   }
 }
 
-AudioPlayer? _player;
+/// Im Browser bleibt es ein einziger Player: Safari gibt den Ton nur für den
+/// frei, der nach einem Antippen gestartet ist.
+AudioPlayer? _webPlayer;
 
 /// Musik aus anderen Apps läuft weiter, und auf dem iPhone gilt der
 /// Stummschalter.
@@ -71,7 +77,6 @@ final _context = AudioContext(
 );
 
 Future<void> _playRecording(Taunt taunt) async {
-  final player = _player ??= AudioPlayer();
   final path = 'taunts/${taunt.name}.mp3';
   final Source source;
   if (kIsWeb) {
@@ -82,10 +87,17 @@ Future<void> _playRecording(Taunt taunt) async {
   } else {
     source = AssetSource(path);
   }
-  final finished = player.onPlayerComplete.first.timeout(
-    const Duration(seconds: 6),
-    onTimeout: () {},
-  );
-  await player.play(source, ctx: _context);
-  await finished;
+  // Sonst bekommt jeder Spruch einen eigenen Player: Auf iPhone und iPad räumt ein
+  // Player erst nach der Meldung „fertig“ auf und verwirft dabei auch eine
+  // Aufnahme, die inzwischen neu geladen wird. Das Laden endet dann nie.
+  final player = kIsWeb ? _webPlayer ??= AudioPlayer() : AudioPlayer();
+  try {
+    final finished = player.onPlayerComplete.first;
+    await Future.wait([
+      player.play(source, ctx: _context),
+      finished,
+    ], eagerError: true).timeout(const Duration(seconds: 6));
+  } finally {
+    if (!kIsWeb) player.dispose().ignore();
+  }
 }
