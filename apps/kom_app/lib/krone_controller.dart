@@ -223,6 +223,7 @@ class KroneController extends HostedTableController<KroneSnapshot> {
     final ability => CardFigure(
       name: ability.label,
       icon: situation.risen.contains(card) ? Icons.star : kroneIcon(ability),
+      picture: situation.risen.contains(card) ? null : kronePicture(ability),
       spent: isIdle(card) || isSpent(card) && !situation.risen.contains(card),
     ),
   };

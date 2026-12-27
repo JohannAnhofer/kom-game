@@ -19,6 +19,7 @@ Konzept: siehe Projektdokument „Kartenspiel KoM – Erstes App-Konzept“.
 | `packages/kom_games` | Alle Spiele mit dem, was man vor einer Partie wählt (Spiel, Regeln, Spielstärke). Damit legen App und Server dieselben Partien an. |
 | `apps/kom_server` | Online-Server in reinem Dart: viele Tische zugleich, Beitritt mit Tischcode. |
 | `apps/kom_app` | Flutter-App (Android, iOS, Web): Spielauswahl, Kartentisch mit Animationen, gegen die KI in den Stufen Leicht, Mittel und Schwer oder gemeinsam im WLAN oder online. Einstellungen und Spielstand (nach jeder Runde) bleiben auf dem Gerät. |
+| `art/kronenkampf` | Bilder und Zeichen der Figuren von Kronenkampf, gezeichnet in Python, samt Skript, das sie in die App schreibt. |
 
 ### Ein weiteres Spiel einbauen
 

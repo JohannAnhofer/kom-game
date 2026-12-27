@@ -3,6 +3,7 @@ import 'package:praesident_core/praesident_core.dart' as core;
 
 import '../theme.dart';
 import 'card_atlas.dart';
+import 'card_pictures.dart';
 import 'card_symbols.dart';
 
 const cardAspect = 1.45;
@@ -41,21 +42,28 @@ class CardFigure {
   const CardFigure({
     required this.name,
     required this.icon,
+    this.picture,
     this.spent = false,
   });
 
   final String name;
   final IconData icon;
 
+  /// Asset mit dem Bild der Figur. Ohne Bild steht [icon] groß im Feld.
+  final String? picture;
+
   /// Die Fähigkeit ist verbraucht.
   final bool spent;
 
   @override
   bool operator ==(Object other) =>
-      other is CardFigure && other.icon == icon && other.spent == spent;
+      other is CardFigure &&
+      other.icon == icon &&
+      other.picture == picture &&
+      other.spent == spent;
 
   @override
-  int get hashCode => Object.hash(icon, spent);
+  int get hashCode => Object.hash(icon, picture, spent);
 }
 
 /// Vorderseite einer Karte. Rang und Farbe stehen oben links, damit sie auch
@@ -157,7 +165,8 @@ void drawPlainCard(Canvas canvas, Size size, core.Card card) {
 }
 
 class _CardPainter extends CustomPainter {
-  _CardPainter(this.card, this.selected, this.dimmed, this.fresh, this.figure);
+  _CardPainter(this.card, this.selected, this.dimmed, this.fresh, this.figure)
+    : super(repaint: figure?.picture == null ? null : CardPictures.instance);
 
   final core.Card card;
   final bool selected;
@@ -213,7 +222,22 @@ void _drawFigure(Canvas canvas, Size size, core.Card card, CardFigure figure) {
     );
   }
   final color = figure.spent ? const Color(0xFF9A948C) : _inkOf(card);
-  canvas.drawRRect(panel.deflate(w * 0.02), Paint()..color = color);
+  final field = panel.deflate(w * 0.02);
+  final picture = switch (figure) {
+    CardFigure(:final picture?, spent: false) => CardPictures.instance[picture],
+    _ => null,
+  };
+  if (picture == null) {
+    canvas.drawRRect(field, Paint()..color = color);
+  } else {
+    // Die Bilder haben schon die Form des Felds, samt runden Ecken.
+    canvas.drawImageRect(
+      picture,
+      Offset.zero & Size(picture.width.toDouble(), picture.height.toDouble()),
+      field.outerRect,
+      Paint()..filterQuality = FilterQuality.medium,
+    );
+  }
   if (!figure.spent) {
     canvas.drawRRect(
       panel.deflate(w * 0.045),
@@ -223,13 +247,15 @@ void _drawFigure(Canvas canvas, Size size, core.Card card, CardFigure figure) {
         ..color = KomColors.brass,
     );
   }
-  _paintGlyph(
-    canvas,
-    panel.center,
-    figure.icon,
-    w * 0.44,
-    figure.spent ? const Color(0xFFD8D3CB) : KomColors.paper,
-  );
+  if (picture == null) {
+    _paintGlyph(
+      canvas,
+      panel.center,
+      figure.icon,
+      w * 0.44,
+      figure.spent ? const Color(0xFFD8D3CB) : KomColors.paper,
+    );
+  }
   // Klein auch am linken Rand: Nur der ist in der gefächerten Hand zu sehen.
   _paintGlyph(
     canvas,

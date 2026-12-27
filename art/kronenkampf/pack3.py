@@ -1,0 +1,139 @@
+"""Pack 3: Geister und schwarze Magie."""
+from style import *
+import math
+F={}
+# Skelett
+ribs=''.join(f'<path d="M500 {y}C{500-w*.6} {y-34} {500-w} {y-6} {500-w} {y+44}M500 {y}C{500+w*.6} {y-34} {500+w} {y-6} {500+w} {y+44}"/>' for y,w in ((1190,120),(1255,140),(1320,140),(1385,122),(1450,96)))
+F['skeleton']=('jack',moon()+cloak('#7A1F2E')+
+ '<path d="M500 1090C400 1110 320 1130 290 1170L360 1740H640L710 1170C680 1130 600 1110 500 1090Z" fill="#160F22"/>'
+ '<path d="M290 1170 360 1740M710 1170 640 1740" stroke="#E9B949" stroke-width="14"/>'
+ f'<g fill="none" stroke="#F1E6CB" stroke-width="27" stroke-linecap="round">{ribs}<path d="M500 1150V1560" stroke-width="34"/><path d="M350 1140C420 1120 460 1150 500 1160 540 1150 580 1120 650 1140"/></g>'
+ +''.join(f'<rect x="{458}" y="{y}" width="84" height="34" rx="15" fill="#E9DCBD"/>' for y in (990,1034,1078))
+ +skull(500,790,1.3,pupil=GOLD)+
+ '<path d="M690 520C700 380 770 250 900 190 930 330 870 470 730 570Z" fill="#FDFCF7"/><path d="M710 545C740 420 800 310 890 210M760 440 830 420M785 385 850 350M735 490 800 485" stroke="#C9BFA6" stroke-width="8" fill="none" stroke-linecap="round"/>'
+ '<path d="M280 610C230 470 360 360 540 372 720 380 790 480 740 600 600 545 420 545 280 610Z" fill="#C1272D"/><path d="M330 520C360 450 430 415 510 412" stroke="#E4625F" stroke-width="14" fill="none" stroke-linecap="round"/>'
+ '<path d="M282 588C420 526 610 526 738 580L734 640C610 588 420 588 290 648Z" fill="#E9B949"/>')
+# Zauberlehrling
+hair=''.join(f'<path d="M500 860L{500+math.cos(a)*r:.0f} {860+math.sin(a)*r:.0f}L{500+math.cos(a+.2)*190:.0f} {860+math.sin(a+.2)*190:.0f}Z"/>' for a,r in [(i*.24-.35,270+(i%3)*32) for i in range(17)])
+F['apprentice']=('red',moon()+cloak('#1F3F73')+f'<g fill="#D9702B" stroke="#D9702B" stroke-width="18" stroke-linejoin="round">{hair}</g><circle cx="500" cy="860" r="200" fill="#D9702B"/>'
+ +neck()+'<path d="M340 800C340 960 400 1070 500 1078 600 1070 660 960 660 800 640 720 360 720 340 800Z" fill="url(#skin)"/>'
+ '<circle cx="428" cy="868" r="50" fill="#FDFCF7"/><circle cx="572" cy="868" r="50" fill="#FDFCF7"/><circle cx="440" cy="874" r="17" fill="#1B1530"/><circle cx="584" cy="874" r="17" fill="#1B1530"/>'
+ '<path d="M476 940C486 954 514 954 524 940" fill="none" stroke="#C98F7E" stroke-width="9" stroke-linecap="round"/><ellipse cx="500" cy="1010" rx="36" ry="30" fill="#5E1026"/><path d="M474 1022C486 1010 514 1010 526 1022 516 1042 484 1042 474 1022Z" fill="#D9535B"/>'
+ '<g fill="#3B2A35" opacity=".55"><path d="M590 950C630 940 650 960 628 990 600 1000 576 976 590 950Z"/><path d="M372 960C390 950 412 964 402 984 384 994 362 980 372 960Z"/></g>'
+ +collar('#16305A')+brooch('h')
+ +'<g transform="rotate(-10 500 740)"><path d="M276 716C340 600 330 470 400 340 440 250 330 180 240 230 320 110 560 120 610 300 640 480 690 610 724 716 600 770 400 770 276 716Z" fill="#24508F"/><path d="M400 340C440 250 330 180 240 230 330 130 460 190 470 300 450 300 420 310 400 340Z" fill="#4C7FC4"/><path d="M293 646C420 698 580 698 709 646L724 712C600 762 400 762 277 712Z" fill="#E9B949"/><path d="M70 800C120 740 200 712 276 706 400 758 600 758 724 706 800 712 880 740 930 800 830 832 680 830 500 830S170 832 70 800Z" fill="#1E4379"/><path d="M70 800C120 740 200 712 276 706 400 758 600 758 724 706 800 712 880 740 930 800" fill="none" stroke="#4C7FC4" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>'
+ +star(540,440,.34)+star(440,560,.24)+star(610,600,.2)+'</g>'
+ +hand(222,1372,sl='#2C5596')
+ +'<g fill="#5B4A5A"><circle cx="720" cy="1090" r="52"/><circle cx="860" cy="1070" r="62"/><circle cx="800" cy="1000" r="58"/><circle cx="900" cy="1160" r="40"/><circle cx="700" cy="1170" r="34"/></g>'
+ +glow(800,1130,210)+'<path transform="translate(800 1130)" d="M0-130 26-52 96-92 62-20 136 6 58 36 88 110 20 66-12 136-32 62-104 96-64 22-138-6-58-30-92-98-24-54Z" fill="#F08A2C"/><path transform="translate(800 1130) scale(.55)" d="M0-130 26-52 96-92 62-20 136 6 58 36 88 110 20 66-12 136-32 62-104 96-64 22-138-6-58-30-92-98-24-54Z" fill="#FFE9A8"/>'
+ '<path d="M770 1520 800 1230" stroke="#7A4A24" stroke-width="26" stroke-linecap="round"/><path d="M800 1230 880 1290" stroke="#7A4A24" stroke-width="22" stroke-linecap="round"/><path d="M866 1279 884 1293" stroke="#FFE9A8" stroke-width="24" stroke-linecap="round"/>'
+ +fist(782,1400,True,sl='#2C5596'))
+# Schwarzmagierin
+F['darkMage']=('red','<defs><clipPath id="face"><path d="M350 700H650C654 800 654 880 634 940 612 1010 556 1066 500 1084 444 1066 388 1010 366 940 346 880 346 800 350 700Z"/></clipPath><linearGradient id="hair" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5E1430"/><stop offset="1" stop-color="#A62A3C"/></linearGradient><linearGradient id="face-skin" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#C99B8C"/><stop offset=".45" stop-color="#F6DCC8"/><stop offset="1" stop-color="#F9E6D6"/></linearGradient></defs><circle cx="500" cy="600" r="560" fill="#F3B63C" opacity=".10"/><circle cx="500" cy="600" r="465" fill="#F3B63C" opacity=".14"/><circle cx="500" cy="600" r="385" fill="url(#moon)"/><g fill="#D79A35" opacity=".35"><circle cx="270" cy="520" r="44"/><circle cx="330" cy="400" r="24"/><circle cx="235" cy="650" r="22"/><circle cx="740" cy="600" r="34"/></g><path d="M10 1740L20 1600C40 1330 170 1180 350 1120L650 1120C830 1180 960 1330 980 1600L990 1740Z" fill="url(#cloak)"/><path d="M318 720C262 850 296 950 246 1060 214 1130 226 1200 276 1250L500 1300 724 1250C774 1200 786 1130 754 1060 704 950 738 850 682 720Z" fill="url(#hair)"/><path d="M440 1010H560V1130L500 1230 440 1130Z" fill="#D9AE9C"/><path d="M350 700H650C654 800 654 880 634 940 612 1010 556 1066 500 1084 444 1066 388 1010 366 940 346 880 346 800 350 700Z" fill="url(#face-skin)"/><g clip-path="url(#face)"><path d="M330 690H670V884C600 926 400 926 330 884Z" fill="#2A1734"/><path d="M476 948C486 962 514 962 524 948" fill="none" stroke="#C98F7E" stroke-width="9" stroke-linecap="round"/></g><g transform="translate(0 28)"><path d="M392 842C420 806 462 812 480 850 450 866 416 862 392 842Z" fill="#FFD75E"/><path d="M608 842C580 806 538 812 520 850 550 866 584 862 608 842Z" fill="#FFD75E"/><ellipse cx="440" cy="838" rx="8" ry="20" fill="#2A1734"/><ellipse cx="560" cy="838" rx="8" ry="20" fill="#2A1734"/></g><path d="M438 990C462 976 486 972 500 982 514 972 538 976 562 990 540 1022 460 1022 438 990Z" fill="#A11D33"/><path d="M438 990C470 998 530 998 562 990" fill="none" stroke="#5E1026" stroke-width="6"/><path d="M330 720C290 850 352 930 316 1040 296 1110 262 1160 282 1240 350 1180 396 1080 384 970 374 890 376 810 392 730Z" fill="#8A2036"/><path d="M670 720C710 850 648 930 684 1040 704 1110 738 1160 718 1240 650 1180 604 1080 616 970 626 890 624 810 608 730Z" fill="#8A2036"/><path d="M340 800C330 900 372 960 336 1070M660 800C670 900 628 960 664 1070" fill="none" stroke="#C9484F" stroke-width="10" stroke-linecap="round"/><path d="M262 1040C340 1070 430 1150 500 1262 570 1150 660 1070 738 1040 752 1140 700 1260 500 1440 300 1260 248 1140 262 1040Z" fill="#1B1530"/><path d="M262 1040C340 1070 430 1150 500 1262 570 1150 660 1070 738 1040" fill="none" stroke="#E9B949" stroke-width="14" stroke-linecap="round" stroke-linejoin="round"/><path d="M276 716C340 600 356 460 420 330 470 226 590 150 800 262 700 262 640 296 650 372 664 490 690 610 724 716 600 770 400 770 276 716Z" fill="url(#dark)"/><path d="M650 372C640 296 700 262 800 262 700 226 600 250 560 330 596 330 630 344 650 372Z" fill="#4A3673"/><path d="M452 380C410 480 392 580 352 690M560 330C540 356 530 380 528 410" fill="none" stroke="#5A4488" stroke-width="12" stroke-linecap="round" opacity=".8"/><path d="M293 646C420 698 580 698 709 646L724 712C600 762 400 762 277 712Z" fill="#E9B949"/><path d="M500 654 540 704 500 754 460 704Z" fill="#C1272D" stroke="#FFF0C0" stroke-width="8"/><path d="M70 800C120 740 200 712 276 706 400 758 600 758 724 706 800 712 880 740 930 800 830 832 680 850 500 850S170 832 70 800Z" fill="#2B2049"/><path d="M70 800C120 740 200 712 276 706 400 758 600 758 724 706 800 712 880 740 930 800" fill="none" stroke="#6A529C" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/><path d="M500 1236 546 1296 500 1356 454 1296Z" fill="#C1272D" stroke="#E9B949" stroke-width="12"/>'+hand(222,1372)+''+hand(778,1372,True)+'<circle cx="205" cy="1118" r="210" fill="url(#glow)"/><circle cx="795" cy="1118" r="210" fill="url(#glow)"/>'+star(205,1118)+''+star(795,1118)+'')
+# Vampirin
+bat='M0 14C-8 0-14-10-20-26L-28-10C-60-40-110-44-150-20-124-14-110 4-108 26-84 12-64 20-54 40-36 26-14 30 0 52 14 30 36 26 54 40 64 20 84 12 108 26 110 4 124-14 150-20 110-44 60-40 28-10L20-26C14-10 8 0 0 14Z'
+F['vampire']=('black',moon()+''.join(f'<path d="{bat}" transform="translate({x} {y}) rotate({r}) scale({s})" fill="#1B1530"/>' for x,y,r,s in ((250,370,-14,1.0),(760,330,12,.8),(560,275,-4,.55)))
+ +'<path d="M500 1300C320 1220 170 1000 130 700 240 760 320 820 360 900H640C680 820 760 760 870 700 830 1000 680 1220 500 1300Z" fill="#1B1530"/><path d="M500 1290C350 1200 220 1000 172 762 260 810 330 870 370 960H630C670 870 740 810 828 762 780 1000 650 1200 500 1290Z" fill="#B3202F"/>'
+ +cloak()+'<path d="M306 960C270 700 330 500 500 500S730 700 694 960C690 1060 640 1090 600 1090H400C360 1090 310 1060 306 960Z" fill="#191326"/>'
+ +neck('#D8C2CB')+f'<path d="{FACE}" fill="#F4E6EA"/><path d="M340 900L336 680H664L660 900C652 830 620 770 500 820 380 770 348 830 340 900Z" fill="#191326"/><path d="M380 640C420 570 470 545 530 545" stroke="#5A4A8A" stroke-width="14" fill="none" stroke-linecap="round"/>'
+ +'<path d="M384 850C414 824 456 830 486 862M616 850C586 824 544 830 514 862" stroke="#191326" stroke-width="13" fill="none" stroke-linecap="round"/>'+eyes('#FDFCF7','#C1272D',896)+nose()
+ +'<path d="M436 992C462 976 486 972 500 982 514 972 538 976 564 992 540 1026 460 1026 436 992Z" fill="#B3142B"/><path d="M462 996 474 1034 488 998ZM538 996 526 1034 512 998Z" fill="#FFFFFF"/>'
+ '<path d="M352 960V1000M648 960V1000" stroke="#E9B949" stroke-width="8"/><path d="M352 996 366 1022 352 1050 338 1022ZM648 996 662 1022 648 1050 634 1022Z" fill="#C1272D"/>'
+ '<path d="M386 640C450 600 550 600 614 640L606 670C550 636 450 636 394 670Z" fill="#E9B949"/><path d="M500 560 526 612 500 650 474 612Z" fill="#C1272D" stroke="#E9B949" stroke-width="8"/><circle cx="430" cy="612" r="12" fill="#FFE9A8"/><circle cx="570" cy="612" r="12" fill="#FFE9A8"/>'
+ '<path d="M262 1130C340 1150 430 1190 500 1290 570 1190 660 1150 738 1130 760 1240 690 1360 500 1460 310 1360 240 1240 262 1130Z" fill="#1B1530"/><path d="M262 1130C340 1150 430 1190 500 1290 570 1190 660 1150 738 1130" fill="none" stroke="#E9B949" stroke-width="14" stroke-linecap="round"/>'+brooch('c').replace('<path','<path transform="translate(0 30)"',1).replace('translate(500 1300)','translate(500 1330)')
+ +hand(222,1410,skin='#F4E6EA',sl='#8E1A28')+hand(778,1410,True,skin='#F4E6EA',sl='#8E1A28'))
+# Fluchweberin
+cx,cy=500,560
+an=[i*math.pi/6+.12 for i in range(12)]
+web=''.join(f'<path d="M{cx} {cy}L{cx+math.cos(a)*465:.0f} {cy+math.sin(a)*465:.0f}"/>' for a in an)
+for r in (110,195,285,375,463):
+    p=[(cx+math.cos(a)*r,cy+math.sin(a)*r) for a in an]
+    web+='<path d="M%.0f %.0f'%p[0]+''.join('Q%.0f %.0f %.0f %.0f'%(cx+math.cos(an[i]+math.pi/12)*r*.84,cy+math.sin(an[i]+math.pi/12)*r*.84,*p[(i+1)%12]) for i in range(12))+'Z"/>'
+spider=lambda x,y,s,c='#1B1530':f'<g transform="translate({x} {y}) scale({s})"><g fill="none" stroke="{c}" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"><path d="M-20-6-62-40-80-6M-22 4-74-8-96 34M-22 16-70 28-82 72M-16 26-50 58-48 100M20-6 62-40 80-6M22 4 74-8 96 34M22 16 70 28 82 72M16 26 50 58 48 100"/></g><ellipse cy="30" rx="34" ry="42" fill="{c}"/><circle cy="-18" r="24" fill="{c}"/><path d="M0 10 14 30 0 50-14 30Z" fill="#7BE07F"/></g>'
+G='#9BF08E'
+L=[(100,1346),(150,1288),(212,1264),(276,1284)];R=[(1000-x,y) for x,y in L]
+thr=''.join(f'<path d="M{L[i][0]} {L[i][1]}Q500 {1330+i*46} {R[j][0]} {R[j][1]}"/>' for i,j in ((0,1),(1,0),(1,2),(2,1),(2,3),(3,2),(3,3)))
+F['curseWeaver']=('black',moon('pale','#A9A2DC',False)+f'<g fill="none" stroke="#4B4378" stroke-width="7">{web}</g>'
+ +'<path d="M500 520C330 520 280 680 290 860 296 1000 230 1100 210 1330H790C770 1100 704 1000 710 860 720 680 670 520 500 520Z" fill="#6A4C93"/>'
+ +cloak()+neck()+f'<path d="{FACE}" fill="url(#skin)"/>'
+ '<path d="M500 560C380 560 320 660 318 800 316 960 350 1020 300 1180 380 1110 400 1000 380 900 366 800 410 730 500 700 590 730 634 800 620 900 600 1000 620 1110 700 1180 650 1020 684 960 682 800 680 660 620 560 500 560Z" fill="#8A68B8"/><path d="M352 780C348 920 376 980 350 1080M648 780C652 920 624 980 650 1080M500 580C430 590 390 630 374 690" stroke="#B697DC" stroke-width="10" fill="none" stroke-linecap="round"/>'
+ '<path d="M388 836C420 812 456 820 484 850M612 836C580 812 544 820 516 850" stroke="#3B2A5C" stroke-width="13" fill="none" stroke-linecap="round"/>'+eyes('#C9FFB0','#1B1530',888)+nose()+lips('#5B2A72')
+ +'<path d="M366 716C440 676 560 676 634 716" stroke="#E9B949" stroke-width="16" fill="none" stroke-linecap="round"/>'+spider(500,672,.72)
+ +collar()+brooch('s')
+ +hand(222,1372)+hand(778,1372,True)+f'<g fill="none" stroke="{G}" stroke-width="7" stroke-linecap="round">{thr}<path d="M500 1470V1520"/></g>'+''.join(f'<circle cx="{x}" cy="{y}" r="11" fill="#E3FFD6"/>' for x,y in L+R)+spider(500,1545,.62,'#9BF08E'))
+# Hexenmeister
+d4=lambda x,y:glow(x,y,215)+f'<g transform="translate({x} {y})" stroke="#FFF3CC" stroke-width="7" stroke-linejoin="round"><path d="M0-130 118 70 0 118Z" fill="#D99A2E"/><path d="M0-130-118 70 0 118Z" fill="#F7CF6A"/></g>'
+F['warlock']=('red',moon()+'<path d="M500 1300C300 1230 200 1020 150 720 250 760 330 820 370 900H630C670 820 750 760 850 720 800 1020 700 1230 500 1300Z" fill="#1B1530"/><path d="M500 1290C340 1200 240 1000 194 780 270 820 340 880 380 960H620C660 880 730 820 806 780 760 1000 660 1200 500 1290Z" fill="#4A3673"/>'
+ +cloak()+'<path d="M340 720C330 900 380 1020 500 1040 620 1020 670 900 660 720 640 560 360 560 340 720Z" fill="url(#skin)"/>'
+ '<path d="M336 780C330 960 330 1080 400 1190 440 1260 480 1300 500 1390 520 1300 560 1260 600 1190 670 1080 670 960 664 780 650 860 630 900 590 920 560 900 530 900 500 912 470 900 440 900 410 920 370 900 350 860 336 780Z" fill="#2B2430"/>'
+ '<path d="M500 918C460 890 410 900 380 950 430 940 470 950 500 960 530 950 570 940 620 950 590 900 540 890 500 918Z" fill="#4C4152"/><path d="M462 972C486 984 514 984 538 972" stroke="#B3464D" stroke-width="12" stroke-linecap="round" fill="none"/><path d="M430 1050C440 1140 470 1200 492 1260M570 1050C560 1140 530 1200 508 1260M500 1020V1200" stroke="#5B4F63" stroke-width="10" stroke-linecap="round" fill="none"/>'
+ '<path d="M478 800C470 850 456 876 474 890 488 900 512 900 526 890 544 876 530 850 522 800" fill="#EBC6B2"/>'
+ '<path d="M366 742C410 744 456 762 486 796L476 816C440 790 400 780 362 776ZM634 742C590 744 544 762 514 796L524 816C560 790 600 780 638 776Z" fill="#2B2430"/>'+eyes('#FFD75E','#5E1026',836)
+ +crown(500,630,.98,gem='h')
+ +hand(222,1410)+hand(778,1410,True)+d4(205,1150)+d4(795,1150))
+# Poltergeist
+arc=lambda d:f'<path d="{d}" fill="none" stroke="#FFE9A8" stroke-width="9" stroke-linecap="round" opacity=".75"/>'
+F['poltergeist']=('red',moon()
+ +'<path d="M500 440C330 440 270 590 272 760 230 700 170 640 96 650 60 660 70 710 110 716 170 740 190 880 270 960 260 1160 300 1330 250 1470 230 1560 330 1590 380 1520 410 1600 490 1620 520 1540 560 1610 650 1590 660 1510 720 1540 780 1490 740 1420 720 1300 736 1120 730 960 810 880 830 740 890 716 930 710 940 660 904 650 830 640 770 700 728 760 730 590 670 440 500 440Z" fill="#EEF0FA"/>'
+ '<path d="M730 960C736 1120 720 1300 740 1420 780 1490 720 1540 660 1510 650 1590 560 1610 520 1540 600 1500 640 1300 630 1100 624 900 660 640 600 470 690 510 730 620 728 760 740 820 740 900 730 960Z" fill="#C3C7E2"/>'
+ '<path d="M370 740C390 690 450 690 470 760 460 820 390 820 370 740ZM630 740C610 690 550 690 530 760 540 820 610 820 630 740Z" fill="#1B1530"/><circle cx="432" cy="752" r="16" fill="#FFD75E"/><circle cx="568" cy="752" r="16" fill="#FFD75E"/><path d="M350 680 450 712M650 680 550 712" stroke="#1B1530" stroke-width="15" stroke-linecap="round"/>'
+ '<path d="M360 860C440 900 560 900 640 860 640 980 580 1060 500 1060S360 980 360 860Z" fill="#5E1026"/><path d="M372 866C440 898 560 898 628 866L620 906C560 930 440 930 380 906Z" fill="#FFFFFF"/><path d="M430 1030C450 980 550 980 570 1030 530 1066 470 1066 430 1030Z" fill="#D9535B"/>'
+ +crown(520,440,.78,10,gem='d')
+ # Kerzenleuchter, Tasse, Teller, Buch
+ +'<g transform="translate(150 470) rotate(-28)"><path d="M-14-60H14V40H-14Z" fill="#FDFCF7"/><path d="M0-130C26-96 22-66 0-64-22-66-26-96 0-130Z" fill="#F08A2C"/><path d="M-50 40H50L36 66H12V120H46V146H-46V120H-12V66H-36Z" fill="#C98F2A"/></g>'
+ '<g transform="translate(850 460) rotate(24)"><path d="M-70-40H60C60 40 30 70-5 70S-70 40-70-40Z" fill="#24508F"/><path d="M56-24C110-30 110 40 40 36" fill="none" stroke="#24508F" stroke-width="16"/><path d="M-70-14H58" stroke="#FFE9A8" stroke-width="10"/><path d="M-50-56C-60-84-90-90-104-116M-20-60C-20-90-40-110-40-136" stroke="#7A4A24" stroke-width="16" stroke-linecap="round"/></g>'
+ '<g transform="translate(130 1180) rotate(20)"><path d="M-80-60 0-40 80-60V56L0 76-80 56Z" fill="#7A3B8A"/><path d="M-70-66 0-48 70-66V42L0 60-70 42Z" fill="#FDFCF7"/><path d="M0-46V60M-50-36-18-28M-50-8-18 0M50-36 18-28M50-8 18 0" stroke="#A99" stroke-width="7"/></g>'
+ '<g transform="translate(870 1150) rotate(-18)"><ellipse rx="96" ry="60" fill="#FDFCF7"/><ellipse rx="58" ry="34" fill="none" stroke="#C1272D" stroke-width="9"/><path d="M20-62 6-20 34 4 14 62" stroke="#430D1C" stroke-width="9" fill="none"/></g>'
+ +arc('M40 600C20 560 20 520 36 480')+arc('M960 600C985 560 985 520 970 480')+arc('M60 1330C100 1350 140 1350 180 1330')+arc('M820 1300C860 1320 910 1320 950 1290'))
+# Doppelgaenger
+def dop(c1,c2,mask,bgd,moonf):
+    return (f'<rect x="-400" y="-400" width="1900" height="2400" fill="{bgd}"/><circle cx="500" cy="440" r="370" fill="{moonf}"/>'
+    f'<path d="M-220 1040C0 830 230 750 370 720H630C770 750 1000 830 1220 1040V1500H-220Z" fill="{c1}"/>'
+    f'<path d="M300 420C290 640 330 740 380 780H620C670 740 710 640 700 420Z" fill="#3B2430"/>'
+    '<path d="M440 640H560V740L500 800 440 740Z" fill="#D9AE9C"/><path d="M352 380C346 540 390 670 500 700 610 670 654 540 648 380Z" fill="#F6DCC8"/>'
+    f'<path d="M340 440C400 420 460 440 500 456 540 440 600 420 660 440 662 520 600 560 550 536 530 526 516 510 500 510S470 526 450 536C400 560 338 520 340 440Z" fill="{mask}"/>'
+    '<path d="M392 484C416 462 446 468 458 494 436 508 410 504 392 484ZM608 484C584 462 554 468 542 494 564 508 590 504 608 484Z" fill="#FDFCF7"/><circle cx="430" cy="486" r="10" fill="#1B1530"/><circle cx="570" cy="486" r="10" fill="#1B1530"/>'
+    '<path d="M500 584C470 566 430 574 396 612 440 614 474 616 500 602 526 616 560 614 604 612 570 574 530 566 500 584Z" fill="#3B2430"/><path d="M466 634C488 644 512 644 534 634" stroke="#B3464D" stroke-width="10" fill="none" stroke-linecap="round"/><path d="M478 662H522L500 712Z" fill="#3B2430"/>'
+    f'<path d="M280 690C350 710 430 760 500 850 570 760 650 710 720 690 740 790 690 900 500 1020 310 900 260 790 280 690Z" fill="{c2}"/><path d="M280 690C350 710 430 760 500 850 570 760 650 710 720 690" fill="none" stroke="#E9B949" stroke-width="14" stroke-linecap="round"/>'
+    +crown(500,330,.92,gem='c'))
+A=dop('#241B3E','#151024','#1B1530','url(#bg)','url(#moon)');B=dop('#C9BFA6','#F1E9D2','#C1272D','#D9A23A','#1F3158')
+F['doppelganger']=('black',f'<clipPath id="t"><path d="M-10-10H1010V745L-10 855Z"/></clipPath><g clip-path="url(#t)"><g transform="translate(130 122) scale(.74)">{A}</g></g><g transform="rotate(180 500 800)"><g clip-path="url(#t)"><g transform="translate(130 122) scale(.74)">{B}</g></g></g><path d="M-10 855 1010 745" stroke="#E9B949" stroke-width="16"/>',False)
+# Totenbeschwoerer
+soul=lambda x,y:glow(x,y,225,'green')+f'<g transform="translate({x} {y})"><path d="M0-165C20-110 84-80 88 0 90 66 46 104 0 104S-90 66-88 0C-86-44-50-60-48-104-20-90-12-120 0-165Z" fill="#7BE07F"/><path d="M0-90C16-50 56-30 58 14 58 56 30 82 0 82S-58 56-58 14C-56-20-20-40 0-90Z" fill="#E3FFD6"/><ellipse cx="-22" cy="14" rx="12" ry="17" fill="#174A2A"/><ellipse cx="22" cy="14" rx="12" ry="17" fill="#174A2A"/><ellipse cy="50" rx="11" ry="14" fill="#174A2A"/></g>'
+horn='<path d="M610 640C700 540 860 540 900 680 930 800 850 890 770 870 720 850 720 780 770 770 800 770 810 800 800 812 850 800 850 700 780 680 720 670 680 720 650 760Z" fill="#C9B48A"/><path d="M700 592 716 672M780 566 778 672M858 600 822 690M900 690 838 724M890 800 828 780M820 872 800 816" stroke="#8C7549" stroke-width="10" stroke-linecap="round"/>'
+F['necromancer']=('black',moon('pale','#7BE07F')+cloak('#1A2A2A')
+ +'<path d="M500 470C330 480 260 640 262 840 262 1000 230 1090 190 1190L500 1400 810 1190C770 1090 738 1000 738 840 740 640 670 480 500 470Z" fill="#22383A"/><path d="M500 580C390 590 336 700 338 860 340 1010 400 1110 500 1190 600 1110 660 1010 662 860 664 700 610 590 500 580Z" fill="#0A1214"/>'
+ +horn+f'<g transform="translate(1000 0) scale(-1 1)">{horn}</g>'
+ +'<path d="M500 600C410 600 356 660 360 760 364 830 410 850 424 910L440 1050C460 1090 480 1100 500 1100S540 1090 560 1050L576 910C590 850 636 830 640 760 644 660 590 600 500 600Z" fill="url(#bone)"/>'
+ '<path d="M384 772C400 740 462 756 474 816 450 850 392 830 384 772ZM616 772C600 740 538 756 526 816 550 850 608 830 616 772Z" fill="#0A1214"/><circle cx="436" cy="796" r="17" fill="#7BE07F"/><circle cx="564" cy="796" r="17" fill="#7BE07F"/><path d="M470 1010C464 970 480 950 494 960V1040M530 1010C536 970 520 950 506 960V1040" fill="#0A1214"/><path d="M500 640V900M440 690 470 730M560 690 530 730" stroke="#BBA87E" stroke-width="9" stroke-linecap="round" fill="none"/>'
+ +collar('#132022')+brooch('s')+hand(222,1410,skin='#CFE0CE',sl='#22383A')+hand(778,1410,True,skin='#CFE0CE',sl='#22383A')+soul(205,1160)+soul(795,1160))
+# Irrlicht
+reed=lambda x,h,r:f'<g transform="translate({x} 1700) rotate({r})"><path d="M0 0V-{h}" stroke="#14202B" stroke-width="13"/><rect x="-17" y="-{h}" width="34" height="120" rx="17" fill="#14202B"/><path d="M0 0C-20-{h*.4:.0f}-60-{h*.6:.0f}-90-{h*.7:.0f}-40-{h*.6:.0f} 0-{h*.4:.0f} 12 0Z" fill="#14202B"/></g>'
+wisp=lambda x,y,s:glow(x,y,190*s,'green')+f'<path transform="translate({x} {y}) scale({s})" d="M0-110C14-70 60-50 60 10 60 50 30 74 0 74S-60 50-60 10C-58-30-16-50 0-110Z" fill="#C9FFB0"/>'
+F['willOWisp']=('joker','<circle cx="500" cy="760" r="620" fill="url(#green)"/><circle cx="500" cy="760" r="470" fill="#63D471" opacity=".14"/>'
+ '<path d="M-60 1370C200 1330 760 1330 1060 1370V1760H-60Z" fill="#1B2B3A"/><g fill="#7BE07F" opacity=".55"><ellipse cx="500" cy="1430" rx="250" ry="17"/><ellipse cx="470" cy="1484" rx="180" ry="13"/><ellipse cx="530" cy="1534" rx="120" ry="10"/></g>'
+ '<path d="M560 210C580 380 830 520 830 860 830 1090 680 1230 500 1230S170 1090 170 860C170 700 270 620 280 440 350 480 380 540 390 610 470 520 480 330 560 210Z" fill="#2FA36B"/>'
+ '<path d="M540 400C560 520 740 640 740 880 740 1050 630 1170 500 1170S260 1050 260 880C260 780 320 710 330 620 390 660 400 700 410 740 480 660 500 520 540 400Z" fill="#7BE07F"/>'
+ '<path d="M520 600C540 690 660 760 660 910 660 1030 590 1110 500 1110S340 1030 340 910C340 840 380 800 390 750 430 770 440 800 446 830 490 780 510 690 520 600Z" fill="#EDFFE2"/>'
+ '<path d="M380 868C410 858 450 878 466 912 446 948 390 940 380 868ZM620 868C590 858 550 878 534 912 554 948 610 940 620 868Z" fill="#143826"/><circle cx="432" cy="906" r="11" fill="#FFD75E"/><circle cx="568" cy="906" r="11" fill="#FFD75E"/><path d="M400 984C450 1030 560 1034 616 966 606 1060 540 1080 490 1074 440 1068 410 1030 400 984Z" fill="#143826"/><path d="M436 1010 452 1042 470 1022Z" fill="#EDFFE2"/>'
+ +wisp(130,520,.7)+wisp(870,420,.85)+wisp(900,1130,.55)+reed(70,560,-6)+reed(170,400,4)+reed(900,520,7)+reed(980,640,-3)+reed(800,300,-5))
+# Bannkreis
+sq=lambda r,o:'M'+'L'.join(f'{500+math.cos(o+i*math.pi/2)*r:.0f} {800+math.sin(o+i*math.pi/2)*r:.0f}' for i in range(4))+'Z'
+tick=''.join(f'<path d="M{500+math.cos(a)*372:.0f} {800+math.sin(a)*372:.0f}L{500+math.cos(a)*(400 if i%2 else 412):.0f} {800+math.sin(a)*(400 if i%2 else 412):.0f}"/>' for i in range(48) for a in [i*math.pi/24+.065])
+candle=lambda x,y,h:glow(x,y-h-50,120)+f'<path d="M{x-26} {y-h}H{x+26}V{y}H{x-26}Z" fill="#F1E6CB"/><path d="M{x-26} {y-h}H{x+26}V{y-h+26}C{x+10} {y-h+60} {x+6} {y-h+20} {x-6} {y-h+30}S{x-22} {y-h+40} {x-26} {y-h+22}Z" fill="#FFFBEF"/><path d="M{x} {y-h-86}C{x+24} {y-h-46} {x+20} {y-h-12} {x} {y-h-8}C{x-20} {y-h-12} {x-24} {y-h-46} {x} {y-h-86}Z" fill="#F7A93C"/><path d="M{x} {y-h-50}C{x+11} {y-h-30} {x+9} {y-h-14} {x} {y-h-12}C{x-9} {y-h-14} {x-11} {y-h-30} {x} {y-h-50}Z" fill="#FFF3CC"/>'
+F['ward']=('joker',glow(500,800,760)+f'<circle cx="500" cy="800" r="436" fill="#1D0A2A" opacity=".82"/><g fill="none" stroke="#FFE08A" stroke-linejoin="round"><circle cx="500" cy="800" r="436" stroke-width="18"/><circle cx="500" cy="800" r="350" stroke-width="11"/><g stroke-width="9" stroke-linecap="round">{tick}</g><path d="{sq(350,0)}" stroke-width="12"/><path d="{sq(350,math.pi/4)}" stroke-width="12"/><circle cx="500" cy="800" r="236" stroke-width="9"/></g><circle cx="500" cy="800" r="230" fill="#5A2560"/>'
+ +''.join(f'<circle cx="{x}" cy="{y}" r="62" fill="#1D0A2A" stroke="#FFE08A" stroke-width="11"/>'+suit(k,x,y,32,f) for k,x,y,f in (('s',500,407,'#FDFCF7'),('h',893,800,'#F0525A'),('c',500,1193,'#FDFCF7'),('d',107,800,'#F0525A')))
+ +glow(500,800,260)+'<g transform="translate(506 830) scale(1.42)">'+hand(0,0).split('</g>')[0].split('stroke-width="22" />')[-1].replace('<g transform="translate(0 0) scale(1 1)">'+sleeve(),'')+'</g></g>'
+ +'<path d="M446 846Q506 796 566 846Q506 896 446 846Z" fill="#FDFCF7" stroke="#57245D" stroke-width="8"/><circle cx="506" cy="846" r="20" fill="#57245D"/>'
+ +candle(150,1560,150)+candle(330,1610,90)+candle(670,1610,110)+candle(850,1560,170))
+# Sensenmann
+F['reaper']=('joker',moon()
+ +''
+ '<path d="M740 236C560 90 250 130 60 420 260 280 520 280 752 350Z" fill="#DDE1EE"/><path d="M752 350C520 280 260 280 60 420 280 240 540 220 748 296Z" fill="#8E95B4"/>'
+ '<path d="M10 1740C30 1400 110 1190 250 1090 250 760 330 470 500 400 670 470 750 760 750 1090 890 1190 950 1400 960 1740Z" fill="#1A1428"/><path d="M500 400C400 480 330 640 300 860M250 1090C200 1140 150 1220 120 1320" stroke="#4A3B70" stroke-width="14" fill="none" stroke-linecap="round"/>'
+ '<path d="M500 540C390 600 330 760 336 920 340 1060 420 1150 500 1180 580 1150 660 1060 664 920 670 760 610 600 500 540Z" fill="#07050D"/>'
+ +skull(500,905,.93,pupil='#F0525A')+
+ '<path d="M336 760C390 690 440 700 500 690 560 700 610 690 664 760 640 640 570 570 500 540 430 570 360 640 336 760Z" fill="#07050D" opacity=".75"/>'
+ '<path d="M262 1100C340 1130 430 1190 500 1290 570 1190 660 1130 738 1100" fill="none" stroke="#6A529C" stroke-width="14" stroke-linecap="round"/>'
+ +'<path d="M812 1740 716 210" stroke="#8A5A34" stroke-width="34" stroke-linecap="round"/><path d="M700 226H770L782 356H716Z" fill="#C98F2A"/>'+glow(230,1210,200)+'<g transform="translate(230 1210)"><path d="M-70-120H70C70-50 20-24 12 0 20 24 70 50 70 120H-70C-70 50-20 24-12 0-20-24-70-50-70-120Z" fill="#EAF4FF" opacity=".92"/><path d="M-46-60H46C36-34 14-20 0 0-14-20-36-34-46-60ZM-62 112C-56 74-20 62 0 44 20 62 56 74 62 112Z" fill="#E9A93C"/><path d="M-90-132H90M-90 132H90" stroke="#C98F2A" stroke-width="26" stroke-linecap="round"/></g>'
+ +fist(230,1400,skin='#EADFC4',line='#1A1428',sl='#2A2140',bone=True)+fist(790,1370,True,skin='#EADFC4',line='#1A1428',sl='#2A2140',bone=True))
