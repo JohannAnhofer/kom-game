@@ -61,7 +61,7 @@ void main() {
     }
   });
 
-  test('Spielstand von Kronenkampf', () {
+  test('Spielstand von Kingsrush', () {
     final saved = SavedKrone(
       setup: KroneSetup(players: 5),
       completedRounds: 2,
