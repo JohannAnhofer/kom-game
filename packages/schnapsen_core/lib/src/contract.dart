@@ -74,6 +74,10 @@ enum Contract {
   /// Dieses Spiel ohne Talon.
   ContractCall get fromHand => ContractCall(this, fromHand: true);
 
+  /// Der Bettler wird offen gespielt: Jeder legt seine Karten in eine Reihe vor
+  /// sich, und dort bleiben sie bis zum Ende der Runde liegen.
+  bool get open => goal == ContractGoal.noTrick;
+
   bool get melds => goal == ContractGoal.normal || goal == ContractGoal.quick;
 
   /// Stärke eines Rangs. Beim Zehnergang ist das Ass die niedrigste Karte.

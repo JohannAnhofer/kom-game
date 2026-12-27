@@ -18,7 +18,9 @@ String contractHint(core.Contract contract, core.ContractSeats seats) {
   return switch (contract) {
     core.Contract.normal =>
       'Als Erster 66 Augen melden, sonst zählt der letzte Stich.',
-    core.Contract.bettler => 'Ohne Trumpf keinen einzigen Stich machen.',
+    core.Contract.bettler =>
+      'Ohne Trumpf keinen einzigen Stich machen. Alle gelegten Karten bleiben '
+          'offen liegen.',
     core.Contract.schnapser => 'Mit Trumpf $quick, ohne einen Stich abzugeben.',
     core.Contract.zehnergang =>
       'Ohne Trumpf alle Stiche machen. Der Zehner ist die höchste Karte, das '
@@ -66,6 +68,14 @@ class ContractTable extends StatelessWidget {
     _ => false,
   };
 
+  /// Alle gelegten Karten bleiben offen liegen.
+  bool get _open =>
+      game.board.contract.open &&
+      switch (game.board.step) {
+        core.ContractStep.play || core.ContractStep.done => true,
+        _ => false,
+      };
+
   /// „Gang ×2: Resi“.
   String get _running {
     final board = game.board;
@@ -91,17 +101,21 @@ class ContractTable extends StatelessWidget {
         game: game,
         seatLook: _seat,
         apart: true,
+        rowLength: _open ? game.board.seats.handSize : null,
+        settled: game.settled,
         highlighted: game.winning?.id,
         corners: [
           _TrumpCorner(board: game.board),
-          TricksCorner(
-            own: game.board.taken[game.ownSide],
-            other: game.board.taken[1 - game.ownSide],
-            ownTitle: _alone(game.ownSide) ? 'Deine Stiche' : 'Eure Stiche',
-            otherTitle: _alone(1 - game.ownSide)
-                ? 'Erster Stich von ${game.nameOf(game.board.declarer)}'
-                : 'Erster Stich der Gegner',
-          ),
+          // Im offenen Spiel liegt schon alles auf dem Tisch.
+          if (!_open)
+            TricksCorner(
+              own: game.board.taken[game.ownSide],
+              other: game.board.taken[1 - game.ownSide],
+              ownTitle: _alone(game.ownSide) ? 'Deine Stiche' : 'Eure Stiche',
+              otherTitle: _alone(1 - game.ownSide)
+                  ? 'Erster Stich von ${game.nameOf(game.board.declarer)}'
+                  : 'Erster Stich der Gegner',
+            ),
         ],
       ),
       panel: switch (game.stage) {
