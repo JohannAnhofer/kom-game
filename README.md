@@ -207,9 +207,9 @@ Auch als „German Whist“ bekannt.
 
 - Einer spielt allein gegen zwei. Links vom Geber sitzt der Rufer. Er bestimmt aus seinen ersten drei Karten den Trumpf oder schlägt auf, dann entscheidet seine vierte Karte.
 - Je 6 Karten, 2 im Talon. Der Alleinspieler nimmt den Talon und legt 2 beliebige Karten ab; sie zählen für niemanden.
-- Vor dem Ablegen darf er noch auf ein höheres Spiel erhöhen, auch vom normalen Spiel aus. Überbieten kann das niemand mehr, gespritzt wird erst danach.
+- Vor dem Ablegen darf er sein angesagtes Spiel noch auf ein höheres erhöhen, das normale Spiel nicht. Überbieten kann das niemand mehr, gespritzt wird erst danach.
 - Jedes Spiel geht auch von der Hand: Der Talon bleibt liegen, es zählt 1 Punkt mehr und überbietet dasselbe Spiel mit Talon. Das normale Spiel sagt so nur der Rufer an.
-- Angesagt wird reihum ab dem Rufer, jede Ansage muss mehr wert sein als die letzte. Wer weiter gesagt hat, darf später noch höher ansagen. Ohne Ansage spielt der Rufer ein normales Spiel.
+- Angesagt wird reihum ab dem Rufer, jede Ansage muss mehr wert sein als die letzte. Wer weiter oder das normale Spiel gesagt hat, darf in dieser Runde nichts mehr ansagen und nicht erhöhen. Ohne Ansage spielt der Rufer ein normales Spiel.
 - Spiele: normal 1 bis 3, Bettler 4, Schnapser 6, Zehnergang 8, Gang 9, Bauernschnapser 12, Kontraschnapser 12, Farbenringerl 18, Kontrabauernschnapser 24, Trumpfringerl 24.
 - Schnapser, Bauernschnapser und Trumpfringerl sagt nur der Rufer an, die Kontraspiele nur ein anderer.
 - Bettler, Zehnergang, Gang und Farbenringerl haben keinen Trumpf, der Alleinspieler spielt an. Sonst spielt der Rufer an.

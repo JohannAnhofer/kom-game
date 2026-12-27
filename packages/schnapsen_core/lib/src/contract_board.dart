@@ -150,7 +150,6 @@ class ContractBoard {
   /// Letzte Äußerung jedes Spielers beim Ansagen: fehlt, solange er noch
   /// nichts gesagt hat; `null` ist „weiter“.
   final Map<int, ContractCall?> bids = {};
-  int _passes = 0;
 
   /// Wer noch spritzen oder zurückspritzen darf, der Nächste zuerst.
   List<int> _mayDouble = const [];
@@ -229,6 +228,14 @@ class ContractBoard {
   /// Angesagte Augen, die noch auf den ersten Stich warten.
   int waitingMeld(int side) => tricksOf(side) == 0 ? _melds[side] : 0;
 
+  /// Ob [player] noch ansagen oder erhöhen darf. Wer „weiter“ oder das normale
+  /// Spiel gesagt hat, ist für diese Runde draußen.
+  bool mayBid(int player) {
+    if (!bids.containsKey(player)) return true;
+    final last = bids[player];
+    return last != null && last.contract != Contract.normal;
+  }
+
   bool outbids(ContractCall c) => c.value > call.value;
 
   List<Card> get trickCards => [for (final p in trick) p.card];
@@ -270,21 +277,18 @@ class ContractBoard {
           call = c!;
           break;
         }
-        _turn = _next(p);
         if (c != null) {
           call = c;
           declarer = p;
-          _passes = 0;
-        } else {
-          _passes++;
         }
-        // Alle anderen haben auf die letzte Ansage gepasst, oder niemand hat
-        // etwas angesagt.
-        final others = seats.players - 1;
-        final opened = bids.values.any((c) => c != null);
-        if (_passes < (opened ? others : others + 1)) {
+        final next = [
+          for (var i = 1; i < seats.players; i++) (p + i) % seats.players,
+        ].where((q) => q != declarer && mayBid(q)).firstOrNull;
+        if (next != null) {
+          _turn = next;
           break;
         }
+        // Niemand kann die letzte Ansage noch überbieten.
         if (seats.talonSize > 0 && !call.fromHand) {
           step = ContractStep.discard;
           _turn = declarer;
