@@ -19,6 +19,7 @@ class KroneView {
     required this.handSizes,
     required this.lockedFor,
     required this.smallestOpponentHand,
+    this.hasPlace = false,
   });
 
   factory KroneView.of(KroneMatch match, int seat) {
@@ -38,6 +39,7 @@ class KroneView {
       ],
       lockedFor: [for (var p = 0; p < match.players; p++) round.lockedFor(p)],
       smallestOpponentHand: others.map((p) => round.hand(p).length).reduce(min),
+      hasPlace: round.hasPlace(seat),
     );
   }
 
@@ -57,6 +59,9 @@ class KroneView {
   final List<int> handSizes;
   final List<int> lockedFor;
   final int smallestOpponentHand;
+
+  /// Ob schon ein aktiver Ort vor einem liegt.
+  final bool hasPlace;
 }
 
 /// Gemeinsame Schnittstelle aller KI-Stufen.
@@ -294,7 +299,54 @@ class KroneMediumBot extends KroneBot {
           ? biggest
           : all.take(question.limit).toList();
     }
+    // Einen verdeckten Ort öffnet man nur, wenn man keinen aktiven hat.
+    if (question.ask == KroneAsk.option &&
+        (question.ability?.isPlace ?? false) &&
+        question.options.length == 1 &&
+        question.options.single.first == 1) {
+      return view.hasPlace ? const [] : const [0];
+    }
     switch (question.ability) {
+      case null when question.options.isNotEmpty:
+        // Nach einem Stich geht mehreres: zuerst, was keine Orte braucht.
+        int rank(int i) =>
+            KroneAbility.values[question.options[i].single].isPlace ? 1 : 0;
+        final first = sorted(Iterable.generate(cards.length), rank).first;
+        final ability = KroneAbility.values[question.options[first].single];
+        return !ability.isPlace ||
+                ability == KroneAbility.treasury ||
+                !view.hasPlace
+            ? [first]
+            : const [];
+      case KroneAbility.courier:
+        // Sind andere gesperrt, soll das so bleiben.
+        return view.lockedFor.any((n) => n > 0) ? const [] : const [0];
+      case KroneAbility.treasury:
+        return byWorth([
+          for (final (i, c) in cards.indexed)
+            if (!situation.stored.contains(c) && isStrong(i)) i,
+        ]).reversed.take(1).toList();
+      case KroneAbility.monastery || KroneAbility.schemer:
+        return byWorth([
+          for (final (i, c) in cards.indexed)
+            if (!view.hand.contains(c)) i,
+        ]).reversed.take(1).toList();
+      case KroneAbility.postStation:
+        // Jede Karte mehr muss man auch wieder loswerden.
+        return const [];
+      case KroneAbility.tavern when question.options.first.length > 1:
+        return question.options.single.last == 1 ? const [0] : const [];
+      case KroneAbility.cook:
+        return [byWorth().first];
+      case KroneAbility.masterBuilder:
+        if (question.ask == KroneAsk.cards) {
+          final foreign = question.owners.indexWhere((p) => p != question.on);
+          return [max(0, foreign)];
+        }
+        // Den eigenen Ort reißt man nicht ab.
+        return question.options.first.single == 1 && view.hasPlace
+            ? const []
+            : const [0];
       case KroneAbility.huntress:
         // Wer alle überspringt, gewinnt den Stich.
         return [players.length - 1];

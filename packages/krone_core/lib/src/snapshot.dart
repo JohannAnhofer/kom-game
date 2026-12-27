@@ -30,6 +30,7 @@ class KroneSnapshot {
     required this.laid,
     required this.seating,
     this.uses = const {},
+    this.closed = const {},
   });
 
   /// Der Stand von [match] aus Sicht von Platz [seat].
@@ -61,6 +62,7 @@ class KroneSnapshot {
       laid: fromHere([for (var p = 0; p < n; p++) match.round.laidBy(p)]),
       seating: match.round.seating.map(turned).toList(),
       uses: match.round.uses,
+      closed: match.round.closed,
     );
   }
 
@@ -110,6 +112,10 @@ class KroneSnapshot {
             for (final u in json['uses'] as List? ?? const [])
               kroneDeck[(u as List)[0] as int]: u[1] as int,
           },
+          closed: {
+            for (final id in json['closed'] as List? ?? const [])
+              kroneDeck[id as int],
+          },
         );
       });
 
@@ -154,8 +160,11 @@ class KroneSnapshot {
   final List<int> seating;
 
   /// So oft lassen sich Karten aus [laid] noch nutzen, wenn es sich zählen
-  /// lässt. Beim Unglücksring sind es die Runden, die noch Zeit bleiben.
+  /// lässt, siehe `KroneRound.uses`.
   final Map<Card, int> uses;
+
+  /// Orte aus [laid], die verdeckt neben dem aktiven liegen.
+  final Set<Card> closed;
 
   /// So viele Stiche muss [player] noch aussetzen.
   int lockedFor(int player) => [
@@ -190,5 +199,6 @@ class KroneSnapshot {
           'uses': [
             for (final MapEntry(key: c, value: n) in uses.entries) [c.id, n],
           ],
+        if (closed.isNotEmpty) 'closed': [for (final c in closed) c.id],
       };
 }

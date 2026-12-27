@@ -88,6 +88,7 @@ sealed class KroneEvent {
           kroneDeck[id],
           doubled: doubled == null ? null : KroneAbility.values.byName(doubled),
         ),
+      ['move', final int p, final int id] => KroneMoved(p, kroneDeck[id]),
       ['strip', final int p, final List<Object?> ids] =>
         KroneStripped(p, cards(ids)!),
       ['discard', final int p, final String ability, final List<Object?> ids] =>
@@ -648,6 +649,20 @@ class KroneGone extends KroneEvent {
   List<Object?> toJson() => ['gone', player, card.id, doubled?.name];
 }
 
+/// Der Ort [card] ist jetzt der aktive von [player].
+class KroneMoved extends KroneEvent {
+  const KroneMoved(this.player, this.card);
+  final int player;
+  final Card card;
+
+  @override
+  KroneMoved seenBy(int viewer, int players) =>
+      KroneMoved((player - viewer) % players, card);
+
+  @override
+  List<Object?> toJson() => ['move', player, card.id];
+}
+
 /// Wellenbrecher: [cards] haben keine Fähigkeit mehr.
 class KroneStripped extends KroneEvent {
   const KroneStripped(this.player, this.cards);
@@ -754,13 +769,14 @@ class KroneCast extends KroneEvent {
   /// So viele Runden wirkt sie; 0, wenn der Würfel etwas anderes sagt.
   final int rounds;
 
-  /// Wen die Zauberfessel trifft.
+  /// Wen Zauberfessel oder Verlies treffen.
   final int? target;
 
-  /// Die Karte, um die es bei Zauberfessel und Goldzepter geht.
+  /// Die Karte, um die es bei Zauberfessel, Goldzepter und Intrigant geht.
   final Card? card;
 
-  /// Beim Falschmünzer die Nummer der Farbe, beim Bannsiegel die der Höhe.
+  /// Beim Falschmünzer die Nummer der Farbe, beim Bannsiegel die der Höhe. Beim
+  /// Wirtshaus 1 für höher, 2 für eine Karte mehr, 3 für beides.
   final int? value;
 
   @override
@@ -819,14 +835,16 @@ class KroneFeat extends KroneEvent {
   final int player;
   final KroneAbility ability;
 
-  /// Wen der Drahtzieher lenkt oder wessen Fähigkeit der Runenschild
-  /// verhindert.
+  /// Wen der Drahtzieher lenkt, wessen Fähigkeit der Runenschild verhindert
+  /// oder wessen Ort der Baumeister abreißt. Ohne ihn baut er den eigenen aus.
   final int? target;
 
-  /// Die beiden Karten, die beim Hütchenspieler die Fähigkeit tauschen.
+  /// Die beiden Karten, die beim Hütchenspieler die Fähigkeit tauschen, oder
+  /// die, der sie das Kloster nimmt.
   final List<Card> cards;
 
-  /// Die gelenkte oder verhinderte Fähigkeit.
+  /// Die gelenkte oder verhinderte Fähigkeit, die der Gelehrte gerade lernt,
+  /// oder der Ort, um den es beim Baumeister geht.
   final KroneAbility? other;
 
   @override

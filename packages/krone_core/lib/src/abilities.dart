@@ -9,7 +9,8 @@ enum KroneKind {
   support('Unterstützung'),
   demand('Forderkarte'),
   negative('Negativ'),
-  all('Alles');
+  all('Alles'),
+  place('Ort');
 
   const KroneKind(this.label);
   final String label;
@@ -30,7 +31,7 @@ enum KroneUse {
   held,
 }
 
-/// Die Fähigkeiten der Karten, bisher die aus den Packs 1 bis 5. Name und Text
+/// Die Fähigkeiten der Karten, bisher die aus den Packs 1 bis 6. Name und Text
 /// sind frei austauschbar, die Regeln stehen in `KroneRound`.
 enum KroneAbility {
   // --- Pack 1 --------------------------------------------------------------
@@ -561,6 +562,128 @@ enum KroneAbility {
         'Danach nennt reihum jeder Mitspieler eine Karte, bis du eine davon '
         'hast und ablegst. Sonst legst du deine höchste ab.',
     doubles: true,
+  ),
+
+  // --- Pack 6 --------------------------------------------------------------
+  tiltyard(
+    'Turnierplatz',
+    [KroneKind.place, KroneKind.support],
+    KroneUse.acts,
+    'Solange er dein aktiver Ort ist, stichst du auch mit Karten, die nur '
+        'gleich hoch sind. Bei Jokern geht das nicht.',
+  ),
+  fairyGrove(
+    'Feenhain',
+    [KroneKind.place, KroneKind.support],
+    KroneUse.acts,
+    'Solange er dein aktiver Ort ist, stichst du auch mit einer Karte weniger '
+        'als nötig. Für die anderen gilt danach wieder die alte Anzahl.',
+  ),
+  cityWall(
+    'Stadtmauer',
+    [KroneKind.place, KroneKind.support],
+    KroneUse.acts,
+    'Solange sie dein aktiver Ort ist, müssen die anderen um zwei höher sein, '
+        'um deine Karten zu stechen. Joker stechen weiter alles unter ihnen.',
+  ),
+  barracks(
+    'Kaserne',
+    [KroneKind.place, KroneKind.support],
+    KroneUse.acts,
+    'Solange sie dein aktiver Ort ist, darfst du mit bis zu zwei Karten mehr '
+        'stechen als nötig. Die neue Anzahl gilt dann auch für die anderen.',
+  ),
+  courier(
+    'Eilbotin',
+    [KroneKind.counter],
+    KroneUse.interlude,
+    'Lege sie nach einem Stich ab: Alles, was gerade für eine Zeit wirkt, '
+        'dauert nur noch halb so lange, abgerundet, auch deines. Wurde die '
+        'Poststation schon ausgespielt, geht noch eine Runde mehr weg.',
+  ),
+  cook(
+    'Köchin',
+    [KroneKind.attack, KroneKind.negative],
+    KroneUse.acts,
+    'Schenke jedem Mitspieler eine Karte ab Bube, keine negative. Wurde das '
+        'Wirtshaus schon ausgespielt, darf es jede Karte sein, und du musst '
+        'niemandem etwas geben.',
+  ),
+  treasury(
+    'Schatzkammer',
+    [KroneKind.place, KroneKind.counter],
+    KroneUse.acts,
+    'Solange sie dein aktiver Ort ist, kannst du nach jedem Stich eine deiner '
+        'Karten hineinlegen, höchstens zwei zusammen. Dort trifft sie keine '
+        'Fähigkeit, und niemand sieht oder fordert sie. Ausspielen kannst du '
+        'sie jederzeit.',
+  ),
+  monastery(
+    'Kloster',
+    [KroneKind.place, KroneKind.counter],
+    KroneUse.acts,
+    'Solange es dein aktiver Ort ist, bestimmst du vor jeder zweiten Runde '
+        'eine Karte. Sie hat in dieser Runde keine Fähigkeit.',
+  ),
+  postStation(
+    'Poststation',
+    [KroneKind.place, KroneKind.support],
+    KroneUse.acts,
+    'Solange sie dein aktiver Ort ist, darfst du am Ende jedes Stichs eine '
+        'Karte bis 10 daraus nehmen. Wurde die Eilbotin schon genutzt, auch '
+        'einen Buben.',
+  ),
+  tavern(
+    'Wirtshaus',
+    [KroneKind.place, KroneKind.support],
+    KroneUse.acts,
+    'Solange es dein aktiver Ort ist, wirfst du zu Beginn jeder zweiten Runde '
+        'den Vierer-Würfel. Bei 1 sind deine Karten in dieser Runde um eins '
+        'höher, bei 2 zählen sie als eine mehr, bei 3 suchst du dir eins davon '
+        'aus, bei 4 gilt beides. Wurde die Köchin schon ausgespielt, darfst du '
+        'einmal neu würfeln.',
+  ),
+  schemer(
+    'Intrigant',
+    [KroneKind.attack],
+    KroneUse.acts,
+    'Bestimme eine Karte und wirf den Vierer-Würfel, eine 1 zählt als 5. Um so '
+        'viel ist sie bis zum nächsten Austeilen niedriger. Mit Karten ihrer '
+        'alten Höhe gelegt, macht sie auch die so viel niedriger.',
+  ),
+  scholar(
+    'Gelehrter',
+    [KroneKind.all],
+    KroneUse.acts,
+    'Er bleibt vor dir liegen. Spielst du eine Karte mit Fähigkeit aus, kannst '
+        'du sie ihm beibringen: einmal, nachdem du sie genutzt hast, sonst '
+        'statt sie zu nutzen. Nach zweien kommt er auf deine Hand zurück und '
+        'hat beide zugleich.',
+  ),
+  dungeon(
+    'Verlies',
+    [KroneKind.place, KroneKind.attack],
+    KroneUse.acts,
+    'Solange es dein aktiver Ort ist, würfelst du zu Beginn jeder zweiten '
+        'Runde. Wer so viele Plätze nach dir kommt, ist im nächsten Stich '
+        'gesperrt. Triffst du dich selbst oder den, der anspielt, würfelst du '
+        'noch einmal.',
+  ),
+  masterBuilder(
+    'Baumeister',
+    [KroneKind.support, KroneKind.attack],
+    KroneUse.acts,
+    'Reiße einen aktiven Ort ab. Oder lege ihn am Ende des Stichs neben deinen '
+        'eigenen: Der wirkt dann doppelt, solange er aktiv ist.',
+  ),
+  basilisk(
+    'Basilisk',
+    [KroneKind.attack],
+    KroneUse.acts,
+    'Alle Mitspieler sind die nächsten zwei Runden gesperrt. Bis dahin kannst '
+        'du selbst keine Fähigkeiten nutzen. Keine andere Fähigkeit kann ihm '
+        'etwas anhaben, und zeigen musst du ihn auch nicht.',
+    once: true,
   );
 
   const KroneAbility(
@@ -592,6 +715,10 @@ enum KroneAbility {
   bool get isPurelyNegative => kinds.length == 1 && isNegative;
 
   bool get isNegative => kinds.contains(KroneKind.negative);
+
+  /// Bleibt vor dem liegen, der ihn ausspielt, und wirkt dort, solange er der
+  /// aktive ist.
+  bool get isPlace => kinds.contains(KroneKind.place);
 
   /// Die Galionsfigur kann sie abwehren.
   bool get isHostile =>
@@ -643,6 +770,12 @@ const _pack5 = [
   [KroneAbility.cursedRing, KroneAbility.runeShield],
   [KroneAbility.shackle, KroneAbility.banSeal],
 ];
+const _pack6 = [
+  [KroneAbility.courier, KroneAbility.postStation],
+  [KroneAbility.cook, KroneAbility.tavern],
+  [KroneAbility.treasury, KroneAbility.schemer],
+  [KroneAbility.monastery, KroneAbility.scholar],
+];
 
 /// Je Pack die Buben, einer für alle oder je Farbe (Herz, Karo, Kreuz, Pik),
 /// dann je Farbe Dame und König, dann die Joker.
@@ -685,10 +818,24 @@ const _packs = [
       KroneAbility.twinBlade,
     ],
   ),
+  (
+    [
+      KroneAbility.tiltyard,
+      KroneAbility.fairyGrove,
+      KroneAbility.cityWall,
+      KroneAbility.barracks,
+    ],
+    _pack6,
+    [
+      KroneAbility.dungeon,
+      KroneAbility.masterBuilder,
+      KroneAbility.basilisk,
+    ],
+  ),
 ];
 
 /// Aus so vielen Packs haben die Karten schon Fähigkeiten.
-const int kronePacksWithAbilities = 5;
+const int kronePacksWithAbilities = 6;
 
 final List<KroneAbility?> _abilities = [
   for (final card in kroneDeck) _abilityOf(card),
@@ -727,6 +874,10 @@ bool kroneLiesOpen(Card card) => const {
       KroneAbility.klabauter,
       KroneAbility.cursedRing,
     }.contains(kroneAbilityOf(card));
+
+/// Dem Basilisken kann keine Fähigkeit etwas anhaben.
+bool kroneUntouchable(Card card) =>
+    kroneAbilityOf(card) == KroneAbility.basilisk;
 
 /// Ob ein Verbot von [banned] auch [card] trifft. Zahlen, Ass und 2 sind in
 /// allen Packs gleich, Bildkarten und Joker gibt es nur einmal.

@@ -134,7 +134,8 @@ class KroneQuestion {
   /// Wer die gewählten Karten bekommt oder wer angreift.
   final int? to;
 
-  /// Die Fähigkeit, gegen die [ability] helfen soll.
+  /// Die Fähigkeit, gegen die [ability] helfen oder die der Gelehrte lernen
+  /// soll.
   final KroneAbility? cause;
 
   /// Man darf auch ablehnen, mit einer leeren Antwort.

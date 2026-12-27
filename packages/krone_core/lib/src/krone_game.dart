@@ -53,7 +53,7 @@ class KroneGame extends TableGame {
 
   /// Die Zahl steigt, wenn sich die Nachrichten ändern: Ältere Apps erkennen
   /// das Spiel dann nicht, statt am Tisch zu scheitern.
-  static const gameId = 'krone7';
+  static const gameId = 'krone8';
 
   final KroneRules settings;
   final KroneBot Function() createBot;
@@ -186,7 +186,7 @@ Duration kroneShowTime(KroneEvent event) => Duration(
         KroneThrown() => 2600,
         KroneShifted() => 2000,
         KroneShielded() => 3200,
-        KroneBlocked() || KroneLaid() => 1700,
+        KroneBlocked() || KroneLaid() || KroneMoved() => 1700,
         KroneGone(doubled: _?) => 2300,
         KroneGone() => 500,
         KroneStripped() || KroneDiscarded() => 2600,
@@ -200,9 +200,13 @@ Duration kroneShowTime(KroneEvent event) => Duration(
         KroneCast() => 3200,
         KroneGiftsRolled() => 2800,
         KroneFeat(
-          ability: KroneAbility.runeShield || KroneAbility.shellGamer
+          ability: KroneAbility.runeShield ||
+              KroneAbility.shellGamer ||
+              KroneAbility.monastery ||
+              KroneAbility.masterBuilder
         ) =>
           2600,
+        KroneFeat(ability: KroneAbility.treasury) => 900,
         KroneFeat() => 1700,
         // So lange kann jemand den Runenschild ziehen.
         KroneAnnounced() => 3000,
