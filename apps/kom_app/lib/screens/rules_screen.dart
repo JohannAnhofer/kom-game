@@ -373,8 +373,9 @@ class RulesScreen extends StatelessWidget {
     (
       'Zudrehen',
       'Glaubst du, 66 Augen ohne Nachziehen zu schaffen, drehst du vor dem '
-          'Anspielen den Talon zu. Dann zieht niemand mehr, und es gilt Farb- '
-          'und Stichzwang. Schaffst du es nicht, bekommt der Gegner 2 Punkte, '
+          'Anspielen den Talon zu. Die offene Trumpfkarte kommt verdeckt '
+          'darauf. Dann zieht niemand mehr, und es gilt Farb- und '
+          'Stichzwang, als wäre der Talon leer. Schaffst du es nicht, bekommt der Gegner 2 Punkte, '
           'oder 3, wenn er beim Zudrehen noch keinen Stich hatte. Liegt nur '
           'noch eine verdeckte Karte im Talon, geht Zudrehen nicht mehr.',
     ),
@@ -486,8 +487,11 @@ class RulesScreen extends StatelessWidget {
       'eigenen Seite, von der anderen nur der erste. Im normalen Spiel und beim Schnapser meldest du 66 Augen '
       'beim Anspielen selbst. Hast du dich im normalen Spiel verzählt, bekommt '
       'die andere Seite 2 Punkte, ohne Stich 3. Ein Schnapser ist dann '
-      'verloren. Hat er seine letzte erlaubte Zahl an Stichen erreicht, zählt '
-      'er auch ohne Melden.';
+      'verloren. Dort zählt ein Vierziger oder Zwanziger nur, solange du nicht '
+      'mehr Stiche hast, als damit erlaubt sind, und lässt sich später nicht '
+      'mehr ansagen. Danach brauchst du die 66 '
+      'Augen aus den Stichen allein. Bei der letzten Gelegenheit zählt ein '
+      'Schnapser auch ohne Melden.';
 
   static String _contracts(ContractSeats seats, String callerOnly) => [
     for (final c in Contract.values)

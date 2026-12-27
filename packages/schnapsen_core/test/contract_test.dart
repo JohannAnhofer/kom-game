@@ -411,6 +411,137 @@ void main() {
       expect(m.board.result, isNull);
       expect(m.board.eyes(0), lessThan(66));
     });
+
+    /// Spielt [text] der Reihe nach.
+    void play(ContractMatch m, String text) {
+      for (final c in cards(text)) {
+        m.play(m.toMove!, c);
+      }
+    }
+
+    test('ein Vierziger zählt beim Schnapser nur bis zum zweiten Stich', () {
+      ContractMatch start() {
+        final m = bidAndDiscard(
+          _deal(
+            'hA hK hD hX pA kA',
+            'hB pB pD kB kD cB',
+            'pX pK kX kK cA cX',
+            'cK cD',
+          ),
+          0,
+          Contract.schnapser,
+          'cK cD',
+        );
+        play(m, 'hD hB kK hK pB pK');
+        expect(m.board.eyes(0), 19 + 40);
+        expect(m.board.result, isNull);
+        play(m, 'hA kB cX');
+        // Mit dem Vierziger wären es 82, aber er zählt nicht mehr.
+        expect(m.board.eyes(0), 42);
+        expect(m.board.result, isNull);
+        return m;
+      }
+
+      final wrong = start()..claim(0);
+      expect(wrong.board.claimFailed, isTrue);
+      expect(wrong.scores, [0, 6, 6]);
+
+      final short = start();
+      play(short, 'hX kD kX');
+      expect(short.board.eyes(0), 65);
+      expect(short.scores, [0, 6, 6]);
+
+      // Vier Stiche können auch ohne den Vierziger reichen.
+      final enough = start();
+      play(enough, 'hX kD cA');
+      expect(enough.board.eyes(0), 66);
+      expect(enough.scores, [6, 0, 0]);
+    });
+
+    test('zwei Stiche und ein Vierziger gewinnen ohne Melden', () {
+      final m = bidAndDiscard(_usual(), 0, Contract.schnapser, 'kB cD');
+      play(m, 'hA hX pD hD hB');
+      expect(m.board.result, isNull);
+      play(m, 'pB');
+      expect(m.board.eyes(0), 24 + 7 + 40);
+      expect(m.board.tricksOf(0), 2);
+      expect(m.scores, [6, 0, 0]);
+    });
+
+    test('nach drei Stichen reicht ein Zwanziger, ein weiterer Stich nicht',
+        () {
+      ContractMatch start(String third) {
+        final m = bidAndDiscard(
+          _deal(
+            'hA hX pA pK pD kA',
+            'hK hB pB kB kD cK',
+            'hD pX kX kK cA cX',
+            'cB cD',
+          ),
+          0,
+          Contract.schnapser,
+          'cB cD',
+        );
+        play(m, 'hA hB hD hX hK $third pA pB pX');
+        expect(m.board.result, isNull);
+        return m;
+      }
+
+      final said = start('cX');
+      expect(said.board.eyes(0), 63);
+      play(said, 'pD');
+      expect(said.board.eyes(0), 83);
+      expect(said.board.tricksOf(0), 3);
+      expect(said.scores, [6, 0, 0]);
+
+      final claimed = start('cX')..claim(0, card('pK'));
+      expect(claimed.board.result!.declarerWon, isTrue);
+      expect(claimed.scores, [6, 0, 0]);
+    });
+
+    test('ein Vierziger geht nur bis zum zweiten Stich', () {
+      final m = bidAndDiscard(
+        _deal(
+          'hA hX pA hK hD kA',
+          'hB pB pD kB kD cB',
+          'pX pK kX kK cA cX',
+          'cK cD',
+        ),
+        0,
+        Contract.schnapser,
+        'cK cD',
+      );
+      play(m, 'hA hB pK');
+      expect(contractMeld(m.board, card('hD'), [card('hK')]), 40);
+      play(m, 'hX pB kK');
+      // Der dritte Stich steht bevor: Der Vierziger zählt sofort.
+      expect(contractMeld(m.board, card('hD'), [card('hK')]), 40);
+      play(m, 'pA pD pX');
+      expect(contractMeld(m.board, card('hD'), [card('hK')]), 0);
+    });
+
+    test('auch der Kontraschnapser rechnet so', () {
+      final m = _deal(
+        'hB pB pD kB kD cB',
+        'hA hK hD hX pA kA',
+        'pX pK kX kK cA cX',
+        'cK cD',
+      )..nameTrump(0, card('hB'));
+      m
+        ..bid(0)
+        ..bid(1, Contract.kontraschnapser.plain)
+        ..bid(2)
+        ..discard(1, cards('cK cD'));
+      _noKontra(m);
+      // Der Rufer spielt an, der Vierziger kommt nach dem ersten Stich.
+      play(m, 'pB pA pK hD kK');
+      expect(m.board.eyes(1), 0);
+      expect(m.board.eyes(0), 17 + 40);
+      play(m, 'hB');
+      expect(m.board.eyes(0), 17 + 9 + 40);
+      expect(m.board.result!.declarerWon, isTrue);
+      expect(m.scores, [0, 12, 0]);
+    });
   });
 
   test('zufällige Partien gehen immer auf', () {

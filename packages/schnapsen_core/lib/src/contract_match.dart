@@ -199,6 +199,8 @@ class ContractMatch {
         throw IllegalMoveException('$card gehört zu keinem Paar');
       }
       play(player, card);
+      // Ein Schnapser kann mit der Ansage schon gewonnen sein.
+      if (phase != SchnapsenPhase.playing) return;
     }
     _add(ContractClaimed(player));
     _endRound(board.result!);
@@ -288,8 +290,10 @@ List<Card> contractDiscardable(ContractBoard board, List<Card> hand) {
 }
 
 /// Augen für die Ansage, wenn [card] ausgespielt wird und [rest] auf der Hand
-/// bleibt.
-int contractMeld(ContractBoard board, Card card, List<Card> rest) =>
-    board.trick.isEmpty && board.contract.melds
-        ? schnapsenMeld(card, rest, board.trump!)
-        : 0;
+/// bleibt. Was bei einem Schnapser nicht mehr zählt, lässt sich auch nicht mehr
+/// ansagen.
+int contractMeld(ContractBoard board, Card card, List<Card> rest) {
+  if (board.trick.isNotEmpty || !board.contract.melds) return 0;
+  final meld = schnapsenMeld(card, rest, board.trump!);
+  return board.meldCounts(meld) ? meld : 0;
+}

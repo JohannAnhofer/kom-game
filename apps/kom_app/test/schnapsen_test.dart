@@ -257,6 +257,12 @@ void main() {
     await _settle(tester);
     expect(game.hand, contains(_c(_h, core.Rank.ace)));
     expect(game.board.trumpCard, _c(_h, core.Rank.jack));
+    Finder inTalon(Type type) => find.descendant(
+      of: find.byType(TableCorner).first,
+      matching: find.byType(type),
+    );
+    expect(inTalon(PlayingCard), findsOneWidget);
+    expect(inTalon(CardBack), findsOneWidget);
 
     await tester.tap(find.text('Zudrehen'));
     await tester.pump();
@@ -270,6 +276,10 @@ void main() {
     await _settle(tester);
     expect(game.board.closedBy, 0);
     expect(find.text('Zugedreht'), findsOneWidget);
+    // Die Trumpfkarte liegt jetzt verdeckt auf dem Talon.
+    expect(inTalon(PlayingCard), findsNothing);
+    expect(inTalon(CardBack), findsNWidgets(2));
+    expect(inTalon(SuitIcon), findsOneWidget);
 
     // Ohne Stich gibt es nichts zu melden.
     expect(find.text('66'), findsNothing);

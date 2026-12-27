@@ -197,7 +197,7 @@ Auch als „German Whist“ bekannt.
 - Je 5 Karten, eine offene Trumpfkarte unter dem Talon. Wer nicht gibt, spielt an; gegeben wird abwechselnd.
 - Mit offenem Talon ist jede Karte erlaubt. Ist er leer oder zugedreht, gilt Farb- und Stichzwang.
 - Der Trumpfbube lässt sich vor dem Anspielen tauschen, solange der Talon offen ist, auch vor dem ersten Stich.
-- Zudrehen geht vor dem Anspielen, solange mindestens zwei verdeckte Karten im Talon liegen.
+- Zudrehen geht vor dem Anspielen, solange mindestens zwei verdeckte Karten im Talon liegen. Die offene Trumpfkarte kommt dabei verdeckt auf den Talon, und niemand zieht mehr nach.
 - Wer König oder Dame anspielt und das Paar hat, sagt damit automatisch 20 oder 40 an. Das zählt mit dem ersten Stich.
 - Jeder zählt selbst mit. Die Augen sind erst nach der Runde zu sehen, einsehbar sind alle eigenen Stiche, vom Gegner nur der erste.
 - 66 Augen muss man beim Anspielen selbst melden, auch gleich mit einem Paar. Wert: 1 Punkt, gegen weniger als 33 Augen 2, gegen keinen Stich 3. Wer sich verzählt, schenkt dem Gegner 2 Punkte, ohne Stich 3.
@@ -205,7 +205,7 @@ Auch als „German Whist“ bekannt.
 - Nach dem Zudrehen zählt der Stand des Gegners beim Zudrehen. Misslingt es, bekommt der Gegner 2 Punkte, ohne Stich beim Zudrehen 3.
 - Partie bis 7 Punkte. Der Verlierer bekommt ein Bummerl, ohne Punkt zwei.
 
-## Regeln Schnapsen zu dritt (Stand 23.12.2026)
+## Regeln Schnapsen zu dritt (Stand 27.12.2026)
 
 - Einer spielt allein gegen zwei. Links vom Geber sitzt der Rufer. Er bestimmt aus seinen ersten drei Karten den Trumpf oder schlägt auf, dann entscheidet seine vierte Karte.
 - Je 6 Karten, 2 im Talon. Der Alleinspieler nimmt den Talon und legt 2 beliebige Karten ab; sie zählen für niemanden.
@@ -217,17 +217,17 @@ Auch als „German Whist“ bekannt.
 - Bettler, Zehnergang, Gang und Farbenringerl haben keinen Trumpf, der Alleinspieler spielt an. Sonst spielt der Rufer an.
 - Farb- und Stichzwang gelten immer. Beim Zehnergang ist das Ass die niedrigste Karte.
 - Der Bettler wird offen gespielt: Jeder legt seine Karten in eine Reihe vor sich, und dort bleiben alle bis zum Ende der Runde liegen.
-- Schnapser und Kontraschnapser: 66 Augen in höchstens vier Stichen, ohne einen Stich abzugeben. Für ein Ringerl müssen alle fünf Karten der Farbe schon beim Ansagen auf der Hand sein.
+- Schnapser und Kontraschnapser: 66 Augen, ohne einen Stich abzugeben, und zwar mit einem Vierziger in zwei Stichen, mit einem Zwanziger in drei oder nur aus Stichen in vier (`ContractSeats.quickTricksWith`). Hat der Spieler schon mehr Stiche, zählt die Ansage nicht mehr und lässt sich auch nicht mehr machen. Verloren ist damit noch nichts, die Augen aus den Stichen allein können noch reichen. Für ein Ringerl müssen alle fünf Karten der Farbe schon beim Ansagen auf der Hand sein.
 - Vor dem ersten Ausspielen dürfen die Gegner der Reihe nach spritzen (doppelt), danach darf der Alleinspieler zurückspritzen (vierfach). Der Zuschlag ohne Talon wird mit vervielfacht.
-- Augen und Stiche sind verdeckt wie zu zweit, einsehbar sind alle Stiche der eigenen Seite, von der anderen nur der erste. Im normalen Spiel und beim Schnapser meldet man 66 selbst. Verzählt im normalen Spiel: 2 Punkte für die andere Seite, ohne Stich 3. Nach dem letzten erlaubten Stich zählt ein Schnapser auch ohne Melden.
+- Augen und Stiche sind verdeckt wie zu zweit, einsehbar sind alle Stiche der eigenen Seite, von der anderen nur der erste. Im normalen Spiel und beim Schnapser meldet man 66 selbst. Verzählt im normalen Spiel: 2 Punkte für die andere Seite, ohne Stich 3. Bei der letzten Gelegenheit, mit Ansage oder nach dem letzten erlaubten Stich, zählt ein Schnapser auch ohne Melden.
 - Verliert der Alleinspieler, bekommt jeder Gegner die Punkte. Partie bis 24 Punkte, Bummerl wie zu zweit.
 
-## Regeln Schnapsen zu viert (Stand 23.12.2026)
+## Regeln Schnapsen zu viert (Stand 27.12.2026)
 
 - Zwei feste Paare, Partner gegenüber. Je 5 Karten, kein Talon. Der Rufer bestimmt den Trumpf wie zu dritt, angesagt wird ebenso.
 - Dieselben Spiele und Punkte wie zu dritt. Schnapser und Bauernschnapser darf auch der Partner des Rufers ansagen, die Kontraspiele nur ein Gegner.
 - Im normalen Spiel zählen die Stiche beider Partner zusammen. Jede Ansage muss der Spieler allein schaffen, auch ein Stich des Partners verdirbt sie. Beim Bettler setzt der Partner aus. Offen gespielt wird er wie zu dritt.
-- Schnapser und Kontraschnapser: 66 Augen in höchstens drei Stichen.
+- Schnapser und Kontraschnapser: 66 Augen mit einem Vierziger in einem Stich, mit einem Zwanziger in zwei oder nur aus Stichen in drei.
 - Ein Ringerl ist mit der Ansage gewonnen und wird nicht ausgespielt.
 - Spritzen und 66 melden wie zu dritt. Zurückspritzen darf auch der Partner, außer beim Bettler.
 - Die Punkte bekommt das Paar. Partie bis 24 Punkte, Bummerl wie zu zweit.

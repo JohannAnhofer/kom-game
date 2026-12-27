@@ -250,6 +250,10 @@ class ContractSearch {
       sim.tricks[side] = board.tricksOf(side);
       sim.eyes[side] = board.eyes(side) + board.waitingMeld(side);
     }
+    if (board.contract.goal == ContractGoal.quick) {
+      sim.eyes[0] = board.trickEyes(0);
+      board.meldsOf(0).forEach(sim.addQuickMeld);
+    }
     sim.setHand(view.seat, view.hand.fold(0, (m, c) => m | 1 << c.id));
     return sim;
   }
@@ -462,6 +466,8 @@ class _Sim {
         winner = o.winner,
         inTrick = o.inTrick,
         trickEyes = o.trickEyes,
+        twenties = o.twenties,
+        forties = o.forties,
         value = o.value {
     eyes.setAll(0, o.eyes);
     tricks.setAll(0, o.tricks);
@@ -482,8 +488,11 @@ class _Sim {
   final List<int> hands;
   int gone = 0;
 
-  /// Je Seite: 0 ist der Alleinspieler.
+  /// Je Seite: 0 ist der Alleinspieler. Seine Ansagen bei einem Schnapser
+  /// stehen in [twenties] und [forties], weil sie nicht immer zählen.
   final List<int> eyes = [0, 0];
+  int twenties = 0;
+  int forties = 0;
   final List<int> tricks = [0, 0];
 
   int led = -1;
@@ -547,7 +556,12 @@ class _Sim {
       final rank = code % 5;
       final mate = code - rank + 3 - rank;
       if ((rank == 1 || rank == 2) && hands[p] >> mate & 1 == 1) {
-        eyes[_side(p)] += code ~/ 5 == trump ? 40 : 20;
+        final meld = code ~/ 5 == trump ? 40 : 20;
+        if (contract.goal == ContractGoal.quick && p == declarer) {
+          addQuickMeld(meld);
+        } else {
+          eyes[_side(p)] += meld;
+        }
       }
     }
     addToTrick(p, code, first: first);
@@ -563,6 +577,16 @@ class _Sim {
     } else if (first) {
       _decide(null);
     }
+  }
+
+  void addQuickMeld(int meld) => meld == 40 ? forties += 40 : twenties += 20;
+
+  /// Was der Alleinspieler bei einem Schnapser gerade melden kann.
+  int get _quickEyes {
+    final done = tricks[0] + tricks[1];
+    return eyes[0] +
+        (done <= seats.quickTricksWith(20) ? twenties : 0) +
+        (done <= seats.quickTricksWith(40) ? forties : 0);
   }
 
   void _decide(int? lastSide) {
@@ -592,7 +616,7 @@ class _Sim {
       case ContractGoal.quick:
         if (tricks[1] > 0) {
           value = -points;
-        } else if (tricks[0] > 0 && eyes[0] >= schnapsenGoal) {
+        } else if (tricks[0] > 0 && _quickEyes >= schnapsenGoal) {
           value = points;
         } else if (done == seats.quickTricks) {
           value = -points;
@@ -679,10 +703,20 @@ class _Sim {
     if (contract.melds) {
       for (final s in [trump, 0, 1, 2, 3]) {
         if (mine & pairBits(s) != pairBits(s)) continue;
-        // Vor dem Vierziger geht ein sicherer Stich vor, wenn alles zählt.
         if (contract.goal == ContractGoal.quick && own) {
+          final meld = s == trump ? 40 : 20;
+          final left = seats.quickTricksWith(meld) - tricks[0];
+          if (left < 0) continue;
+          if (left == 0) {
+            // Die letzte Gelegenheit: Das Paar muss sofort reichen.
+            if (_quickEyes + meld < schnapsenGoal) continue;
+            return s * 5 + 1;
+          }
+          // Vor dem Paar gehen sichere Stiche vor, solange es noch zählt.
           final top = highestBit(mine & suitBits(s));
-          if (tricks[0] == 0 && _isMaster(top) && top % 5 > 2) return top;
+          if (_isMaster(top) && top % 5 > 2) return top;
+          final sure = _sureLead(mine & ~pairBits(s));
+          if (sure >= 0) return sure;
           final king = s * 5 + 2;
           return _isMaster(king) ? king : s * 5 + 1;
         }
@@ -699,22 +733,28 @@ class _Sim {
         return highestBit(trumps);
       }
     }
-    // Sichere Karten, lange Farben zuerst.
+    final sure = _sureLead(mine);
+    if (sure >= 0) return sure;
+    if (contract.goal != ContractGoal.normal && own) return highestBit(mine);
+    return _lowestLead(mine);
+  }
+
+  /// Die höchste Karte einer Farbe aus [cards], über der keine andere mehr
+  /// ist, lange Farben zuerst; -1, wenn es keine gibt.
+  int _sureLead(int cards) {
     var result = -1;
     var longest = 0;
     for (var s = 0; s < 4; s++) {
-      final cards = mine & suitBits(s);
-      if (cards == 0) continue;
-      final top = highestBit(cards);
-      final length = countBits(cards) + (s == trump ? 0 : 5);
+      final suit = cards & suitBits(s);
+      if (suit == 0) continue;
+      final top = highestBit(suit);
+      final length = countBits(suit) + (s == trump ? 0 : 5);
       if (_isMaster(top) && length > longest) {
         longest = length;
         result = top;
       }
     }
-    if (result >= 0) return result;
-    if (contract.goal != ContractGoal.normal && own) return highestBit(mine);
-    return _lowestLead(mine);
+    return result;
   }
 
   /// Die niedrigste Karte, bei Gleichstand aus der Farbe mit den meisten

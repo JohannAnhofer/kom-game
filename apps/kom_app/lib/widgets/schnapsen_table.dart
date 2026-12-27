@@ -4,6 +4,7 @@ import 'package:schnapsen_core/schnapsen_core.dart' as core;
 import '../card_table_controller.dart';
 import '../schnapsen_controller.dart';
 import '../theme.dart';
+import 'motion.dart';
 import 'playing_card.dart';
 import 'schnapsen_parts.dart';
 import 'seat_view.dart';
@@ -180,7 +181,8 @@ class SchnapsenTable extends StatelessWidget {
   }
 }
 
-/// Der Talon mit der offenen Trumpfkarte, danach nur noch die Trumpffarbe.
+/// Der Talon mit der offenen Trumpfkarte, die beim Zudrehen verdeckt darauf
+/// kommt. Ohne Talon bleibt nur die Trumpffarbe.
 class _TalonCorner extends StatelessWidget {
   const _TalonCorner({required this.board});
   final core.SchnapsenBoard board;
@@ -197,34 +199,57 @@ class _TalonCorner extends StatelessWidget {
         child: SuitIcon(board.trump),
       );
     }
-    if (board.closedBy != null) {
-      return _corner(
-        label: 'Zugedreht',
-        spoken: 'Talon zugedreht, Trumpf ist $trump',
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const CardBack(width: 26),
-            const SizedBox(width: 6),
-            SuitIcon(board.trump),
-          ],
-        ),
-      );
-    }
+    final closed = board.closedBy != null;
     return _corner(
-      label: 'Talon: ${board.talon}',
-      spoken:
-          'Talon mit ${board.talon} Karten, '
-          'Trumpfkarte: ${cardName(board.trumpCard)}',
-      child: SizedBox(
-        width: _cardWidth * 1.5,
-        height: _cardWidth * cardAspect,
-        child: Stack(
-          children: [
-            PlayingCard(card: board.trumpCard, width: _cardWidth),
-            const Positioned(right: 0, child: CardBack(width: _cardWidth)),
-          ],
-        ),
+      label: closed ? 'Zugedreht' : 'Talon: ${board.talon}',
+      spoken: closed
+          ? 'Talon zugedreht, Trumpf ist $trump'
+          : 'Talon mit ${board.talon} Karten, '
+                'Trumpfkarte: ${cardName(board.trumpCard)}',
+      child: TweenAnimationBuilder<double>(
+        tween: Tween(end: closed ? 1 : 0),
+        duration: motion(context, 600),
+        curve: Curves.easeInOut,
+        builder: (context, t, _) => _pile(t),
+      ),
+    );
+  }
+
+  /// Bei [t] = 0 schaut die Trumpfkarte offen unter dem Talon hervor, bei 1
+  /// liegt sie verdeckt und etwas verrutscht obenauf. Daneben erinnert dann ein
+  /// Zeichen an die Trumpffarbe.
+  Widget _pile(double t) {
+    const icon = 26.0;
+    const slipped = 5.0;
+    final talonLeft = _cardWidth / 2 + t * (icon + 4 - _cardWidth / 2);
+    final turned = Positioned(
+      left: t * (talonLeft + slipped),
+      top: t * slipped,
+      child: Transform.scale(
+        // Bei der Hälfte steht die Karte auf der Kante.
+        scaleX: (1 - 2 * t).abs(),
+        child: t < 0.5
+            ? PlayingCard(card: board.trumpCard, width: _cardWidth)
+            : const CardBack(width: _cardWidth),
+      ),
+    );
+    final talon = Positioned(
+      left: talonLeft,
+      child: const CardBack(width: _cardWidth),
+    );
+    return SizedBox(
+      width: talonLeft + _cardWidth + t * slipped,
+      height: _cardWidth * cardAspect + t * slipped,
+      child: Stack(
+        children: [
+          if (t > 0.5)
+            Positioned(
+              left: 0,
+              top: (_cardWidth * cardAspect - icon) / 2,
+              child: Opacity(opacity: 2 * t - 1, child: SuitIcon(board.trump)),
+            ),
+          if (t < 0.5) ...[turned, talon] else ...[talon, turned],
+        ],
       ),
     );
   }

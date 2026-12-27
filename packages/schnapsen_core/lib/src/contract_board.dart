@@ -91,8 +91,12 @@ enum ContractSeats {
   final int handSize;
   final int talonSize;
 
-  /// In so vielen Stichen muss ein Schnapser gelingen.
+  /// In so vielen Stichen muss ein Schnapser ohne Ansage gelingen.
   final int quickTricks;
+
+  /// Bis zu so vielen Stichen zählt [meld] bei einem Schnapser mit: Ein
+  /// Zwanziger kostet einen Stich, ein Vierziger zwei.
+  int quickTricksWith(int meld) => quickTricks - meld ~/ 20;
 
   bool get pairs => this == four;
 
@@ -175,7 +179,7 @@ class ContractBoard {
   /// Die Stiche jeder Seite der Reihe nach. Einsehbar sind alle eigenen, von der
   /// Gegenseite nur der erste.
   final List<List<List<Card>>> taken = [[], []];
-  final List<int> _melds = [0, 0];
+  final List<List<int>> _melds = [[], []];
 
   ContractResult? result;
 
@@ -221,12 +225,30 @@ class ContractBoard {
       (contract == Contract.normal || player == declarer) &&
       tricksOf(sideOf(player)) > 0;
 
-  /// Augen aus Stichen und Ansagen. Ansagen zählen erst mit einem Stich.
+  /// Augen aus Stichen und Ansagen. Ansagen zählen erst mit einem Stich und bei
+  /// einem Schnapser nur, solange [meldCounts] gilt.
   /// Während der Runde zählt jeder selbst mit, das Spiel zeigt sie nicht.
-  int eyes(int side) => tricksOf(side) == 0 ? 0 : _eyes[side] + _melds[side];
+  int eyes(int side) => tricksOf(side) == 0
+      ? 0
+      : _melds[side].where(meldCounts).fold(_eyes[side], (a, b) => a + b);
+
+  /// Augen nur aus Stichen.
+  int trickEyes(int side) => _eyes[side];
+
+  /// Die Ansagen einer Seite, auch solche, die nicht mehr zählen.
+  List<int> meldsOf(int side) => List.unmodifiable(_melds[side]);
+
+  /// Ob eine Ansage von [meld] Augen beim jetzigen Stand der Stiche zählt.
+  /// Bei einem Schnapser muss es zu dritt mit einem Vierziger in zwei, mit
+  /// einem Zwanziger in drei und sonst in vier Stichen reichen, zu viert
+  /// jeweils in einem weniger.
+  bool meldCounts(int meld) =>
+      contract.goal != ContractGoal.quick ||
+      tricksOf(0) + tricksOf(1) <= seats.quickTricksWith(meld);
 
   /// Angesagte Augen, die noch auf den ersten Stich warten.
-  int waitingMeld(int side) => tricksOf(side) == 0 ? _melds[side] : 0;
+  int waitingMeld(int side) =>
+      tricksOf(side) == 0 ? _melds[side].fold(0, (a, b) => a + b) : 0;
 
   /// Ob [player] noch ansagen oder erhöhen darf. Wer „weiter“ oder das normale
   /// Spiel gesagt hat, ist für diese Runde draußen.
@@ -325,7 +347,7 @@ class ContractBoard {
         claimedBy = p;
       case ContractPlayed(:final meld):
         trick.add(event);
-        _melds[sideOf(p)] += meld;
+        if (meld > 0) _melds[sideOf(p)].add(meld);
         _turn = _next(p);
       case ContractTrickWon():
         for (final e in trick) {
@@ -336,7 +358,9 @@ class ContractBoard {
         tricks[p]++;
         _turn = p;
     }
-    if (event is ContractClaimed || event is ContractTrickWon) {
+    if (event is ContractClaimed ||
+        event is ContractTrickWon ||
+        contract.goal == ContractGoal.quick && event is ContractPlayed) {
       result = _decide(event);
       if (result != null) step = ContractStep.done;
     }
@@ -377,10 +401,15 @@ class ContractBoard {
         return done == seats.handSize ? end(true) : null;
       case ContractGoal.quick:
         if (lost) return end(false);
-        // Nach dem letzten erlaubten Stich zählt es auch ohne Melden.
-        return last is ContractClaimed || done == seats.quickTricks
-            ? end(eyes(0) >= schnapsenGoal)
-            : null;
+        final enough = eyes(0) >= schnapsenGoal;
+        if (last is ContractClaimed || done == seats.quickTricks) {
+          return end(enough);
+        }
+        // Kann eine Ansage nach dem nächsten Stich nicht mehr zählen, gilt sie
+        // auch ohne Melden.
+        final lastChance =
+            _melds[0].any((meld) => done == seats.quickTricksWith(meld));
+        return enough && lastChance ? end(true) : null;
       case ContractGoal.allTricks:
         if (lost) return end(false);
         return done == seats.handSize ? end(true) : null;
