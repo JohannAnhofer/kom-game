@@ -43,19 +43,47 @@ IconData kroneIcon(core.KroneAbility ability) => switch (ability) {
   core.KroneAbility.willOWisp => Icons.flare,
   core.KroneAbility.ward => Icons.track_changes,
   core.KroneAbility.reaper => Icons.hourglass_bottom,
+  core.KroneAbility.rogue => Icons.directions_run,
+  core.KroneAbility.spy => Icons.visibility,
+  core.KroneAbility.gangBoss => Icons.groups,
+  core.KroneAbility.gambler => Icons.casino,
+  core.KroneAbility.trapper => Icons.crisis_alert,
+  core.KroneAbility.shellGamer => Icons.swap_horiz,
+  core.KroneAbility.impostor => Icons.badge,
+  core.KroneAbility.coiner => Icons.money_off,
+  core.KroneAbility.fence => Icons.storefront,
+  core.KroneAbility.traitor => Icons.heart_broken,
+  core.KroneAbility.graveRobber => Icons.hardware,
+  core.KroneAbility.stringPuller => Icons.pinch,
+  core.KroneAbility.wingedShoes => Icons.ice_skating,
+  core.KroneAbility.magicMirror => Icons.flip,
+  core.KroneAbility.strengthBelt => Icons.fitness_center,
+  core.KroneAbility.snakeDagger => Icons.colorize,
+  core.KroneAbility.cornucopia => Icons.redeem,
+  core.KroneAbility.worldKey => Icons.key,
+  core.KroneAbility.cursedRing => Icons.trip_origin,
+  core.KroneAbility.shackle => Icons.link,
+  core.KroneAbility.goldenScepter => Icons.arrow_circle_up,
+  core.KroneAbility.lodestone => Icons.close_fullscreen,
+  core.KroneAbility.runeShield => Icons.gpp_good,
+  core.KroneAbility.banSeal => Icons.block,
+  core.KroneAbility.warBanner => Icons.flag,
+  core.KroneAbility.berserkerAxe => Icons.bolt,
+  core.KroneAbility.twinBlade => Icons.content_cut,
 };
 
-/// Name von [card], bei Karten mit Fähigkeit der ihrer Figur.
+/// Name von [card], bei Karten mit Fähigkeit der ihrer Figur vor jedem Tausch.
 String kroneCardName(core.Card card) =>
     core.kroneAbilityOf(card)?.label ?? cardName(card);
 
-/// Zeigt [card] groß mit ihrer Fähigkeit.
+/// Zeigt [card] groß mit der [ability], die sie jetzt hat.
 void showKroneCard(
   BuildContext context,
-  core.Card card, {
+  core.Card card,
+  core.KroneAbility ability, {
   required bool spent,
+  bool idle = false,
 }) {
-  final ability = core.kroneAbilityOf(card)!;
   showModalBottomSheet<void>(
     context: context,
     backgroundColor: KomColors.room,
@@ -78,7 +106,7 @@ void showKroneCard(
               figure: CardFigure(
                 name: ability.label,
                 icon: kroneIcon(ability),
-                spent: spent,
+                spent: spent || idle,
               ),
             ),
             const SizedBox(height: 14),
@@ -87,7 +115,10 @@ void showKroneCard(
               child: Text(
                 [
                   ability.text,
+                  if (ability != core.kroneAbilityOf(card))
+                    'Sie hat ihre Fähigkeit beim Hütchenspieler getauscht.',
                   if (spent) 'In dieser Runde ist die Fähigkeit verbraucht.',
+                  if (idle) 'Im Moment kannst du die Fähigkeit nicht nutzen.',
                 ].join('\n\n'),
                 textAlign: TextAlign.center,
                 style: const TextStyle(fontSize: 17, height: 1.4),

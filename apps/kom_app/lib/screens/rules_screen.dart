@@ -87,7 +87,7 @@ class RulesScreen extends StatelessWidget {
           'welche mitspielen. Alle Karten werden reihum verteilt, übrige '
           'bekommen die Ersten links vom Geber. Eigene Fähigkeiten bekommen '
           'die Karten der Packs erst nach und nach, bisher gibt es sie in '
-          'den Packs 1 bis 3. In Pack 2 steckt die Startkarte.',
+          'den Packs 1 bis 5. In Pack 2 steckt die Startkarte.',
     ),
     (
       'Kartenwerte',
@@ -129,11 +129,11 @@ class RulesScreen extends StatelessWidget {
     ),
     (
       'Fähigkeiten',
-      'Bube, Dame, König und Joker aus den Packs 1 bis 3 zeigen eine Figur. '
+      'Bube, Dame, König und Joker aus den Packs 1 bis 5 zeigen eine Figur. '
           'Ihre Fähigkeit darfst du nutzen, wenn du die Karte legst, du musst '
           'aber nicht. Negative wirken immer. Jede wirkt nur einmal, danach '
-          'ist die Figur grau. Halte eine Karte auf der Hand gedrückt, um ihre '
-          'Regel zu lesen.',
+          'ist die Figur grau, ebenso, solange du sie nicht nutzen kannst. '
+          'Halte eine Karte auf der Hand gedrückt, um ihre Regel zu lesen.',
     ),
     (
       'Sperren',
@@ -152,6 +152,20 @@ class RulesScreen extends StatelessWidget {
       'Nach jedem Stich folgt eine Zwischenrunde für besondere Fähigkeiten, '
           'beginnend beim Gewinner. Die App fragt nur, wer etwas tun kann. '
           'Fordern darf nur, wer als Erster dran ist.',
+    ),
+    (
+      'Karten vor dir',
+      'Manche Karten bleiben nach dem Ausspielen vor dir liegen und helfen dir '
+          'später. Links unten steht, wie oft noch. Zauberspiegel und '
+          'Kraftgürtel wählst du beim Legen, nach den anderen fragt die App. '
+          'Hast du keine Karten mehr auf der Hand, nützen sie nichts mehr.',
+    ),
+    (
+      'Eingreifen',
+      'Hat jemand den Runenschild, sagt die App jede Fähigkeit an, bevor sie '
+          'wirkt. Wer ihn hat, kann sie drei Sekunden lang verhindern, mit der '
+          'Taste oder einem Tipp auf die leuchtende Karte. Wer ihn hat, '
+          'verrät die App den anderen nicht.',
     ),
     (
       'Karten zurücknehmen',

@@ -20,6 +20,7 @@ class KronePlay extends KroneMove {
     this.copied,
     this.mimicked,
     this.used = const {},
+    this.items = const [],
   });
 
   /// [cards] ohne Fähigkeiten: gleiche Höhe, jede zählt einfach.
@@ -43,6 +44,10 @@ class KronePlay extends KroneMove {
   /// Karten, die ihre Fähigkeit schon für Höhe und Anzahl brauchen. Steht nur
   /// in Vorschlägen und gehört nicht zum Zug.
   final Set<Card> used;
+
+  /// Zauberspiegel und Kraftgürtel, die mithelfen, bei zwei Malen doppelt. Auch
+  /// das steht nur in Vorschlägen.
+  final List<Card> items;
 
   /// Ob dieselben Karten dasselbe bedeuten.
   bool means(KronePlay other) =>

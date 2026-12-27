@@ -30,7 +30,7 @@ enum KroneUse {
   held,
 }
 
-/// Die Fähigkeiten der Karten, bisher die aus den Packs 1 bis 3. Name und Text
+/// Die Fähigkeiten der Karten, bisher die aus den Packs 1 bis 5. Name und Text
 /// sind frei austauschbar, die Regeln stehen in `KroneRound`.
 enum KroneAbility {
   // --- Pack 1 --------------------------------------------------------------
@@ -337,6 +337,229 @@ enum KroneAbility {
     'Jeder Mitspieler zeigt dir seine zwei höchsten Karten. Du bestimmst, '
         'welche von beiden er ablegen muss.',
     doubles: true,
+  ),
+
+  // --- Pack 4 --------------------------------------------------------------
+  rogue(
+    'Halunke',
+    [KroneKind.support],
+    KroneUse.counts,
+    'Je zwei Halunken erhöhen alle Buben, die du mit ihnen legst, um eins, '
+        'ebenso ein Halunke mit einem Skelett. Statt zu erhöhen kann einer von '
+        'ihnen als zwei Buben zählen.',
+  ),
+  spy(
+    'Spionin',
+    [KroneKind.attack],
+    KroneUse.acts,
+    'Du siehst dir die Karten aller Mitspieler an.',
+  ),
+  gangBoss(
+    'Bandenchefin',
+    [KroneKind.support],
+    KroneUse.counts,
+    'Je zwei Damen, die du mit ihr legst, sie selbst mitgezählt, erhöhen alle '
+        'diese Karten um eins. Zwei Damen zählen also als zwei Könige.',
+  ),
+  gambler(
+    'Glücksspielerin',
+    [KroneKind.attack, KroneKind.negative],
+    KroneUse.acts,
+    'Wirf den Sechser-Würfel. Bei 1 oder 2 bist du selbst gesperrt, bei 3 oder '
+        '4 ein Mitspieler deiner Wahl, bei 5 oder 6 alle Mitspieler. Ungerade '
+        'Zahlen sperren für eine Runde, gerade für zwei.',
+    doubles: true,
+  ),
+  trapper(
+    'Fallenstellerin',
+    [KroneKind.attack],
+    KroneUse.acts,
+    'Der Nächste, der Karten von dir sticht, ist zwei Runden gesperrt.',
+    doubles: true,
+  ),
+  shellGamer(
+    'Hütchenspieler',
+    [KroneKind.support],
+    KroneUse.acts,
+    'Bestimme zwei gleich hohe Karten mit Fähigkeit, die du oder deine '
+        'Mitspieler auf der Hand haben. Sie tauschen ihre Fähigkeiten. Rein '
+        'negative Karten kannst du nicht wählen.',
+  ),
+  impostor(
+    'Hochstapler',
+    [KroneKind.support],
+    KroneUse.counts,
+    'Er zählt als eine, zwei, drei oder vier Karten, wie du willst. Außerdem '
+        'sticht er auch Karten, die genauso hoch sind wie er.',
+  ),
+  coiner(
+    'Falschmünzer',
+    [KroneKind.counter],
+    KroneUse.acts,
+    'Bestimme eine Farbe und wirf den Vierer-Würfel. So viele Runden zählen '
+        'Karten dieser Farbe bei deinen Mitspielern nicht zur Anzahl, und ihre '
+        'Fähigkeiten können sie nicht nutzen.',
+    doubles: true,
+  ),
+  fence(
+    'Hehler',
+    [KroneKind.attack],
+    KroneUse.acts,
+    'Am Ende des Stichs darfst du die Karten daraus an deine Mitspieler '
+        'verteilen, so viele du willst. Ihre Fähigkeiten sind erneuert.',
+  ),
+  traitor(
+    'Verräter',
+    [KroneKind.negative],
+    KroneUse.held,
+    'Solange du ihn auf der Hand hast, kannst du nur Fähigkeiten nutzen, die '
+        'negativ sind.',
+    once: true,
+  ),
+  graveRobber(
+    'Grabräuber',
+    [KroneKind.support],
+    KroneUse.acts,
+    'Nimm eine Karte aus den bisherigen Stichen auf die Hand. Ihre Fähigkeit '
+        'ist erneuert.',
+    doubles: true,
+  ),
+  stringPuller(
+    'Drahtzieher',
+    [KroneKind.attack],
+    KroneUse.acts,
+    'Er bleibt vor dir liegen. Spielt ein Mitspieler eine Karte mit Fähigkeit '
+        'aus, bei der es etwas zu bestimmen gibt, bestimmst du statt ihm. Das '
+        'geht bei jedem einmal, bei der ersten oder erst bei der zweiten. Hast '
+        'du keine Karten mehr, ist es vorbei.',
+  ),
+
+  // --- Pack 5 --------------------------------------------------------------
+  wingedShoes(
+    'Flügelschuhe',
+    [KroneKind.support],
+    KroneUse.acts,
+    'Sie bleiben vor dir liegen. Sticht später jemand deine Karten, kannst du '
+        'sie am Ende des Stichs ablegen und bist noch einmal dran.',
+  ),
+  magicMirror(
+    'Zauberspiegel',
+    [KroneKind.support],
+    KroneUse.acts,
+    'Er bleibt vor dir liegen. Zweimal kannst du damit Karten legen, als wäre '
+        'es eine mehr, auch beide Male zugleich.',
+  ),
+  strengthBelt(
+    'Kraftgürtel',
+    [KroneKind.support],
+    KroneUse.acts,
+    'Er bleibt vor dir liegen. Zweimal kannst du damit deine Karten beim Legen '
+        'um eins erhöhen, auch beide Male zugleich.',
+  ),
+  snakeDagger(
+    'Schlangendolch',
+    [KroneKind.attack],
+    KroneUse.acts,
+    'Er bleibt vor dir liegen. Zweimal, wenn du jemandes Karten stichst, '
+        'kannst du ihn für eine Runde sperren, auch beide Male zugleich.',
+  ),
+  cornucopia(
+    'Füllhorn',
+    [KroneKind.attack],
+    KroneUse.acts,
+    'Jeder Mitspieler wirft den Vierer-Würfel und schenkt dir so viele Karten '
+        'ab Bube, keine negativen. Du entscheidest, welche du annimmst.',
+    doubles: true,
+  ),
+  worldKey(
+    'Weltenschlüssel',
+    [KroneKind.support],
+    KroneUse.acts,
+    'Er bleibt vor dir liegen. Zu Beginn einer Runde kannst du ihn ablegen. '
+        'Nach dem Stich spielst du dann einen zusätzlichen an, in dem nur du '
+        'Fähigkeiten nutzen kannst. In der nächsten Runde beginnt, wer den '
+        'eigentlichen Stich gewonnen hat.',
+  ),
+  cursedRing(
+    'Unglücksring',
+    [KroneKind.negative],
+    KroneUse.held,
+    'Er liegt offen vor dir. Der Vierer-Würfel zeigt, wie viele Runden du Zeit '
+        'hast, ihn auszuspielen. Hast du ihn dann noch, bist du genauso lange '
+        'gesperrt. Danach beginnt es von vorn. Die anderen können ihn von dir '
+        'fordern.',
+    once: true,
+  ),
+  shackle(
+    'Zauberfessel',
+    [KroneKind.attack],
+    KroneUse.acts,
+    'Bestimme eine Karte mit Fähigkeit bei einem Mitspieler und wirf den '
+        'Vierer-Würfel. So viele Runden hat sie keine Fähigkeit, und er darf '
+        'nur sie und Karten mit ihr legen. Danach muss er sie so bald wie '
+        'möglich ausspielen.',
+    doubles: true,
+  ),
+  goldenScepter(
+    'Goldzepter',
+    [KroneKind.support],
+    KroneUse.acts,
+    'Bestimme eine Karte, deine oder die eines anderen, und wirf den '
+        'Vierer-Würfel, eine 1 zählt als 5. Um so viel ist sie bis zum '
+        'nächsten Austeilen höher. Mit Karten ihrer alten Höhe gelegt, macht '
+        'sie auch die so viel höher.',
+  ),
+  lodestone(
+    'Magnetstein',
+    [KroneKind.demand],
+    KroneUse.acts,
+    'Jeder Mitspieler zeigt dir eine Karte mit Fähigkeit, keinen Buben und '
+        'keine negative. Bei jedem kannst du einmal eine andere verlangen. '
+        'Zwei davon darfst du nehmen, ihre Fähigkeiten sind dann erneuert.',
+    doubles: true,
+  ),
+  runeShield(
+    'Runenschild',
+    [KroneKind.counter],
+    KroneUse.held,
+    'Nutzt jemand eine Fähigkeit, kannst du den Runenschild aus der Hand '
+        'ablegen und sie verhindern. Verbraucht ist sie trotzdem. Was schon '
+        'beim Legen zählt, kann er nicht verhindern.',
+  ),
+  banSeal(
+    'Bannsiegel',
+    [KroneKind.counter],
+    KroneUse.acts,
+    'Bestimme eine Höhe und wirf den Vierer-Würfel, eine 1 zählt als 5. So '
+        'viele Runden dürfen deine Mitspieler Karten dieser Höhe nicht '
+        'ausspielen.',
+    doubles: true,
+  ),
+  warBanner(
+    'Kriegsbanner',
+    [KroneKind.support],
+    KroneUse.acts,
+    'Wirf den Vierer-Würfel. So viele Runden zählen deine Karten beim Legen '
+        'als bis zu zwei mehr, wie du willst. Danach zählen sie halb so lange '
+        'als eine weniger, mindestens aber als eine.',
+    doubles: true,
+  ),
+  berserkerAxe(
+    'Berserkeraxt',
+    [KroneKind.support],
+    KroneUse.acts,
+    'Wirf den Vierer-Würfel. So viele Runden sind deine Karten um vier höher. '
+        'Danach sind sie halb so lange um zwei niedriger.',
+    doubles: true,
+  ),
+  twinBlade(
+    'Doppelklinge',
+    [KroneKind.counter],
+    KroneUse.acts,
+    'Bestimme bis zu drei Karten, die du nicht hast. Wer sie hat, legt sie ab. '
+        'Danach nennt reihum jeder Mitspieler eine Karte, bis du eine davon '
+        'hast und ablegst. Sonst legst du deine höchste ab.',
+    doubles: true,
   );
 
   const KroneAbility(
@@ -375,6 +598,15 @@ enum KroneAbility {
       kinds.contains(KroneKind.attack) ||
       kinds.contains(KroneKind.demand);
 
+  /// Bleibt vor dem liegen, der sie ausspielt, und lässt sich später nutzen.
+  /// Die Zahl sagt, wie oft; 0 bei allen anderen.
+  int get uses => switch (this) {
+        figurehead || wingedShoes || worldKey => 1,
+        magicMirror || strengthBelt || snakeDagger => 2,
+        stringPuller => 1,
+        _ => 0,
+      };
+
   /// Wer sie ausspielt, muss sie auch nutzen.
   bool get isForced => isNegative;
 }
@@ -398,28 +630,64 @@ const _pack3 = [
   [KroneAbility.curseWeaver, KroneAbility.necromancer],
 ];
 
-/// Je Pack die Buben, dann je Farbe (Herz, Karo, Kreuz, Pik) Dame und König,
-/// dann die Joker.
+const _pack4 = [
+  [KroneAbility.spy, KroneAbility.shellGamer],
+  [KroneAbility.gangBoss, KroneAbility.impostor],
+  [KroneAbility.gambler, KroneAbility.coiner],
+  [KroneAbility.trapper, KroneAbility.fence],
+];
+const _pack5 = [
+  [KroneAbility.cornucopia, KroneAbility.goldenScepter],
+  [KroneAbility.worldKey, KroneAbility.lodestone],
+  [KroneAbility.cursedRing, KroneAbility.runeShield],
+  [KroneAbility.shackle, KroneAbility.banSeal],
+];
+
+/// Je Pack die Buben, einer für alle oder je Farbe (Herz, Karo, Kreuz, Pik),
+/// dann je Farbe Dame und König, dann die Joker.
 const _packs = [
   (
-    KroneAbility.goblin,
+    [KroneAbility.goblin],
     _pack1,
     [KroneAbility.shifter, KroneAbility.jailer, KroneAbility.dragon],
   ),
   (
-    KroneAbility.sailor,
+    [KroneAbility.sailor],
     _pack2,
     [KroneAbility.kraken, KroneAbility.maelstrom, KroneAbility.siren],
   ),
   (
-    KroneAbility.skeleton,
+    [KroneAbility.skeleton],
     _pack3,
     [KroneAbility.willOWisp, KroneAbility.ward, KroneAbility.reaper],
+  ),
+  (
+    [KroneAbility.rogue],
+    _pack4,
+    [
+      KroneAbility.traitor,
+      KroneAbility.graveRobber,
+      KroneAbility.stringPuller,
+    ],
+  ),
+  (
+    [
+      KroneAbility.wingedShoes,
+      KroneAbility.magicMirror,
+      KroneAbility.strengthBelt,
+      KroneAbility.snakeDagger,
+    ],
+    _pack5,
+    [
+      KroneAbility.warBanner,
+      KroneAbility.berserkerAxe,
+      KroneAbility.twinBlade,
+    ],
   ),
 ];
 
 /// Aus so vielen Packs haben die Karten schon Fähigkeiten.
-const int kronePacksWithAbilities = 3;
+const int kronePacksWithAbilities = 5;
 
 final List<KroneAbility?> _abilities = [
   for (final card in kroneDeck) _abilityOf(card),
@@ -436,7 +704,7 @@ KroneAbility? _abilityOf(Card card) {
         _ => 3,
       };
   return switch (card.rank) {
-    Rank.jack => jacks,
+    Rank.jack => jacks[row() % jacks.length],
     Rank.queen => court[row()][0],
     Rank.king => court[row()][1],
     Rank.joker => jokers[card.id % cardsPerPack - 52],
@@ -452,8 +720,12 @@ KroneAbility? kroneAbilityOf(Card card) => _abilities[card.id];
 bool kronePurelyNegative(Card card) =>
     kroneAbilityOf(card)?.isPurelyNegative ?? false;
 
-/// Der Klabautermann liegt offen vor seinem Besitzer.
-bool kroneLiesOpen(Card card) => kroneAbilityOf(card) == KroneAbility.klabauter;
+/// Klabautermann und Unglücksring liegen offen vor ihrem Besitzer, zählen aber
+/// zu seiner Hand.
+bool kroneLiesOpen(Card card) => const {
+      KroneAbility.klabauter,
+      KroneAbility.cursedRing,
+    }.contains(kroneAbilityOf(card));
 
 /// Ob ein Verbot von [banned] auch [card] trifft. Zahlen, Ass und 2 sind in
 /// allen Packs gleich, Bildkarten und Joker gibt es nur einmal.

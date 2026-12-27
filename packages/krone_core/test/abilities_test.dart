@@ -12,7 +12,7 @@ void main() {
       () {
     final gifted = kroneDeck.where((c) => kroneAbilityOf(c) != null).toList();
     expect(gifted, hasLength(15 * kronePacksWithAbilities));
-    expect(gifted.map(kronePackOf).toSet(), {1, 2, 3});
+    expect(gifted.map(kronePackOf).toSet(), {1, 2, 3, 4, 5});
     expect(gifted.map(kroneAbilityOf).toSet(), KroneAbility.values.toSet());
     expect(gifted.every((c) => c.rank.index >= Rank.jack.index), isTrue);
   });

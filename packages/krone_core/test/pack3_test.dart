@@ -534,6 +534,23 @@ void main() {
     expect(safe.statuses.single.rounds, roll);
   });
 
+  test('Bannkreis: Auch beim Ausspielen wirkt bei den anderen nichts', () {
+    final r = newRound([
+      [ward, ...cs('♠3 ♥3')],
+      [jailer, ...cs('♠A ♥A')],
+      cs('♦5 ♣5'),
+      cs('♦6 ♣6'),
+    ], seed: 4)
+      ..lay(0, [ward])
+      ..answer(0, [0]);
+    _backTo(r, 0);
+    r.lay(0, [c('♠3')]);
+    expect(r.situation(1).silenced, isTrue);
+    r.lay(1, [jailer]);
+    // Sonst käme jetzt die Frage, wen er einsperrt.
+    expect(r.question, isNull);
+  });
+
   test('Sensenmann: jeder zeigt zwei Karten und legt eine ab', () {
     final r = newRound([
       [reaper, ...cs('♠3 ♥3')],

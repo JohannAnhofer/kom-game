@@ -121,6 +121,14 @@ List<int> _anyAnswer(KroneQuestion question, Random random) {
       return cards.sublist(0, question.count);
     case KroneAsk.loot || KroneAsk.oneEach:
       return onePerOwner();
+    case KroneAsk.pair:
+      final rank = question.cards[cards.first].rank;
+      return cards
+          .where((i) => question.cards[i].rank == rank)
+          .take(2)
+          .toList();
+    case KroneAsk.look:
+      return const [];
     case KroneAsk.play:
       return question.sets[random.nextInt(question.sets.length)];
     case KroneAsk.deal:
@@ -185,7 +193,9 @@ class KroneMediumBot extends KroneBot {
         play.rank.index * 10 +
         (breaks(play) ? 60 : 0) +
         (isStrong(play) ? (hurry ? 40 : 400) : 0) +
-        (play.cards.any(situation.isBurden) ? 25 : 0) -
+        (play.cards.any(situation.isBurden) ? 25 : 0) +
+        // Zauberspiegel und Kraftgürtel nur, wenn es sonst nicht geht.
+        play.items.length * 45 -
         // Bei gleichen Karten die größere Anzahl: Sie ist schwerer zu stechen.
         play.size;
 
@@ -203,8 +213,20 @@ class KroneMediumBot extends KroneBot {
   /// Nummern der gewählten Möglichkeiten; keine, wenn die Fähigkeit nichts
   /// bringt.
   static List<int> _answer(KroneView view, KroneQuestion question) {
-    // Als Sirene lässt man den anderen möglichst nichts tun.
+    // Wer für einen anderen entscheidet, trifft damit den, der am weitesten vorn
+    // liegt, und lässt ihn sonst möglichst nichts tun.
     if (question.on != question.player) {
+      if (question.ask == KroneAsk.player &&
+          (question.ability?.kinds.contains(KroneKind.attack) ?? false)) {
+        final others = [
+          for (final (i, p) in question.players.indexed)
+            if (p != question.player) i,
+        ]..sort(
+            (a, b) => view.handSizes[question.players[a]]
+                .compareTo(view.handSizes[question.players[b]]),
+          );
+        if (others.isNotEmpty) return [others.first];
+      }
       if (question.optional) return const [];
       return question.ask == KroneAsk.play
           ? question.sets.first
@@ -360,6 +382,69 @@ class KroneMediumBot extends KroneBot {
         return nearlyDone || view.smallestOpponentHand < 8
             ? const []
             : const [0];
+      case KroneAbility.shellGamer || KroneAbility.spy:
+        return const [];
+      case KroneAbility.coiner:
+        // Die Farbe, von der man selbst am wenigsten hat, haben die anderen.
+        int mine(int i) => view.hand
+            .where((c) => c.suit.index == question.options[i].single)
+            .length;
+        return [sorted(Iterable.generate(question.options.length), mine).first];
+      case KroneAbility.banSeal:
+        // Ohne ihre Zweier kommen die anderen schwer an den Stich.
+        return [
+          question.options.indexWhere((o) => o.single == Rank.two.index),
+        ];
+      case KroneAbility.stringPuller:
+        final attack = question.options.indexWhere(
+          (o) => KroneAbility.values[o.single].kinds.contains(KroneKind.attack),
+        );
+        return [if (attack >= 0) attack];
+      case KroneAbility.graveRobber:
+        return nearlyDone
+            ? const []
+            : byWorth().reversed.take(question.limit).toList();
+      case KroneAbility.fence:
+        // Schwache Karten bekommt, wer vorn liegt. Der Rest bleibt liegen.
+        final to = ahead.firstWhere((i) => players[i] != question.player);
+        final self = players.indexOf(question.player);
+        return [
+          for (final (i, c) in cards.indexed)
+            isStrong(i) || kroneAbilityOf(c) != null ? self : to,
+        ];
+      case KroneAbility.cornucopia:
+        return [
+          if (!nearlyDone)
+            for (var i = 0; i < cards.length; i++)
+              if (isStrong(i)) i,
+        ];
+      case KroneAbility.lodestone:
+        // Zuerst geht es darum, wer eine andere zeigen soll.
+        if (nearlyDone || question.single.isEmpty) return const [];
+        return byWorth().reversed.where(isStrong).take(question.limit).toList();
+      case KroneAbility.shackle:
+        // Niedrige Karten wird man am schwersten los.
+        return [byWorth().first];
+      case KroneAbility.goldenScepter:
+        // Den anderen hilft man damit nicht.
+        return byWorth()
+            .where((i) => view.hand.contains(cards[i]))
+            .take(1)
+            .toList();
+      case KroneAbility.twinBlade:
+        // Danach verlangen die anderen immer die höchste.
+        return question.to == null
+            ? byWorth().reversed.take(question.limit).toList()
+            : const [];
+      case KroneAbility.snakeDagger:
+        return [question.options.length - 1];
+      case KroneAbility.runeShield:
+        final me = question.player;
+        final cause = question.cause!;
+        final hits = question.to == me
+            ? cause.isPurelyNegative
+            : cause.isHostile && (players.isEmpty || players.single == me);
+        return [if (hits) 0];
       case KroneAbility.klabauter when question.ask == KroneAsk.option:
         return nearlyDone ? const [] : const [0];
       default:
