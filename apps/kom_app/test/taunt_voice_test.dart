@@ -81,10 +81,14 @@ void main() {
     final heard = _listen();
     final game = await _open(tester, await testSettings());
     heard.clear();
-    game.taunts.say(1, Taunt.oma);
-    game.taunts.say(0, Taunt.klappe);
-    game.taunts.say(1, Taunt.oma);
-    await tester.pump();
+    for (final (seat, taunt) in const [
+      (1, Taunt.oma),
+      (0, Taunt.klappe),
+      (1, Taunt.oma),
+    ]) {
+      game.taunts.say(seat, taunt);
+      await tester.pump();
+    }
     expect(heard, [Taunt.oma, Taunt.klappe, Taunt.oma]);
     await tester.pumpWidget(const SizedBox());
   });
