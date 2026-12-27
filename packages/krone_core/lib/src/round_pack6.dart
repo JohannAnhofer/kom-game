@@ -351,13 +351,14 @@ extension _Pack6 on KroneRound {
           on: p,
           cards: cards,
           single: cards.toSet(),
+          limit: place.factor,
         ),
         (choices) {
           if (choices.isEmpty) return _endTrick();
           _use(place, prevented: _endTrick, () {
-            final chosen = cards[choices.single];
-            _table.remove(chosen);
-            _take(p, ability, [chosen]);
+            final chosen = [for (final i in choices) cards[i]];
+            _table.removeWhere(chosen.contains);
+            _take(p, ability, chosen);
             _endTrick();
           });
         },

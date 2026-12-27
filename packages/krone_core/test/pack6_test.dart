@@ -649,6 +649,27 @@ void main() {
       }
     });
 
+    test('gibt ausgebaut bis zu zwei Karten', () {
+      final r = _withPlace(postStation, [
+        [masterBuilder, ...cs('♠3 ♠9')],
+        cs('♥4 ♥3'),
+        cs('♦10 ♦3'),
+        low,
+      ])
+        ..lay(0, [masterBuilder])
+        ..answer(0, [0]);
+      _finish(r);
+      r
+        ..lay(0, [c('♠3')])
+        ..lay(1, [c('♥4')])
+        ..lay(2, [c('♦10')]);
+      _finish(r);
+      expect(r.question!.limit, 2);
+      expect(() => r.answer(0, [0, 1, 2]), illegal);
+      r.choose(cs('♥4 ♦10'));
+      expect(r.hand(0), cs('♥4 ♠9 ♦10'));
+    });
+
     test('kommt nach Diebin und Hehler', () {
       final r = _withPlace(postStation, [
         cs('♠3 ♠9'),

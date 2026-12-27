@@ -280,7 +280,9 @@ class KroneQuestionPanel extends StatelessWidget {
       if (_stored.isNotEmpty) 'Darin: ${KroneController.inWords(_stored)}.',
     ].join(' '),
     core.KroneAbility.monastery => 'Sie hat in dieser Runde keine Fähigkeit.',
-    core.KroneAbility.postStation => 'Eine Karte aus dem Stich für deine Hand.',
+    core.KroneAbility.postStation =>
+      '${question.limit == 1 ? 'Eine Karte' : 'Bis zu zwei Karten'} aus dem '
+          'Stich für deine Hand.',
     core.KroneAbility.tavern when question.optional =>
       'Du hast ${_tavern(question.options.single.last)}. Weil die Köchin schon '
           'da war, darfst du einmal neu würfeln.',
@@ -326,7 +328,7 @@ class KroneQuestionPanel extends StatelessWidget {
         'Ausgebaut stichst du mit bis zu vier Karten mehr.',
       core.KroneAbility.treasury => 'Ausgebaut passen vier Karten hinein.',
       core.KroneAbility.postStation =>
-        'Ausbauen bringt bei der Poststation nichts.',
+        'Ausgebaut nimmst du nach jedem Stich bis zu zwei Karten.',
       final ability? => 'Ausgebaut: ${ability.label} wirkt jede Runde.',
       null => 'Ausgebaut wirkt dein Ort stärker oder in jeder Runde.',
     };

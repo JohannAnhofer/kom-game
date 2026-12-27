@@ -1050,6 +1050,7 @@ void main() {
           (core.KroneAbility.treasury, 4),
           (core.KroneAbility.monastery, 1),
           (core.KroneAbility.postStation, 1),
+          (core.KroneAbility.postStation, 2),
           (core.KroneAbility.schemer, 1),
           (core.KroneAbility.schemer, 2),
         ])
