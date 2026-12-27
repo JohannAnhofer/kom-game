@@ -85,7 +85,7 @@ Future<void> _playRound(WidgetTester tester) async {
   // Jede vierte Frage wird verneint. Wer den Wiedergänger immer zurücknimmt,
   // könnte sonst ewig mit ihm weiterspielen.
   var questions = 0;
-  for (var i = 0; i < 4000; i++) {
+  for (var i = 0; i < 8000; i++) {
     final game = _game(tester);
     if (game.stage == TableStage.yourTurn) {
       expect(game.handSizes[0], game.hand.length);
@@ -1663,6 +1663,81 @@ void main() {
       await tester.pump();
       expect(find.text('3 × 3, mit Zauberspiegel'), findsOneWidget);
       await table.close(tester);
+    });
+
+    group('Jägerin außer der Reihe', () {
+      /// Resi hat eine 5 ausgespielt, jetzt ist Franz am Zug.
+      _FixedTable whileOthersPlay() {
+        final huntress = _figure(core.KroneAbility.huntress);
+        final hands = [
+          [huntress, ...'♥D ♠3 ♥3 ♠2'.split(' ').map(_plain)],
+          [
+            core.kroneDeck.firstWhere(core.isStartCard),
+            ...'♠5 ♥6 ♦7 ♣8'.split(' ').map(_plain),
+          ],
+          '♥7 ♦6 ♣7 ♠A ♥9'.split(' ').map(_plain).toList(),
+          '♦5 ♣6 ♠7 ♥8 ♦9'.split(' ').map(_plain).toList(),
+        ];
+        final match =
+            core.KroneMatch(
+              players: 4,
+              rules: core.KroneRules(packs: const [1]),
+              firstDealer: 3,
+              random: Random(3),
+            )..deal([
+              for (var i = 0; i < 5; i++)
+                for (final hand in hands) hand[i],
+            ]);
+        match.play(1, core.KronePlay.plain([_plain('♠5')]));
+        return _FixedTable(match, quickSelect: false);
+      }
+
+      const hint = 'Du kannst die Jägerin schon legen';
+
+      testWidgets('legen und dabei andere überspringen', (tester) async {
+        _setSize(tester, const Size(320, 568));
+        final table = whileOthersPlay();
+        await table.show(tester);
+        final game = table.game;
+        expect((game.active, game.stage), (2, TableStage.watching));
+        expect(find.text(hint), findsOneWidget);
+        expect(game.canPass, isFalse);
+        // Andere Karten gehen nur zusammen mit ihr.
+        game.toggle(_plain('♠2'));
+        expect(game.selected, isEmpty);
+        game.toggle(_figure(core.KroneAbility.huntress));
+        await tester.pump();
+        await tester.tap(find.text('Legen'));
+        await tester.pump();
+        // Bis zur Antwort geht nichts mehr.
+        expect(game.canPlay, isFalse);
+        expect(find.text(hint), findsNothing);
+        await carryOut(tester, table);
+        expect(
+          game.log,
+          contains('Du überspringst Franz und Lisl'),
+          reason: '${game.log}',
+        );
+        expect(table.sent, hasLength(1));
+        await table.close(tester);
+      });
+
+      testWidgets('Kommt jemand zuvor, passt die Auswahl nicht mehr', (
+        tester,
+      ) async {
+        _setSize(tester, const Size(390, 844));
+        final table = whileOthersPlay();
+        await table.show(tester);
+        final game = table.game;
+        game.toggle(_figure(core.KroneAbility.huntress));
+        expect(game.canPlay, isTrue);
+        table.match.play(2, core.KronePlay.plain([_plain('♠A')]));
+        table.update();
+        await table.settle(tester);
+        expect(game.selected, isEmpty);
+        expect(find.text(hint), findsNothing);
+        await table.close(tester);
+      });
     });
 
     testWidgets('Goldzepter: eigene und fremde Karten stehen getrennt', (

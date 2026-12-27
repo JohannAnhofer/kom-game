@@ -528,7 +528,8 @@ class TableHost {
     final seat = match.toMove;
     if (seat == null || !_isBot(seat)) return;
     final version = _version;
-    final wait = _busyUntil - _clock.elapsed + _botPause * pace();
+    final pause = (_botPause + match.hesitation(_isBot)) * pace();
+    final wait = _busyUntil - _clock.elapsed + pause;
     _botTimer = Timer(wait.isNegative ? Duration.zero : wait, () async {
       final play = await match.think(seat);
       if (_closed || version != _version) return;

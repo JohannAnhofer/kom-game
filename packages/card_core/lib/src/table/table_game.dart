@@ -57,6 +57,10 @@ abstract class TableMatch {
   /// Zeit, die Geräte zum Abspielen der Ereignisse ab Nummer [from] brauchen.
   Duration displayTime(int from);
 
+  /// So viel länger wartet die KI mit ihrem Zug, damit ihr ein Mensch
+  /// zuvorkommen kann.
+  Duration hesitation(bool Function(int seat) isBot) => Duration.zero;
+
   /// Berechnet den Zug der KI für [seat]; das Ergebnis führt ihn aus.
   Future<void Function()> think(int seat);
 

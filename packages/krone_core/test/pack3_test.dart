@@ -389,6 +389,39 @@ void main() {
     expect(lockedOut(r).take(5), [2, 2, 3, 3, 0]);
   });
 
+  test('Poltergeist: Man kann auch sich selbst zuerst bestimmen', () {
+    final r = newRound([
+      [poltergeist, ...cs('♠3 ♥3 ♦3 ♣3 ♠4 ♥4 ♦4 ♣4')],
+      cs('♠5 ♥5 ♦5 ♣5 ♠6 ♥6 ♦6 ♣6'),
+      cs('♠7 ♥7 ♦7 ♣7 ♠8 ♥8 ♦8 ♣8'),
+      cs('♠9 ♥9 ♦9 ♣9 ♠10 ♥10 ♦10 ♣10'),
+    ])
+      ..lay(0, [poltergeist]);
+    expect(r.question!.players, [1, 2, 3, 0]);
+    // Die KI trifft lieber andere.
+    final choice = KroneMediumBot().chooseMove(
+      KroneView(
+        hand: r.hand(0),
+        awaitsAlms: false,
+        question: r.question,
+        situation: r.situation(0),
+        othersToAct: 3,
+        handSizes: [1, 8, 8, 8],
+        lockedFor: [0, 0, 0, 0],
+        smallestOpponentHand: 8,
+      ),
+    );
+    expect((choice as KroneAnswer).choices, [0]);
+    r.choose([0]);
+    for (var i = 0; i < 9 && !r.isOver; i++) {
+      playTrick(r, r.toMove!, r.hand(r.toMove!).first);
+    }
+    expect(
+      [for (final e in r.events.whereType<KroneJailed>()) (e.target, e.rounds)],
+      [(0, 1), (1, 2), (2, 2), (3, 2)],
+    );
+  });
+
   group('Doppelgänger', () {
     test('hat die Fähigkeit, die zuletzt genutzt wurde', () {
       final r = newRound([

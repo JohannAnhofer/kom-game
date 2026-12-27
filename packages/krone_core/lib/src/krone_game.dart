@@ -106,6 +106,19 @@ class _KroneTableMatch extends TableMatch {
   Iterable<int> get awaited => [if (_match.toMove case final p?) p];
 
   @override
+  Duration hesitation(bool Function(int seat) isBot) {
+    final round = _match.round;
+    final jumps = [
+      for (var p = 0; p < _match.players; p++)
+        if (!isBot(p) &&
+            round.mayJumpIn(p) &&
+            round.outlook(p).plays(round.hand(p)).isNotEmpty)
+          p,
+    ];
+    return jumps.isEmpty ? Duration.zero : kroneJumpTime;
+  }
+
+  @override
   void move(int seat, MoveMessage message) {
     switch (message.action) {
       case KroneMoveMessage.passName:
@@ -164,6 +177,10 @@ class _KroneTableMatch extends TableMatch {
   Map<String, Object?> view(int seat, List<SeatInfo> seats) =>
       KroneSnapshot.of(_match, seats, seat).toJson();
 }
+
+/// So viel länger wartet die KI, wenn ein Mensch die Jägerin außer der Reihe
+/// legen könnte.
+const kroneJumpTime = Duration(milliseconds: 2500);
 
 /// So lange zeigen die Geräte ein Ereignis, bevor es weitergeht.
 Duration kroneShowTime(KroneEvent event) => Duration(

@@ -136,6 +136,14 @@ class RulesScreen extends StatelessWidget {
           'Halte eine Karte auf der Hand gedrückt, um ihre Regel zu lesen.',
     ),
     (
+      'Jägerin',
+      'Sie darfst du als Einzige legen, wenn jemand anderes dran ist, allein '
+          'oder mit anderen Karten. Das geht, solange du im Stich noch nichts '
+          'gelegt und nicht gepasst hast und nicht gesperrt bist. Stechen '
+          'musst du trotzdem. Die Computerspieler lassen dir dafür etwas mehr '
+          'Zeit.',
+    ),
+    (
       'Sperren',
       'Wer gesperrt ist, setzt aus, im Stich und in der Zwischenrunde. War '
           'er im laufenden Stich noch nicht dran, zählt dieser schon mit. '

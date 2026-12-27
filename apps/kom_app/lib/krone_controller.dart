@@ -135,7 +135,15 @@ class KroneController extends HostedTableController<KroneSnapshot> {
   /// Die Vampirin kann inzwischen Joker sein.
   Rank _rankOf(Card card) => situation.rankOf(card);
 
-  bool get _yours => stage == TableStage.yourTurn && question == null;
+  bool get _yours =>
+      stage == TableStage.yourTurn && question == null || canJumpIn;
+
+  /// Jemand anderes ist am Zug, aber der Mensch kann die Jägerin legen.
+  bool get canJumpIn =>
+      stage == TableStage.watching &&
+      isUpToDate &&
+      situation.jumpsIn &&
+      _possible.isNotEmpty;
 
   /// Die Entscheidung, die beim Menschen liegt, meist über eine Fähigkeit.
   KroneQuestion? get question =>
@@ -294,7 +302,8 @@ class KroneController extends HostedTableController<KroneSnapshot> {
   bool get canPlay =>
       _yours && situation.readings(selected.toList()).isNotEmpty;
 
-  bool get canPass => _yours && toBeat != null && !situation.mustBeat;
+  bool get canPass =>
+      _yours && !canJumpIn && toBeat != null && !situation.mustBeat;
 
   // --- Was der Mensch tut --------------------------------------------------
 
@@ -305,6 +314,12 @@ class KroneController extends HostedTableController<KroneSnapshot> {
       return;
     }
     if (!canSelect) return;
+    // Außer der Reihe geht nur, was mit der Jägerin zusammenpasst.
+    if (canJumpIn &&
+        !playableCards.contains(card) &&
+        !selected.contains(card)) {
+      return;
+    }
     readings = const [];
     if (givesAlms) {
       // Almosen sind immer alle Karten einer Höhe.
@@ -585,6 +600,8 @@ class KroneController extends HostedTableController<KroneSnapshot> {
   @override
   void enqueue(KroneEvent event) {
     final time = kroneShowTime(event).inMilliseconds;
+    // Was die gewählten Karten bedeuten können, gilt jetzt vielleicht nicht mehr.
+    readings = const [];
     switch (event) {
       case KroneTribute():
         addStep(time, () {
@@ -1277,6 +1294,9 @@ class KroneController extends HostedTableController<KroneSnapshot> {
     }
   }
 
+  /// So viele Ereignisse waren zuletzt abgespielt.
+  int _settledAt = 0;
+
   @override
   void settle(KroneSnapshot table) {
     if (table.phase != KronePhase.playing) {
@@ -1286,6 +1306,9 @@ class KroneController extends HostedTableController<KroneSnapshot> {
     final player = table.toMove;
     awaitMove(player);
     message = null;
+    // Was für die Jägerin gewählt war, passt vielleicht nicht mehr.
+    if (_settledAt != table.events.length && !canPlay) selected.clear();
+    _settledAt = table.events.length;
     if (table.question?.ability == KroneAbility.runeShield) {
       // Die Antwort ist schon unterwegs.
       if (_reacted) stage = TableStage.watching;

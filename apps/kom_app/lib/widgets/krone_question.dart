@@ -206,7 +206,7 @@ class KroneQuestionPanel extends StatelessWidget {
     core.KroneAbility.curseWeaver => 'So viel niedriger und so lange:',
     core.KroneAbility.warlock => 'So viel höher und so lange:',
     core.KroneAbility.poltergeist =>
-      'Er ist zwei Runden gesperrt, dann der Nächste und so weiter.',
+      'Zwei Runden gesperrt, dann der Nächste. Du nur eine Runde.',
     core.KroneAbility.necromancer when question.ask == core.KroneAsk.player =>
       'Hat er die Karte, bekommt er dafür den Totenbeschwörer.',
     core.KroneAbility.necromancer =>

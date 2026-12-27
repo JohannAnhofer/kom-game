@@ -56,7 +56,7 @@ class KroneSnapshot {
       events: [for (final e in match.round.events) e.seenBy(seat, n)],
       toMove: match.toMove == null || secret ? null : turned(match.toMove!),
       question: question?.player == seat ? question!.seenBy(seat, n) : null,
-      situation: match.round.situation(seat),
+      situation: match.round.outlook(seat),
       bans: match.round.bansFor(seat),
       statuses: [for (final s in match.round.statuses) s.seenBy(seat, n)],
       laid: fromHere([for (var p = 0; p < n; p++) match.round.laidBy(p)]),
@@ -143,7 +143,7 @@ class KroneSnapshot {
   /// Was der Empfänger gerade entscheiden muss.
   final KroneQuestion? question;
 
-  /// Was der Empfänger gerade legen darf.
+  /// Was der Empfänger gerade legen darf, vielleicht auch außer der Reihe.
   final KroneSituation situation;
 
   /// Karten, die der Empfänger nicht legen darf, und wie viele Stiche noch.

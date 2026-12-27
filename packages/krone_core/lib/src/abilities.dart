@@ -54,7 +54,10 @@ enum KroneAbility {
     [KroneKind.attack],
     KroneUse.acts,
     'Überspringe beliebig viele Spieler direkt nach dir. Sie sind in diesem '
-        'Stich nicht mehr dran und in der Runde darauf gesperrt.',
+        'Stich nicht mehr dran und in der Runde darauf gesperrt. Solange du im '
+        'Stich noch nichts gelegt und nicht gepasst hast, darfst du sie auch '
+        'legen, wenn jemand anderes dran ist. Dann überspringst du alle, die '
+        'vor dir dran gewesen wären.',
     doubles: true,
   ),
   guard(
@@ -291,9 +294,9 @@ enum KroneAbility {
     'Poltergeist',
     [KroneKind.attack, KroneKind.negative],
     KroneUse.acts,
-    'Bestimme einen Mitspieler. Er ist zwei Runden gesperrt, danach der links '
-        'von ihm und so weiter, bis jeder einmal dran war. Dich selbst trifft '
-        'es nur eine Runde.',
+    'Bestimme, wen es zuerst trifft, auch dich selbst. Er ist zwei Runden '
+        'gesperrt, danach der links von ihm und so weiter, bis jeder einmal '
+        'dran war. Dich selbst trifft es nur eine Runde.',
     doubles: true,
   ),
   doppelganger(

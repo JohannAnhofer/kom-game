@@ -135,6 +135,10 @@ class KroneRound {
   /// Wen die Jägerin im laufenden Stich übersprungen hat.
   final Set<int> _skipped = {};
 
+  /// Wer an der Reihe gewesen wäre, bevor sich jemand mit der Jägerin
+  /// dazwischengedrängt hat.
+  final List<int> _jumped = [];
+
   /// Karten, deren Fähigkeit verbraucht ist.
   final Set<Card> _spent = {};
 
@@ -418,8 +422,28 @@ class KroneRound {
         max(_amount(player, KroneMark.lowered), plagued ? 1 : 0);
   }
 
-  /// Was [player] gerade legen darf.
-  KroneSituation situation(int player) {
+  /// Mit der Jägerin darf [player] auch legen, wenn jemand anderes am Zug ist,
+  /// solange er in diesem Stich weder gelegt noch gepasst hat.
+  bool mayJumpIn(int player) =>
+      toMove != null &&
+      toMove != player &&
+      question == null &&
+      !awaitsAlms &&
+      isPlaying(player) &&
+      !hasActed(player) &&
+      !_skipped.contains(player) &&
+      !_isLocked(player) &&
+      !_isResting(player) &&
+      _puppet?.target != player;
+
+  /// Was [player] jetzt legen könnte, vielleicht auch außer der Reihe.
+  KroneSituation outlook(int player) =>
+      _outlook(player, jumpsIn: mayJumpIn(player));
+
+  /// Was [player] legen darf, wenn er am Zug ist.
+  KroneSituation situation(int player) => _outlook(player, jumpsIn: false);
+
+  KroneSituation _outlook(int player, {required bool jumpsIn}) {
     final shackled = _isShielded(player)
         ? null
         : _effects
@@ -431,7 +455,10 @@ class KroneRound {
                   _hands[player].contains(e.card),
             )
             .firstOrNull;
-    if (shackled != null) return _situation(player, only: shackled.card);
+    if (shackled != null) {
+      return _situation(player, only: shackled.card, jumpsIn: jumpsIn);
+    }
+    if (jumpsIn) return _situation(player, jumpsIn: true);
     for (final card in _due.where(_hands[player].contains)) {
       final now = _situation(player, only: card, mustBeat: true);
       if (now.plays(_hands[player]).isNotEmpty) return now;
@@ -439,7 +466,12 @@ class KroneRound {
     return _situation(player);
   }
 
-  KroneSituation _situation(int player, {Card? only, bool mustBeat = false}) =>
+  KroneSituation _situation(
+    int player, {
+    Card? only,
+    bool mustBeat = false,
+    bool jumpsIn = false,
+  }) =>
       KroneSituation(
         toBeat: toBeat,
         spent: spent,
@@ -487,6 +519,7 @@ class KroneRound {
         wall: _wallAgainst(player),
         stored: storedBy(player),
         learned: _learned,
+        jumpsIn: jumpsIn,
       );
 
   /// Um wie viel jede Karte höher oder niedriger ist. Es zählen die stärkste
@@ -532,13 +565,23 @@ class KroneRound {
   }
 
   void play(int player, KronePlay play) {
-    _checkPlaying(player);
+    final jumpsIn = mayJumpIn(player);
+    if (!jumpsIn) _checkPlaying(player);
     if (!play.cards.every(_hands[player].contains)) {
       throw IllegalMoveException('Karte ist nicht auf der Hand');
     }
-    final reading = situation(player).find(play);
+    final reading = outlook(player).find(play);
     if (reading == null) {
       throw IllegalMoveException('$play darf hier nicht gelegt werden');
+    }
+    _jumped.clear();
+    if (jumpsIn) {
+      _jumped.addAll([
+        for (final p in [_toMove, ..._after(_toMove)].takeWhile(
+          (p) => p != player,
+        ))
+          if (isPlaying(p) && !hasActed(p) && !_skipped.contains(p)) p,
+      ]);
     }
     _lay(player, reading);
     _run();

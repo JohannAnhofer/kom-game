@@ -253,7 +253,8 @@ Namen und Texte der Figuren stehen in `KroneAbility`, hier das Zusammenspiel:
 - Dieselben Karten können Verschiedenes bedeuten (Buben, Gauklerin, Riese, Gestaltwandler, Doppelgänger, Totenbeschwörer). `KroneSituation.readings` liefert alle erlaubten Bedeutungen, ein Zug nennt immer Höhe, Anzahl, Gestalt und geborgte Fähigkeit.
 - Braucht eine Fähigkeit eine Entscheidung, stellt die Runde eine `KroneQuestion`. Was danach noch kommt, wartet in `KroneRound._steps`; die Wirkungen selbst stehen in `round_abilities.dart`.
 - Auf jeden Stich folgt eine Zwischenrunde. Eine Sperre von n Runden trifft n Stiche und n Zwischenrunden, ab dem nächsten Mal, wo der Spieler dran wäre. Mehrere Sperren zählen nicht zusammen.
-- Die Jägerin sperrt in der Runde nach dem Überspringen.
+- Die Jägerin sperrt in der Runde nach dem Überspringen. Wer in einem Stich weder gelegt noch gepasst hat und nicht gesperrt ist, darf sie auch außer der Reihe legen, allein oder mit anderen Karten (`KroneRound.mayJumpIn`). Wer vor ihm dran gewesen wäre, ist dann übersprungen. Damit ein Mensch dazu kommt, wartet die KI dann etwas länger (`kroneJumpTime`).
+- Beim Poltergeist kann man auch sich selbst als Ersten bestimmen.
 - Der Drache darf auch gesperrt gelegt werden und sticht Joker, aber nicht die Wächterin. Er beendet, was die anderen zuvor in diesem Stich bewirkt haben; Wirkungen aus früheren Stichen laufen weiter.
 - Zuerst nimmt die Diebin Karten zurück, dann der Wiedergänger. Wer keine Karten mehr hat, bekommt keine mehr.
 - Fordern (Zöllner, Totenbeschwörer) darf nur, wer in der Zwischenrunde als Erster dran ist. Hat der Totenbeschwörer nach Tribut und Almosen einmal den Besitzer gewechselt, kann niemand mehr mit ihm fordern, als 2 geht er weiterhin.

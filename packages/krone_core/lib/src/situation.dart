@@ -36,6 +36,7 @@ class KroneSituation {
     this.wall = 0,
     this.stored = const {},
     this.learned = const {},
+    this.jumpsIn = false,
   });
 
   /// Der Stand aus [toJson]. Was auf dem Tisch liegt und lag, steht schon in
@@ -96,6 +97,7 @@ class KroneSituation {
             for (final i in l.skip(1)) KroneAbility.values[i as int],
           ],
       },
+      jumpsIn: json['jumpsIn'] as bool? ?? false,
     );
   }
 
@@ -174,6 +176,10 @@ class KroneSituation {
   /// Der Gelehrte, sobald er wieder auf der Hand ist, und was er dann kann.
   final Map<Card, List<KroneAbility>> learned;
 
+  /// Jemand anderes ist am Zug: Der Spieler darf nur dazwischen, und zwar mit
+  /// der Jägerin.
+  final bool jumpsIn;
+
   Map<String, Object?> toJson() {
     List<int> ids(Iterable<Card> cards) => [for (final c in cards) c.id];
     List<List<int>> numbers(Map<Card, int> cards) => [
@@ -209,6 +215,7 @@ class KroneSituation {
           for (final MapEntry(key: c, value: all) in learned.entries)
             [c.id, for (final a in all) a.index],
         ],
+      if (jumpsIn) 'jumpsIn': true,
     };
   }
 
@@ -308,7 +315,25 @@ class KroneSituation {
         _read(cards, shifter, copied, mimic, mimicked, result);
       }
     }
-    return result.values.toList();
+    return [
+      for (final play in result.values)
+        if (!jumpsIn || _hunts(play)) play,
+    ];
+  }
+
+  /// Ob mit [play] die Jägerin wirkt.
+  bool _hunts(KronePlay play) {
+    if (play.cards.any(kroneUntouchable)) return false;
+    bool borrowed(Card? from) =>
+        from != null && ownAbilityOf(from) == KroneAbility.huntress;
+    return play.cards.any(
+      (c) => switch (abilityOf(c)) {
+        KroneAbility.shifter => borrowed(play.copied),
+        KroneAbility.doppelganger => play.mimicked != null &&
+            kroneAbilityOf(play.mimicked!) == KroneAbility.huntress,
+        _ => abilitiesOf(c).contains(KroneAbility.huntress),
+      },
+    );
   }
 
   void _read(
@@ -689,6 +714,7 @@ class KroneSituation {
         KroneAbility.doppelganger,
         KroneAbility.shifter,
       }.contains(abilityOf(card)) ||
+      jumpsIn && abilityOf(card) == KroneAbility.huntress ||
       learned.containsKey(card);
 
   int _byRank(Card a, Card b) {

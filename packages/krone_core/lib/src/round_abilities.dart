@@ -449,7 +449,8 @@ extension _Abilities on KroneRound {
             ability == KroneAbility.basilisk) {
           acting.announced = true;
           act();
-        } else if (_asksFirst.contains(ability)) {
+        } else if (_asksFirst.contains(ability) &&
+            (ability != KroneAbility.huntress || _jumped.isEmpty)) {
           act();
         } else {
           _announce(acting, act);
@@ -759,7 +760,9 @@ extension _Abilities on KroneRound {
           _events.add(KroneShifted(player, player, amount, rounds));
         });
       case KroneAbility.poltergeist:
-        _askPlayer(player, ability, _rivals(player), (target) {
+        // Auch sich selbst kann man als Ersten bestimmen.
+        final all = [..._rivals(player), if (isPlaying(player)) player];
+        _askPlayer(player, ability, all, (target) {
           used();
           drain();
           final after = [target, ..._after(target)];
@@ -1308,34 +1311,62 @@ extension _Abilities on KroneRound {
     laid.forEach(_clear);
   }
 
+  /// Wer sich vordrängt, überspringt alle, die vorher dran gewesen wären. Danach
+  /// geht es wie sonst um die Spieler nach ihm.
   void _hunt(int player, Card card, int factor, _Step used) {
-    final next = _rivals(player)
-        .where((p) => !hasActed(p) && !_skipped.contains(p))
-        .toList();
-    _askPlayer(player, KroneAbility.huntress, next, (last) {
-      used();
-      final hit = <int>[];
-      _first([
-        for (final p in next.take(next.indexOf(last) + 1))
-          () => _strike(p, KroneAbility.huntress, player, () => hit.add(p)),
-        () {
-          if (hit.isEmpty) return;
-          _drain(player, KroneAbility.huntress);
-          _skipped.addAll(hit);
-          for (final p in hit) {
-            _impose(
-              KroneMark.locked,
-              card,
-              player,
-              p,
-              factor,
-              from: _time + 2,
-            );
-          }
-          _events.add(KroneSkipped(player, hit));
-        },
-      ]);
-    });
+    final jumped = _jumped.toList();
+    _jumped.clear();
+    _first([
+      if (jumped.isNotEmpty) () => _skip(player, card, factor, used, jumped),
+      () {
+        final next = _rivals(player)
+            .where(
+              (p) =>
+                  !hasActed(p) && !_skipped.contains(p) && !jumped.contains(p),
+            )
+            .toList();
+        _askPlayer(player, KroneAbility.huntress, next, (last) {
+          _skip(
+            player,
+            card,
+            factor,
+            used,
+            next.sublist(0, next.indexOf(last) + 1),
+          );
+        });
+      },
+    ]);
+  }
+
+  void _skip(
+    int player,
+    Card card,
+    int factor,
+    _Step used,
+    List<int> players,
+  ) {
+    used();
+    final hit = <int>[];
+    _first([
+      for (final p in players)
+        () => _strike(p, KroneAbility.huntress, player, () => hit.add(p)),
+      () {
+        if (hit.isEmpty) return;
+        _drain(player, KroneAbility.huntress);
+        _skipped.addAll(hit);
+        for (final p in hit) {
+          _impose(
+            KroneMark.locked,
+            card,
+            player,
+            p,
+            factor,
+            from: _time + 2,
+          );
+        }
+        _events.add(KroneSkipped(player, hit));
+      },
+    ]);
   }
 
   void _judge(int player, Card card, int factor, _Step used) {

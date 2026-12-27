@@ -350,6 +350,9 @@ class KroneMediumBot extends KroneBot {
       case KroneAbility.huntress:
         // Wer alle überspringt, gewinnt den Stich.
         return [players.length - 1];
+      case KroneAbility.poltergeist:
+        // Sich selbst sperrt man lieber erst zum Schluss.
+        return [ahead.firstWhere((i) => players[i] != question.player)];
       case KroneAbility.collector:
         return richest();
       case KroneAbility.fishmonger:

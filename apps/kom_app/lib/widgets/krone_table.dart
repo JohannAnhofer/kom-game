@@ -131,6 +131,7 @@ class KroneTable extends StatelessWidget {
         if (game.situation.needsDragon) return 'Hier hilft nur noch der Drache';
         return '${_count(toBeat.size)} ${_height(toBeat.rank)}';
       default:
+        if (game.canJumpIn) return 'Du kannst die Jägerin schon legen';
         final p = game.active;
         return p == null || p == _human ? '' : '${game.nameOf(p)} ist dran';
     }
@@ -212,7 +213,9 @@ class KroneTable extends StatelessWidget {
       ];
     }
     // Bis jemand anspielt, braucht der Hinweis die ganze Zeile.
-    if (game.opening && game.stage != TableStage.yourTurn) return const [];
+    if (game.opening && game.stage != TableStage.yourTurn && !game.canJumpIn) {
+      return const [];
+    }
     return [
       OutlinedButton(
         onPressed: game.canPass
