@@ -79,7 +79,7 @@ IconData kroneIcon(core.KroneAbility ability) => switch (ability) {
   core.KroneAbility.twinBlade => const IconData(0xE93E, fontFamily: _signs),
 };
 
-/// Name von [card], bei Karten mit Fähigkeit der ihrer Figur.
+/// Name von [card], bei Karten mit Fähigkeit der ihrer Figur vor jedem Tausch.
 String kroneCardName(core.Card card) =>
     core.kroneAbilityOf(card)?.label ?? cardName(card);
 
@@ -89,6 +89,7 @@ void showKroneCard(
   core.Card card,
   core.KroneAbility ability, {
   required bool spent,
+  bool idle = false,
 }) {
   showModalBottomSheet<void>(
     context: context,
@@ -114,7 +115,7 @@ void showKroneCard(
                 name: ability.label,
                 icon: kroneIcon(ability),
                 picture: kronePicture(ability),
-                spent: spent,
+                spent: spent || idle,
               ),
             ),
             const SizedBox(height: 14),
@@ -126,6 +127,7 @@ void showKroneCard(
                   if (ability != core.kroneAbilityOf(card))
                     'Sie hat ihre Fähigkeit beim Hütchenspieler getauscht.',
                   if (spent) 'In dieser Runde ist die Fähigkeit verbraucht.',
+                  if (idle) 'Im Moment kannst du die Fähigkeit nicht nutzen.',
                 ].join('\n\n'),
                 textAlign: TextAlign.center,
                 style: const TextStyle(fontSize: 17, height: 1.4),

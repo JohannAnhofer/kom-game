@@ -246,7 +246,7 @@ Der Name ist ein Arbeitstitel. Bisher gibt es das Grundspiel und die Fähigkeite
 
 Namen und Texte der Figuren stehen in `KroneAbility`, hier das Zusammenspiel:
 
-- Jede Fähigkeit wirkt nur einmal je Runde (`KroneRound.spent`). Zöllner, Fischhändlerin und Totenbeschwörer erneuern die Karte, die sie bringen, außer wo `KroneAbility.once` das ausschließt. Wiedergänger und Doppelgänger erneuern sich selbst, der Totenbeschwörer geht zweimal.
+- Jede Fähigkeit wirkt nur einmal je Runde (`KroneRound.spent`). Zöllner, Fischhändlerin, Totenbeschwörer, Hehler, Grabräuber und Magnetstein erneuern die Karten, die sie bringen, außer wo `KroneAbility.once` das ausschließt. Wiedergänger und Doppelgänger erneuern sich selbst, der Totenbeschwörer geht zweimal.
 - Dieselben Karten können Verschiedenes bedeuten (Buben, Gauklerin, Riese, Gestaltwandler, Doppelgänger, Totenbeschwörer). `KroneSituation.readings` liefert alle erlaubten Bedeutungen, ein Zug nennt immer Höhe, Anzahl, Gestalt und geborgte Fähigkeit.
 - Braucht eine Fähigkeit eine Entscheidung, stellt die Runde eine `KroneQuestion`. Was danach noch kommt, wartet in `KroneRound._steps`; die Wirkungen selbst stehen in `round_abilities.dart`.
 - Auf jeden Stich folgt eine Zwischenrunde. Eine Sperre von n Runden trifft n Stiche und n Zwischenrunden, ab dem nächsten Mal, wo der Spieler dran wäre. Mehrere Sperren zählen nicht zusammen.
@@ -255,22 +255,24 @@ Namen und Texte der Figuren stehen in `KroneAbility`, hier das Zusammenspiel:
 - Zuerst nimmt die Diebin Karten zurück, dann der Wiedergänger. Wer keine Karten mehr hat, bekommt keine mehr.
 - Fordern (Zöllner, Totenbeschwörer) darf nur, wer in der Zwischenrunde als Erster dran ist. Hat der Totenbeschwörer nach Tribut und Almosen einmal den Besitzer gewechselt, kann niemand mehr mit ihm fordern, als 2 geht er weiterhin.
 - Wer die Schmugglerin hat, gibt statt einer geforderten Karte eine beliebige andere, aber keine negative.
-- Rein negative Karten (Klabautermann, Zauberlehrling) gehen weder als Tribut oder Almosen noch als Geschenk weg. Den Klabautermann kann auch niemand fordern oder ziehen, er liegt offen, zählt aber zur Hand.
+- Rein negative Karten (Klabautermann, Zauberlehrling) gehen weder als Tribut oder Almosen noch als Geschenk weg. Den Klabautermann kann auch niemand fordern oder ziehen. Er und der Unglücksring liegen offen, zählen aber zur Hand.
 - Erhöhungen zählen nicht zusammen, die stärkste gilt; ebenso beim Erniedrigen. Beides wird miteinander verrechnet und endet bei 3 und Joker.
 - Die Galionsfigur wehrt die erste Wirkung ganz ab, danach schützt sie so lange, wie der Würfel zeigt. Dauerhaftes läuft darunter weiter und trifft erst, wenn der Schutz vorbei ist.
 - Die Schwarzmagierin verdoppelt nur Fähigkeiten mit `KroneAbility.doubles`, bei Dauer und Stärke nur die Dauer. Bringt das Verdoppeln nichts, bleibt sie liegen und wartet auf die nächste Fähigkeit (`_drain`). Bei geborgten Fähigkeiten zählt die geborgte. Der Zöllner bringt dann die zwei höchsten Karten, der Totenbeschwörer fordert zwei, die Krake zieht vier von jedem, der Mahlstrom nimmt sechs von jedem, und die Sirene spielt zwei Stiche lang.
 - Wer seine letzte Karte legt und noch gesperrt ist, bekommt seinen Platz erst, wenn die Sperre vorbei ist.
 - Die Reihenfolge nach dem Mahlstrom gilt bis zum Ende der Runde.
 - Kann niemand anspielen, vergeht eine Runde ohne Stich.
-- Ohne eigene Fähigkeiten (Bannkreis, Verräter, Nebenrunde, Falschmünzer) wirken nur noch rein negative Karten. Das gilt schon beim Ausspielen.
+- Ohne eigene Fähigkeiten (Bannkreis, Nebenrunde, Falschmünzer) wirken nur noch rein negative Karten, mit dem Verräter auf der Hand alle, die auch negativ sind. Das gilt schon beim Ausspielen.
 - Karten, die liegen bleiben (`Laid`), lassen sich so oft nutzen, wie `KroneAbility.uses` sagt. Zauberspiegel und Kraftgürtel stecken in den Bedeutungen eines Zugs: Es zählt immer die, die am wenigsten davon verbraucht. Verdoppelt wird keine davon.
 - Solange jemand den Runenschild hat, kündigt `KroneAnnounced` jede Fähigkeit an, sobald ihr Ziel feststeht, und die Runde fragt nur ihn. Alle anderen sehen in dieser Zeit `toMove == null`, damit niemand merkt, wer ihn hat. Was schon beim Legen zählt, kann er nicht verhindern. Gegen eigene Karten hilft er nur, wenn sie negativ sind.
 - Der Drahtzieher bestimmt nur bei Fähigkeiten, bei denen es etwas zu entscheiden gibt, bei jedem Mitspieler einmal, bei der ersten oder der zweiten.
 - Falschmünzer: Karten der Farbe dürfen mitgelegt werden, zählen aber nicht. Mindestens eine Karte muss zählen.
 - Bannsiegel verbietet die aufgedruckte Höhe. Rein negative Karten treffen weder Bannsiegel noch Falschmünzer.
-- Goldzepter erhöht eine Karte bis zum nächsten Austeilen, auch wenn sie den Besitzer wechselt.
-- Weltenschlüssel: Die Nebenrunde kommt vor dem eigentlichen Stich. Danach spielt an, wer sonst angespielt hätte, und es vergeht dabei keine Runde.
-- Der Unglücksring liegt offen, zählt aber zur Hand und lässt sich nicht fordern. n Runden Zeit, n Runden Sperre, dann ein neuer Wurf.
+- Goldzepter erhöht eine Karte, auch die eines anderen, bis zum nächsten Austeilen und auch, wenn sie den Besitzer wechselt.
+- Magnetstein: Gezeigt werden auch verbrauchte Karten, wenn sie sich erneuern lassen.
+- Weltenschlüssel: Wer ihn hat, entscheidet zu Beginn der Runde. Die Nebenrunde kommt nach dem eigentlichen Stich und vor der Zwischenrunde, es vergeht dabei keine Zeit. Danach zählt weiter, wer den eigentlichen Stich gewonnen hat. Ist der Besitzer bis dahin gesperrt oder fertig, entfällt sie.
+- Unglücksring: n Runden Zeit, n Runden Sperre, dann ein neuer Wurf. Er lässt sich fordern und beginnt beim neuen Besitzer von vorn.
+- Nach dem Hütchenspieler trägt eine Karte überall Namen und Zeichen der Figur, deren Fähigkeit sie jetzt hat (`KroneController.nameOfCard`).
 - Zauberfessel: Nach den gewürfelten Runden muss die Karte weg, sobald sie sich legen lässt.
 - Kriegsbanner und Berserkeraxt: Der Nachteil dauert halb so lange wie der Vorteil, abgerundet.
 - Doppelklinge: Zahlen, Ass und 2 treffen in allen Packs. Danach nennt zuerst, wer am meisten verloren hat.

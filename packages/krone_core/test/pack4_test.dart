@@ -15,6 +15,8 @@ final fence = g('♠K');
 final traitor = kroneDeck[165 + 52];
 final graveRobber = kroneDeck[165 + 53];
 final stringPuller = kroneDeck[165 + 54];
+final apprentice = c('♥D', pack: 3);
+final poltergeist = c('♦K', pack: 3);
 
 /// Alle anderen passen, bis [player] wieder an der Reihe ist.
 void _backTo(KroneRound r, int player) {
@@ -221,20 +223,38 @@ void main() {
     expect(r.events.whereType<KroneTaken>().single.player, 3);
   });
 
-  test('Verräter: auf der Hand macht er machtlos', () {
+  test('Verräter: auf der Hand lässt er nur negative Fähigkeiten', () {
     final r = newRound([
-      [huntress, traitor, ...cs('♠3')],
+      [huntress, gambler, poltergeist, apprentice, traitor, ...cs('♠3')],
       cs('♠5 ♥5'),
       cs('♦5 ♣5'),
       cs('♦6 ♣6'),
     ]);
-    expect(r.situation(0).silenced, isTrue);
-    expect(r.situation(1).silenced, isFalse);
+    final now = r.situation(0);
+    expect((now.betrayed, now.silenced), (true, false));
+    expect(r.situation(1).betrayed, isFalse);
+    expect(now.abilityOf(huntress), isNull);
+    // Halb negativ genügt.
+    for (final card in [gambler, poltergeist, apprentice, traitor]) {
+      expect(now.abilityOf(card), kroneAbilityOf(card));
+    }
     r.lay(0, [huntress]);
     expect(r.question, isNull);
     _backTo(r, 0);
     r.lay(0, [traitor]);
-    expect(r.situation(0).silenced, isFalse);
+    expect(r.situation(0).betrayed, isFalse);
+    expect(r.situation(0).abilityOf(gambler), KroneAbility.gambler);
+  });
+
+  test('Verräter: Der Poltergeist wirkt trotzdem', () {
+    final r = newRound([
+      [poltergeist, traitor, ...cs('♠3 ♥3')],
+      cs('♠5 ♥5'),
+      cs('♦5 ♣5'),
+      cs('♦6 ♣6'),
+    ])
+      ..lay(0, [poltergeist]);
+    expect(r.question!.ability, KroneAbility.poltergeist);
   });
 
   test('Grabräuber: holt eine Karte aus früheren Stichen', () {

@@ -124,7 +124,9 @@ Future<void> _playRound(WidgetTester tester) async {
         // „König“ steht auch als Titel bei einem Spieler.
         final button = find.descendant(
           of: find.byType(KroneReadingPanel),
-          matching: find.text(KroneReadingPanel.label(reading)),
+          matching: find.text(
+            KroneReadingPanel.label(reading, game.nameOfCard),
+          ),
         );
         await tester.ensureVisible(button);
         await tester.tap(button);
@@ -1216,6 +1218,17 @@ void main() {
           'Um 5 höher',
         ),
         (
+          core.KroneCast(
+            0,
+            core.KroneAbility.goldenScepter,
+            2,
+            target: 1,
+            card: judge,
+          ),
+          'Richter von Resi ist um 2 höher',
+          'Resi: Richter',
+        ),
+        (
           const core.KroneCast(1, core.KroneAbility.warBanner, 2, rounds: 2),
           'Resi legt 2 Runden lang bis zu zwei Karten mehr',
           'Kriegsbanner',
@@ -1285,6 +1298,11 @@ void main() {
           null,
         ),
         (
+          core.KroneItemUsed(1, _figure(core.KroneAbility.worldKey), 0),
+          'Resi kündigt eine Nebenrunde an',
+          null,
+        ),
+        (
           core.KroneTaken(2, core.KroneAbility.fence, [judge]),
           'Franz bekommt vom Hehler Richter',
           null,
@@ -1336,6 +1354,140 @@ void main() {
         await table.settle(tester);
         await table.close(tester);
       }
+    });
+
+    testWidgets('Hütchenspieler: Danach zählt überall die neue Fähigkeit', (
+      tester,
+    ) async {
+      _setSize(tester, const Size(390, 844));
+      final shoes = _figure(core.KroneAbility.wingedShoes);
+      final mirror = _figure(core.KroneAbility.magicMirror);
+      final giant = _figure(core.KroneAbility.giant);
+      final judge = _figure(core.KroneAbility.judge);
+      final table = _tableAfter('♠5', [
+        _figure(core.KroneAbility.shellGamer),
+        shoes,
+        mirror,
+        giant,
+        judge,
+        _plain('♠3'),
+        _plain('♥3'),
+      ]);
+      final match = table.match;
+      await table.show(tester);
+      final game = table.game;
+
+      // Alles geht den Weg über die Oberfläche.
+      Future<void> send() async {
+        final message = table.sent.removeLast();
+        final [rank, size, _, _, ...ids] = message.action == 'play'
+            ? message.cards
+            : [0, 0, 0, 0];
+        if (message.action == 'play') {
+          match.play(
+            0,
+            core.KronePlay(
+              [for (final id in ids) core.kroneDeck[id]],
+              rank: core.Rank.values[rank],
+              size: size,
+            ),
+          );
+        } else {
+          match.answer(0, message.cards);
+        }
+        table.update();
+        await table.settle(tester);
+      }
+
+      Future<void> lay(core.Card card) async {
+        game.toggle(card);
+        for (final other in game.selected.toList()) {
+          if (other != card) game.toggle(other);
+        }
+        if (!game.selected.contains(card)) game.toggle(card);
+        await tester.pump();
+        await tester.tap(find.text('Legen'));
+        await tester.pump();
+        await send();
+      }
+
+      Future<void> back() async {
+        while (match.toMove != 0) {
+          match.pass(match.toMove!);
+        }
+        table.update();
+        await table.settle(tester);
+      }
+
+      Future<void> swap(core.Card one, core.Card two) async {
+        final cards = game.question!.cards;
+        game
+          ..choose(cards.indexOf(one))
+          ..choose(cards.indexOf(two));
+        await tester.pump();
+        await tester.tap(find.text('Tauschen'));
+        await tester.pump();
+        await send();
+      }
+
+      await lay(_figure(core.KroneAbility.shellGamer));
+      await swap(shoes, mirror);
+      expect(game.figureOf(shoes)!.name, 'Zauberspiegel');
+      await back();
+      // Vor dem Menschen liegt jetzt ein Zauberspiegel, kein Paar Schuhe.
+      await lay(shoes);
+      await back();
+      expect(game.laidBy(0), [shoes]);
+      expect(find.text('Zauberspiegel: 2×'), findsOneWidget);
+      expect(find.textContaining('Flügelschuhe'), findsNothing);
+      // Und er hilft beim Legen.
+      game.toggle(_plain('♠3'));
+      expect(game.selected, {_plain('♠3'), _plain('♥3')});
+      await tester.pump();
+      await tester.tap(find.text('Legen'));
+      await tester.pump();
+      expect(find.text('3 × 3, mit Zauberspiegel'), findsOneWidget);
+      await table.close(tester);
+    });
+
+    testWidgets('Goldzepter: eigene und fremde Karten stehen getrennt', (
+      tester,
+    ) async {
+      _setSize(tester, const Size(320, 568));
+      final scepter = _figure(core.KroneAbility.goldenScepter);
+      final judge = _figure(core.KroneAbility.judge);
+      final table = _tableAfter('♠5', [scepter, _plain('♠3'), _plain('♥3')]);
+      final mine = table.match.round.hand(0);
+      await table.show(tester);
+      table.receiveWith(
+        const core.KronePassed(1),
+        question: core.KroneQuestion(
+          0,
+          core.KroneAsk.cards,
+          core.KroneAbility.goldenScepter,
+          cards: [...mine, _plain('♦3'), judge],
+          single: {...mine, _plain('♦3'), judge},
+        ),
+      );
+      await table.settle(tester);
+      // Zuerst geht es um die Dreier, danach um die Könige.
+      expect(find.text('Deine'), findsOneWidget);
+      expect(find.text('Von den anderen'), findsOneWidget);
+      table.game.choose(mine.length);
+      expect(table.game.canAnswer, isTrue);
+      await table.close(tester);
+    });
+
+    testWidgets('Verräter: Der Tisch sagt, warum nichts wirkt', (tester) async {
+      final traitor = _figure(core.KroneAbility.traitor);
+      final judge = _figure(core.KroneAbility.judge);
+      final gambler = _figure(core.KroneAbility.gambler);
+      final table = _tableAfter('♠5', [traitor, judge, gambler]);
+      await table.show(tester);
+      expect(find.text('Verräter: machtlos'), findsOneWidget);
+      expect(table.game.figureOf(judge)!.spent, isTrue);
+      expect(table.game.figureOf(gambler)!.spent, isFalse);
+      await table.close(tester);
     });
 
     group('Runenschild', () {

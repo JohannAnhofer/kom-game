@@ -169,20 +169,29 @@ void main() {
     expect(r.hand(1), hasLength(4));
   });
 
-  test('Weltenschlüssel: eine Nebenrunde vor der eigentlichen', () {
+  test('Weltenschlüssel: eine Nebenrunde nach dem eigentlichen Stich', () {
     final r = newRound([
-      [worldKey, huntress, ...cs('♠3 ♥3')],
+      [worldKey, huntress, ...cs('♠3 ♥3 ♠4')],
       [...cs('♠5 ♠A'), judge],
       cs('♦5 ♦7'),
-      cs('♦6 ♦10 ♦2'),
+      cs('♦6 ♦2 ♣2'),
     ])
       ..lay(0, [worldKey])
       ..lay(1, [c('♠A')]);
     _backTo(r, 0);
     expect(r.question!.ability, KroneAbility.worldKey);
     r.answer(0, [0]);
-    // Platz 1 hat gewonnen, aber zuerst spielt Platz 0 an.
-    expect(r.toMove, 0);
+    expect(r.laidBy(0), isEmpty);
+    // Platz 1 spielt an, wie immer, und alle können ihre Fähigkeiten nutzen.
+    expect(r.toMove, 1);
+    expect(r.situation(1).silenced, isFalse);
+    r.lay(1, [c('♠5')]);
+    r.lay(2, [c('♦7')]);
+    r.pass(3);
+    r.pass(0);
+    // Platz 2 hat gewonnen, aber jetzt spielt Platz 0 noch einmal an.
+    expect(r.events.last, isA<KroneFeat>());
+    expect((r.toMove, r.toBeat), (0, null));
     r.lay(0, [c('♠3')]);
     // Nur er kann hier Fähigkeiten nutzen.
     expect(r.situation(1).abilityOf(judge), isNull);
@@ -190,10 +199,50 @@ void main() {
     r.lay(1, [judge]);
     expect(r.question, isNull);
     r.lay(3, [c('♦2')]);
-    // Das zählt nicht: Die eigentliche Runde beginnt Platz 1.
-    expect(r.toMove, 1);
-    expect(r.toBeat, isNull);
+    // Das zählt nicht: In der nächsten Runde beginnt Platz 2.
+    expect((r.toMove, r.toBeat), (2, null));
     expect(r.situation(1).silenced, isFalse);
+  });
+
+  test('Weltenschlüssel: Eine Sperre aus der Nebenrunde dauert volle Runden',
+      () {
+    final r = newRound([
+      [worldKey, jailer, ...cs('♠3 ♥3 ♠4')],
+      cs('♠5 ♥5 ♠7 ♥7 ♠8 ♥8 ♠9 ♥9'),
+      cs('♦5 ♣5'),
+      cs('♦6 ♣6'),
+    ])
+      ..lay(0, [worldKey]);
+    _backTo(r, 0);
+    r.answer(0, [0]);
+    playTrick(r, 0, c('♠3'));
+    expect(r.toMove, 0);
+    r
+      ..lay(0, [jailer])
+      ..choose([1]);
+    final rounds = r.events.whereType<KroneJailed>().single.rounds;
+    // Auch in der Nebenrunde selbst ist er schon gesperrt.
+    expect(r.situation(1).dragonOnly, isTrue);
+    expect(r.lockedFor(1), rounds);
+  });
+
+  test('Weltenschlüssel: Wer gesperrt wird, verliert die Nebenrunde', () {
+    final r = newRound([
+      [worldKey, ...cs('♠3 ♥3 ♠4')],
+      [jailer, ...cs('♠5 ♥5 ♠A')],
+      cs('♦5 ♣5'),
+      cs('♦6 ♣6'),
+    ])
+      ..lay(0, [worldKey])
+      ..lay(1, [c('♠A')]);
+    _backTo(r, 0);
+    r
+      ..answer(0, [0])
+      ..lay(1, [jailer])
+      ..choose([0]);
+    _backTo(r, 1);
+    expect(r.events.whereType<KroneFeat>(), isEmpty);
+    expect(r.events.whereType<KroneTrickWon>(), hasLength(2));
   });
 
   test('Unglücksring: erst Zeit, dann gleich lang gesperrt, dann von vorn', () {
@@ -236,6 +285,31 @@ void main() {
       playTrick(r, leader, r.hand(leader).first);
     }
     expect(r.events.whereType<KroneJailed>(), isEmpty);
+  });
+
+  test('Unglücksring: lässt sich fordern und würfelt dann neu', () {
+    final r = newRound([
+      [collector, ...cs('♠3 ♥3 ♠4')],
+      [cursedRing, ...cs('♠8 ♥8')],
+      cs('♦8 ♣8 ♠9'),
+      cs('♦9 ♣9 ♥9'),
+    ])
+      ..lay(0, [c('♠3')]);
+    while (r.question == null) {
+      r.pass(r.toMove!);
+    }
+    expect(r.question!.ability, KroneAbility.collector);
+    r.choose([1]);
+    expect(r.hand(0), contains(cursedRing));
+    expect(r.hand(1), contains(collector));
+    expect(r.laidBy(0), [cursedRing]);
+    expect(r.laidBy(1), isEmpty);
+    while (r.question != null) {
+      r.answer(r.toMove!, []);
+    }
+    final casts = r.events.whereType<KroneCast>().toList();
+    expect([for (final e in casts) e.player], [1, 0]);
+    expect(r.uses, {cursedRing: casts.last.rounds});
   });
 
   test('Zauberfessel: nur noch mit dieser Karte, danach muss sie weg', () {
@@ -288,6 +362,54 @@ void main() {
     final same = c('♦${high.label}');
     expect(as(now, [c('♠3'), same]), [(high, 2)]);
     expect(now.readings([c('♥3'), same]), isEmpty);
+  });
+
+  test('Goldzepter: erhöht auch die Karte eines anderen', () {
+    final r = newRound([
+      [goldenScepter, ...cs('♠3 ♥3')],
+      [judge, ...cs('♠5 ♥5 ♠3')],
+      cs('♦5 ♣5 ♠5'),
+      cs('♦6 ♣6'),
+    ])
+      ..lay(0, [goldenScepter]);
+    final cards = r.question!.cards;
+    // Die eigenen zuerst, gleiche Zahlen der anderen nur einmal.
+    expect(cards.take(2), unorderedEquals(cs('♠3 ♥3')));
+    expect(cards.skip(2).where((o) => kroneSameCard(o, c('♠5'))), hasLength(1));
+    expect(cards.skip(2).where((o) => kroneSameCard(o, c('♠3'))), hasLength(1));
+    r.choose([judge]);
+    final cast = r.events.whereType<KroneCast>().single;
+    expect((cast.target, cast.card), (1, judge));
+    expect(r.situation(1).lifts, {judge: kroneOneAsFive(cast.roll)});
+  });
+
+  test('Magnetstein: Auch verbrauchte Karten kommen erneuert', () {
+    final r = newRound([
+      [lodestone, ...cs('♠3 ♥3')],
+      [thief, ...cs('♠5')],
+      [judge, ...cs('♦5 ♣5')],
+      cs('♦6 ♣6'),
+    ])
+      ..lay(0, [c('♠3')])
+      ..lay(1, [thief])
+      ..lay(2, [judge])
+      ..answer(2, [0]);
+    // Die Diebin holt den genutzten Richter.
+    while (r.question == null) {
+      r.pass(r.toMove!);
+    }
+    r.choose([judge]);
+    expect(r.spent, contains(judge));
+    r.lay(2, [c('♦5')]);
+    _backTo(r, 0);
+    r.lay(0, [lodestone]);
+    while (r.question?.single.isEmpty ?? false) {
+      r.answer(0, []);
+    }
+    expect(r.question!.cards, [judge]);
+    r.choose([judge]);
+    expect(r.hand(0), contains(judge));
+    expect(r.spent, isNot(contains(judge)));
   });
 
   test('Magnetstein: jeder zeigt eine Karte, zwei darf man nehmen', () {

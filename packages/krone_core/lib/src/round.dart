@@ -95,10 +95,12 @@ class KroneRound {
   /// Karten aus früheren Stichen.
   final List<Card> _pile = [];
 
-  /// Wer den Weltenschlüssel genutzt hat, solange die Nebenrunde läuft, und wer
-  /// danach die eigentliche Runde beginnt.
+  /// Wer nach dem laufenden Stich eine Nebenrunde beginnt.
+  int? _sideDue;
+
+  /// Wem die laufende Nebenrunde gehört, und wer den Stich davor gewonnen hat.
   int? _side;
-  int _leader = 0;
+  int _winner = 0;
 
   /// Wer die Flügelschuhe in diesem Stich lieber behält.
   final Set<int> _staysOut = {};
@@ -267,7 +269,8 @@ class KroneRound {
   int _tricksLeft(int player, Effect effect) {
     var left = 0;
     for (var t = max(effect.from, _time); t < effect.until; t++) {
-      if (t.isEven && !(t == _time && _acted.contains(player))) left++;
+      final done = _side != null || _acted.contains(player);
+      if (t.isEven && !(t == _time && done)) left++;
     }
     return left;
   }
@@ -287,19 +290,19 @@ class KroneRound {
 
   bool _isShielded(int player) => _has(player, KroneMark.shielded);
 
-  /// Kann keine Fähigkeiten nutzen: durch den Bannkreis, den Verräter auf der
-  /// Hand oder in der Nebenrunde eines anderen.
-  bool _isSilenced(int player) {
-    if (_side != null && _side != player) return true;
-    if (_isShielded(player)) return false;
-    return _has(player, KroneMark.silenced) ||
-        !_has(player, KroneMark.immune) &&
-            _hands[player].any(
-              (c) =>
-                  kroneAbilityOf(c) == KroneAbility.traitor &&
-                  !_spent.contains(c),
-            );
-  }
+  /// Kann keine Fähigkeiten nutzen: durch den Bannkreis oder in der Nebenrunde
+  /// eines anderen.
+  bool _isSilenced(int player) =>
+      _side != null && _side != player ||
+      !_isShielded(player) && _has(player, KroneMark.silenced);
+
+  /// Hat den Verräter auf der Hand und kann nur negative Fähigkeiten nutzen.
+  bool _isBetrayed(int player) =>
+      !_isShielded(player) &&
+      !_has(player, KroneMark.immune) &&
+      _hands[player].any(
+        (c) => kroneAbilityOf(c) == KroneAbility.traitor && !_spent.contains(c),
+      );
 
   /// Was die Wirkungen [mark] auf [player] gerade meinen: Farben oder Höhen.
   Set<int> _amounts(int player, KroneMark mark) => {
@@ -314,14 +317,15 @@ class KroneRound {
       };
 
   /// Karten mit [ability], die offen vor [player] liegen und wirken können.
-  Iterable<Laid> _ready(int player, KroneAbility ability) => _isSilenced(player)
-      ? const []
-      : _laid.where(
-          (l) =>
-              l.player == player &&
-              l.ability == ability &&
-              !_muted(player).contains(l.card.suit),
-        );
+  Iterable<Laid> _ready(int player, KroneAbility ability) =>
+      _isSilenced(player) || _isBetrayed(player) && !ability.isNegative
+          ? const []
+          : _laid.where(
+              (l) =>
+                  l.player == player &&
+                  l.ability == ability &&
+                  !_muted(player).contains(l.card.suit),
+            );
 
   /// Die Fähigkeit von [card] in dieser Runde.
   KroneAbility? _own(Card card) => _swaps[card]?.$1 ?? kroneAbilityOf(card);
@@ -378,6 +382,7 @@ class KroneRound {
         shift: _shift(player),
         dragonOnly: _isLocked(player) || _skipped.contains(player),
         silenced: _isSilenced(player),
+        betrayed: _isBetrayed(player),
         mustBeat: toBeat != null &&
             (mustBeat ||
                 _forced != null &&
@@ -571,7 +576,7 @@ class KroneRound {
 
   /// Ein neuer Stich: Es spielt [winner] an oder links von ihm der Erste, der
   /// kann. Vorher kann jemand den Klabautermann loswerden oder eine Nebenrunde
-  /// eröffnen wollen.
+  /// ankündigen wollen.
   void _openTrick(int winner) {
     if (_puppet case final puppet?) {
       puppet.acted = false;
@@ -580,8 +585,8 @@ class KroneRound {
     _first([_turnRing, _offerKlabauter, () => _offerSide(winner)]);
   }
 
-  /// Wer den Weltenschlüssel hat, kann vor der Runde einen Stich für sich
-  /// anspielen. Danach geht es mit [winner] weiter.
+  /// Wer den Weltenschlüssel hat, kann vor dem Stich, den [winner] anspielt,
+  /// eine Nebenrunde ankündigen. Sie kommt danach, siehe [_openSide].
   void _offerSide(int winner) {
     for (final p in [winner, ..._after(winner)]) {
       if (!isPlaying(p) || _isLocked(p) || _isResting(p)) continue;
@@ -598,17 +603,32 @@ class KroneRound {
           ],
         ),
         (choices) {
-          if (choices.isEmpty) return _lead(winner);
-          _useItem(key);
-          _events.add(KroneFeat(p, KroneAbility.worldKey));
-          _side = p;
-          _leader = winner;
-          _turnTo(p);
+          if (choices.isNotEmpty) {
+            _useItem(key);
+            _sideDue = p;
+          }
+          _lead(winner);
         },
       );
       return;
     }
     _lead(winner);
+  }
+
+  /// Die angekündigte Nebenrunde nach dem Stich, den [winner] gewonnen hat. Ob
+  /// sie stattfindet: Wer sie wollte, muss noch legen können.
+  bool _openSide(int winner) {
+    final p = _sideDue;
+    _sideDue = null;
+    if (p == null || !isPlaying(p) || _isLocked(p) || _isResting(p)) {
+      return false;
+    }
+    if (situation(p).plays(_hands[p]).isEmpty) return false;
+    _side = p;
+    _winner = winner;
+    _events.add(KroneFeat(p, KroneAbility.worldKey));
+    _first([() => _turnTo(p)]);
+    return true;
   }
 
   /// Der Unglücksring: Erst hat sein Besitzer Zeit, dann ist er gesperrt.
@@ -914,8 +934,8 @@ class KroneRound {
       _first([() => _redeem(claim), _endTrick]);
       return;
     }
-    final winner = _trick.last.player;
-    _events.add(KroneTrickWon(winner));
+    final last = _trick.last.player;
+    _events.add(KroneTrickWon(last));
     _trick.clear();
     _pile.addAll(_table);
     _table.clear();
@@ -924,12 +944,10 @@ class KroneRound {
     _staysOut.clear();
     _forced = null;
     _traps.removeWhere((t) => !isPlaying(t.owner));
-    if (_side != null) {
-      // Die Nebenrunde ist um, jetzt kommt die eigentliche.
-      _side = null;
-      _first([() => _lead(_leader)]);
-      return;
-    }
+    // Nach einer Nebenrunde zählt, wer den eigentlichen Stich gewonnen hat.
+    final winner = _side == null ? last : _winner;
+    if (_side == null && _openSide(winner)) return;
+    _side = null;
     _first([
       _tick,
       () {

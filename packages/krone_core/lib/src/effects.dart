@@ -75,7 +75,10 @@ class Effect {
   final Card source;
   final int owner;
   final int target;
+
+  /// In welchem Stich sie entstanden ist, für den Drachen.
   final int start;
+
   final int from;
   final int until;
 
