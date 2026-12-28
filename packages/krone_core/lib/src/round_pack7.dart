@@ -38,7 +38,6 @@ extension _Pack7 on KroneRound {
   /// hergeben kann er ihn.
   bool _isGuarded(int player) =>
       _acting?.player != player &&
-      !_unmoved.contains(_acting?.player) &&
       _acting?.charter == null &&
       _ready(player, KroneAbility.lookout).isNotEmpty;
 
@@ -456,11 +455,12 @@ extension _Pack7 on KroneRound {
     return printed < beat.rank ? printed : beat.rank;
   }
 
-  /// Vor jedem Stich kann [player] den Seebären ablegen. Bis der nächste
-  /// beginnt, stört ihn dann nichts, was die anderen gerade bewirken.
-  void _offerDog(int player) {
+  /// [player] käme an die Reihe und kann vorher den Seebären ablegen. Bis der
+  /// nächste Stich beginnt, stört ihn dann nichts, was die anderen gerade
+  /// bewirken. Will er nicht, folgt [then]. Ob er gefragt wird.
+  bool _offerDog(int player, _Step then) {
     const ability = KroneAbility.seaDog;
-    if (!isPlaying(player)) return;
+    if (!isPlaying(player) || _dogAsked.contains(player)) return false;
     final dog = _laid
         .where(
           (l) =>
@@ -469,12 +469,18 @@ extension _Pack7 on KroneRound {
               !spent.contains(l.card),
         )
         .firstOrNull;
-    if (dog == null) return;
+    if (dog == null) return false;
     final hampered = _isHampered(player);
+    final now = situation(player);
     _unmoved.add(player);
-    final works = !_isSilenced(player) && !_isResting(player);
+    final plays = _isSilenced(player) || _isResting(player)
+        ? const <KronePlay>[]
+        : situation(player).plays(_hands[player]);
     _unmoved.remove(player);
-    if (!works) return;
+    // Kann er auch mit ihm nichts legen, ist er nicht dran.
+    if (plays.isEmpty) return false;
+    final helps = hampered || plays.any((p) => now.readings(p.cards).isEmpty);
+    _dogAsked.add(player);
     _ask(
       KroneQuestion(
         player,
@@ -482,16 +488,18 @@ extension _Pack7 on KroneRound {
         ability,
         // Ob ihn gerade etwas stört.
         options: [
-          [hampered ? 1 : 0],
+          [helps ? 1 : 0],
         ],
       ),
       (choices) {
-        if (choices.isEmpty) return;
+        if (choices.isEmpty) return then();
         _useItem(dog);
         _unmoved.add(player);
         _events.add(KroneFeat(player, ability));
+        _turnTo(player);
       },
     );
+    return true;
   }
 
   /// Ob [player] gerade etwas schadet, was die anderen bewirkt haben.

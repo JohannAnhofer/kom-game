@@ -311,7 +311,7 @@ Namen und Texte der Figuren stehen in `KroneAbility`, hier das Zusammenspiel:
 - Navigatorin: Sie ändert jede Karte mit einer Dauer, auch die Zeit von Unglücksring und Piratenschatz, aber nicht den Basilisken.
 - Kaperbrief: Er wird bei der ersten Fähigkeit verbraucht, die jemand verhindern oder abwehren könnte, nicht bei Orten und Karten, die nur liegen bleiben.
 - Meuterer: Er wartet auf eine Karte, bei der es etwas zu entscheiden gibt. Sirene und Drahtzieher kann er nicht lenken.
-- Seebär: Die App fragt vor jedem Stich, solange er daliegt. Bis zum nächsten Stich gilt dann nichts von den anderen, was läuft oder daliegt: Sperren, Erhöhungen, Fallen, Schilde, Stadtmauer, Schwarzer Fleck. Fähigkeiten, die einmal wirken, treffen einen trotzdem, zum Beispiel der Zöllner.
+- Seebär: Solange er daliegt, fragt die App in jedem Stich einmal, zu Beginn des eigenen Zuges, bevor man legt, auch wenn man gesperrt oder übersprungen ist (`_offerDog`). Bis zum nächsten Stich gilt dann nichts von den anderen, was läuft oder daliegt: Sperren, Erhöhungen, Fallen, Stadtmauer, Schwarzer Fleck. Schutzkarten der anderen (Galionsfigur, Bannkreis, Ausguck) gelten weiter. Fähigkeiten, die einmal wirken, treffen einen trotzdem, zum Beispiel der Zöllner.
 - Querschläger und Bergecho treffen nur Fähigkeiten aus `_turnable`. Wer dabei handelt, ist der, der sie abwendet; er wählt also zum Beispiel aus, welche Karte jemand hergibt. Der Querschläger fragt jeden Mitspieler einmal, bei seiner nächsten schädlichen Fähigkeit.
 - Schwarzer Fleck: Die Sperre gilt für den Stich nach dem gewonnenen, dafür spielt an, wer ihn gelegt hat.
 - Ereignisse (`KroneUse.event`) werden abgelegt, nicht ausgespielt. Wer gesperrt ist, kann sie nicht nutzen.

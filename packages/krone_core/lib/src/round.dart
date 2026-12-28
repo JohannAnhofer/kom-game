@@ -130,8 +130,10 @@ class KroneRound {
   final Set<Card> _mutinied = {};
 
   /// Wen dank des Seebären nichts stört, was die anderen gerade bewirken. Das
-  /// gilt, bis der nächste Stich beginnt.
+  /// gilt, bis der nächste Stich beginnt. Und wer in diesem Stich schon nach
+  /// dem Seebären gefragt wurde.
   final Set<int> _unmoved = {};
+  final Set<int> _dogAsked = {};
 
   /// Wer nur noch die Schiffsratte hatte und sie am Ende des Stichs
   /// zurückbekommt. So lange ist er nicht fertig.
@@ -489,6 +491,10 @@ class KroneRound {
   Puppet? _puppetOf(int player) =>
       _puppet?.target == player && !_unmoved.contains(player) ? _puppet : null;
 
+  /// Ob die Jägerin [player] im laufenden Stich übersprungen hat.
+  bool _isSkipped(int player) =>
+      _skipped.contains(player) && !_unmoved.contains(player);
+
   bool _isLocked(int player) =>
       _isPetrified(player, KroneMark.locked) ||
       _has(player, KroneMark.locked) && !_isShielded(player);
@@ -586,7 +592,7 @@ class KroneRound {
       treasure: up + count > 0 ? _treasure : null,
       treasureShift: max(0, up - raised),
       treasureMore: max(0, count - more),
-      dragonOnly: _isLocked(player) || _skipped.contains(player),
+      dragonOnly: _isLocked(player) || _isSkipped(player),
       silenced: _isSilenced(player),
       betrayed: _isBetrayed(player),
       mustBeat: toBeat != null &&
@@ -857,13 +863,13 @@ class KroneRound {
     _mainPlays.clear();
     _ledger.clear();
     _unmoved.clear();
+    _dogAsked.clear();
     _first([
       _passTreasure,
       _turnRing,
       for (final p in [winner, ..._after(winner)]) () => _offerRescue(p),
       _offerKlabauter,
       for (final p in [winner, ..._after(winner)]) () => _visit(p, winner),
-      for (final p in [winner, ..._after(winner)]) () => _offerDog(p),
       () => _offerSide(winner),
     ]);
   }
@@ -995,6 +1001,11 @@ class KroneRound {
 
   void _lead(int winner) {
     final leader = _leader(winner);
+    // Wer vorher dran gewesen wäre, kann das mit dem Seebären noch werden.
+    for (final p in [winner, ..._after(winner)]) {
+      if (_offerDog(p, () => _lead(winner))) return;
+      if (p == leader) break;
+    }
     if (leader != null) return _turnTo(leader);
     _events.add(const KroneIdle());
     _first([_tick, () => _closeRound(winner)]);
@@ -1288,6 +1299,7 @@ class KroneRound {
   void _advance(int player) {
     for (final next in _after(player)) {
       if (!isPlaying(next) || hasActed(next)) continue;
+      if (_offerDog(next, () => _advance(player))) return;
       final resting = _isResting(next);
       if (!resting && situation(next).plays(_hands[next]).isNotEmpty) {
         _turnTo(next);

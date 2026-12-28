@@ -747,7 +747,7 @@ extension _Pack8 on KroneRound {
   bool _offerQuake() {
     if (_quaked) return false;
     for (final p in [..._after(_trickWinner), _trickWinner]) {
-      if (_skipped.contains(p)) continue;
+      if (_isSkipped(p)) continue;
       if (_eventOf(p, KroneAbility.aftershock) == null) continue;
       _quaking = p;
       if (situation(p).plays(_hands[p]).isEmpty) {

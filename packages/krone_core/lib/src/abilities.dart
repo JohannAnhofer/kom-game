@@ -784,10 +784,10 @@ enum KroneAbility {
     'Seebär',
     [KroneKind.counter],
     KroneUse.acts,
-    'Nach dem Stich bleibt er vor dir liegen. Vor jeder Runde kannst du ihn '
-        'ablegen: Dann stört dich diese Runde lang nichts, was die anderen '
-        'gerade bewirken, auch keine Sperre. Nur gegen den Basilisken hilft '
-        'er nicht.',
+    'Nach dem Stich bleibt er vor dir liegen. Zu Beginn deines Zuges kannst '
+        'du ihn ablegen: Dann stört dich diese Runde lang nichts, was die anderen '
+        'gerade bewirken, auch keine Sperre. Ihre Schutzkarten gelten weiter, '
+        'und gegen den Basilisken hilft er nicht.',
   ),
   ricochet(
     'Querschläger',

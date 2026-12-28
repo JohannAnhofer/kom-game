@@ -564,37 +564,43 @@ void main() {
       return r;
     }
 
-    test('Vor dem Stich gefragt, hilft er gegen eine Sperre', () {
+    test('Zu Beginn des eigenen Zuges hilft er gegen eine Sperre', () {
       final r = jailed();
       expect(r.laidBy(0), [seaDog]);
       expect(r.lockedFor(0), greaterThan(0));
-      expect(r.toBeat, isNull);
+      expect(r.question, isNull);
+      r
+        ..lay(1, [c('♥3')])
+        ..pass(2)
+        ..pass(3);
       expect(r.question!.ability, KroneAbility.seaDog);
       expect(r.question!.options, [
         [1],
       ]);
       r.answer(0, [0]);
-      expect(r.laidBy(0), isEmpty);
-      r
-        ..lay(1, [c('♥3')])
-        ..pass(2)
-        ..pass(3);
       expect(r.toMove, 0);
+      expect(r.laidBy(0), isEmpty);
       r.lay(0, [c('♠9')]);
       expect(last<KronePlayed>(r).player, 0);
     });
 
-    test('Behält man ihn, fragt er vor dem nächsten Stich wieder', () {
+    test('Behält man ihn, fragt er erst im nächsten Stich wieder', () {
       final r = jailed()
-        ..answer(0, [])
-        ..lay(1, [c('♥3')]);
-      finish(r);
+        ..lay(1, [c('♥3')])
+        ..pass(2)
+        ..pass(3)
+        ..answer(0, []);
       expect(lockedOut(r), [0]);
-      expect(r.question!.ability, KroneAbility.seaDog);
       expect(r.laidBy(0), [seaDog]);
+      expect(r.question, isNull);
+      r
+        ..lay(1, [c('♥4')])
+        ..pass(2)
+        ..pass(3);
+      expect(r.question!.ability, KroneAbility.seaDog);
     });
 
-    test('gilt für den ganzen Stich, aber nur für einen', () {
+    test('hilft auch gegen die Wächterin, aber nur einen Stich', () {
       final r = newRound([
         [c('♠3'), ...low],
         [guard, ...low],
@@ -606,37 +612,75 @@ void main() {
         ..lay(2, [seaDog])
         ..lay(3, [c('♥2')]);
       finish(r);
-      expect(r.question!.options, [
-        [0],
-      ]);
       r
-        ..answer(2, [0])
         ..lay(3, [c('♥3')])
         ..pass(0)
-        ..lay(1, [guard])
+        ..lay(1, [guard]);
+      expect(r.question!.ability, KroneAbility.seaDog);
+      r
+        ..answer(2, [0])
         ..lay(2, [c('♠A')]);
       expect(last<KroneTrickWon>(r).player, 2);
       expect(r.situation(2).bare, isNull);
       expect(r.question, isNull);
     });
 
-    test('Die Jägerin kann ihn nicht überspringen', () {
+    test('hilft, wenn die Jägerin einen überspringt', () {
       final r = newRound([
-        [seaDog, ...cs('♠9 ♠8 ♠7')],
+        [seaDog, ...cs('♠A ♠8 ♠3')],
+        [c('♥2'), ...low],
         [huntress, ...cs('♥3 ♥4 ♥5')],
         low,
+      ])
+        ..lay(0, [seaDog])
+        ..lay(1, [c('♥2')]);
+      finish(r);
+      r
+        ..lay(1, [c('♦3')])
+        ..lay(2, [huntress])
+        ..choose([0]);
+      expect(r.question!.ability, KroneAbility.seaDog);
+      expect(r.question!.player, 0);
+      r
+        ..answer(0, [0])
+        ..lay(0, [c('♠A')]);
+      expect(last<KronePlayed>(r).player, 0);
+    });
+
+    test('Schutzkarten der anderen gelten weiter', () {
+      final r = newRound([
+        // Der Schatz ist im dritten Stich beim nächsten.
+        [seaDog, gunner, treasure, ...cs('♠3 ♠8')],
+        [figurehead, ...low],
+        cs('♥3 ♥4 ♥5'),
         low,
       ])
         ..lay(0, [seaDog]);
       finish(r);
       r
+        ..answer(0, [])
+        ..lay(0, [c('♠3')])
+        ..lay(1, [figurehead]);
+      while (r.toBeat != null) {
+        r.question != null ? r.answer(r.toMove!, []) : r.pass(r.toMove!);
+      }
+      expect(r.laidBy(1), contains(figurehead));
+      r.lay(1, [c('♦3')]);
+      while (r.toMove != 0) {
+        r.pass(r.toMove!);
+      }
+      expect(r.question!.ability, KroneAbility.seaDog);
+      r
         ..answer(0, [0])
-        ..lay(0, [c('♠7')])
-        ..lay(1, [huntress]);
-      expect(r.question!.players, [2, 3]);
+        ..lay(0, [gunner])
+        ..answer(0, [0]);
+      expect(r.question!.ability, KroneAbility.figurehead);
+      expect(r.question!.player, 1);
+      r.answer(1, [0]);
+      expect(r.hand(1), contains(treasure));
     });
 
-    test('Auch ohne Störung wird gefragt', () {
+    test('Auch ohne Störung wird gefragt, vor dem Anspielen', () {
       final r = newRound([
         [seaDog, ...cs('♠9 ♠8 ♠7')],
         low,
@@ -648,6 +692,9 @@ void main() {
       expect(r.question!.options, [
         [0],
       ]);
+      r.answer(0, []);
+      expect(r.toMove, 0);
+      expect(r.question, isNull);
     });
   });
 

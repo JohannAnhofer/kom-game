@@ -86,8 +86,6 @@ extension _Abilities on KroneRound {
         when acting.player == attacker && acting.isRelentless) {
       return hit();
     }
-    // Mit dem Seebären gilt für ihn auch kein Schutz der anderen.
-    if (victim != attacker && _unmoved.contains(attacker)) return hit();
     final immune = (victim == attacker || by.isPurelyNegative) &&
         _has(victim, KroneMark.immune);
     if (immune || _isShielded(victim) && !lasting) {
@@ -1495,9 +1493,7 @@ extension _Abilities on KroneRound {
     _jumped.clear();
     if (jumped.isNotEmpty) return _skip(player, card, factor, used, jumped);
     final next = _rivals(player)
-        .where(
-          (p) => !hasActed(p) && !_skipped.contains(p) && !_unmoved.contains(p),
-        )
+        .where((p) => !hasActed(p) && !_skipped.contains(p))
         .toList();
     _askPlayer(player, KroneAbility.huntress, next, (last) {
       _skip(
