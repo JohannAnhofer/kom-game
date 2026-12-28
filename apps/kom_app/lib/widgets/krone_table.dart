@@ -127,6 +127,9 @@ class KroneTable extends StatelessWidget {
         }
         final over = rankName(toBeat.rank);
         if (game.situation.only case final card?) {
+          if (game.lookOf(card) == core.KroneAbility.aftershock) {
+            return 'Nachbeben: noch einmal stechen?';
+          }
           return 'Gefesselt, nur mit ${game.nameOfCard(card)} über $over';
         }
         if (game.situation.mustBeat) {
@@ -370,6 +373,8 @@ class KroneTable extends StatelessWidget {
 String shortStatus(core.KroneStatus status) => switch (status.mark) {
   core.KroneMark.raised => 'Höhe +${status.amount}: ${status.rounds}',
   core.KroneMark.lowered => 'Höhe −${status.amount}: ${status.rounds}',
+  core.KroneMark.leaden => 'Blei −${status.amount}',
+  core.KroneMark.echoing => 'Bergecho: ${status.rounds}',
   core.KroneMark.silenced => 'machtlos: ${status.rounds}',
   core.KroneMark.immune => 'gefeit: ${status.rounds}',
   core.KroneMark.muted => '${_suitOf(status)} zählt nicht: ${status.rounds}',
@@ -514,6 +519,9 @@ class _EffectPanel extends StatelessWidget {
         '$by: ${rankName(core.Rank.values[cast.value!])}',
       core.KroneAbility.shackle =>
         '${game.nameOf(cast.target!)}: ${game.nameOfCard(cast.card!)}',
+      core.KroneAbility.echo =>
+        '$by gegen '
+            '${cast.target == KroneController.human ? 'dich' : game.nameOf(cast.target!)}',
       core.KroneAbility.goldenScepter || core.KroneAbility.schemer =>
         '${game.nameOf(cast.target ?? cast.player)}: '
             '${game.nameOfCard(cast.card!)}',
@@ -601,7 +609,10 @@ class _EffectPanel extends StatelessWidget {
     // So lange wäre es ohne die Schwarzmagierin.
     final plain = switch (ability) {
       core.KroneAbility.gambler => dice.single.isOdd ? 1 : 2,
-      core.KroneAbility.banSeal => core.kroneOneAsFive(dice.single),
+      core.KroneAbility.banSeal ||
+      core.KroneAbility.echo ||
+      core.KroneAbility.ironDwarf ||
+      core.KroneAbility.pitLord => core.kroneOneAsFive(dice.single),
       _ => dice.first,
     };
     // Bei der Galionsfigur zählt 1 als 5, verdoppelt wird sie nie.

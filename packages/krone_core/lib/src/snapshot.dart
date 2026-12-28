@@ -1,6 +1,5 @@
 import 'package:card_core/card_core.dart';
 
-import 'abilities.dart';
 import 'effects.dart';
 import 'events.dart';
 import 'match.dart';
@@ -40,9 +39,9 @@ class KroneSnapshot {
     List<T> fromHere<T>(List<T> all) =>
         [for (var i = 0; i < n; i++) all[(i + seat) % n]];
     final question = match.round.question;
-    // Sonst verriete die Pause, wer den Runenschild hat.
-    final secret = question?.ability == KroneAbility.runeShield &&
-        question!.player != seat;
+    // Sonst verriete die Pause, wer den Runenschild oder eine Statue hat.
+    final secret =
+        question != null && question.isSecret && question.player != seat;
     return KroneSnapshot(
       seats: fromHere(seats),
       rules: match.rules,

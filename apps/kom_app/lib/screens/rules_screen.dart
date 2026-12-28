@@ -87,7 +87,7 @@ class RulesScreen extends StatelessWidget {
           'welche mitspielen. Alle Karten werden reihum verteilt, übrige '
           'bekommen die Ersten links vom Geber. Eigene Fähigkeiten bekommen '
           'die Karten der Packs erst nach und nach, bisher gibt es sie in '
-          'den Packs 1 bis 6. In Pack 2 steckt die Startkarte.',
+          'den Packs 1 bis 8. In Pack 2 steckt die Startkarte.',
     ),
     (
       'Kartenwerte',
@@ -129,7 +129,7 @@ class RulesScreen extends StatelessWidget {
     ),
     (
       'Fähigkeiten',
-      'Bube, Dame, König und Joker aus den Packs 1 bis 6 zeigen eine Figur. '
+      'Bube, Dame, König und Joker aus den Packs 1 bis 8 zeigen eine Figur. '
           'Ihre Fähigkeit darfst du nutzen, wenn du die Karte legst, du musst '
           'aber nicht. Negative wirken immer. Jede wirkt nur einmal, danach '
           'ist die Figur grau, ebenso, solange du sie nicht nutzen kannst. '
@@ -171,11 +171,33 @@ class RulesScreen extends StatelessWidget {
     ),
     (
       'Orte',
-      'Orte aus Pack 6 bleiben nach dem Stich vor dir liegen. Der erste ist '
+      'Orte aus Pack 6 und 8 bleiben nach dem Stich vor dir liegen. Der erste ist '
           'aktiv, jeder weitere liegt verdeckt daneben. In der Zwischenrunde '
           'darfst du einmal wechseln. Sind beide gleich hoch, wird der alte '
           'verdeckt, sonst kommt er weg. Dein Ort wirkt auch, wenn du gesperrt '
           'bist. Entfernen kann ihn nur der Baumeister.',
+    ),
+    (
+      'Piratenschatz und Piraten',
+      'Der Schatz aus Pack 7 liegt immer offen vor dem, der ihn hat. Ausguck, '
+          'Bootsmann, Kanonier und Ankerwache können ihn stehlen, sogar aus '
+          'dem Stapel. Der Pirat bleibt dann vor dir liegen und macht den '
+          'Schatz stärker, solange du ihn hast. Auch die Kapitänin stiehlt ihn '
+          'und holt sich dazu einen Piraten, der vor jemand anderem liegt.',
+    ),
+    (
+      'Ereignisse',
+      'Manche Karten aus Pack 8 wirken nicht, wenn du sie ausspielst, sondern '
+          'wenn etwas geschieht, zum Beispiel wenn du einen Stich gewinnst. '
+          'Hast du dann die passende Karte auf der Hand, fragt die App, ob du '
+          'sie ablegen willst.',
+    ),
+    (
+      'Zwergenstatuen',
+      'Die vier Zwerge aus Pack 8 können beim Ausspielen entweder ihre eigene '
+          'Fähigkeit nutzen oder beenden, was ein anderer Zwerg bewirkt. Hast '
+          'du eine Statue auf der Hand, während jemand eine andere nutzt, '
+          'kannst du sie ablegen und verhinderst das damit.',
     ),
     (
       'Eingreifen',

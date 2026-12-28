@@ -10,7 +10,8 @@ import 'rules.dart';
 /// Was ein Spieler gerade legen darf.
 class KroneSituation {
   KroneSituation({
-    this.toBeat,
+    KronePlayed? toBeat,
+    this.bare,
     this.spent = const {},
     this.bans = const [],
     this.copyable = const [],
@@ -37,7 +38,24 @@ class KroneSituation {
     this.stored = const {},
     this.learned = const {},
     this.jumpsIn = false,
-  });
+    this.sag = 0,
+    this.treasure,
+    this.treasureShift = 0,
+    this.treasureMore = 0,
+    this.ladder = 0,
+    this.stubborn,
+  }) : toBeat = bare == null || toBeat == null
+            ? toBeat
+            : KronePlayed(
+                toBeat.player,
+                toBeat.cards,
+                rank: bare,
+                size: toBeat.size,
+                copied: toBeat.copied,
+                mimicked: toBeat.mimicked,
+                // Die Wächterin schützt auch gegen den Seebären.
+                unbeatable: toBeat.unbeatable,
+              );
 
   /// Der Stand aus [toJson]. Was auf dem Tisch liegt und lag, steht schon in
   /// den [events] der Runde.
@@ -53,6 +71,10 @@ class KroneSituation {
         };
     return KroneSituation(
       toBeat: kroneToBeat(events),
+      bare: switch (json['bare']) {
+        null => null,
+        final index => Rank.values[index as int],
+      },
       spent: cards('spent').toSet(),
       bans: cards('bans'),
       copyable: kroneCopyable(events),
@@ -98,11 +120,23 @@ class KroneSituation {
           ],
       },
       jumpsIn: json['jumpsIn'] as bool? ?? false,
+      sag: json['sag'] as int? ?? 0,
+      treasure: switch (json['treasure']) {
+        null => null,
+        final id => kroneDeck[id as int],
+      },
+      treasureShift: json['treasureShift'] as int? ?? 0,
+      treasureMore: json['treasureMore'] as int? ?? 0,
+      ladder: json['ladder'] as int? ?? 0,
+      stubborn: json['stubborn'] as int?,
     );
   }
 
   /// Die zu stechenden Karten; `null`, wenn neu angespielt wird.
   final KronePlayed? toBeat;
+
+  /// Dank des Seebären gilt für [toBeat] nur diese Höhe.
+  final Rank? bare;
 
   /// Karten, deren Fähigkeit verbraucht ist.
   final Set<Card> spent;
@@ -180,6 +214,23 @@ class KroneSituation {
   /// der Jägerin.
   final bool jumpsIn;
 
+  /// Bleizwerg: Um so viel sind alle Karten außer Jokern noch niedriger.
+  final int sag;
+
+  /// Der Piratenschatz, wenn er etwas bringt: So viel von [shift] und [more]
+  /// kommt von ihm und fehlt, wenn man ihn selbst legt.
+  final Card? treasure;
+  final int treasureShift;
+  final int treasureMore;
+
+  /// Leiterschacht: So viele Karten, die um eins höher oder niedriger sind,
+  /// darf man dazulegen.
+  final int ladder;
+
+  /// Der Dickschädel geht nur mit so vielen Karten auf einmal, nämlich den
+  /// letzten; `null`, wenn er noch frei ist.
+  final int? stubborn;
+
   Map<String, Object?> toJson() {
     List<int> ids(Iterable<Card> cards) => [for (final c in cards) c.id];
     List<List<int>> numbers(Map<Card, int> cards) => [
@@ -216,6 +267,13 @@ class KroneSituation {
             [c.id, for (final a in all) a.index],
         ],
       if (jumpsIn) 'jumpsIn': true,
+      if (bare != null) 'bare': bare!.index,
+      if (sag > 0) 'sag': sag,
+      if (treasure != null) 'treasure': treasure!.id,
+      if (treasureShift > 0) 'treasureShift': treasureShift,
+      if (treasureMore > 0) 'treasureMore': treasureMore,
+      if (ladder > 0) 'ladder': ladder,
+      if (stubborn != null) 'stubborn': stubborn,
     };
   }
 
@@ -289,11 +347,21 @@ class KroneSituation {
         KroneUse.counts => const {
             KroneAbility.juggler,
             KroneAbility.giant,
+            KroneAbility.giantPirate,
             KroneAbility.necromancer,
             KroneAbility.impostor,
           }.contains(ability),
         _ => false,
       };
+
+  /// [card] lässt sich nur allein legen.
+  bool isLoner(Card card) => ownAbilityOf(card) == KroneAbility.shipRat;
+
+  bool _isStubborn(Card card) => abilityOf(card) == KroneAbility.stubborn;
+
+  /// [card] lässt sich mit dem Leiterschacht zu Karten der Höhe [rank] legen.
+  bool climbs(Card card, Rank rank) =>
+      ladder > 0 && (rankOf(card).index - rank.index).abs() == 1;
 
   /// Alles, was genau die Karten [cards] jetzt bedeuten dürfen. Leer, wenn sie
   /// nicht gelegt werden dürfen.
@@ -301,7 +369,9 @@ class KroneSituation {
     if (cards.isEmpty ||
         cards.toSet().length != cards.length ||
         cards.any(isBanned) ||
-        only != null && !cards.contains(only)) {
+        only != null && !cards.contains(only) ||
+        cards.length > 1 && cards.any(isLoner) ||
+        cards.length < (stubborn ?? 0) && cards.any(_isStubborn)) {
       return const [];
     }
     Card? withAbility(KroneAbility ability) =>
@@ -396,6 +466,10 @@ class KroneSituation {
         ];
     final mirrors = all(this.mirrors);
     final belts = all(this.belts);
+    // Wer den Piratenschatz selbst legt, hat nichts mehr von ihm.
+    final spends = cards.contains(treasure);
+    final shift = this.shift - (spends ? treasureShift : 0);
+    final more = this.more - (spends ? treasureMore : 0);
 
     /// Die Karten zählen als [from], um [up] erhöht, und als [least] bis [most]
     /// Karten. Mit [equals] stechen sie auch gleich hohe, mit [fixed] ändert
@@ -410,9 +484,11 @@ class KroneSituation {
       bool fixed = false,
     }) {
       for (var belt = 0; belt <= belts.length; belt++) {
-        // Den Basilisken erniedrigt nichts.
-        final rank = _shifted(
-            from, up + (petrified ? max<int>(0, shift) : shift) + belt);
+        // Den Basilisken erniedrigt nichts, Joker nicht der Bleizwerg.
+        final heavy = from != Rank.joker && !cards.any(risen.contains);
+        final change =
+            petrified ? max<int>(0, shift) : shift - (heavy ? sag : 0);
+        final rank = _shifted(from, up + change + belt);
         final higher = _isHigher(rank, beatsAll) || _isLevel(rank, tilt);
         final ties = !higher && equals && _isLevel(rank, 1, jokers: true);
         if (!higher && !ties) continue;
@@ -447,7 +523,10 @@ class KroneSituation {
 
     for (final rank in ranks) {
       if (!cards.any((c) => isOf(c, rank)) ||
-          !cards.every((c) => isOf(c, rank) || isWild(c))) {
+          cards
+              .where((c) => !isOf(c, rank) && !isWild(c))
+              .any((c) => !climbs(c, rank)) ||
+          cards.where((c) => !isOf(c, rank) && !isWild(c)).length > ladder) {
         continue;
       }
       final guests = cards.where((c) => isWild(c) && !isOf(c, rank));
@@ -502,7 +581,9 @@ class KroneSituation {
       final up = rank == Rank.queen && cards.any(risen.contains)
           ? Rank.joker.index - rank.index
           : lift + led;
-      final giant = cards.length == 1 && has(cards.single, KroneAbility.giant);
+      final giant = cards.length == 1 &&
+          (has(cards.single, KroneAbility.giant) ||
+              has(cards.single, KroneAbility.giantPirate));
       final beat = toBeat?.size ?? 1;
       if (giant && beat > 1) {
         add(rank, up, beat, beat, fixed: true, (_, {required ties}) => cards);
@@ -574,9 +655,11 @@ class KroneSituation {
   /// Eine Auswahl erlaubter Züge aus [hand]. Jede Karte, die sich überhaupt
   /// legen lässt, kommt in mindestens einem vor.
   List<KronePlay> plays(List<Card> hand) {
+    // Manche gehen nur allein oder ganz zum Schluss.
+    bool isSpecial(Card c) => isLoner(c) || stubborn != null && _isStubborn(c);
     final free = [
       for (final c in hand)
-        if (!isBanned(c)) c,
+        if (!isBanned(c) && !isSpecial(c)) c,
     ]..sort(_byRank);
     final result = <String, KronePlay>{};
     final tried = <String, bool>{};
@@ -591,6 +674,11 @@ class KroneSituation {
       }();
     }
 
+    for (final c in hand) {
+      if (isSpecial(c)) add([c]);
+    }
+    if (stubborn == hand.length) add(hand);
+
     // Karten, die nicht zählen, kommen noch dazu.
     final most = toBeat == null
         ? null
@@ -603,6 +691,7 @@ class KroneSituation {
       ]..sort((a, b) => _worth(a).compareTo(_worth(b)));
       if (own.isEmpty && wild.isEmpty) continue;
       if (rank == Rank.jack) _addJacks(own, wild, add);
+      _addSteps(rank, own, free, most, add);
       final guests = wild.where((c) => rankOf(c) != rank).toList();
       // Karten, mit denen auch andere legbar werden.
       final leaders = [
@@ -639,6 +728,35 @@ class KroneSituation {
       }
     }
     return result.values.toList();
+  }
+
+  /// Zu den Karten [own] der Höhe [rank] jede, die über den Leiterschacht
+  /// dazukommen kann, ausgebaut auch zwei.
+  void _addSteps(
+    Rank rank,
+    List<Card> own,
+    List<Card> free,
+    int? most,
+    bool Function(Iterable<Card>) add,
+  ) {
+    if (ladder == 0 || own.isEmpty) return;
+    final near = [
+      for (final c in free)
+        if (climbs(c, rank)) c,
+    ];
+    final steps = [
+      for (final (i, c) in near.indexed) ...[
+        [c],
+        if (ladder > 1)
+          for (final other in near.skip(i + 1)) [c, other],
+      ],
+    ];
+    for (final some in steps) {
+      for (var n = 1; n <= own.length; n++) {
+        if (most != null && n + some.length > most) break;
+        add([...some, ...own.take(n)]);
+      }
+    }
   }
 
   /// Buben mit Fähigkeiten in allen Mischungen, die etwas bringen.

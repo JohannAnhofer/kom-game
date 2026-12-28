@@ -306,6 +306,10 @@ class KroneMediumBot extends KroneBot {
         question.options.single.first == 1) {
       return view.hasPlace ? const [] : const [0];
     }
+    if (question.isSecret && question.cause!.isStatue) {
+      // Den Goldzwerg der anderen kann man verschmerzen.
+      return question.cause == KroneAbility.goldDwarf ? const [] : const [0];
+    }
     switch (question.ability) {
       case null when question.options.isNotEmpty:
         // Nach einem Stich geht mehreres: zuerst, was keine Orte braucht.
@@ -352,6 +356,44 @@ class KroneMediumBot extends KroneBot {
         return question.options.first.single == 1 && view.hasPlace
             ? const []
             : const [0];
+      case KroneAbility.lookout ||
+              KroneAbility.boatswain ||
+              KroneAbility.gunner ||
+              KroneAbility.anchorWatch ||
+              KroneAbility.captain
+          when question.ask == KroneAsk.option:
+        // Den Schatz müsste man auch wieder loswerden.
+        return nearlyDone ? const [] : const [0];
+      case KroneAbility.seaDog:
+        // Er hilft nur einmal, also nicht umsonst.
+        return question.options.single.single == 1 ? const [0] : const [];
+      case KroneAbility.navigator when question.ask == KroneAsk.cards:
+        final mine = question.owners.indexOf(question.player);
+        return [max(0, mine)];
+      case KroneAbility.navigator:
+        // Eigenes soll länger dauern, Fremdes kürzer, und wer den Unglücksring
+        // hat, will das Gegenteil.
+        final longer = (question.owners.single == question.player) !=
+            kronePurelyNegative(cards.single);
+        return [longer ? 0 : 1];
+      case KroneAbility.mutineer:
+        final attack = [
+          for (final (i, c) in cards.indexed)
+            if (kroneAbilityOf(c)!.kinds.contains(KroneKind.attack)) i,
+        ];
+        return [attack.firstOrNull ?? 0];
+      case KroneAbility.mineLift:
+        // Er will seine Karten ja loswerden.
+        return const [];
+      case KroneAbility.mineRescue:
+        return nearlyDone
+            ? const []
+            : byWorth().reversed.take(question.limit).toList();
+      case KroneAbility.silverDwarf when question.to != null:
+        if (nearlyDone) return const [];
+        return question.ask == KroneAsk.option
+            ? [question.options.length - 1]
+            : byWorth().reversed.where(isStrong).take(question.limit).toList();
       case KroneAbility.huntress:
         // Wer alle überspringt, gewinnt den Stich.
         return [players.length - 1];

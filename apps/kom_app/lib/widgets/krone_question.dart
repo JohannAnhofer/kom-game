@@ -7,6 +7,13 @@ import 'krone_figures.dart';
 import 'playing_card.dart';
 import 'table_scaffold.dart';
 
+/// Worum es geht, als Überschrift.
+String kroneHeading(core.KroneQuestion question) =>
+    question.isSecret && question.ability!.isStatue
+    ? 'Zwergenstatue'
+    : question.ability?.label ??
+          (question.isGift ? 'Dein Tribut' : 'Zwischenrunde');
+
 /// Die Frage in einer Zeile.
 String kroneAsk(
   core.KroneQuestion question,
@@ -86,6 +93,39 @@ String kroneAsk(
   core.KroneAbility.masterBuilder when question.ask == core.KroneAsk.cards =>
     'Welchen Ort?',
   core.KroneAbility.masterBuilder => 'Was tut er?',
+  _ when question.isSecret => 'Verhinderst du das?',
+  final ability when ability.isPirate => 'Schatz stehlen?',
+  core.KroneAbility.captain when question.ask == core.KroneAsk.cards =>
+    'Welcher Pirat kommt mit?',
+  core.KroneAbility.captain => 'Schatz stehlen?',
+  core.KroneAbility.dinghy when question.cause == null =>
+    'Welchen Ort schließt du?',
+  core.KroneAbility.dinghy => 'Welcher Ort weicht?',
+  core.KroneAbility.navigator when question.ask == core.KroneAsk.option =>
+    'Länger oder kürzer?',
+  core.KroneAbility.navigator => 'Welche Karte steuerst du?',
+  core.KroneAbility.mutineer => 'Auf welche Karte wartet er?',
+  core.KroneAbility.seaDog => 'Legst du ihn ab?',
+  core.KroneAbility.ricochet => 'Wendest du das ab?',
+  core.KroneAbility.blackSpot => 'Vor wen legst du ihn?',
+  core.KroneAbility.goldVein => 'Legst du sie ab?',
+  core.KroneAbility.caveIn => 'Bringst du ihn zum Einsturz?',
+  core.KroneAbility.mineLift => 'Alles rückgängig machen?',
+  core.KroneAbility.mineRescue => 'Welche Karte rettest du?',
+  core.KroneAbility.echo => 'Wen trifft es?',
+  core.KroneAbility.goldDwarf when question.cause != null => 'Noch einmal?',
+  final ability when ability.isStatue => switch (question.ask) {
+    core.KroneAsk.option when question.to != null =>
+      'Welche Höhe von ${nameOf(question.to!)}?',
+    core.KroneAsk.option => 'Was tut er?',
+    core.KroneAsk.player when question.count > 0 =>
+      question.count == 1
+          ? 'Wer bekommt die letzte Runde?'
+          : 'Wer setzt aus? Noch ${question.count}',
+    core.KroneAsk.player => 'Wen trifft es?',
+    _ when question.to != null => 'Was nimmst du?',
+    _ => 'Welchen Zwerg beendest du?',
+  },
   _ => 'Nutzt du die Fähigkeit?',
 };
 
@@ -127,6 +167,17 @@ bool kroneOpensPlace(core.KroneQuestion question) =>
         core.KroneAbility.postStation => ('Nein', 'Nehmen'),
         core.KroneAbility.treasury => ('Nein', 'Fertig'),
         core.KroneAbility.scholar => ('Nein', 'Ja'),
+        _ when question.isSecret => ('Nein', 'Verhindern'),
+        final ability? when ability.isPirate => ('Nein', 'Stehlen'),
+        core.KroneAbility.captain => ('Nein', 'Nehmen'),
+        core.KroneAbility.mineRescue => ('Nein', 'Nehmen'),
+        core.KroneAbility.ricochet => ('Nein', 'Abwenden'),
+        core.KroneAbility.goldVein ||
+        core.KroneAbility.caveIn ||
+        core.KroneAbility.mineLift ||
+        core.KroneAbility.seaDog => ('Nein', 'Ablegen'),
+        core.KroneAbility.silverDwarf => ('Nichts', 'Fertig'),
+        core.KroneAbility.ironDwarf => ('Aufhören', 'Sperren'),
         _ => _usual(question),
       },
     };
@@ -310,12 +361,109 @@ class KroneQuestionPanel extends StatelessWidget {
       [[1]] => 'Du kannst einen aktiven Ort abreißen.',
       _ => _upgrade(),
     },
+    _ when question.isSecret =>
+      '${game.nameOf(question.to!)} nutzt: ${question.cause!.label}. Legst du '
+          'eine Statue ab, passiert das nicht.',
+    final ability when ability.isPirate => _plunder(
+      'Stiehlst du ihn, bleibt der Pirat vor dir liegen.',
+    ),
+    core.KroneAbility.captain when question.ask == core.KroneAsk.cards =>
+      'Er liegt danach vor dir und hilft dir mit dem Piratenschatz.',
+    core.KroneAbility.captain => _plunder(
+      'Stiehlst du ihn, kommt ein Pirat mit, der vor einem Mitspieler liegt.',
+    ),
+    core.KroneAbility.dinghy when question.cause == null =>
+      'Die Schaluppe ist nicht mehr bei dir. Der Ort liegt dann verdeckt neben '
+          'dem anderen.',
+    core.KroneAbility.dinghy =>
+      'Du öffnest: ${question.cause!.label}. Auch mit der Schaluppe gehen nur '
+          'zwei Orte zugleich.',
+    core.KroneAbility.navigator when question.ask == core.KroneAsk.option =>
+      '${game.nameOfCard(question.cards.single)} von '
+          '${game.nameOf(question.owners.single)}.',
+    core.KroneAbility.navigator =>
+      'Sie wirkt zwei Runden länger oder kürzer. Das suchst du danach aus.',
+    core.KroneAbility.mutineer =>
+      'Spielt jemand diese Karte aus, bestimmst du, was sie tut.',
+    core.KroneAbility.seaDog => [
+      if (question.options.single.single == 0)
+        'Gerade stört dich nichts.'
+      else
+        'Gerade stört dich etwas von den anderen.',
+      'Legst du ihn ab, stört dich diese Runde lang nichts, was sie gerade '
+          'bewirken.',
+    ].join(' '),
+    core.KroneAbility.ricochet =>
+      '${game.nameOf(question.to!)} nutzt: ${question.cause!.label}. Mit dem '
+          'Querschläger trifft es ${game.nameOf(question.to!)} selbst.',
+    core.KroneAbility.blackSpot =>
+      'Nach dem nächsten gewonnenen Stich ist der Spieler gesperrt, und du '
+          'spielst an.',
+    core.KroneAbility.goldVein =>
+      'Deine Karten sind dann drei Runden lang um '
+          '${question.options.single.single} höher.',
+    core.KroneAbility.caveIn =>
+      '${game.nameOf(question.to!)} hat gerade Karten abgelegt. Jetzt kannst '
+          'du alle anderen zwingen, ihre '
+          '${game.mayDouble(question) ? 'zwei höchsten Karten' : 'höchste Karte'} '
+          'abzulegen.',
+    core.KroneAbility.mineLift =>
+      'Alles, was du in dieser Runde gelegt hast, kommt zurück auf deine '
+          'Hand.',
+    core.KroneAbility.mineRescue =>
+      '${question.limit == 1 ? 'Eine Karte' : 'Bis zu zwei Karten'} aus den '
+          'Stichen, in denen du gesperrt warst.',
+    core.KroneAbility.echo =>
+      'Schädliche Fähigkeiten treffen den Spieler dann selbst. Der '
+          'Vierer-Würfel zeigt, wie viele Runden.',
+    core.KroneAbility.goldDwarf when question.cause != null =>
+      'Mit dem Goldzwerg wirkt ${question.cause!.label} gleich ein zweites '
+          'Mal.',
+    final ability when ability.isStatue => switch (question.ask) {
+      core.KroneAsk.option when question.to != null =>
+        'Von dieser Höhe siehst du zwei Karten. Jede Höhe geht nur bei einem '
+            'Spieler.',
+      core.KroneAsk.option =>
+        '${_statue(ability)} Oder er beendet, was ein anderer Zwerg bewirkt.',
+      core.KroneAsk.player when ability == core.KroneAbility.leadDwarf =>
+        'Alle Karten sind bis zum nächsten Austeilen um '
+            '${game.mayDouble(question) ? 'zwei' : 'eins'} niedriger, nur '
+            'Joker nicht.',
+      core.KroneAsk.player =>
+        'Du verteilst ${KroneController.rounds(question.count)} Sperre, eine '
+            'nach der anderen.',
+      _ when question.to != null =>
+        '${question.limit == 1 ? 'Eine Karte' : 'Beide Karten'} von '
+            '${game.nameOf(question.to!)} darfst du nehmen.',
+      _ => 'Was dieser Zwerg bewirkt, ist dann vorbei.',
+    },
     _ => '',
   };
 
+  /// Was die Statue [ability] selbst kann.
+  static String _statue(core.KroneAbility ability) => switch (ability) {
+    core.KroneAbility.goldDwarf =>
+      'Er bleibt vor dir liegen und lässt eine Fähigkeit zweimal wirken.',
+    core.KroneAbility.leadDwarf =>
+      'Er macht die Karten eines Mitspielers bis zum Austeilen niedriger.',
+    core.KroneAbility.silverDwarf =>
+      'Er holt dir von jedem Mitspieler eine Karte einer Höhe, die du nennst.',
+    _ => 'Er verteilt so viele Runden Sperre, wie der Würfel zeigt.',
+  };
+
+  /// Was der Schatz bringt, den ein Pirat stehlen kann.
+  String _plunder(String result) => [
+    question.to == null
+        ? 'Der Piratenschatz ist schon gespielt.'
+        : 'Den Piratenschatz hat ${game.nameOf(question.to!)}.',
+    result,
+  ].join(' ');
+
   /// Was es bringt, den eigenen Ort auszubauen.
   String _upgrade() {
-    final place = question.on == KroneController.human ? game.place : null;
+    final place = question.on == KroneController.human
+        ? game.unbuiltPlace
+        : null;
     final ability = place == null ? null : game.situation.ownAbilityOf(place);
     return switch (ability) {
       core.KroneAbility.tiltyard =>
@@ -329,6 +477,10 @@ class KroneQuestionPanel extends StatelessWidget {
       core.KroneAbility.treasury => 'Ausgebaut passen vier Karten hinein.',
       core.KroneAbility.postStation =>
         'Ausgebaut nimmst du nach jedem Stich bis zu zwei Karten.',
+      core.KroneAbility.ladderShaft =>
+        'Ausgebaut darfst du zwei solche Karten dazulegen.',
+      core.KroneAbility.hotSpring =>
+        'Ausgebaut dauert alles, was dir schadet, zwei Runden kürzer.',
       final ability? => 'Ausgebaut: ${ability.label} wirkt jede Runde.',
       null => 'Ausgebaut wirkt dein Ort stärker oder in jeder Runde.',
     };
@@ -337,10 +489,13 @@ class KroneQuestionPanel extends StatelessWidget {
   /// Was aus dem jetzigen Ort wird, wenn man wechselt.
   String _move() {
     final next = question.ability!.label;
-    final old = game.place;
-    if (question.on != KroneController.human || old == null) {
+    if (question.on != KroneController.human || game.hasRoom) {
       return 'Der aktive Ort ist dann: $next.';
     }
+    if (game.openPlaces.length > 1) {
+      return 'Welcher Ort für $next weicht, suchst du danach aus.';
+    }
+    final old = game.openPlaces.single;
     final stays = game
         .laidBy(KroneController.human)
         .any(
@@ -431,9 +586,6 @@ class KroneQuestionPanel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final foreign = question.on != KroneController.human;
-    final heading =
-        question.ability?.label ??
-        (question.isGift ? 'Dein Tribut' : 'Zwischenrunde');
     final text = [
       _isDemand ? _demand(question.to!) : _hint(),
       if (game.mayDouble(question)) 'Verdoppelt durch die Schwarzmagierin.',
@@ -441,7 +593,7 @@ class KroneQuestionPanel extends StatelessWidget {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        PanelHeading(heading),
+        PanelHeading(kroneHeading(question)),
         if (foreign)
           Text(
             'für ${game.nameOf(question.on)}',
@@ -552,9 +704,25 @@ class KroneQuestionPanel extends StatelessWidget {
       option.single == 1 ? 'Höhere Karten' : 'Mehr Karten',
     core.KroneAbility.scholar =>
       option.single == 0 ? 'Nutzen und beibringen' : 'Nur beibringen',
+    core.KroneAbility.navigator =>
+      '${KroneController.rounds(option.single.abs())} '
+          '${option.single < 0 ? 'kürzer' : 'länger'}',
+    core.KroneAbility.silverDwarf when question.to != null => rankName(
+      core.Rank.values[option.single],
+    ),
+    final ability? when ability.isStatue =>
+      option.single == 1 ? 'Anderen Zwerg beenden' : _power(ability),
     core.KroneAbility.masterBuilder =>
       option.single == 0 ? 'Meinen Ort ausbauen' : 'Einen Ort abreißen',
     _ => 'um ${option[0]}, ${KroneController.rounds(option[1])}',
+  };
+
+  /// Die erste Fähigkeit einer Statue in zwei Worten.
+  static String _power(core.KroneAbility statue) => switch (statue) {
+    core.KroneAbility.goldDwarf => 'Hinlegen',
+    core.KroneAbility.leadDwarf => 'Karten beschweren',
+    core.KroneAbility.silverDwarf => 'Höhen nennen',
+    _ => 'Sperren verteilen',
   };
 
   /// Je Spieler eine Karte, darunter sein Name.

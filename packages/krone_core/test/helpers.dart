@@ -3,10 +3,10 @@ import 'dart:math';
 import 'package:krone_core/krone_core.dart';
 
 /// Die Karte aus Pack [pack], z. B. `c('♠D')` oder `c('Joker')`.
-Card c(String name, {int pack = 7}) =>
+Card c(String name, {int pack = 10}) =>
     kroneDeck.firstWhere((c) => '$c' == name && kronePackOf(c) == pack);
 
-/// Karten ohne Fähigkeit aus Pack 7, durch Leerzeichen getrennt.
+/// Karten ohne Fähigkeit aus Pack 10, durch Leerzeichen getrennt.
 List<Card> cs(String names) => [for (final n in names.split(' ')) c(n)];
 
 /// Spielt [match] mit [bot] bis zum Ende der Runde.

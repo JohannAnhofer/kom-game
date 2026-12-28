@@ -107,10 +107,7 @@ Future<void> _playRound(WidgetTester tester) async {
         await tester.tap(find.text('Schenken'));
       case TableStage.yourTurn when game.question != null:
         final question = game.question!;
-        final heading =
-            question.ability?.label ??
-            (question.isGift ? 'Dein Tribut' : 'Zwischenrunde');
-        expect(find.text(heading), findsWidgets);
+        expect(find.text(kroneHeading(question)), findsWidgets);
         final (no, yes) = kroneAnswers(question);
         if (question.optional && no.isNotEmpty && ++questions % 4 == 0) {
           await tester.tap(find.text(no));
@@ -295,7 +292,7 @@ _FixedTable _tableAfter(
   final start = core.kroneDeck.firstWhere(core.isStartCard);
   final played = lead.split(' ').map(_plain).toList();
   final spare = core.kroneDeck
-      .where((c) => core.kronePackOf(c) == 8 && !c.isJoker)
+      .where((c) => core.kronePackOf(c) == 10 && !c.isJoker)
       .iterator;
   final size = max(mine.length, played.length + 2);
   final hands = [
@@ -339,7 +336,8 @@ void main() {
       (4, [4, 5]),
       (6, [2, 3]),
       (5, [6]),
-      (8, [1, 2, 3, 4, 5, 6]),
+      (4, [7, 8]),
+      (8, [1, 2, 3, 4, 5, 6, 7, 8]),
     ]) {
       testWidgets('$size, $players Spieler: ganze Partie ohne Layoutfehler', (
         tester,
@@ -687,6 +685,8 @@ void main() {
           'sealed': [core.Rank.six.index],
         },
         {'only': club9.id},
+        {'ladder': 1},
+        {'ladder': 2},
       ];
       var checked = 0;
       for (final (lead, mine, now) in [
@@ -1134,6 +1134,147 @@ void main() {
             owners: const [0, 1, 3],
             limit: limit,
           ),
+        // Pack 7.
+        for (final ability in const [
+          core.KroneAbility.gunner,
+          core.KroneAbility.captain,
+        ])
+          for (final to in const [2, null])
+            ask(
+              core.KroneAsk.option,
+              ability,
+              options: const [
+                [1],
+              ],
+              to: to,
+            ),
+        ask(
+          core.KroneAsk.cards,
+          core.KroneAbility.captain,
+          cards: [
+            _figure(core.KroneAbility.gunner),
+            _figure(core.KroneAbility.lookout),
+          ],
+          owners: const [1, 3],
+          optional: false,
+        ),
+        for (final hampered in const [0, 1])
+          ask(
+            core.KroneAsk.option,
+            core.KroneAbility.seaDog,
+            options: [
+              [hampered],
+            ],
+          ),
+        for (final ability in const [
+          core.KroneAbility.caveIn,
+          core.KroneAbility.goldVein,
+          core.KroneAbility.mineLift,
+        ])
+          ask(
+            core.KroneAsk.option,
+            ability,
+            options: const [
+              [1],
+            ],
+            to: 2,
+          ),
+        for (final ability in const [
+          core.KroneAbility.ricochet,
+          core.KroneAbility.goldDwarf,
+        ])
+          ask(
+            core.KroneAsk.option,
+            ability,
+            options: const [
+              [1],
+            ],
+            to: ability == core.KroneAbility.ricochet ? 1 : null,
+            cause: core.KroneAbility.jailer,
+          ),
+        for (final cause in const [core.KroneAbility.hotSpring, null])
+          ask(
+            core.KroneAsk.cards,
+            core.KroneAbility.dinghy,
+            cards: [
+              _figure(core.KroneAbility.tavern),
+              _figure(core.KroneAbility.dungeon),
+            ],
+            cause: cause,
+            optional: false,
+          ),
+        for (final ability in const [
+          core.KroneAbility.navigator,
+          core.KroneAbility.mutineer,
+          core.KroneAbility.mineRescue,
+          core.KroneAbility.ironDwarf,
+        ])
+          ask(core.KroneAsk.cards, ability, cards: few),
+        ask(
+          core.KroneAsk.cards,
+          core.KroneAbility.mutineer,
+          cards: cards.take(40).toList(),
+        ),
+        ask(
+          core.KroneAsk.option,
+          core.KroneAbility.navigator,
+          cards: [few.first],
+          owners: const [2],
+          options: const [
+            [2],
+            [-2],
+          ],
+          optional: false,
+        ),
+        for (final ability in const [
+          core.KroneAbility.blackSpot,
+          core.KroneAbility.echo,
+          core.KroneAbility.leadDwarf,
+        ])
+          ask(core.KroneAsk.player, ability, players: players),
+        // Pack 8.
+        for (final count in const [1, 5])
+          ask(
+            core.KroneAsk.player,
+            core.KroneAbility.ironDwarf,
+            players: players,
+            count: count,
+          ),
+        for (final ability in core.KroneAbility.values)
+          if (ability.isStatue) ...[
+            ask(
+              core.KroneAsk.option,
+              ability,
+              options: const [
+                [0],
+                [1],
+              ],
+            ),
+            ask(
+              core.KroneAsk.cards,
+              ability,
+              cards: [_figure(ability)],
+              to: 3,
+              cause: core.KroneAbility.goldDwarf,
+            ),
+          ],
+        ask(
+          core.KroneAsk.option,
+          core.KroneAbility.silverDwarf,
+          options: [
+            for (var i = 0; i < core.Rank.values.length; i++) [i],
+          ],
+          to: 1,
+        ),
+        for (final limit in const [1, 2])
+          ask(
+            core.KroneAsk.cards,
+            core.KroneAbility.silverDwarf,
+            cards: few.take(2).toList(),
+            owners: const [1, 1],
+            limit: limit,
+            to: 1,
+          ),
       ];
       _setSize(tester, const Size(320, 568));
       for (final question in questions) {
@@ -1261,6 +1402,7 @@ void main() {
       final judge = _figure(core.KroneAbility.judge);
       final giant = _figure(core.KroneAbility.giant);
       final spy = _figure(core.KroneAbility.spy);
+      final treasure = _figure(core.KroneAbility.pirateTreasure);
       final hearts = core.Suit.hearts.index;
       for (final (event, text, panel) in <(core.KroneEvent, String, String?)>[
         (
@@ -1570,6 +1712,206 @@ void main() {
           'Der Basilisk von Franz versteinert alle anderen',
           null,
         ),
+        // Pack 7.
+        (
+          core.KroneTaken(1, core.KroneAbility.gunner, [treasure]),
+          'Resi nimmt sich den Piratenschatz',
+          null,
+        ),
+        (
+          const core.KroneHanded(
+            1,
+            2,
+            1,
+            null,
+            core.KroneAbility.pirateTreasure,
+          ),
+          'Resi gibt Franz den Piratenschatz',
+          null,
+        ),
+        (
+          const core.KroneHanded(1, 2, 1, null, core.KroneAbility.captain),
+          'Resi gibt Franz den Piratenschatz',
+          null,
+        ),
+        (
+          core.KroneFeat(
+            2,
+            core.KroneAbility.captain,
+            target: 1,
+            cards: [_figure(core.KroneAbility.gunner)],
+            other: core.KroneAbility.gunner,
+          ),
+          'Kanonier von Resi wechselt zu Franz',
+          null,
+        ),
+        (
+          const core.KroneFeat(0, core.KroneAbility.seaDog),
+          'Der Seebär schützt dich diese Runde lang',
+          null,
+        ),
+        (
+          const core.KroneCast(
+            0,
+            core.KroneAbility.pirateTreasure,
+            2,
+            rounds: 2,
+          ),
+          'Du bist verflucht: 2 Runden lang um zwei niedriger',
+          'Piratenschatz',
+        ),
+        (
+          core.KroneTaken(0, core.KroneAbility.shipRat, [
+            _figure(core.KroneAbility.shipRat),
+          ]),
+          'Die Schiffsratte kommt zu dir zurück',
+          null,
+        ),
+        for (final (rounds, text) in const [
+          (
+            2,
+            'Resi steuert mit der Navigatorin: Richter wirkt 2 Runden länger',
+          ),
+          (
+            -4,
+            'Resi steuert mit der Navigatorin: Richter wirkt 4 Runden kürzer',
+          ),
+        ])
+          (
+            core.KroneCast(
+              1,
+              core.KroneAbility.navigator,
+              0,
+              rounds: rounds,
+              card: judge,
+            ),
+            text,
+            null,
+          ),
+        (
+          core.KroneFeat(1, core.KroneAbility.mutineer, cards: [judge]),
+          'Der Meuterer von Resi wartet auf: Richter',
+          'Auf diese Karte wartet der Meuterer.',
+        ),
+        (
+          const core.KroneFeat(
+            1,
+            core.KroneAbility.mutineer,
+            target: 0,
+            other: core.KroneAbility.judge,
+          ),
+          'Resi bestimmt bei dir: Richter',
+          null,
+        ),
+        (
+          const core.KroneFeat(
+            0,
+            core.KroneAbility.ricochet,
+            target: 1,
+            other: core.KroneAbility.judge,
+          ),
+          'Querschläger: Richter trifft Resi selbst',
+          null,
+        ),
+        (
+          core.KroneLaid(0, _figure(core.KroneAbility.blackSpot)),
+          'Schwarzer Fleck bleibt vor dir liegen',
+          null,
+        ),
+        // Pack 8.
+        (
+          const core.KroneCast(
+            1,
+            core.KroneAbility.echo,
+            1,
+            rounds: 5,
+            target: 0,
+          ),
+          'Was du anderen antust, trifft 5 Runden lang dich selbst',
+          'Resi gegen dich',
+        ),
+        (
+          const core.KroneCast(1, core.KroneAbility.ironDwarf, 3, rounds: 3),
+          'Resi verteilt 3 Runden Sperre',
+          'Eisenzwerg',
+        ),
+        (
+          const core.KroneCast(0, core.KroneAbility.pitLord, 1, rounds: 5),
+          'Du borgst dir 5 Runden lang, was den anderen nützt',
+          '5 Runden',
+        ),
+        (
+          const core.KroneCast(1, core.KroneAbility.rockfall, 1, rounds: 1),
+          'Jeder Stich von Resi sperrt eine Runde lang alle, die davor gelegt '
+              'haben',
+          'Steinschlag',
+        ),
+        (
+          core.KroneCast(
+            0,
+            core.KroneAbility.silverDwarf,
+            0,
+            target: 1,
+            value: core.Rank.queen.index,
+          ),
+          'Du nennst Resi: Dame',
+          null,
+        ),
+        (
+          const core.KroneFeat(1, core.KroneAbility.hotSpring),
+          'Die Heilquelle verkürzt, was Resi schadet',
+          null,
+        ),
+        (
+          const core.KroneFeat(1, core.KroneAbility.aftershock),
+          'Resi sticht mit dem Nachbeben noch einmal',
+          null,
+        ),
+        (
+          const core.KroneFeat(
+            0,
+            core.KroneAbility.goldDwarf,
+            other: core.KroneAbility.jailer,
+          ),
+          'Du nutzt noch einmal: Kerkermeister',
+          null,
+        ),
+        (
+          const core.KroneFeat(1, core.KroneAbility.leadDwarf, target: 0),
+          'Deine Karten sind ab jetzt niedriger',
+          null,
+        ),
+        (
+          core.KroneFeat(
+            1,
+            core.KroneAbility.leadDwarf,
+            cards: [_figure(core.KroneAbility.goldDwarf)],
+          ),
+          'Resi beendet mit dem Bleizwerg: Goldzwerg',
+          null,
+        ),
+        (
+          const core.KroneFeat(
+            0,
+            core.KroneAbility.silverDwarf,
+            target: 1,
+            other: core.KroneAbility.ironDwarf,
+          ),
+          'Du verhinderst mit dem Silberzwerg: Eisenzwerg',
+          null,
+        ),
+        (
+          core.KroneTaken(0, core.KroneAbility.mineRescue, [judge]),
+          'Du holst dir mit der Grubenrettung Richter',
+          null,
+        ),
+        (
+          core.KroneDiscarded(1, core.KroneAbility.mineLift, [
+            _figure(core.KroneAbility.mineLift),
+          ]),
+          'Resi legt ab: Förderkorb',
+          'Förderkorb',
+        ),
       ]) {
         final table = _tableWith(core.KroneAbility.jailer, pace: 1);
         await tester.pumpWidget(const SizedBox());
@@ -1821,7 +2163,7 @@ void main() {
       expect(find.text('Turnierplatz'), findsOneWidget);
       await lay(places.last);
       expect(find.text('Feenhain: zu'), findsOneWidget);
-      expect(game.place, places.first);
+      expect(game.openPlaces.firstOrNull, places.first);
       expect(find.text('Ort wechseln?'), findsOneWidget);
       expect(
         find.text(
@@ -1834,7 +2176,7 @@ void main() {
       match.answer(0, table.sent.single.cards);
       table.update();
       await table.settle(tester);
-      expect(game.place, places.last);
+      expect(game.openPlaces.firstOrNull, places.last);
       expect(find.text('Turnierplatz: zu'), findsOneWidget);
       await lay(builder);
       expect(game.question!.ability, core.KroneAbility.masterBuilder);
