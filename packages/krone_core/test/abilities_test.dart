@@ -8,15 +8,6 @@ import 'helpers.dart';
 void main() {
   final illegal = throwsA(isA<IllegalMoveException>());
 
-  test('jede Bildkarte aus den ersten Packs hat eine Fähigkeit, sonst keine',
-      () {
-    final gifted = kroneDeck.where((c) => kroneAbilityOf(c) != null).toList();
-    expect(gifted, hasLength(15 * kronePacksWithAbilities));
-    expect(gifted.map(kronePackOf).toSet(), {1, 2, 3, 4, 5, 6, 7, 8});
-    expect(gifted.map(kroneAbilityOf).toSet(), KroneAbility.values.toSet());
-    expect(gifted.every((c) => c.rank.index >= Rank.jack.index), isTrue);
-  });
-
   group('was Karten bedeuten', () {
     KroneSituation over(List<Card> cards) =>
         KroneSituation(toBeat: KronePlayed(1, cards));

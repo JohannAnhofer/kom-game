@@ -271,6 +271,10 @@ extension _Pack8 on KroneRound {
       if (own.contains(l.builder)) l.builder = null;
     }
     _pile.removeWhere(own.contains);
+    if (own.contains(_nameless)) {
+      _onStage = null;
+      _unveiled.remove(player);
+    }
     for (final c in own) {
       _renew(c);
       if (!(_giantDone && _own(c) == KroneAbility.giantPirate)) {
@@ -577,6 +581,11 @@ extension _Pack8 on KroneRound {
     KroneAbility.leadDwarf,
     KroneAbility.silverDwarf,
     KroneAbility.ironDwarf,
+    KroneAbility.blackCat,
+    KroneAbility.secretSociety,
+    KroneAbility.abyss,
+    KroneAbility.seer,
+    KroneAbility.tyrant,
   };
 
   /// Hat [acting] gewirkt, darf es mit dem Goldzwerg gleich noch einmal.
@@ -681,18 +690,33 @@ extension _Pack8 on KroneRound {
   /// Was von [loan] noch übrig ist, geht zurück.
   void _repay(Loan loan) {
     if (!_loans.remove(loan)) return;
-    for (final MapEntry(key: laid, value: owner) in loan.items.entries) {
-      if (!_laid.contains(laid) || laid.player != loan.player) continue;
-      laid.player = owner;
-      if (isPlaying(owner)) _events.add(KroneLaid(owner, laid.card));
+    for (final laid in loan.items.keys.toList()) {
+      _return(loan, laid);
     }
-    _first([() => _thinOut(loan.player)]);
+    _first([
+      for (final p in [loan.player, ...loan.hosts]) () => _thinOut(p),
+    ]);
     for (final (i, t) in _traps.indexed) {
       if (loan.traps[t] case final before?) _traps[i] = before;
     }
     _effects
       ..removeWhere((e) => e.loan == loan)
       ..addAll(loan.before.where((e) => e.until > _time));
+  }
+
+  /// [laid] liegt wieder vor dem, von dem es sich jemand mit [loan] geholt hat.
+  void _return(Loan loan, Laid laid) {
+    final owner = loan.items.remove(laid)!;
+    if (!_laid.contains(laid) || laid.player != loan.player) return;
+    laid.player = owner;
+    if (laid.host != null) {
+      laid
+        ..host = null
+        ..open = loan.opened.contains(laid)
+        ..stored.clear();
+      if (!isPlaying(owner)) return _clear(laid);
+    }
+    if (isPlaying(owner)) _events.add(KroneLaid(owner, laid.card));
   }
 
   /// Hat [player] ohne die Schaluppe zu viele aktive Orte, sucht er einen aus,

@@ -4,8 +4,14 @@ part of 'round.dart';
 extension _Pack6 on KroneRound {
   // --- Orte ----------------------------------------------------------------
 
-  /// Die aktiven Orte von [player].
+  /// Die eigenen aktiven Orte von [player].
   List<Laid> _openPlacesOf(int player) => [
+        for (final l in _allPlacesOf(player))
+          if (l.host == null) l,
+      ];
+
+  /// Alle Orte, die [player] gerade nutzt, auch die aus dem Geheimgang.
+  List<Laid> _allPlacesOf(int player) => [
         for (final l in _laid)
           if (l.player == player && l.ability.isPlace && l.open) l,
       ];
@@ -20,7 +26,9 @@ extension _Pack6 on KroneRound {
   /// Ob [laid] offen liegt und wirken kann. Hat die Schaluppe gerade keine
   /// Fähigkeit, wirkt nur der erste Ort.
   bool _isActive(Laid laid) {
-    if (!laid.open || !laid.ability.isPlace) return laid.open;
+    if (!laid.open || !laid.ability.isPlace || laid.host != null) {
+      return laid.open;
+    }
     final dinghy = _dinghyOf(laid.player);
     return dinghy == null ||
         !_effects.any((e) => _hushes(e) && e.card == dinghy.card) ||
@@ -65,12 +73,14 @@ extension _Pack6 on KroneRound {
   /// Schatzkammer lag, ist wieder auf der Hand.
   void _clear(Laid laid) {
     _laid.remove(laid);
+    _endMagic(laid.card);
     _events.add(KroneGone(laid.player, laid.card));
     if (laid.builder case final builder?) {
       _events.add(KroneGone(laid.player, builder));
     }
     // Ohne die Schaluppe bleibt nur ein Ort offen.
-    _openPlacesOf(laid.player).skip(_placesFor(laid.player)).forEach(_close);
+    final owner = laid.host ?? laid.player;
+    _openPlacesOf(owner).skip(_placesFor(owner)).forEach(_close);
   }
 
   void _close(Laid place) {
@@ -88,6 +98,8 @@ extension _Pack6 on KroneRound {
             KroneAbility.scholar,
             KroneAbility.dinghy,
             KroneAbility.blackSpot,
+            KroneAbility.minotaur,
+            KroneAbility.archmage,
           }.contains(l.ability)) {
         _clear(l);
       }
@@ -107,9 +119,12 @@ extension _Pack6 on KroneRound {
         if (!_stowed.contains(player) && _puppetOf(player) == null)
           for (final l in _ready(player, KroneAbility.treasury))
             if (_storable(player, l).isNotEmpty) (l.card, l.ability),
-        if (!_switched.contains(player))
+        for (final l in _ready(player, KroneAbility.sunTemple))
+          if (_payers(player, l).isNotEmpty) (l.card, l.ability),
+        if (!_switched.contains(player) && _passageOver(player) == null)
           for (final l in _laid)
-            if (l.player == player && !l.open) (l.card, l.ability),
+            if (l.player == player && !l.open && l.host == null)
+              (l.card, l.ability),
       ];
 
   /// [player] nutzt zwischen zwei Stichen seinen Ort [card] oder öffnet ihn.
@@ -120,7 +135,11 @@ extension _Pack6 on KroneRound {
     required bool chosen,
   }) {
     final place = _laid.firstWhere((l) => l.card == card);
-    if (place.open) return _store(player, place, done);
+    if (place.open) {
+      return place.ability == KroneAbility.sunTemple
+          ? _tithe(player, place, done)
+          : _store(player, place, done);
+    }
     void move() {
       done();
       _switched.add(player);
@@ -231,10 +250,13 @@ extension _Pack6 on KroneRound {
       KroneAbility.tavern,
       KroneAbility.dungeon,
     ]) {
-      final place = _ready(player, ability).firstOrNull;
-      if (place == null || place.due > _time) continue;
+      final place =
+          _ready(player, ability).where((l) => l.due <= _time).firstOrNull;
+      if (place == null) continue;
       // Ausgebaut wirkt er in jeder Runde.
-      place.due = _time + (place.factor > 1 ? 2 : 4);
+      place.due = _later(_time) + (place.factor > 1 ? 2 : 4);
+      // Wer mehrere Orte hat, nutzt danach den nächsten.
+      _first([() => _visit(player, winner)]);
       switch (ability) {
         case KroneAbility.monastery:
           _hush(player, place);
@@ -437,7 +459,7 @@ extension _Pack6 on KroneRound {
     final cards = [
       if (_acting?.victim == null)
         for (final c in _hands[player])
-          if (!kroneUntouchable(c)) c,
+          if (!_isBeyond(c)) c,
     ];
     final own = cards.length;
     for (final c in sortedCards(_rivals(player).expand(_exposed))) {
@@ -495,7 +517,7 @@ extension _Pack6 on KroneRound {
       final gone = spent;
       final cards = [
         for (final c in _hands[player])
-          if (!kroneUntouchable(c) &&
+          if (!_isBeyond(c) &&
               (free || !(_rankOf(c) < Rank.jack)) &&
               (gone.contains(c) || !(_own(c)?.isNegative ?? false)))
             c,
@@ -624,9 +646,25 @@ extension _Pack6 on KroneRound {
   void _petrify(int player, Card card, _Step used) {
     used();
     for (final p in _rivals(player)) {
-      _impose(KroneMark.locked, card, player, p, 2, from: _time + 2);
+      _impose(
+        KroneMark.locked,
+        card,
+        player,
+        p,
+        2,
+        from: _time + 2,
+        petrifies: true,
+      );
     }
-    _impose(KroneMark.silenced, card, player, player, 3, from: _time);
+    _impose(
+      KroneMark.silenced,
+      card,
+      player,
+      player,
+      3,
+      from: _time,
+      petrifies: true,
+    );
     _events.add(KroneFeat(player, KroneAbility.basilisk));
   }
 
@@ -664,6 +702,9 @@ extension _Pack6 on KroneRound {
     if (_hoard case final hoard?) {
       hoard.due = _time + 1 + 2 * half(_tricksIn(_time, hoard.due));
     }
+    if (_haunt case final haunt? when haunt.due < _never) {
+      haunt.due = _time + 1 + 2 * half(_tricksIn(_time, haunt.due));
+    }
     for (final loan in _loans) {
       loan.until = _time + 1 + 2 * half(_tricksIn(_time, loan.until));
     }
@@ -690,6 +731,7 @@ extension _Pack6 on KroneRound {
             KroneAbility.giantPirate,
             KroneAbility.impostor,
             KroneAbility.gangBoss,
+            KroneAbility.phantom,
           }.contains(ability),
         KroneUse.acts => !ability.isPlace &&
             !ability.isPurelyNegative &&
@@ -697,6 +739,7 @@ extension _Pack6 on KroneRound {
               KroneAbility.revenant,
               KroneAbility.scholar,
               KroneAbility.basilisk,
+              KroneAbility.archmage,
             }.contains(ability),
         _ => false,
       };

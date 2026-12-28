@@ -30,7 +30,20 @@ enum KroneMark {
 
   /// Was er anderen antut, trifft ihn selbst.
   echoing('schadet sich selbst'),
-  raging('Steinschlag');
+  raging('Steinschlag'),
+
+  /// Mitternacht: Es vergeht keine Zeit.
+  timeless('Zeit steht'),
+
+  /// Vom Geheimrat und vom Erzmagier.
+  presiding('bestimmt die Reihenfolge'),
+  conjuring('zaubert'),
+
+  /// Durch den Geheimgang eines anderen.
+  grounded('ohne Orte'),
+
+  /// Von der Hydra: Die Stärke sagt, wie viele Karten es noch braucht.
+  cowed('muss Fähigkeiten opfern');
 
   const KroneMark(this.label);
   final String label;
@@ -46,10 +59,19 @@ enum KroneMark {
         shackled,
         banned,
         echoing,
+        grounded,
+        cowed,
       }.contains(this);
 
   /// Hilft dem, auf den es wirkt.
-  bool get isHelpful => const {raised, more, immune, raging}.contains(this);
+  bool get isHelpful => const {
+        raised,
+        more,
+        immune,
+        raging,
+        presiding,
+        conjuring,
+      }.contains(this);
 }
 
 /// Eine laufende Wirkung, wie sie alle am Tisch sehen.
@@ -94,6 +116,7 @@ class Effect {
     this.card,
     this.jailed = false,
     this.loan,
+    this.petrifies = false,
   });
 
   final KroneMark mark;
@@ -124,7 +147,10 @@ class Effect {
   bool activeAt(int time) => from <= time && time < until;
 
   /// Vom Basilisken: Nichts kann daran etwas ändern.
-  bool get isFixed => kroneUntouchable(source);
+  bool get isFixed => petrifies || kroneUntouchable(source);
+
+  /// Der Namenlose war der Basilisk.
+  final bool petrifies;
 
   /// Auch die Galionsfigur schützt nicht davor.
   bool get isRelentless =>
@@ -144,6 +170,7 @@ class Effect {
         card: card,
         jailed: jailed,
         loan: loan ?? this.loan,
+        petrifies: petrifies,
       );
 }
 
@@ -181,11 +208,19 @@ class Laid {
   int uses;
 
   /// Beim Drahtzieher: Wie viele Fähigkeiten der Mitspieler zum Lenken er sich
-  /// noch ansehen kann. Beim Querschläger, wen er noch fragt.
+  /// noch ansehen kann. Beim Querschläger, wen er noch fragt. Beim Minotaurus,
+  /// wie oft er jeden noch sperren kann, und bei der Hydra, wie viele
+  /// Fähigkeiten jeder noch opfern muss.
   final Map<int, int> strings = {};
 
   /// Die Karte, auf die der Meuterer wartet.
   Card? aim;
+
+  /// Was der Erzmagier schon nachgeahmt hat.
+  final Set<KroneAbility> cast = {};
+
+  /// Wessen Ort das ist, solange ihn ein anderer mit dem Geheimgang nutzt.
+  int? host;
 
   /// Bei Orten: ob er der aktive ist. Die anderen liegen verdeckt daneben.
   bool open = true;
@@ -235,6 +270,31 @@ class Lift {
   final int amount;
 }
 
+/// Hinter [card] steht der Geheimbund [source]: Mit ihr zählt bis zu [amount]
+/// mehr.
+class Crowd {
+  Crowd(this.card, this.source, this.owner, this.start, this.amount);
+
+  final Card card;
+  final Card source;
+  final int owner;
+  final int start;
+  int amount;
+}
+
+/// Die Seherin [source] hat [owner] eine Karte wie [named] vorausgesagt.
+class Prophecy {
+  Prophecy(this.named, this.source, this.owner, this.start);
+
+  final Card named;
+  final Card source;
+  final int owner;
+  final int start;
+
+  /// Diese wurde gespielt oder abgelegt, und [owner] bekommt sie.
+  Card? aim;
+}
+
 /// Der Bleizwerg [source] macht die Karten von [target] um [amount] niedriger.
 class Weight {
   const Weight(this.target, this.source, this.owner, this.start, this.amount);
@@ -246,10 +306,16 @@ class Weight {
   final int amount;
 }
 
-/// Was sich [player] mit dem Grubenherrn [source] geborgt hat. Zur Zeit [until]
-/// geht es zurück.
+/// Was sich [player] mit dem Grubenherrn [source] geborgt hat, oder mit dem
+/// Geheimgang die Orte der [hosts]. Zur Zeit [until] geht es zurück.
 class Loan {
   Loan(this.source, this.player, this.start, this.until);
+
+  /// Wer so lange keine Orte nutzen kann.
+  final Set<int> hosts = {};
+
+  /// Welche der geborgten Orte vorher offen waren.
+  final Set<Laid> opened = {};
 
   final Card source;
   final int player;
@@ -266,7 +332,7 @@ class Loan {
   final List<Effect> before = [];
 }
 
-/// [player] hat den Piratenschatz, bis zur Zeit [due].
+/// [player] hat den Piratenschatz oder das Phantom, bis zur Zeit [due].
 class Hoard {
   Hoard(this.player, this.due);
 

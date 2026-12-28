@@ -53,7 +53,7 @@ class KroneGame extends TableGame {
 
   /// Die Zahl steigt, wenn sich die Nachrichten ändern: Ältere Apps erkennen
   /// das Spiel dann nicht, statt am Tisch zu scheitern.
-  static const gameId = 'krone9';
+  static const gameId = 'krone10';
 
   final KroneRules settings;
   final KroneBot Function() createBot;
@@ -188,7 +188,7 @@ Duration kroneShowTime(KroneEvent event) => Duration(
         // Tribut kommt immer doppelt und ist zu sehen, bis die Almosen da sind.
         KroneTribute() => 300,
         KroneAlms() => 2600,
-        KroneRolled() => 2800,
+        KroneRolled() || KroneContest() => 2800,
         KroneStartCard() => 1700,
         KronePlayed(copied: null, mimicked: null) => 650,
         KronePlayed() => 1100,
@@ -227,7 +227,11 @@ Duration kroneShowTime(KroneEvent event) => Duration(
               KroneAbility.goldDwarf ||
               KroneAbility.leadDwarf ||
               KroneAbility.silverDwarf ||
-              KroneAbility.ironDwarf
+              KroneAbility.ironDwarf ||
+              KroneAbility.privyCouncil ||
+              KroneAbility.seer ||
+              KroneAbility.conqueror ||
+              KroneAbility.archmage
         ) =>
           2600,
         KroneFeat(ability: KroneAbility.treasury) => 900,

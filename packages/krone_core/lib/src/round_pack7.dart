@@ -22,6 +22,13 @@ extension _Pack7 on KroneRound {
   /// Um so viel höher sind die Karten von [player] mit dem Piratenschatz, und
   /// als so viele mehr dürfen sie zählen.
   (int, int) _boonOf(int player) {
+    // Der Namenlose kann auch der Piratenschatz sein, nur eben heimlich.
+    if (_treasureOf(player) case final card?
+        when card == _nameless &&
+            !_isSilenced(player) &&
+            !_isBetrayed(player)) {
+      return (1, 1);
+    }
     if (_treasurer != player ||
         spent.contains(_treasure) ||
         _isSilenced(player) ||
@@ -32,6 +39,14 @@ extension _Pack7 on KroneRound {
       _ready(player, KroneAbility.gunner).isEmpty ? 1 : 2,
       _ready(player, KroneAbility.boatswain).isEmpty ? 1 : 2,
     );
+  }
+
+  /// Der Piratenschatz auf der Hand von [player], ob der echte oder ein
+  /// anderer.
+  Card? _treasureOf(int player) {
+    if (_treasurer == player) return _treasure;
+    if (_masks[player] != KroneAbility.pirateTreasure) return null;
+    return _hands[player].contains(_nameless) ? _nameless : null;
   }
 
   /// Der Ausguck von [player] lässt sich den Schatz nicht nehmen. Selbst
@@ -249,6 +264,8 @@ extension _Pack7 on KroneRound {
           ring.card: ring.player,
         if (_hoard case final hoard? when _treasurer == hoard.player)
           _treasure!: hoard.player,
+        if (_haunt case final haunt? when haunt.due < _never)
+          _ghost!: haunt.player,
       };
 
   void _steer(int player, Card card, int factor, _Step used) {
@@ -301,12 +318,13 @@ extension _Pack7 on KroneRound {
   }
 
   /// Was [source] bewirkt, dauert [rounds] Runden länger, unter 0 kürzer. Was
-  /// darauf erst noch folgt, verschiebt sich.
-  void _prolong(Card source, int rounds) {
+  /// darauf erst noch folgt, verschiebt sich. Mit [only] gilt das nur für
+  /// diesen Spieler.
+  void _prolong(Card source, int rounds, {int? only}) {
     final by = 2 * rounds;
     for (final target in {
       for (final e in _effects)
-        if (e.source == source) e.target,
+        if (e.source == source && e.target == (only ?? e.target)) e.target,
     }) {
       final running = [
         for (final (i, e) in _effects.indexed)
@@ -341,6 +359,9 @@ extension _Pack7 on KroneRound {
       }
     }
     if (source == _treasure) _hoard?.due = moved(_hoard!.due);
+    if (_haunt case final haunt? when source == _ghost && haunt.due < _never) {
+      haunt.due = moved(haunt.due);
+    }
     for (final loan in _loans) {
       if (loan.source == source) loan.until = moved(loan.until);
     }
@@ -362,6 +383,13 @@ extension _Pack7 on KroneRound {
     KroneAbility.letterOfMarque,
     KroneAbility.ricochet,
     KroneAbility.seaDog,
+    KroneAbility.mindReader,
+    KroneAbility.conqueror,
+    KroneAbility.duelist,
+    KroneAbility.seventhSense,
+    KroneAbility.minotaur,
+    KroneAbility.archmage,
+    KroneAbility.rebel,
   };
 
   /// Der Kaperbrief von [player], wenn er für [ability] gilt.
@@ -505,6 +533,8 @@ extension _Pack7 on KroneRound {
   /// Ob [player] gerade etwas schadet, was die anderen bewirkt haben.
   bool _isHampered(int player) =>
       _puppetOf(player) != null ||
+      _hydraOver(player) != null ||
+      _passageOver(player) != null ||
       _leadOn(player) > 0 ||
       _effects.any(
         (e) =>
@@ -565,6 +595,9 @@ extension _Pack7 on KroneRound {
     KroneAbility.echo,
     KroneAbility.leadDwarf,
     KroneAbility.pitLord,
+    KroneAbility.blackCat,
+    KroneAbility.abyss,
+    KroneAbility.tyrant,
   };
 
   /// Wer [player] mit dem Bergecho getroffen hat; `null`, wenn es niemand mehr

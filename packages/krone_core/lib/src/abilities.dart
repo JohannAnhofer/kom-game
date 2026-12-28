@@ -36,7 +36,7 @@ enum KroneUse {
   event,
 }
 
-/// Die Fähigkeiten der Karten, bisher die aus den Packs 1 bis 8. Name und Text
+/// Die Fähigkeiten der Karten, eine Karte je Name. Name und Text
 /// sind frei austauschbar, die Regeln stehen in `KroneRound`.
 enum KroneAbility {
   // --- Pack 1 --------------------------------------------------------------
@@ -956,6 +956,220 @@ enum KroneAbility {
     KroneUse.event,
     'Hast du es am Ende des Stichs noch auf der Hand, darfst du mit ihm und '
         'deinen anderen Jokern noch einmal stechen, auch deine eigenen Karten.',
+  ),
+
+  // --- Pack 9 --------------------------------------------------------------
+  masked(
+    'Maskierter',
+    [KroneKind.support],
+    KroneUse.counts,
+    'Je zwei Maskierte machen deine Buben um eins höher, auch gemischt mit '
+        'Skeletten und Halunken. Stattdessen darf einer als zwei Buben '
+        'zählen.',
+  ),
+  blackCat(
+    'Schwarze Katze',
+    [KroneKind.attack],
+    KroneUse.acts,
+    'Bestimme einen Mitspieler und wirf den Vierer-Würfel, eine 1 zählt als 5. '
+        'So viele Runden sind seine Karten um zwei niedriger.',
+    doubles: true,
+  ),
+  midnight(
+    'Mitternacht',
+    [KroneKind.counter],
+    KroneUse.interlude,
+    'Lege sie nach einem Stich ab: Zwei Runden lang vergeht keine Zeit. Was '
+        'gerade läuft, dauert so viel länger, auch jede Sperre. Eilbotin, '
+        'Navigatorin und Mondtempel helfen so lange nicht.',
+    doubles: true,
+  ),
+  mindReader(
+    'Gedankenleserin',
+    [KroneKind.demand],
+    KroneUse.acts,
+    'Sie bleibt vor dir liegen. Hast du die Karten eines Mitspielers '
+        'gestochen, kannst du sie ablegen: Er zeigt dir seine zwei höchsten '
+        'Karten, und eine darfst du nehmen.',
+  ),
+  secretSociety(
+    'Geheimbund',
+    [KroneKind.support],
+    KroneUse.acts,
+    'Bestimme eine deiner Karten und wirf den Vierer-Würfel, eine 1 zählt als '
+        '5. Wer diese Karte ausspielt, darf bis zu so viele Karten mehr '
+        'zählen. Mit jedem Mal wird es eine weniger.',
+    doubles: true,
+  ),
+  sphinx(
+    'Sphinx',
+    [KroneKind.negative],
+    KroneUse.held,
+    'Sie liegt offen vor dir. Solange du sie hast, wirfst du zu Beginn jeder '
+        'Runde den Vierer-Würfel. In dieser Runde sind bei 1 deine Karten um '
+        'einen zweiten Wurf niedriger, bei 2 zählen sie als zwei weniger, bei '
+        '3 hast du keine Fähigkeiten, bei 4 suchst du es dir aus. Zweimal '
+        'hintereinander kommt nie dasselbe.',
+    once: true,
+  ),
+  secretPassage(
+    'Geheimgang',
+    [KroneKind.support],
+    KroneUse.acts,
+    'Wirf den Vierer-Würfel, eine 1 zählt als 5. So viele Runden gehören dir '
+        'die Orte aller Mitspieler, und du nutzt von jedem einen. Sie selbst '
+        'können so lange keine Orte nutzen.',
+    doubles: true,
+  ),
+  privyCouncil(
+    'Geheimrat',
+    [KroneKind.attack],
+    KroneUse.acts,
+    'Wirf den Vierer-Würfel. So viele Runden bestimmst du, in welcher '
+        'Reihenfolge alle dran sind. Nur wer anspielt, steht fest. Oder du '
+        'beendest es früher und lässt dafür einen Mitspieler zurücknehmen, was '
+        'er gerade legt.',
+    doubles: true,
+  ),
+  abyss(
+    'Abgrund',
+    [KroneKind.attack],
+    KroneUse.acts,
+    'Jeder Mitspieler muss für jedes Pack im Spiel eine Karte ab Bube ablegen, '
+        'die er sich aussucht. Negative Karten zählen nicht.',
+    doubles: true,
+  ),
+  phantom(
+    'Phantom',
+    [KroneKind.support],
+    KroneUse.counts,
+    'Es zählt als bis zu drei Karten, allein gelegt sogar als bis zu fünf. '
+        'Danach geht es an den Spieler vor dir, spätestens nach so vielen '
+        'Runden, wie der Sechser-Würfel zeigt. Wer es bekommt, darf es gleich '
+        'weitergeben. Will es niemand, ist es fort.',
+  ),
+  seventhSense(
+    'Siebter Sinn',
+    [KroneKind.support, KroneKind.attack],
+    KroneUse.acts,
+    'Er bleibt vor dir liegen. Zweimal, aber nur einmal je Stich, sind deine '
+        'Karten beim Legen um sieben höher, höchstens so hoch wie eine 2. Beim '
+        'zweiten Mal sind die letzten zwei, die du gestochen hast, eine Runde '
+        'gesperrt.',
+  ),
+  nameless(
+    'Namenloser',
+    [KroneKind.all],
+    KroneUse.held,
+    'Vor dem ersten Stich zieht jeder heimlich, was der Namenlose bei ihm kann: '
+        'die Fähigkeit eines anderen Jokers. Einmal darfst du neu ziehen. Auf '
+        'der Hand kann ihm keine Fähigkeit etwas anhaben. Wurde er gespielt, '
+        'würfeln alle um ihn, die ihn noch nicht gespielt haben.',
+  ),
+
+  // --- Pack 10 -------------------------------------------------------------
+  bannerman(
+    'Fahnenträger',
+    [KroneKind.support],
+    KroneUse.counts,
+    'Je zwei Buben seiner Farbe, ihn mitgezählt, machen alle Buben, die du mit '
+        'ihm legst, um eins höher. Außerdem dürfen sie als einer mehr zählen.',
+  ),
+  tallier(
+    'Sammlerin',
+    [KroneKind.support],
+    KroneUse.acts,
+    'Solange du sie auf der Hand hast, zählt sie deine gewonnenen Stiche. '
+        'Spielst du sie aus, wähle: So viele Runden sind deine Karten um zwei '
+        'höher, zählen als zwei mehr oder beides um eins.',
+    doubles: true,
+  ),
+  rebel(
+    'Rebellin',
+    [KroneKind.counter],
+    KroneUse.acts,
+    'Alles, was dir gerade schadet, ist für dich vorbei. Niemand kann sie '
+        'verbieten oder ihr die Fähigkeit nehmen, und du darfst sie auch '
+        'legen, wenn du gesperrt bist.',
+  ),
+  seer(
+    'Seherin',
+    [KroneKind.support],
+    KroneUse.acts,
+    'Bestimme eine Karte, die ein Mitspieler noch auf der Hand hat. Wird sie '
+        'ausgespielt oder abgelegt, bekommst du sie, und ihre Fähigkeit ist '
+        'erneuert. Vorher darf sie der andere noch nutzen.',
+    doubles: true,
+  ),
+  moonTemple(
+    'Mondtempel',
+    [KroneKind.place, KroneKind.support],
+    KroneUse.acts,
+    'Solange er dein aktiver Ort ist, darfst du zu Beginn einer Runde eine '
+        'Karte ab Bube ablegen: Eine Zeit, die dir nützt, dauert eine Runde '
+        'länger, jede nur einmal. Wurde auch der Sonnentempel ausgespielt, '
+        'kannst du stattdessen kürzen, was dir schadet. Sind beide deine '
+        'aktiven Orte, geht das mit jeder Zeit.',
+  ),
+  conqueror(
+    'Eroberer',
+    [KroneKind.attack],
+    KroneUse.acts,
+    'Er bleibt vor dir liegen. Stichst du Karten, deren Fähigkeit gerade '
+        'gewirkt hat, kannst du ihn ablegen: Dann nutzt du sie statt des '
+        'anderen.',
+  ),
+  tyrant(
+    'Tyrann',
+    [KroneKind.attack, KroneKind.demand],
+    KroneUse.acts,
+    'Viermal darfst du einen Mitspieler auffordern, dir eine Karte mit '
+        'Fähigkeit zu zeigen. Du bestimmst, ob er sie ablegt oder wer sie '
+        'bekommt, vielleicht er selbst.',
+    doubles: true,
+  ),
+  duelist(
+    'Duellant',
+    [KroneKind.support],
+    KroneUse.acts,
+    'Er bleibt vor dir liegen. Hast du im Stich schon gelegt, kannst du ihn am '
+        'Ende des Stichs ablegen: Du bist noch einmal an der Reihe und darfst '
+        'auch deine eigenen Karten stechen.',
+  ),
+  sunTemple(
+    'Sonnentempel',
+    [KroneKind.place, KroneKind.demand],
+    KroneUse.acts,
+    'Solange er dein aktiver Ort ist, darfst du nach jedem Stich von einem '
+        'Mitspieler eine Karte bis 10 fordern, du nennst die Höhe. Wurde auch '
+        'der Mondtempel ausgespielt, geht das bei jedem. Sind beide aktiv, '
+        'auch bei jedem, den du stichst. Sind beide deine, einmal im Stich '
+        'auch eine Karte ab Bube, die er aussucht.',
+  ),
+  archmage(
+    'Erzmagier',
+    [KroneKind.all],
+    KroneUse.acts,
+    'Er bleibt so viele Runden vor dir liegen, wie der Vierer-Würfel zeigt. Zu '
+        'Beginn jeder davon wählst du eine Fähigkeit, die schon ausgespielt '
+        'wurde: Er nutzt sie, jede nur einmal. Bliebe sie sonst liegen und '
+        'ist dann verbraucht, ist auch er fort.',
+  ),
+  minotaur(
+    'Minotaurus',
+    [KroneKind.attack],
+    KroneUse.acts,
+    'Er bleibt vor dir liegen. Vor jedem Stich darfst du Mitspieler für diese '
+        'Runde sperren, nur nicht den, der anspielt, und jeden höchstens '
+        'zweimal. Sperrst du mehrere, muss außer dir noch einer übrig '
+        'bleiben.',
+  ),
+  hydra(
+    'Hydra',
+    [KroneKind.counter, KroneKind.attack],
+    KroneUse.acts,
+    'Sie bleibt liegen. Kein Mitspieler kann Fähigkeiten nutzen, bis er zwei '
+        'Karten ausgespielt hat, deren Fähigkeit wegen ihr nicht wirkt.',
   );
 
   const KroneAbility(
@@ -1015,8 +1229,15 @@ enum KroneAbility {
         mutineer ||
         seaDog ||
         ricochet ||
-        goldDwarf =>
+        goldDwarf ||
+        mindReader ||
+        conqueror ||
+        duelist ||
+        archmage ||
+        minotaur ||
+        hydra =>
           1,
+        seventhSense => 2,
         _ => 0,
       };
 
@@ -1072,6 +1293,18 @@ const _pack8 = [
   [KroneAbility.stubborn, KroneAbility.leadDwarf],
   [KroneAbility.hotSpring, KroneAbility.silverDwarf],
   [KroneAbility.echo, KroneAbility.ironDwarf],
+];
+const _pack9 = [
+  [KroneAbility.blackCat, KroneAbility.sphinx],
+  [KroneAbility.midnight, KroneAbility.secretPassage],
+  [KroneAbility.mindReader, KroneAbility.privyCouncil],
+  [KroneAbility.secretSociety, KroneAbility.abyss],
+];
+const _pack10 = [
+  [KroneAbility.tallier, KroneAbility.conqueror],
+  [KroneAbility.rebel, KroneAbility.tyrant],
+  [KroneAbility.seer, KroneAbility.duelist],
+  [KroneAbility.moonTemple, KroneAbility.sunTemple],
 ];
 
 /// Je Pack die Buben, einer für alle oder je Farbe (Herz, Karo, Kreuz, Pik),
@@ -1157,14 +1390,47 @@ const _packs = [
       KroneAbility.aftershock,
     ],
   ),
+  (
+    [KroneAbility.masked],
+    _pack9,
+    [
+      KroneAbility.phantom,
+      KroneAbility.seventhSense,
+      KroneAbility.nameless,
+    ],
+  ),
+  (
+    [KroneAbility.bannerman],
+    _pack10,
+    [
+      KroneAbility.archmage,
+      KroneAbility.minotaur,
+      KroneAbility.hydra,
+    ],
+  ),
 ];
 
 /// Aus so vielen Packs haben die Karten schon Fähigkeiten.
-const int kronePacksWithAbilities = 8;
+const int kronePacksWithAbilities = 10;
+
+/// Was sich hinter dem Namenlosen verbergen kann: jede andere Fähigkeit eines
+/// Jokers.
+final List<KroneAbility> kroneMasks = List.unmodifiable([
+  for (final (_, _, jokers) in _packs)
+    for (final ability in jokers)
+      if (ability != KroneAbility.nameless) ability,
+]);
 
 final List<KroneAbility?> _abilities = [
   for (final card in kroneDeck) _abilityOf(card),
 ];
+
+/// Nur für Tests: Die Karten aus [pack] haben keine Fähigkeiten mehr.
+void kroneBlankPack(int pack) {
+  for (final card in kroneDeck) {
+    if (kronePackOf(card) == pack) _abilities[card.id] = null;
+  }
+}
 
 KroneAbility? _abilityOf(Card card) {
   final pack = kronePackOf(card);
@@ -1193,12 +1459,13 @@ KroneAbility? kroneAbilityOf(Card card) => _abilities[card.id];
 bool kronePurelyNegative(Card card) =>
     kroneAbilityOf(card)?.isPurelyNegative ?? false;
 
-/// Klabautermann, Unglücksring und Piratenschatz liegen offen vor ihrem
+/// Klabautermann, Unglücksring, Piratenschatz und Sphinx liegen offen vor ihrem
 /// Besitzer, zählen aber zu seiner Hand.
 bool kroneLiesOpen(Card card) => const {
       KroneAbility.klabauter,
       KroneAbility.cursedRing,
       KroneAbility.pirateTreasure,
+      KroneAbility.sphinx,
     }.contains(kroneAbilityOf(card));
 
 /// Dem Basilisken kann keine Fähigkeit etwas anhaben.
