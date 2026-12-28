@@ -10,7 +10,9 @@ enum KroneKind {
   demand('Forderkarte'),
   negative('Negativ'),
   all('Alles'),
-  place('Ort');
+  place('Ort'),
+  event('Ereignis'),
+  statue('Zwergenstatue');
 
   const KroneKind(this.label);
   final String label;
@@ -29,9 +31,12 @@ enum KroneUse {
 
   /// Solange man die Karte hat, oder zu Beginn der Runde.
   held,
+
+  /// Nur zu einem bestimmten Zeitpunkt, siehe Text.
+  event,
 }
 
-/// Die Fähigkeiten der Karten, bisher die aus den Packs 1 bis 6. Name und Text
+/// Die Fähigkeiten der Karten, bisher die aus den Packs 1 bis 8. Name und Text
 /// sind frei austauschbar, die Regeln stehen in `KroneRound`.
 enum KroneAbility {
   // --- Pack 1 --------------------------------------------------------------
@@ -693,6 +698,262 @@ enum KroneAbility {
         'Runden gesperrt. Bis dahin kannst du selbst keine Fähigkeiten nutzen. Keine andere Fähigkeit kann ihm '
         'etwas anhaben, und zeigen musst du ihn auch nicht.',
     once: true,
+  ),
+
+  // --- Pack 7 --------------------------------------------------------------
+  lookout(
+    'Ausguck',
+    [KroneKind.attack, KroneKind.counter],
+    KroneUse.acts,
+    'Nimm dir den Piratenschatz, egal wo er ist. Hast du ihn gestohlen, bleibt '
+        'der Ausguck bis zum nächsten Austeilen vor dir liegen: Dann kann dir '
+        'niemand mehr den Schatz stehlen.',
+  ),
+  boatswain(
+    'Bootsmann',
+    [KroneKind.attack, KroneKind.support],
+    KroneUse.acts,
+    'Nimm dir den Piratenschatz, egal wo er ist. Hast du ihn gestohlen, bleibt '
+        'der Bootsmann bis zum nächsten Austeilen vor dir liegen: Mit dem '
+        'Schatz zählen deine Karten als eine mehr als sonst.',
+  ),
+  gunner(
+    'Kanonier',
+    [KroneKind.attack, KroneKind.support],
+    KroneUse.acts,
+    'Nimm dir den Piratenschatz, egal wo er ist. Hast du ihn gestohlen, bleibt '
+        'der Kanonier bis zum nächsten Austeilen vor dir liegen: Mit dem '
+        'Schatz sind deine Karten um zwei höher statt um eins.',
+  ),
+  anchorWatch(
+    'Ankerwache',
+    [KroneKind.attack, KroneKind.support],
+    KroneUse.acts,
+    'Nimm dir den Piratenschatz, egal wo er ist. Hast du ihn gestohlen, bleibt '
+        'die Ankerwache bis zum nächsten Austeilen vor dir liegen: Der Schatz '
+        'bleibt eine Runde länger bei dir.',
+  ),
+  shipRat(
+    'Schiffsratte',
+    [KroneKind.negative],
+    KroneUse.acts,
+    'Du kannst sie nur allein legen. Beim ersten Mal kommt sie am Ende des '
+        'Stichs auf deine Hand zurück.',
+    once: true,
+  ),
+  dinghy(
+    'Schaluppe',
+    [KroneKind.support],
+    KroneUse.acts,
+    'Sie bleibt vor dir liegen. Solange sie da ist, darfst du zwei aktive Orte '
+        'haben.',
+  ),
+  navigator(
+    'Navigatorin',
+    [KroneKind.support, KroneKind.attack, KroneKind.counter],
+    KroneUse.interlude,
+    'Lege sie nach einem Stich ab und bestimme eine Karte, die gerade für eine '
+        'Zeit wirkt: Sie wirkt zwei Runden länger oder zwei Runden kürzer.',
+    doubles: true,
+  ),
+  captain(
+    'Kapitänin',
+    [KroneKind.attack],
+    KroneUse.acts,
+    'Nimm dem Spieler, der ihn gerade hat, den Piratenschatz weg und dazu alle '
+        'seine Piraten: Ausguck, Bootsmann, Kanonier und Ankerwache.',
+  ),
+  letterOfMarque(
+    'Kaperbrief',
+    [KroneKind.support],
+    KroneUse.acts,
+    'Er bleibt vor dir liegen. Die nächste Fähigkeit, die du nutzt, kann '
+        'niemand verhindern oder abwehren.',
+  ),
+  mutineer(
+    'Meuterer',
+    [KroneKind.attack],
+    KroneUse.acts,
+    'Bestimme eine Karte und lass ihn vor dir liegen. Spielt ein Mitspieler '
+        'sie aus, bestimmst du statt ihm, was sie tut. Richter, Falschmünzer '
+        'und Bannsiegel treffen dich dann nicht. Hast du keine Karten mehr, '
+        'ist es vorbei.',
+  ),
+  seaDog(
+    'Seebär',
+    [KroneKind.counter],
+    KroneUse.acts,
+    'Nach dem Stich bleibt er vor dir liegen. Bist du dran, kannst du ihn '
+        'ablegen: In diesem Zug stört dich nichts, was die anderen bewirkt '
+        'haben, auch keine Sperre. Nur gegen den Basilisken hilft er nicht.',
+  ),
+  ricochet(
+    'Querschläger',
+    [KroneKind.attack, KroneKind.counter],
+    KroneUse.acts,
+    'Er bleibt vor dir liegen. Nutzt ein Mitspieler eine Fähigkeit, die '
+        'anderen schadet, kannst du sie gegen ihn selbst wenden. Das geht nur '
+        'einmal, und jeden fragst du nur beim nächsten Mal.',
+  ),
+  giantPirate(
+    'Riesenpirat',
+    [KroneKind.counter],
+    KroneUse.counts,
+    'Allein gelegt sticht er beliebig viele Karten. Höher sein muss er '
+        'trotzdem. Sobald jemand den Riesen so nutzt, verliert der Riesenpirat '
+        'seine Fähigkeit.',
+  ),
+  pirateTreasure(
+    'Piratenschatz',
+    [KroneKind.support, KroneKind.negative],
+    KroneUse.held,
+    'Er liegt offen vor dir. Solange du ihn hast, sind deine Karten um eins '
+        'höher und zählen als eine mehr, wenn du willst. Nach zwei Runden geht '
+        'er an den Spieler nach dir. Wer ihn ausspielt oder ablegt, ist '
+        'verflucht: So viele Runden, wie der Vierer-Würfel zeigt, sind seine '
+        'Karten um zwei niedriger.',
+  ),
+  blackSpot(
+    'Schwarzer Fleck',
+    [KroneKind.attack],
+    KroneUse.acts,
+    'Lege ihn vor einen Mitspieler. Gewinnt der das nächste Mal einen Stich, '
+        'ist er im Stich danach gesperrt, und du spielst an seiner Stelle an.',
+  ),
+
+  // --- Pack 8 --------------------------------------------------------------
+  goldVein(
+    'Goldader',
+    [KroneKind.support, KroneKind.event],
+    KroneUse.event,
+    'Lege sie ab, wenn du einen Stich gewonnen hast: Drei Runden lang sind '
+        'deine Karten um so viel höher, wie in diesem Stich vor dir Spieler '
+        'gelegt haben. Ausgespielt bewirkt sie nichts.',
+    doubles: true,
+  ),
+  caveIn(
+    'Stolleneinsturz',
+    [KroneKind.attack, KroneKind.event],
+    KroneUse.event,
+    'Lege ihn ab, wenn ein Mitspieler durch eine Fähigkeit Karten ablegt: Dann '
+        'muss jeder Mitspieler seine höchste Karte ablegen. Ausgespielt '
+        'bewirkt er nichts.',
+    doubles: true,
+  ),
+  mineLift(
+    'Förderkorb',
+    [KroneKind.support, KroneKind.event],
+    KroneUse.event,
+    'Lege ihn am Ende der Runde ab: Alle Karten, die du in dieser Runde gelegt '
+        'hast, kommen zurück auf deine Hand. Was sie bewirkt haben, ist '
+        'rückgängig, und ihre Fähigkeiten sind erneuert. Ausgespielt bewirkt '
+        'er nichts.',
+  ),
+  mineRescue(
+    'Grubenrettung',
+    [KroneKind.support, KroneKind.event],
+    KroneUse.event,
+    'Lege sie ab, wenn du nach einer Sperre wieder frei bist: Nimm eine Karte, '
+        'die gespielt wurde, während du gesperrt warst. Ihre Fähigkeit ist '
+        'erneuert. Ausgespielt bewirkt sie nichts.',
+    doubles: true,
+  ),
+  ladderShaft(
+    'Leiterschacht',
+    [KroneKind.place, KroneKind.support],
+    KroneUse.acts,
+    'Solange er dein aktiver Ort ist, darfst du in jedem Stich eine Karte '
+        'dazulegen, die um eins höher oder niedriger ist. Sie zählt wie die '
+        'anderen.',
+  ),
+  stubborn(
+    'Dickschädel',
+    [KroneKind.negative],
+    KroneUse.held,
+    'Du kannst ihn nur legen, wenn du in dieser Runde noch nichts ausgespielt '
+        'hast oder wenn es deine letzten Karten sind.',
+    once: true,
+  ),
+  hotSpring(
+    'Heilquelle',
+    [KroneKind.place, KroneKind.support],
+    KroneUse.acts,
+    'Solange sie dein aktiver Ort ist, dauert alles, was dir schadet, eine '
+        'Runde kürzer, mindestens aber eine Runde.',
+  ),
+  echo(
+    'Bergecho',
+    [KroneKind.attack],
+    KroneUse.acts,
+    'Bestimme einen Mitspieler und wirf den Vierer-Würfel, eine 1 zählt als 5. '
+        'So viele Runden treffen seine Fähigkeiten, die anderen schaden, ihn '
+        'selbst.',
+    doubles: true,
+  ),
+  goldDwarf(
+    'Goldzwerg',
+    [KroneKind.statue, KroneKind.support, KroneKind.counter],
+    KroneUse.acts,
+    'Wähle: Er bleibt vor dir liegen, und du kannst einmal eine Fähigkeit '
+        'gleich zweimal nutzen, auch gegen zwei verschiedene Spieler. Oder er '
+        'beendet, was ein anderer Zwerg bewirkt. Aus der Hand kannst du ihn '
+        'ablegen, um einen anderen Zwerg zu verhindern.',
+  ),
+  leadDwarf(
+    'Bleizwerg',
+    [KroneKind.statue, KroneKind.attack, KroneKind.counter],
+    KroneUse.acts,
+    'Wähle: Bis zum nächsten Austeilen sind alle Karten eines Mitspielers um '
+        'eins niedriger, nur seine Joker nicht. Oder er beendet, was ein '
+        'anderer Zwerg bewirkt. Aus der Hand kannst du ihn ablegen, um einen '
+        'anderen Zwerg zu verhindern.',
+    doubles: true,
+  ),
+  silverDwarf(
+    'Silberzwerg',
+    [KroneKind.statue, KroneKind.demand, KroneKind.counter],
+    KroneUse.acts,
+    'Wähle: Nenne jedem Mitspieler eine andere Höhe. Er zeigt dir zwei Karten '
+        'davon, und eine darfst du nehmen. Das kann nur ein anderer Zwerg '
+        'verhindern. Oder er beendet, was ein anderer Zwerg bewirkt. Aus der '
+        'Hand kannst du ihn ablegen, um einen anderen Zwerg zu verhindern.',
+    doubles: true,
+  ),
+  ironDwarf(
+    'Eisenzwerg',
+    [KroneKind.statue, KroneKind.attack, KroneKind.counter],
+    KroneUse.acts,
+    'Wähle: Wirf den Vierer-Würfel, eine 1 zählt als 5, und verteile so viele '
+        'Runden Sperre auf deine Mitspieler. Das kann nur ein anderer Zwerg '
+        'verhindern. Oder er beendet, was ein anderer Zwerg bewirkt. Aus der '
+        'Hand kannst du ihn ablegen, um einen anderen Zwerg zu verhindern.',
+    doubles: true,
+  ),
+  pitLord(
+    'Grubenherr',
+    [KroneKind.attack],
+    KroneUse.acts,
+    'Wirf den Vierer-Würfel, eine 1 zählt als 5. So viele Runden gehört dir, '
+        'was die anderen vor sich liegen haben und was ihnen gerade nützt, nur '
+        'ihre Orte nicht. Was dir von anderen schadet, ruht so lange. Was '
+        'übrig bleibt, bekommen sie zurück.',
+    doubles: true,
+  ),
+  rockfall(
+    'Steinschlag',
+    [KroneKind.attack],
+    KroneUse.acts,
+    'Wirf den Vierer-Würfel. So viele Runden gilt: Stichst du, sind alle, die '
+        'in diesem Stich vor dir gelegt haben, in der nächsten Runde gesperrt.',
+    doubles: true,
+  ),
+  aftershock(
+    'Nachbeben',
+    [KroneKind.support],
+    KroneUse.event,
+    'Hast du es am Ende des Stichs noch auf der Hand, darfst du mit ihm und '
+        'deinen anderen Jokern noch einmal stechen, auch wenn du schon dran '
+        'warst.',
   );
 
   const KroneAbility(
@@ -729,6 +990,13 @@ enum KroneAbility {
   /// aktive ist.
   bool get isPlace => kinds.contains(KroneKind.place);
 
+  /// Eine der vier Zwergenstatuen, die einander verhindern können.
+  bool get isStatue => kinds.contains(KroneKind.statue);
+
+  /// Einer der vier Piraten, die den Piratenschatz stehlen.
+  bool get isPirate =>
+      const {lookout, boatswain, gunner, anchorWatch}.contains(this);
+
   /// Die Galionsfigur kann sie abwehren.
   bool get isHostile =>
       isNegative ||
@@ -740,7 +1008,13 @@ enum KroneAbility {
   int get uses => switch (this) {
         figurehead || wingedShoes || worldKey => 1,
         magicMirror || strengthBelt || snakeDagger => 2,
-        stringPuller => 1,
+        stringPuller ||
+        letterOfMarque ||
+        mutineer ||
+        seaDog ||
+        ricochet ||
+        goldDwarf =>
+          1,
         _ => 0,
       };
 
@@ -784,6 +1058,18 @@ const _pack6 = [
   [KroneAbility.cook, KroneAbility.tavern],
   [KroneAbility.treasury, KroneAbility.schemer],
   [KroneAbility.monastery, KroneAbility.scholar],
+];
+const _pack7 = [
+  [KroneAbility.shipRat, KroneAbility.letterOfMarque],
+  [KroneAbility.dinghy, KroneAbility.mutineer],
+  [KroneAbility.navigator, KroneAbility.seaDog],
+  [KroneAbility.captain, KroneAbility.ricochet],
+];
+const _pack8 = [
+  [KroneAbility.ladderShaft, KroneAbility.goldDwarf],
+  [KroneAbility.stubborn, KroneAbility.leadDwarf],
+  [KroneAbility.hotSpring, KroneAbility.silverDwarf],
+  [KroneAbility.echo, KroneAbility.ironDwarf],
 ];
 
 /// Je Pack die Buben, einer für alle oder je Farbe (Herz, Karo, Kreuz, Pik),
@@ -841,10 +1127,38 @@ const _packs = [
       KroneAbility.basilisk,
     ],
   ),
+  (
+    [
+      KroneAbility.lookout,
+      KroneAbility.boatswain,
+      KroneAbility.gunner,
+      KroneAbility.anchorWatch,
+    ],
+    _pack7,
+    [
+      KroneAbility.giantPirate,
+      KroneAbility.pirateTreasure,
+      KroneAbility.blackSpot,
+    ],
+  ),
+  (
+    [
+      KroneAbility.goldVein,
+      KroneAbility.caveIn,
+      KroneAbility.mineLift,
+      KroneAbility.mineRescue,
+    ],
+    _pack8,
+    [
+      KroneAbility.pitLord,
+      KroneAbility.rockfall,
+      KroneAbility.aftershock,
+    ],
+  ),
 ];
 
 /// Aus so vielen Packs haben die Karten schon Fähigkeiten.
-const int kronePacksWithAbilities = 6;
+const int kronePacksWithAbilities = 8;
 
 final List<KroneAbility?> _abilities = [
   for (final card in kroneDeck) _abilityOf(card),
@@ -877,11 +1191,12 @@ KroneAbility? kroneAbilityOf(Card card) => _abilities[card.id];
 bool kronePurelyNegative(Card card) =>
     kroneAbilityOf(card)?.isPurelyNegative ?? false;
 
-/// Klabautermann und Unglücksring liegen offen vor ihrem Besitzer, zählen aber
-/// zu seiner Hand.
+/// Klabautermann, Unglücksring und Piratenschatz liegen offen vor ihrem
+/// Besitzer, zählen aber zu seiner Hand.
 bool kroneLiesOpen(Card card) => const {
       KroneAbility.klabauter,
       KroneAbility.cursedRing,
+      KroneAbility.pirateTreasure,
     }.contains(kroneAbilityOf(card));
 
 /// Dem Basilisken kann keine Fähigkeit etwas anhaben.

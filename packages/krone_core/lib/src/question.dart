@@ -135,8 +135,8 @@ class KroneQuestion {
   /// Wer die gewählten Karten bekommt oder wer angreift.
   final int? to;
 
-  /// Die Fähigkeit, gegen die [ability] helfen oder die der Gelehrte lernen
-  /// soll.
+  /// Die Fähigkeit, gegen die [ability] helfen, die der Gelehrte lernen oder
+  /// die der Goldzwerg wiederholen soll.
   final KroneAbility? cause;
 
   /// Man darf auch ablehnen, mit einer leeren Antwort.
@@ -144,6 +144,12 @@ class KroneQuestion {
 
   /// Karten sind abzugeben. Ablehnen kann man das nicht.
   bool get isGift => ask == KroneAsk.gift;
+
+  /// Nur [player] darf wissen, dass es sie gibt: Wer eine Fähigkeit verhindern
+  /// kann, verrät es erst, wenn er es tut.
+  bool get isSecret =>
+      ability == KroneAbility.runeShield ||
+      to != null && (ability?.isStatue ?? false) && (cause?.isStatue ?? false);
 
   /// Ob [choices] eine erlaubte Antwort ist.
   bool allows(List<int> choices) {

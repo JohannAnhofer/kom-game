@@ -23,10 +23,33 @@ enum KroneMark {
   /// Eine Karte hat für eine Runde keine Fähigkeit.
   hushed('ohne Fähigkeit'),
   trapping('Falle gestellt'),
-  banned('verboten');
+  banned('verboten'),
+
+  /// Vom Bleizwerg: bis zum nächsten Austeilen und nicht für Joker.
+  leaden('niedriger, außer Joker'),
+
+  /// Was er anderen antut, trifft ihn selbst.
+  echoing('schadet sich selbst'),
+  raging('Steinschlag');
 
   const KroneMark(this.label);
   final String label;
+
+  /// Schadet dem, auf den es wirkt.
+  bool get isHarmful => const {
+        locked,
+        lowered,
+        silenced,
+        fewer,
+        muted,
+        sealed,
+        shackled,
+        banned,
+        echoing,
+      }.contains(this);
+
+  /// Hilft dem, auf den es wirkt.
+  bool get isHelpful => const {raised, more, immune, raging}.contains(this);
 }
 
 /// Eine laufende Wirkung, wie sie alle am Tisch sehen.
@@ -70,6 +93,7 @@ class Effect {
     this.amount = 0,
     this.card,
     this.jailed = false,
+    this.loan,
   });
 
   final KroneMark mark;
@@ -94,23 +118,32 @@ class Effect {
   /// Vom Kerkermeister: endet, sobald [owner] keine Karten mehr hat.
   final bool jailed;
 
+  /// Der Grubenherr hat sie sich geborgt oder unterbrochen.
+  final Loan? loan;
+
   bool activeAt(int time) => from <= time && time < until;
 
   /// Vom Basilisken: Nichts kann daran etwas ändern.
   bool get isFixed => kroneUntouchable(source);
 
-  /// Dieselbe Wirkung zu einer anderen Zeit.
-  Effect during(int from, int until) => Effect(
+  /// Auch die Galionsfigur schützt nicht davor.
+  bool get isRelentless =>
+      isFixed || kroneAbilityOf(source) == KroneAbility.ironDwarf;
+
+  /// Dieselbe Wirkung zu einer anderen Zeit, mit [by] für den, der sie sich
+  /// geborgt hat.
+  Effect during(int from, int until, {int? by, Loan? loan}) => Effect(
         mark,
         source: source,
-        owner: owner,
-        target: target,
+        owner: by ?? owner,
+        target: by ?? target,
         start: start,
         from: from,
         until: until,
         amount: amount,
         card: card,
         jailed: jailed,
+        loan: loan ?? this.loan,
       );
 }
 
@@ -132,9 +165,14 @@ class Frost {
 
 /// Eine Karte, die vor [player] liegen bleibt.
 class Laid {
-  Laid(this.player, this.card, this.ability, this.start) : uses = ability.uses;
+  Laid(this.player, this.card, this.ability, this.start, {int? owner})
+      : uses = ability.uses,
+        owner = owner ?? player;
 
-  final int player;
+  int player;
+
+  /// Wer sie gelegt hat. Nur der Schwarze Fleck liegt vor jemand anderem.
+  int owner;
   final Card card;
   final KroneAbility ability;
   final int start;
@@ -143,8 +181,11 @@ class Laid {
   int uses;
 
   /// Beim Drahtzieher: Wie viele Fähigkeiten der Mitspieler zum Lenken er sich
-  /// noch ansehen kann.
+  /// noch ansehen kann. Beim Querschläger, wen er noch fragt.
   final Map<int, int> strings = {};
+
+  /// Die Karte, auf die der Meuterer wartet.
+  Card? aim;
 
   /// Bei Orten: ob er der aktive ist. Die anderen liegen verdeckt daneben.
   bool open = true;
@@ -194,6 +235,58 @@ class Lift {
   final int amount;
 }
 
+/// Der Bleizwerg [source] macht die Karten von [target] um [amount] niedriger.
+class Weight {
+  const Weight(this.target, this.source, this.owner, this.start, this.amount);
+
+  final int target;
+  final Card source;
+  final int owner;
+  final int start;
+  final int amount;
+}
+
+/// Was sich [player] mit dem Grubenherrn [source] geborgt hat. Zur Zeit [until]
+/// geht es zurück.
+class Loan {
+  Loan(this.source, this.player, this.start, this.until);
+
+  final Card source;
+  final int player;
+  final int start;
+  int until;
+
+  /// Die Karten und vor wem sie sonst liegen.
+  final Map<Laid, int> items = {};
+
+  /// Fallen, wie sie jetzt und wie sie vorher waren.
+  final Map<Trap, Trap> traps = {};
+
+  /// Die Wirkungen, wie sie vorher waren.
+  final List<Effect> before = [];
+}
+
+/// [player] hat den Piratenschatz, bis zur Zeit [due].
+class Hoard {
+  Hoard(this.player, this.due);
+
+  final int player;
+  int due;
+}
+
+/// Karten, die eine Fähigkeit von [by] bewegt hat. Ein Platz ist `null`, wenn es
+/// der Tisch war; [discarded], wenn sie abgelegt wurden.
+class Moved {
+  const Moved(this.by, this.cards, this.from, this.to,
+      {this.discarded = false});
+
+  final int by;
+  final List<Card> cards;
+  final int? from;
+  final int? to;
+  final bool discarded;
+}
+
 /// Der Unglücksring von [player]: Bis [free] kann er ihn ausspielen, dann ist er
 /// bis [until] gesperrt. Beides in halben Runden.
 class Ring {
@@ -212,7 +305,15 @@ class Ring {
 /// [player] nutzt gerade [ability] mit [card]. Alles, was sie bewirkt, geschieht,
 /// bevor die nächste an der Reihe ist.
 class Acting {
-  Acting(this.player, this.card, this.ability, {this.puller, this.prevented});
+  Acting(
+    this.player,
+    this.card,
+    this.ability, {
+    this.puller,
+    this.prevented,
+    this.charter,
+    this.victim,
+  });
 
   final int player;
   final Card card;
@@ -224,8 +325,28 @@ class Acting {
   /// Was noch zu tun ist, wenn der Runenschild sie verhindert.
   final void Function()? prevented;
 
+  /// Der Kaperbrief, mit dem niemand sie verhindern kann.
+  final Laid? charter;
+
+  /// Die Fähigkeit wurde umgelenkt: [player] nutzt sie jetzt gegen den, von dem
+  /// sie kam.
+  final int? victim;
+
   /// Der Runenschild hatte seine Gelegenheit.
   bool announced = false;
+
+  /// Sie hat gewirkt, oder jemand hat sie verhindert oder umgelenkt.
+  bool used = false;
+  bool stopped = false;
+
+  /// So eingesetzt schadet sie niemandem.
+  bool harmless = false;
+
+  /// Nichts kann verhindern, dass sie trifft.
+  bool get isRelentless =>
+      charter != null ||
+      ability == KroneAbility.silverDwarf ||
+      ability == KroneAbility.ironDwarf;
 }
 
 /// Durch [card] wirkt nach dem Stich noch etwas.

@@ -4,10 +4,28 @@ part of 'round.dart';
 extension _Pack6 on KroneRound {
   // --- Orte ----------------------------------------------------------------
 
-  /// Der aktive Ort von [player].
-  Laid? _openPlaceOf(int player) => _laid
-      .where((l) => l.player == player && l.ability.isPlace && l.open)
+  /// Die aktiven Orte von [player].
+  List<Laid> _openPlacesOf(int player) => [
+        for (final l in _laid)
+          if (l.player == player && l.ability.isPlace && l.open) l,
+      ];
+
+  /// So viele darf er haben: mit der Schaluppe zwei.
+  int _placesFor(int player) => _dinghyOf(player) == null ? 1 : 2;
+
+  Laid? _dinghyOf(int player) => _laid
+      .where((l) => l.player == player && l.ability == KroneAbility.dinghy)
       .firstOrNull;
+
+  /// Ob [laid] offen liegt und wirken kann. Hat die Schaluppe gerade keine
+  /// Fähigkeit, wirkt nur der erste Ort.
+  bool _isActive(Laid laid) {
+    if (!laid.open || !laid.ability.isPlace) return laid.open;
+    final dinghy = _dinghyOf(laid.player);
+    return dinghy == null ||
+        !_effects.any((e) => _hushes(e) && e.card == dinghy.card) ||
+        _openPlacesOf(laid.player).first == laid;
+  }
 
   bool _isPlace(Card card) => _own(card)?.isPlace ?? false;
 
@@ -38,7 +56,7 @@ extension _Pack6 on KroneRound {
     _table.remove(card);
     _useUp(card, ability);
     _laid.add(
-      Laid(player, card, ability, _stamp)..open = _openPlaceOf(player) == null,
+      Laid(player, card, ability, _stamp)..open = !hasPlace(player),
     );
     _events.add(KroneLaid(player, card));
   }
@@ -51,13 +69,28 @@ extension _Pack6 on KroneRound {
     if (laid.builder case final builder?) {
       _events.add(KroneGone(laid.player, builder));
     }
+    // Ohne die Schaluppe bleibt nur ein Ort offen.
+    _openPlacesOf(laid.player).skip(_placesFor(laid.player)).forEach(_close);
+  }
+
+  void _close(Laid place) {
+    place.open = false;
+    place.stored.clear();
   }
 
   /// Wer fertig ist, braucht keine Orte mehr.
   void _abandon() {
     for (final l in _laid.toList()) {
       if (isPlaying(l.player)) continue;
-      if (l.ability.isPlace || l.ability == KroneAbility.scholar) _clear(l);
+      if (l.ability.isPlace ||
+          l.ability.isPirate ||
+          const {
+            KroneAbility.scholar,
+            KroneAbility.dinghy,
+            KroneAbility.blackSpot,
+          }.contains(l.ability)) {
+        _clear(l);
+      }
     }
   }
 
@@ -107,17 +140,32 @@ extension _Pack6 on KroneRound {
   }
 
   /// [player] wechselt zum Ort [next]. Der alte bleibt nur, wenn er gleich hoch
-  /// ist.
+  /// ist. Mit der Schaluppe hat vielleicht noch einer Platz, oder er sucht aus,
+  /// welchem der neue folgt.
   void _moveTo(int player, Laid next) {
-    final old = _openPlaceOf(player);
-    if (old != null && _rankOf(old.card) == _rankOf(next.card)) {
-      old.open = false;
-      old.stored.clear();
-    } else if (old != null) {
-      _clear(old);
+    void open([Laid? old]) {
+      if (old != null) {
+        _rankOf(old.card) == _rankOf(next.card) ? _close(old) : _clear(old);
+      }
+      next.open = true;
+      _events.add(KroneMoved(player, next.card));
     }
-    next.open = true;
-    _events.add(KroneMoved(player, next.card));
+
+    if (!hasPlace(player)) return open();
+    final all = _openPlacesOf(player);
+    if (all.length == 1) return open(all.single);
+    _ask(
+      KroneQuestion(
+        player,
+        KroneAsk.cards,
+        KroneAbility.dinghy,
+        cards: [for (final l in all) l.card],
+        single: {for (final l in all) l.card},
+        cause: next.ability,
+        optional: false,
+      ),
+      (choices) => open(all[choices.single]),
+    );
   }
 
   /// Karten, die [player] in die Schatzkammer legen oder herausnehmen kann. Ist
@@ -128,7 +176,10 @@ extension _Pack6 on KroneRound {
     return [
       for (final c in _hands[player])
         if (stored.contains(c) ||
-            !full && !kronePurelyNegative(c) && !kroneUntouchable(c))
+            !full &&
+                !kronePurelyNegative(c) &&
+                !kroneUntouchable(c) &&
+                !_isTreasure(c))
           c,
     ];
   }
@@ -312,6 +363,7 @@ extension _Pack6 on KroneRound {
       roll = die.roll(_random);
       target = order[roll % playerCount];
     } while (target == player || target == leader);
+    if (_echoOn(player) != null) target = player;
     _events.add(
       KroneCast(player, ability, roll, rounds: 1, target: target),
     );
@@ -383,8 +435,9 @@ extension _Pack6 on KroneRound {
     // Zuerst die eigenen, danach was die anderen haben. Gleiche Zahlen stehen
     // dort nur einmal, sonst wüsste man, wie viele es sind.
     final cards = [
-      for (final c in _hands[player])
-        if (!kroneUntouchable(c)) c,
+      if (_acting?.victim == null)
+        for (final c in _hands[player])
+          if (!kroneUntouchable(c)) c,
     ];
     final own = cards.length;
     for (final c in sortedCards(_rivals(player).expand(_exposed))) {
@@ -483,11 +536,10 @@ extension _Pack6 on KroneRound {
   void _build(KronePlayed played, Card card, int factor, _Step used) {
     const ability = KroneAbility.masterBuilder;
     final player = played.player;
-    final own = _openPlaceOf(player);
     final builds = isPlaying(player) &&
-        (own == null
-            ? _claims.any((c) => c.owner == player && c.ability.isPlace)
-            : own.builder == null);
+        (_openPlacesOf(player).any((l) => l.builder == null) ||
+            !hasPlace(player) &&
+                _claims.any((c) => c.owner == player && c.ability.isPlace));
     final places = [
       for (final l in _laid)
         if (l.ability.isPlace && l.open) l,
@@ -553,8 +605,9 @@ extension _Pack6 on KroneRound {
 
   /// Der Baumeister [card] legt sich neben den aktiven Ort von [player].
   void _extend(int player, Card card) {
-    final place = _openPlaceOf(player);
-    if (place == null || place.builder != null || !_canStay(card)) return;
+    final place =
+        _openPlacesOf(player).where((l) => l.builder == null).lastOrNull;
+    if (place == null || !_canStay(card)) return;
     _table.remove(card);
     _useUp(card, KroneAbility.masterBuilder);
     place.builder = card;
@@ -608,6 +661,12 @@ extension _Pack6 on KroneRound {
         _rising[e.source] = until;
       }
     }
+    if (_hoard case final hoard?) {
+      hoard.due = _time + 1 + 2 * half(_tricksIn(_time, hoard.due));
+    }
+    for (final loan in _loans) {
+      loan.until = _time + 1 + 2 * half(_tricksIn(_time, loan.until));
+    }
     if (_ring case final ring?) {
       int sooner(int at) => _time + 1 + 2 * half(_tricksIn(_time, at));
       if (ring.struck) {
@@ -628,6 +687,7 @@ extension _Pack6 on KroneRound {
         KroneUse.counts => const {
             KroneAbility.juggler,
             KroneAbility.giant,
+            KroneAbility.giantPirate,
             KroneAbility.impostor,
             KroneAbility.gangBoss,
           }.contains(ability),

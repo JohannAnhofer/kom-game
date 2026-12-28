@@ -53,7 +53,7 @@ class KroneGame extends TableGame {
 
   /// Die Zahl steigt, wenn sich die Nachrichten ändern: Ältere Apps erkennen
   /// das Spiel dann nicht, statt am Tisch zu scheitern.
-  static const gameId = 'krone8';
+  static const gameId = 'krone9';
 
   final KroneRules settings;
   final KroneBot Function() createBot;
@@ -220,7 +220,14 @@ Duration kroneShowTime(KroneEvent event) => Duration(
           ability: KroneAbility.runeShield ||
               KroneAbility.shellGamer ||
               KroneAbility.monastery ||
-              KroneAbility.masterBuilder
+              KroneAbility.masterBuilder ||
+              KroneAbility.mutineer ||
+              KroneAbility.ricochet ||
+              KroneAbility.echo ||
+              KroneAbility.goldDwarf ||
+              KroneAbility.leadDwarf ||
+              KroneAbility.silverDwarf ||
+              KroneAbility.ironDwarf
         ) =>
           2600,
         KroneFeat(ability: KroneAbility.treasury) => 900,
