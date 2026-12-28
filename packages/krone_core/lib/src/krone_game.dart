@@ -208,12 +208,16 @@ Duration kroneShowTime(KroneEvent event) => Duration(
         KroneGone() => 500,
         KroneStripped() || KroneDiscarded() => 2600,
         KroneShattered() || KroneTaken() => 1700,
-        // Der Klabautermann wandert oft.
-        KroneHanded(ability: KroneAbility.klabauter) => 1300,
+        // Klabautermann und Phantom wandern oft.
+        KroneHanded(ability: KroneAbility.klabauter || KroneAbility.phantom) =>
+          1300,
         KroneHanded() || KroneDemanded() || KroneClaimed() => 2600,
         KroneReseated() || KronePuppet() => 2000,
         KroneRetreat() || KroneRisen() => 2000,
         KroneCast(ability: KroneAbility.cursedRing) => 2600,
+        // Der Sonnentempel fragt in jeder Zwischenrunde, manchmal alle.
+        KroneCast(ability: KroneAbility.sunTemple) => 1300,
+        KroneCast(ability: KroneAbility.sphinx || KroneAbility.phantom) => 2200,
         KroneCast() => 3200,
         KroneGiftsRolled() => 2800,
         KroneFeat(

@@ -89,7 +89,8 @@ Future<void> _playRound(WidgetTester tester) async {
   // Jede vierte Frage wird verneint. Wer den Wiedergänger immer zurücknimmt,
   // könnte sonst ewig mit ihm weiterspielen.
   var questions = 0;
-  for (var i = 0; i < 8000; i++) {
+  // Zu acht mit allen Packs dauert eine Runde gut eine Viertelstunde.
+  for (var i = 0; i < 30000; i++) {
     final game = _game(tester);
     if (game.stage == TableStage.yourTurn) {
       expect(game.handSizes[0], game.hand.length);
