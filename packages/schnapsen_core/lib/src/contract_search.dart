@@ -29,7 +29,13 @@ class ContractSearch {
           ];
         }
       case ContractStep.discard:
-        final cards = contractDiscardable(board, view.hand);
+        // Bei Gleichstand gewinnt das erste Paar: Was am ehesten wegkann, steht
+        // vorn, damit die hohen Karten einer sicheren Farbe bleiben.
+        final sim = _beginCurrent();
+        final hand = view.hand.fold(0, (m, c) => m | 1 << sim.encode(c.id));
+        int keep(Card c) => sim.keep(sim.encode(c.id), hand);
+        final cards = contractDiscardable(board, view.hand)
+          ..sort((a, b) => keep(a) - keep(b));
         _options = [
           for (final (i, a) in cards.indexed)
             for (final b in cards.skip(i + 1)) ContractMove.discard([a, b]),

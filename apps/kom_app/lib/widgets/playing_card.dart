@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:praesident_core/praesident_core.dart' as core;
 
@@ -55,6 +57,9 @@ class CardFigure {
   /// Die Fähigkeit ist verbraucht.
   final bool spent;
 
+  /// Dieselbe Figur, ohne dass die Fähigkeit verbraucht ist.
+  CardFigure get fresh => CardFigure(name: name, icon: icon, picture: picture);
+
   @override
   bool operator ==(Object other) =>
       other is CardFigure &&
@@ -95,6 +100,50 @@ class PlayingCard extends StatelessWidget {
     return CustomPaint(
       size: Size(width, width * cardAspect),
       painter: _CardPainter(card, selected, dimmed, fresh, figure),
+    );
+  }
+}
+
+/// Kleine Karten nebeneinander, halb übereinander.
+class OverlappingCards extends StatelessWidget {
+  const OverlappingCards(
+    this.cards, {
+    super.key,
+    this.width = 50,
+    this.maxWidth = double.infinity,
+    this.figureOf,
+  });
+
+  final List<core.Card> cards;
+
+  /// Breite einer Karte.
+  final double width;
+
+  /// Viele Karten rücken enger zusammen, damit sie hier hineinpassen.
+  final double maxWidth;
+  final CardFigure? Function(core.Card)? figureOf;
+
+  @override
+  Widget build(BuildContext context) {
+    final step = cards.length < 2
+        ? 0.0
+        : min(width * 0.56, (maxWidth - width) / (cards.length - 1));
+    return SizedBox(
+      width: width + step * (cards.length - 1),
+      height: width * cardAspect,
+      child: Stack(
+        children: [
+          for (final (i, card) in cards.indexed)
+            Positioned(
+              left: i * step,
+              child: PlayingCard(
+                card: card,
+                width: width,
+                figure: figureOf?.call(card),
+              ),
+            ),
+        ],
+      ),
     );
   }
 }

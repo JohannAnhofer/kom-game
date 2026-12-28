@@ -5,6 +5,7 @@ import '../card_table_controller.dart';
 import '../contract_controller.dart';
 import '../theme.dart';
 import 'playing_card.dart';
+import 'schnapsen_log.dart';
 import 'schnapsen_parts.dart';
 import 'seat_view.dart';
 import 'table_corner.dart';
@@ -141,6 +142,7 @@ class ContractTable extends StatelessWidget {
       scores: _ScoreTable(game: game, withRound: false),
       prompt: _prompt,
       actions: _actions(context),
+      onLog: () => showContractLog(context, game),
     ),
   );
 
@@ -152,18 +154,22 @@ class ContractTable extends StatelessWidget {
       thumpHaptic(context);
       action();
     };
+    final log = LogButton(onPressed: () => showContractLog(context, game));
     // Neben dem Hinweis statt auf der Tafel: Im Querformat müsste man dort
     // erst zur Taste scrollen.
     if (game.stage == TableStage.roundOver) {
       return [
-        if (nextRoundHint == null)
+        log,
+        if (nextRoundHint == null) ...[
+          const SizedBox(width: 6),
           FilledButton(
             onPressed: game.nextRound,
             child: const Text('Nächste Runde'),
           ),
+        ],
       ];
     }
-    if (game.stage == TableStage.matchOver) return const [];
+    if (game.stage == TableStage.matchOver) return [log];
     if (game.confirmingClaim) {
       return confirmActions(
         '66 melden',

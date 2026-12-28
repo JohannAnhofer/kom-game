@@ -321,7 +321,8 @@ class ContractController extends HostedTableController<ContractSnapshot> {
         addStep(time, () {
           board.apply(event);
           active = p;
-          if (cards != null) {
+          // Nach der Runde sind auch die Karten der anderen dabei.
+          if (p == human && cards != null) {
             _hand = [..._hand, ...cards];
             freshCards = cards.toSet();
           }
@@ -332,7 +333,7 @@ class ContractController extends HostedTableController<ContractSnapshot> {
           board.apply(event);
           freshCards = const {};
           message = null;
-          if (cards == null) return;
+          if (p != human || cards == null) return;
           _hand = [
             for (final c in _hand)
               if (!cards.contains(c)) c,

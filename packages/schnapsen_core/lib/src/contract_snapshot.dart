@@ -17,6 +17,7 @@ class ContractSnapshot {
     required this.dealer,
     required this.dealt,
     required this.events,
+    this.talon,
   });
 
   /// Der Stand von [match] aus Sicht von Platz [seat].
@@ -62,6 +63,7 @@ class ContractSnapshot {
             ContractTrickWon() => ContractTrickWon(turned(e.player)),
           },
       ],
+      talon: match.revealedTalon,
     );
   }
 
@@ -121,6 +123,7 @@ class ContractSnapshot {
                 _ => throw FormatException('unbekanntes Ereignis: $e'),
               },
           ],
+          talon: _cards(json['talon']),
         ),
       );
 
@@ -135,6 +138,9 @@ class ContractSnapshot {
 
   /// Alle Ereignisse der laufenden Runde von Anfang an.
   final List<ContractEvent> events;
+
+  /// Was nach dem Austeilen im Talon lag; `null`, solange die Runde läuft.
+  final List<Card>? talon;
 
   late final ContractSeats format = ContractSeats.of(seats.length);
   int get caller => format.next(dealer);
@@ -188,5 +194,6 @@ class ContractSnapshot {
               ContractTrickWon() => ['trick', e.player],
             },
         ],
+        'talon': _ids(talon),
       };
 }

@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart' show Icons;
 
 import 'card_table_controller.dart';
 import 'hosted_table_controller.dart';
+import 'round_log.dart';
 import 'widgets/krone_figures.dart';
 import 'widgets/playing_card.dart'
     show CardFigure, cardName, rankName, suitName;
@@ -593,7 +594,52 @@ class KroneController extends HostedTableController<KroneSnapshot> {
   void _announce(String text) {
     message = text;
     log.add(text);
+    _course.remark(text);
   }
+
+  // --- Protokoll -----------------------------------------------------------
+
+  final Map<int, RoundLog> _logs = {};
+
+  /// Das Protokoll der laufenden Runde. Es wächst beim Abspielen mit und
+  /// verrät deshalb nichts im Voraus.
+  RoundLog get _course => _logs.putIfAbsent(
+    roundNumber,
+    () => RoundLog(
+      roundNumber,
+      nameOf,
+      openingTitle: 'Vor dem ersten Stich',
+      onlyLastTrick: true,
+    ),
+  );
+
+  /// Alle bisher miterlebten Runden, die laufende zuletzt.
+  List<RoundLog> get roundLogs {
+    final current = _course;
+    for (final log in _logs.values) {
+      log.isOver =
+          log != current ||
+          stage == TableStage.roundOver ||
+          stage == TableStage.matchOver;
+    }
+    return [..._logs.values];
+  }
+
+  void _logPlay(int player, List<Card> cards) {
+    _course.play(player, cards);
+    for (final card in cards) {
+      if (figureOf(card) case final figure?) {
+        _course.figures[card] = figure.fresh;
+      }
+    }
+    if (message case final text?) _course.remark('${nameOf(player)}: $text');
+  }
+
+  void _logGift(KroneGift gift) => _course.opening.add((
+    '${_does(gift.from, 'gibst', 'gibt')} ${_whom(gift.to)} '
+        '${_cards(gift.count)}',
+    gift.cards ?? const [],
+  ));
 
   static String _cards(int count) => count == 1 ? '1 Karte' : '$count Karten';
 
@@ -606,6 +652,7 @@ class KroneController extends HostedTableController<KroneSnapshot> {
       case KroneTribute():
         addStep(time, () {
           _hand(event);
+          _logGift(event);
           if (event.involves(human)) {
             tribute = event;
             showsExchange = true;
@@ -614,6 +661,7 @@ class KroneController extends HostedTableController<KroneSnapshot> {
       case KroneAlms(:final from, :final to, :final count):
         addStep(time, () {
           _hand(event);
+          _logGift(event);
           active = from;
           message =
               '${_does(from, 'schenkst', 'schenkt')} ${_whom(to)} '
@@ -651,6 +699,7 @@ class KroneController extends HostedTableController<KroneSnapshot> {
             'beginnst mit der Startkarte',
             'beginnt mit der Startkarte',
           );
+          _course.opening.add((message!, [card]));
         });
         addStep(480, () => sweepTo = player);
         addStep(120, () {
@@ -663,12 +712,14 @@ class KroneController extends HostedTableController<KroneSnapshot> {
           active = player;
           message = _explain(event);
           addToPile(player, cards);
+          _logPlay(player, cards);
           _remarkOnPlay(event);
         });
       case KronePassed(:final player, :final automatic):
         addStep(time, () {
           active = player;
           passed.add(player);
+          _course.sitOut(player, 'Gepasst');
           if (player == human && automatic) message = 'Du kannst nicht stechen';
           if (!automatic) {
             remark(TauntOccasion.scaredOff, [pile.last.player]);
@@ -685,6 +736,7 @@ class KroneController extends HostedTableController<KroneSnapshot> {
       case KroneSatOut(:final player, resting: final rests):
         addStep(time, () {
           (rests ? resting : satOut).add(player);
+          _course.sitOut(player, rests ? 'Setzt aus' : 'Gesperrt');
           message = rests
               ? _does(player, 'setzt aus', 'setzt aus')
               : _does(player, 'bist gesperrt', 'ist gesperrt');
@@ -1113,6 +1165,7 @@ class KroneController extends HostedTableController<KroneSnapshot> {
           message = player == human
               ? 'Der Stich gehört dir'
               : 'Stich für ${nameOf(player)}';
+          _course.win(player);
           remark(TauntOccasion.trickWon, [player]);
         });
         addStep(120, () {
@@ -1126,6 +1179,7 @@ class KroneController extends HostedTableController<KroneSnapshot> {
       case KroneFinished(:final player, :final place):
         addStep(time, () {
           places[player] = place;
+          _course.finish(player, place);
           if (player == human) message = 'Du bist fertig: Platz ${place + 1}';
           _remarkOnFinish(player, place);
         });

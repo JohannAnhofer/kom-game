@@ -258,9 +258,9 @@ class ContractSim {
       var lowest = 1 << 20;
       for (var m = hand; m != 0; m &= m - 1) {
         final code = lowestBit(m);
-        final keep = _keep(code, hand);
-        if (keep < lowest) {
-          lowest = keep;
+        final value = keep(code, hand);
+        if (value < lowest) {
+          lowest = value;
           worst = code;
         }
       }
@@ -269,7 +269,7 @@ class ContractSim {
   }
 
   /// Wie gern der Alleinspieler die Karte behält.
-  int _keep(int code, int hand) {
+  int keep(int code, int hand) {
     final rank = code % 5;
     final suit = hand & suitBits(code ~/ 5);
     if (contract.goal == ContractGoal.noTrick) {

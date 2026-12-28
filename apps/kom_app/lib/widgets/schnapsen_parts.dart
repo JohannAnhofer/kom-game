@@ -150,27 +150,3 @@ class _TricksSheet extends StatelessWidget {
           children: [for (final cards in tricks) OverlappingCards(cards)],
         );
 }
-
-/// Kleine Karten nebeneinander, halb übereinander.
-class OverlappingCards extends StatelessWidget {
-  const OverlappingCards(this.cards, {super.key});
-  final List<core.Card> cards;
-
-  static const _width = 50.0;
-  static const _step = _width * 0.56;
-
-  @override
-  Widget build(BuildContext context) => SizedBox(
-    width: _width + _step * (cards.length - 1),
-    height: _width * cardAspect,
-    child: Stack(
-      children: [
-        for (final (i, card) in cards.indexed)
-          Positioned(
-            left: i * _step,
-            child: PlayingCard(card: card, width: _width),
-          ),
-      ],
-    ),
-  );
-}

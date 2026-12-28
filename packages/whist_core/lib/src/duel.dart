@@ -137,10 +137,10 @@ class DuelMatch {
   List<DuelEvent> get events => List.unmodifiable(_events);
 
   /// Die Ereignisse, wie [player] sie sehen darf. Was der andere verdeckt
-  /// zieht, bleibt geheim.
+  /// zieht, bleibt bis zum Ende der Runde geheim.
   List<DuelEvent> eventsFor(int player) => [
         for (final e in _events)
-          e is DuelDrew && e.player == player
+          e is DuelDrew && e.player == player && phase == WhistPhase.playing
               ? DuelDrew(e.player, hidden: null, next: e.next)
               : e,
       ];

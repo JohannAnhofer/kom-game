@@ -80,17 +80,26 @@ class ContractMatch {
 
   List<ContractEvent> get events => List.unmodifiable(_events);
 
-  /// Die Ereignisse, wie [player] sie sehen darf.
-  List<ContractEvent> eventsFor(int player) => [
-        for (final e in _events)
-          switch (e) {
-            ContractTalonTaken() when e.player != player =>
-              ContractTalonTaken(e.player, null),
-            ContractDiscarded() when e.player != player =>
-              ContractDiscarded(e.player, null),
-            _ => e,
-          },
-      ];
+  /// Was nach dem Austeilen im Talon lag, auch wenn ihn jemand genommen hat;
+  /// zu viert leer. Erst nach der Runde zu sehen, bis dahin `null`.
+  List<Card>? get revealedTalon =>
+      phase == SchnapsenPhase.playing ? null : List.unmodifiable(_talon);
+
+  /// Die Ereignisse, wie [player] sie sehen darf. Talon und Abgelegtes der
+  /// anderen bleiben bis zum Ende der Runde verdeckt.
+  List<ContractEvent> eventsFor(int player) {
+    if (phase != SchnapsenPhase.playing) return events;
+    return [
+      for (final e in _events)
+        switch (e) {
+          ContractTalonTaken() when e.player != player =>
+            ContractTalonTaken(e.player, null),
+          ContractDiscarded() when e.player != player =>
+            ContractDiscarded(e.player, null),
+          _ => e,
+        },
+    ];
+  }
 
   void startNextRound() {
     if (phase != SchnapsenPhase.roundOver) throw StateError('Runde läuft noch');

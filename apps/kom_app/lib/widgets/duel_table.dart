@@ -8,6 +8,7 @@ import 'seat_view.dart';
 import 'table_corner.dart';
 import 'table_scaffold.dart';
 import 'table_view.dart';
+import 'whist_log.dart';
 import 'whist_table.dart' show WhistScores;
 
 /// Die Spielfläche einer Partie Whist zu zweit.
@@ -71,19 +72,27 @@ class DuelTable extends StatelessWidget {
       },
       scores: _scores(game, withRound: false),
       prompt: _prompt,
-      actions: [
-        FilledButton(
-          onPressed: game.selected.isEmpty
-              ? null
-              : () {
-                  thumpHaptic(context);
-                  game.playSelected();
-                },
-          child: const Text('Legen'),
-        ),
-      ],
+      actions: _actions(context),
+      onLog: () => showDuelLog(context, game),
     ),
   );
+
+  List<Widget> _actions(BuildContext context) => switch (game.stage) {
+    TableStage.roundOver || TableStage.matchOver => [
+      LogButton(onPressed: () => showDuelLog(context, game)),
+    ],
+    _ => [
+      FilledButton(
+        onPressed: game.selected.isEmpty
+            ? null
+            : () {
+                thumpHaptic(context);
+                game.playSelected();
+              },
+        child: const Text('Legen'),
+      ),
+    ],
+  };
 
   String get _prompt {
     if (game.stage == TableStage.yourTurn) {

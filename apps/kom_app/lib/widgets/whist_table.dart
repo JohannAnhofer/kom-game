@@ -9,6 +9,7 @@ import 'seat_view.dart';
 import 'table_corner.dart';
 import 'table_scaffold.dart';
 import 'table_view.dart';
+import 'whist_log.dart';
 
 /// Die Spielfläche einer Partie Whist.
 class WhistTable extends StatelessWidget {
@@ -61,19 +62,23 @@ class WhistTable extends StatelessWidget {
       scores: _scores(game, withRound: false),
       prompt: _prompt,
       actions: _actions(context),
+      onLog: () => showWhistLog(context, game),
     ),
   );
 
   /// Die nächste Runde startet hier und nicht in der Wertung, damit die Taste
   /// auch im Querformat ohne Scrollen zu sehen ist.
   List<Widget> _actions(BuildContext context) => switch (game.stage) {
-    TableStage.matchOver => const [],
+    TableStage.matchOver => [_logButton(context)],
     TableStage.roundOver => [
-      if (nextRoundHint == null)
+      _logButton(context),
+      if (nextRoundHint == null) ...[
+        const SizedBox(width: 6),
         FilledButton(
           onPressed: game.nextRound,
           child: Text(game.isGameOver ? 'Nächste Partie' : 'Nächste Runde'),
         ),
+      ],
     ],
     _ => [
       FilledButton(
@@ -87,6 +92,9 @@ class WhistTable extends StatelessWidget {
       ),
     ],
   };
+
+  Widget _logButton(BuildContext context) =>
+      LogButton(onPressed: () => showWhistLog(context, game));
 
   String get _prompt {
     if (game.stage == TableStage.roundOver) return nextRoundHint ?? '';

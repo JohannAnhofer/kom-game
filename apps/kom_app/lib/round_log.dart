@@ -1,0 +1,141 @@
+import 'package:card_core/card_core.dart';
+
+import 'card_table_controller.dart';
+import 'widgets/playing_card.dart' show CardFigure;
+
+/// Eine Zeile Text, wenn nötig mit Karten.
+typedef LogLine = (String text, List<Card> cards);
+
+/// Ein Stich im Protokoll.
+class LogTrick {
+  final List<(int player, List<Card> cards)> plays = [];
+
+  /// `null`, solange er nicht fertig ist.
+  int? winner;
+
+  /// Ob seine Karten schon zu sehen sind.
+  bool visible = true;
+
+  /// Wer nichts gelegt hat, geordnet nach dem Grund, z. B. „Gepasst“.
+  final Map<String, List<int>> idle = {};
+
+  /// Was dabei gesagt wurde. Das steht auch bei verdeckten Stichen.
+  final List<String> remarks = [];
+
+  /// Was nur zusammen mit den Karten zu sehen ist.
+  final List<String> details = [];
+}
+
+/// Was in einer Runde passiert ist, soweit man es schon wissen darf.
+class RoundLog {
+  RoundLog(
+    this.round,
+    this.nameOf, {
+    String? title,
+    this.openingTitle = 'Ansagen',
+    this.closingTitle = 'Talon',
+    this.onlyLastTrick = false,
+  }) : title = title ?? 'Runde $round';
+
+  /// Unterscheidet die Runden einer Partie.
+  final int round;
+  final String title;
+  final String Function(int) nameOf;
+
+  /// Was gespielt wird und wie es ausgegangen ist.
+  String summary = '';
+
+  /// Zeilen vor dem ersten Stich.
+  final String openingTitle;
+  final List<LogLine> opening = [];
+
+  /// Stiche ([LogTrick]) und was dazwischen passiert ist ([LogLine]).
+  final List<Object> course = [];
+
+  /// Zeilen nach dem letzten Stich.
+  final String closingTitle;
+  final List<LogLine> closing = [];
+
+  /// Figuren auf den Karten, so wie sie beim Legen aussahen.
+  final Map<Card, CardFigure> figures = {};
+
+  /// Solange die Runde läuft, liegt von den fertigen Stichen nur der letzte
+  /// offen, wie am Tisch.
+  final bool onlyLastTrick;
+
+  /// Ob die Runde vorbei ist.
+  bool isOver = false;
+
+  LogTrick? _open;
+
+  /// Der laufende Stich, wenn nötig ein neuer.
+  LogTrick get openTrick {
+    if (_open case final trick?) return trick;
+    final trick = _open = LogTrick();
+    course.add(trick);
+    return trick;
+  }
+
+  void play(int player, List<Card> cards) =>
+      openTrick.plays.add((player, cards));
+
+  void sitOut(int player, String reason) {
+    final players = openTrick.idle.putIfAbsent(reason, () => []);
+    if (!players.contains(player)) players.add(player);
+  }
+
+  /// Der laufende Stich geht an [player].
+  void win(int player) {
+    openTrick.winner = player;
+    _open = null;
+  }
+
+  /// Ob die Karten von [trick] zu sehen sind.
+  bool shows(LogTrick trick) =>
+      trick.visible &&
+      (!onlyLastTrick || isOver || trick.winner == null || trick == _last);
+
+  /// Der letzte fertige Stich.
+  LogTrick? get _last =>
+      course.whereType<LogTrick>().where((t) => t.winner != null).lastOrNull;
+
+  /// Eine Zeile zwischen den Stichen.
+  void say(int player, String you, String other, [List<Card>? cards]) =>
+      course.add((does(player, you, other), cards ?? const []));
+
+  /// Eine Bemerkung zum laufenden Stich oder, wenn keiner läuft, dazwischen.
+  void remark(String text) {
+    if (_open case final trick?) {
+      trick.remarks.add(text);
+    } else {
+      course.add((text, const <Card>[]));
+    }
+  }
+
+  /// Wer schon fertig ist, nach dem Platz geordnet.
+  final Map<int, int> _finished = {};
+
+  void finish(int player, int place) {
+    remark('${does(player, 'bist', 'ist')} fertig: Platz ${place + 1}');
+    _finished[place] = player;
+    final places = _finished.keys.toList()..sort();
+    summary =
+        'Fertig: ${[for (final p in places) nameOf(_finished[p]!)] //
+        .join(', ')}';
+  }
+
+  /// „Du sagst“ oder „Resi sagt“.
+  String does(int player, String you, String other) =>
+      '${nameOf(player)} ${player == CardTableController.human ? you : other}';
+
+  /// Deckt alle Stiche auf, für die [seen] gilt, und von den anderen den ersten.
+  void reveal(bool Function(int winner) seen) {
+    var first = true;
+    for (final trick in course.whereType<LogTrick>()) {
+      final winner = trick.winner;
+      if (winner == null || seen(winner)) continue;
+      trick.visible = first;
+      first = false;
+    }
+  }
+}
