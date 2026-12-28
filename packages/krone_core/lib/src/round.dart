@@ -129,10 +129,13 @@ class KroneRound {
   /// Karten, die der Meuterer gerade lenkt.
   final Set<Card> _mutinied = {};
 
-  /// Wen in diesem Zug dank des Seebären nichts stört, und wer den Seebären in
-  /// diesem Stich lieber behält.
-  int? _unmoved;
-  final Set<int> _keepsDog = {};
+  /// Wen dank des Seebären nichts stört, was die anderen gerade bewirken. Das
+  /// gilt, bis der nächste Stich beginnt.
+  final Set<int> _unmoved = {};
+
+  /// Wer nur noch die Schiffsratte hatte und sie am Ende des Stichs
+  /// zurückbekommt. So lange ist er nicht fertig.
+  final Set<int> _swimmers = {};
 
   /// Wer statt des Gewinners anspielt, weil bei dem der Schwarze Fleck lag.
   int? _usurper;
@@ -390,7 +393,7 @@ class KroneRound {
   bool _applies(Effect e, int player) =>
       e.target == player &&
       e.activeAt(_time) &&
-      (_unmoved != player || e.owner == player || e.isFixed);
+      (!_unmoved.contains(player) || e.owner == player || e.isFixed);
 
   bool _has(int player, KroneMark mark) =>
       _effects.any((e) => e.mark == mark && _applies(e, player));
@@ -409,7 +412,7 @@ class KroneRound {
   /// Kann keine Fähigkeiten nutzen: durch den Bannkreis oder in der Nebenrunde
   /// eines anderen.
   bool _isSilenced(int player) =>
-      _side != null && _side != player && _unmoved != player ||
+      _side != null && _side != player && !_unmoved.contains(player) ||
       _isPetrified(player, KroneMark.silenced) ||
       !_isShielded(player) && _has(player, KroneMark.silenced);
 
@@ -482,6 +485,10 @@ class KroneRound {
   KroneAbility? _own(Card card) =>
       _learned[card]?.first ?? _swaps[card]?.$1 ?? kroneAbilityOf(card);
 
+  /// Die Sirene, die gerade für [player] spielt.
+  Puppet? _puppetOf(int player) =>
+      _puppet?.target == player && !_unmoved.contains(player) ? _puppet : null;
+
   bool _isLocked(int player) =>
       _isPetrified(player, KroneMark.locked) ||
       _has(player, KroneMark.locked) && !_isShielded(player);
@@ -511,7 +518,7 @@ class KroneRound {
       !_skipped.contains(player) &&
       !_isLocked(player) &&
       !_isResting(player) &&
-      _puppet?.target != player;
+      _puppetOf(player) == null;
 
   /// Was [player] jetzt legen könnte, vielleicht auch außer der Reihe.
   KroneSituation outlook(int player) =>
@@ -561,7 +568,7 @@ class KroneRound {
     final more = _amount(player, KroneMark.more);
     return KroneSituation(
       toBeat: toBeat,
-      bare: _unmoved == player ? _bareRank() : null,
+      bare: _unmoved.contains(player) ? _bareRank(player) : null,
       spent: spent,
       bans: [
         if (!_isShielded(player))
@@ -573,21 +580,20 @@ class KroneRound {
       lastUsed: _lastUsed,
       risen: _risen,
       shift: _shift(player),
-      sag: _isShielded(player) || _unmoved == player
+      sag: _isShielded(player) || _unmoved.contains(player)
           ? 0
           : max(0, _leadOn(player) - _drop(player)),
       treasure: up + count > 0 ? _treasure : null,
       treasureShift: max(0, up - raised),
       treasureMore: max(0, count - more),
-      dragonOnly:
-          _isLocked(player) || _skipped.contains(player) && _unmoved != player,
+      dragonOnly: _isLocked(player) || _skipped.contains(player),
       silenced: _isSilenced(player),
       betrayed: _isBetrayed(player),
       mustBeat: toBeat != null &&
           (mustBeat ||
               _forced != null &&
                   _forced!.$1 != player &&
-                  _unmoved != player &&
+                  !_unmoved.contains(player) &&
                   !_isShielded(player)),
       swapped: _swaps.map((card, swap) => MapEntry(card, swap.$1)),
       lifts: _changes(player),
@@ -623,7 +629,7 @@ class KroneRound {
   Map<Card, int> _changes(int player) {
     final lifts = [
       for (final l in _lifts)
-        if (_unmoved != player || l.owner == player) l,
+        if (!_unmoved.contains(player) || l.owner == player) l,
     ];
     final result = <Card, int>{};
     for (final card in {for (final l in lifts) l.card}) {
@@ -642,7 +648,7 @@ class KroneRound {
     final beat = toBeat?.player;
     return beat == null ||
             beat == player ||
-            _unmoved == player ||
+            _unmoved.contains(player) ||
             _isShielded(player)
         ? 0
         : switch (_placeOf(beat, KroneAbility.cityWall)) {
@@ -850,12 +856,14 @@ class KroneRound {
     _lastPlays.clear();
     _mainPlays.clear();
     _ledger.clear();
+    _unmoved.clear();
     _first([
       _passTreasure,
       _turnRing,
       for (final p in [winner, ..._after(winner)]) () => _offerRescue(p),
       _offerKlabauter,
       for (final p in [winner, ..._after(winner)]) () => _visit(p, winner),
+      for (final p in [winner, ..._after(winner)]) () => _offerDog(p),
       () => _offerSide(winner),
     ]);
   }
@@ -987,11 +995,6 @@ class KroneRound {
 
   void _lead(int winner) {
     final leader = _leader(winner);
-    // Wer vorher dran gewesen wäre, kann das mit dem Seebären noch werden.
-    for (final p in [winner, ..._after(winner)]) {
-      if (_offerDog(p, () => _lead(winner))) return;
-      if (p == leader) break;
-    }
     if (leader != null) return _turnTo(leader);
     _events.add(const KroneIdle());
     _first([_tick, () => _closeRound(winner)]);
@@ -999,8 +1002,7 @@ class KroneRound {
 
   /// [player] ist am Zug, oder die Sirene für ihn.
   void _turnTo(int player) {
-    if (_puppet case final puppet?
-        when puppet.target == player && _unmoved != player) {
+    if (_puppetOf(player) case final puppet?) {
       _playFor(puppet);
     } else {
       _toMove = player;
@@ -1063,6 +1065,10 @@ class KroneRound {
     _hands[player].removeWhere(play.cards.contains);
     _unstore(play.cards);
     _due.removeAll(play.cards);
+    if (!isPlaying(player) &&
+        effects.any((e) => e.$2 == KroneAbility.shipRat)) {
+      _swimmers.add(player);
+    }
     _acted.add(player);
     _played[player] = (_played[player] ?? 0) + 1;
     final played = KronePlayed(
@@ -1120,8 +1126,11 @@ class KroneRound {
                 use: () => _perform(played, card, ability),
               ),
         if (beaten != null) ...[
-          () => _spring(beaten.player, player),
-          () => _stab(player, beaten.player),
+          // Mit dem Nachbeben sticht man vielleicht seine eigenen Karten.
+          if (beaten.player != player) ...[
+            () => _spring(beaten.player, player),
+            () => _stab(player, beaten.player),
+          ],
           () => _crash(player, earlier),
         ],
         for (final card in cursed) () => _curse(player, card),
@@ -1132,7 +1141,10 @@ class KroneRound {
     ]);
   }
 
-  int get _stillPlaying => _hands.where((h) => h.isNotEmpty).length;
+  int get _stillPlaying => [
+        for (var p = 0; p < playerCount; p++)
+          if (isPlaying(p) || _swimmers.contains(p)) p,
+      ].length;
 
   void _pass(int player) {
     _acted.add(player);
@@ -1214,9 +1226,15 @@ class KroneRound {
   /// Bei mehreren zugleich geht es ab [from] reihum.
   void _settle(int from) {
     for (final p in [from, ..._after(from)]) {
-      if (isPlaying(p) || hasFinished(p) || _waiting.contains(p)) continue;
+      if (isPlaying(p) ||
+          hasFinished(p) ||
+          _waiting.contains(p) ||
+          _swimmers.contains(p)) {
+        continue;
+      }
       _effects.removeWhere((e) => e.jailed && e.owner == p);
       if (_puppet?.owner == p) _puppet = null;
+      _weights.removeWhere((w) => w.owner == p);
       _loans.where((l) => l.player == p).toList().forEach(_repay);
       for (final l in _laid.toList()) {
         if (l.player != p ||
@@ -1244,7 +1262,7 @@ class KroneRound {
     _waiting.clear();
     last.forEach(_finish);
     for (var p = 0; p < playerCount; p++) {
-      if (isPlaying(p)) _finish(p);
+      if (!hasFinished(p)) _finish(p);
     }
   }
 
@@ -1268,11 +1286,9 @@ class KroneRound {
   /// Nach einem Zug von [player]: Der Nächste, der im Stich noch nicht dran
   /// war, oder das Ende des Stichs. Wer nicht stechen kann, passt von selbst.
   void _advance(int player) {
-    _unmoved = null;
     for (final next in _after(player)) {
       if (!isPlaying(next) || hasActed(next)) continue;
       final resting = _isResting(next);
-      if (!resting && _offerDog(next, () => _advance(player))) return;
       if (!resting && situation(next).plays(_hands[next]).isNotEmpty) {
         _turnTo(next);
         return;
@@ -1346,6 +1362,11 @@ class KroneRound {
       _first([() => _redeem(claim), _endTrick]);
       return;
     }
+    if (_swimmers.isNotEmpty) {
+      _swimmers.clear();
+      _first([() => _settle(_trickWinner), _endTrick]);
+      return;
+    }
     // An der Poststation gibt es, was die anderen übrig lassen.
     if (_offerMail()) return;
     _collected = null;
@@ -1369,7 +1390,6 @@ class KroneRound {
     _skipped.clear();
     _quelled.clear();
     _keepsShoes.clear();
-    _keepsDog.clear();
     _shoesWinner = null;
     _quaked = false;
     _forced = null;
@@ -1498,7 +1518,7 @@ class KroneRound {
     if (!isPlaying(p) || _handsOn == p) {
       return _interlude(order, at + 1, first: first, quiet: quiet + 1);
     }
-    final puppet = _puppet?.target == p ? _puppet : null;
+    final puppet = _puppetOf(p);
     final cards = puppet?.acted ?? false
         ? const <(Card, KroneAbility)>[]
         : locked

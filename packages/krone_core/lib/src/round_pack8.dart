@@ -265,6 +265,8 @@ extension _Pack8 on KroneRound {
       }
     }
     final own = _liftable(player);
+    // Einen Piraten kann inzwischen eine Kapitänin haben.
+    _laid.where((l) => own.contains(l.card)).toList().forEach(_clear);
     for (final l in _laid) {
       if (own.contains(l.builder)) l.builder = null;
     }
@@ -309,9 +311,8 @@ extension _Pack8 on KroneRound {
     if (acting.victim != null) return _erect(player, card, ability, factor);
     final others = _dwarfsAgainst(player);
     final works = _rivals(player).isNotEmpty &&
-        (isPlaying(player) ||
-            ability == KroneAbility.leadDwarf ||
-            ability == KroneAbility.ironDwarf);
+        // Den Bleizwerg gibt es nur, solange man mitspielt.
+        (isPlaying(player) || ability == KroneAbility.ironDwarf);
     final options = [
       if (works) [0],
       if (others.isNotEmpty) [1],
@@ -615,7 +616,6 @@ extension _Pack8 on KroneRound {
   /// eigenen Nutzen da oder gehören zu etwas, das bleibt.
   static const _unlendable = {
     KroneAbility.blackSpot,
-    KroneAbility.dinghy,
     KroneAbility.scholar,
   };
 
@@ -658,6 +658,7 @@ extension _Pack8 on KroneRound {
         loan.before.add(e);
         _effects[i] = e.during(e.from, e.until, by: player, loan: loan);
       }
+      _first([() => _thinOut(from)]);
       _effects.removeWhere((e) {
         final rests = e.target == player &&
             e.owner == from &&
@@ -685,12 +686,31 @@ extension _Pack8 on KroneRound {
       laid.player = owner;
       if (isPlaying(owner)) _events.add(KroneLaid(owner, laid.card));
     }
+    _first([() => _thinOut(loan.player)]);
     for (final (i, t) in _traps.indexed) {
       if (loan.traps[t] case final before?) _traps[i] = before;
     }
     _effects
       ..removeWhere((e) => e.loan == loan)
       ..addAll(loan.before.where((e) => e.until > _time));
+  }
+
+  /// Hat [player] ohne die Schaluppe zu viele aktive Orte, sucht er einen aus,
+  /// der verdeckt weiterliegt.
+  void _thinOut(int player) {
+    final places = _openPlacesOf(player);
+    if (!isPlaying(player) || places.length <= _placesFor(player)) return;
+    _ask(
+      KroneQuestion(
+        player,
+        KroneAsk.cards,
+        KroneAbility.dinghy,
+        cards: [for (final l in places) l.card],
+        single: {for (final l in places) l.card},
+        optional: false,
+      ),
+      (choices) => _close(places[choices.single]),
+    );
   }
 
   /// Steinschlag: [player] hat gestochen, und alle [earlier], die in diesem
@@ -701,7 +721,8 @@ extension _Pack8 on KroneRound {
         .where((e) => e.mark == KroneMark.raging && _applies(e, player))
         .firstOrNull;
     if (raging == null || _isSilenced(player)) return;
-    final targets = _echoOn(player) == null ? earlier : {player};
+    final targets =
+        _echoOn(player) == null ? earlier.difference(_unmoved) : {player};
     _first([
       for (final p in targets)
         () => _strike(
@@ -722,11 +743,11 @@ extension _Pack8 on KroneRound {
   }
 
   /// Nachbeben: Am Ende des Stichs darf, wer es noch hat, damit noch einmal
-  /// stechen. Ob jemand am Zug ist.
+  /// stechen, auch wenn er ihn gerade gewinnt. Ob jemand am Zug ist.
   bool _offerQuake() {
     if (_quaked) return false;
-    for (final p in _after(_trickWinner)) {
-      if (p == _trickWinner || _skipped.contains(p)) continue;
+    for (final p in [..._after(_trickWinner), _trickWinner]) {
+      if (_skipped.contains(p)) continue;
       if (_eventOf(p, KroneAbility.aftershock) == null) continue;
       _quaking = p;
       if (situation(p).plays(_hands[p]).isEmpty) {

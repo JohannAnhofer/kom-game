@@ -95,7 +95,11 @@ String kroneAsk(
   core.KroneAbility.masterBuilder => 'Was tut er?',
   _ when question.isSecret => 'Verhinderst du das?',
   final ability when ability.isPirate => 'Schatz stehlen?',
-  core.KroneAbility.captain => 'Schatz und Piraten holen?',
+  core.KroneAbility.captain when question.ask == core.KroneAsk.cards =>
+    'Welcher Pirat kommt mit?',
+  core.KroneAbility.captain => 'Schatz stehlen?',
+  core.KroneAbility.dinghy when question.cause == null =>
+    'Welchen Ort schließt du?',
   core.KroneAbility.dinghy => 'Welcher Ort weicht?',
   core.KroneAbility.navigator when question.ask == core.KroneAsk.option =>
     'Länger oder kürzer?',
@@ -360,10 +364,17 @@ class KroneQuestionPanel extends StatelessWidget {
     _ when question.isSecret =>
       '${game.nameOf(question.to!)} nutzt: ${question.cause!.label}. Legst du '
           'eine Statue ab, passiert das nicht.',
-    final ability when ability.isPirate => _plunder(),
-    core.KroneAbility.captain =>
-      '${game.nameOf(question.to!)} hat den Piratenschatz. Du bekommst ihn und '
-          'dazu alle Piraten.',
+    final ability when ability.isPirate => _plunder(
+      'Stiehlst du ihn, bleibt der Pirat vor dir liegen.',
+    ),
+    core.KroneAbility.captain when question.ask == core.KroneAsk.cards =>
+      'Er liegt danach vor dir und hilft dir mit dem Piratenschatz.',
+    core.KroneAbility.captain => _plunder(
+      'Stiehlst du ihn, kommt ein Pirat mit, der vor einem Mitspieler liegt.',
+    ),
+    core.KroneAbility.dinghy when question.cause == null =>
+      'Die Schaluppe ist nicht mehr bei dir. Der Ort liegt dann verdeckt neben '
+          'dem anderen.',
     core.KroneAbility.dinghy =>
       'Du öffnest: ${question.cause!.label}. Auch mit der Schaluppe gehen nur '
           'zwei Orte zugleich.',
@@ -374,9 +385,14 @@ class KroneQuestionPanel extends StatelessWidget {
       'Sie wirkt zwei Runden länger oder kürzer. Das suchst du danach aus.',
     core.KroneAbility.mutineer =>
       'Spielt jemand diese Karte aus, bestimmst du, was sie tut.',
-    core.KroneAbility.seaDog =>
-      'In diesem Zug stört dich nichts, was die anderen bewirkt haben. Du '
-          'kannst dann mehr legen als jetzt.',
+    core.KroneAbility.seaDog => [
+      if (question.options.single.single == 0)
+        'Gerade stört dich nichts.'
+      else
+        'Gerade stört dich etwas von den anderen.',
+      'Legst du ihn ab, stört dich diese Runde lang nichts, was sie gerade '
+          'bewirken.',
+    ].join(' '),
     core.KroneAbility.ricochet =>
       '${game.nameOf(question.to!)} nutzt: ${question.cause!.label}. Mit dem '
           'Querschläger trifft es ${game.nameOf(question.to!)} selbst.',
@@ -436,11 +452,11 @@ class KroneQuestionPanel extends StatelessWidget {
   };
 
   /// Was der Schatz bringt, den ein Pirat stehlen kann.
-  String _plunder() => [
+  String _plunder(String result) => [
     question.to == null
         ? 'Der Piratenschatz ist schon gespielt.'
         : 'Den Piratenschatz hat ${game.nameOf(question.to!)}.',
-    'Stiehlst du ihn, bleibt der Pirat vor dir liegen.',
+    result,
   ].join(' ');
 
   /// Was es bringt, den eigenen Ort auszubauen.

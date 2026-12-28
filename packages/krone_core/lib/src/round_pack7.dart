@@ -38,6 +38,7 @@ extension _Pack7 on KroneRound {
   /// hergeben kann er ihn.
   bool _isGuarded(int player) =>
       _acting?.player != player &&
+      !_unmoved.contains(_acting?.player) &&
       _acting?.charter == null &&
       _ready(player, KroneAbility.lookout).isNotEmpty;
 
@@ -81,13 +82,14 @@ extension _Pack7 on KroneRound {
     });
   }
 
-  /// Ein Pirat stiehlt den Schatz, egal wo er ist, und bleibt dann liegen. Die
-  /// Kapitänin nimmt ihn nur dem, der ihn hat, und dazu alle seine Piraten.
+  /// Ein Pirat stiehlt den Schatz, egal wo er ist, und bleibt dann liegen. Der
+  /// Kapitänin folgt dafür ein Pirat, der vor jemand anderem liegt.
   void _plunder(int player, Card card, KroneAbility ability, _Step used) {
     final treasure = _treasure;
     if (treasure == null || _stripped.containsKey(treasure)) return;
     void stay() {
-      if (!ability.isPirate || !_canStay(card)) return;
+      if (!ability.isPirate) return _recruit(player, ability);
+      if (!_canStay(card)) return;
       _spent.remove(card);
       _layOpen(player, card, ability);
     }
@@ -98,7 +100,6 @@ extension _Pack7 on KroneRound {
     }
     final holder = _hands.indexWhere((h) => h.contains(treasure));
     if (holder == player || holder >= 0 && _isGuarded(holder)) return;
-    if (holder < 0 && !ability.isPirate) return;
     _ask(
       KroneQuestion(
         _decider(player),
@@ -123,34 +124,74 @@ extension _Pack7 on KroneRound {
           return stay();
         }
         _strike(holder, ability, player, () {
-          final cards = [
-            treasure,
-            if (!ability.isPirate)
-              for (final c in _exposed(holder))
-                if (_own(c)?.isPirate ?? false) c,
-          ];
           _spent.remove(treasure);
-          _give(cards, holder, player, ability);
+          _give([treasure], holder, player, ability);
           _plundered = _moves;
-          if (ability.isPirate) return stay();
-          for (final l in _laid) {
-            if (l.player != holder || !l.ability.isPirate) continue;
-            l
-              ..player = player
-              ..owner = player;
-            _events.add(KroneLaid(player, l.card));
-          }
+          stay();
         });
       },
+    );
+  }
+
+  /// Zur Kapitänin von [player] wechselt ein Pirat, der vor jemand anderem
+  /// liegt. Sind es mehrere, sucht er einen aus.
+  void _recruit(int player, KroneAbility ability) {
+    final pirates = [
+      for (final p in _after(player))
+        for (final l in _laid)
+          if (l.player == p &&
+              l.ability.isPirate &&
+              !_learned.containsKey(l.card))
+            l,
+    ];
+    if (pirates.isEmpty) return;
+    void hire(Laid pirate) {
+      final from = pirate.player;
+      _strike(from, ability, player, () {
+        pirate
+          ..player = player
+          ..owner = player;
+        _events
+          ..add(
+            KroneFeat(
+              player,
+              ability,
+              target: from,
+              cards: [pirate.card],
+              other: pirate.ability,
+            ),
+          )
+          ..add(KroneLaid(player, pirate.card));
+      });
+    }
+
+    if (pirates.length == 1) return hire(pirates.single);
+    _ask(
+      KroneQuestion(
+        _decider(player),
+        KroneAsk.cards,
+        ability,
+        on: player,
+        cards: [for (final l in pirates) l.card],
+        owners: [for (final l in pirates) l.player],
+        single: {for (final l in pirates) l.card},
+        optional: false,
+      ),
+      (choices) => hire(pirates[choices.single]),
     );
   }
 
   // --- Schiffsratte und Schwarzer Fleck ------------------------------------
 
   /// Die Schiffsratte kommt beim ersten Mal zurück, vor allen, die sich etwas
-  /// aus dem Stich nehmen.
+  /// aus dem Stich nehmen. War sie die letzte Karte, spielt [owner] weiter.
   void _swimBack(int owner, Card card) {
     const ability = KroneAbility.shipRat;
+    _first([
+      () {
+        if (_swimmers.remove(owner)) _settle(owner);
+      },
+    ]);
     if (!_table.contains(card)) return;
     _spent.add(card);
     _strike(owner, ability, owner, () {
@@ -179,7 +220,7 @@ extension _Pack7 on KroneRound {
     final spot = _laid
         .where((l) => l.player == winner && l.ability == ability)
         .firstOrNull;
-    if (spot == null) return;
+    if (spot == null || _unmoved.contains(winner)) return;
     _laid.remove(spot);
     _events.add(KroneGone(winner, spot.card));
     _strike(winner, ability, spot.owner, lasting: true, () {
@@ -371,7 +412,7 @@ extension _Pack7 on KroneRound {
   /// Wartet ein Meuterer auf eine der Karten, die [player] gerade gelegt hat,
   /// bestimmt er, was sie tut.
   void _mutiny(int player, List<(Card, KroneAbility)> effects) {
-    if (_isShielded(player)) return;
+    if (_isShielded(player) || _unmoved.contains(player)) return;
     for (final owner in _rivals(player)) {
       for (final laid in _ready(owner, KroneAbility.mutineer).toList()) {
         final hit = effects
@@ -400,10 +441,10 @@ extension _Pack7 on KroneRound {
   // --- Seebär --------------------------------------------------------------
 
   /// Die Höhe, die dem zu stechenden Zug auf seinen Karten steht. Höher als
-  /// jetzt ist sie nie.
-  Rank? _bareRank() {
+  /// jetzt ist sie nie, und für die eigenen Karten von [player] bleibt sie.
+  Rank? _bareRank(int player) {
     final beat = toBeat;
-    if (beat == null) return null;
+    if (beat == null || beat.player == player) return null;
     final counts = <Rank, int>{};
     for (final c in beat.cards) {
       counts[c.rank] = (counts[c.rank] ?? 0) + 1;
@@ -415,52 +456,61 @@ extension _Pack7 on KroneRound {
     return printed < beat.rank ? printed : beat.rank;
   }
 
-  /// [player] käme an die Reihe und kann vorher den Seebären ablegen, wenn er
-  /// dann mehr legen kann. Will er nicht, folgt [then]. Ob er gefragt wird.
-  bool _offerDog(int player, _Step then) {
-    if (!isPlaying(player) || _isResting(player)) return false;
-    if (_keepsDog.contains(player)) return false;
+  /// Vor jedem Stich kann [player] den Seebären ablegen. Bis der nächste
+  /// beginnt, stört ihn dann nichts, was die anderen gerade bewirken.
+  void _offerDog(int player) {
+    const ability = KroneAbility.seaDog;
+    if (!isPlaying(player)) return;
     final dog = _laid
         .where(
           (l) =>
               l.player == player &&
-              l.ability == KroneAbility.seaDog &&
+              l.ability == ability &&
               !spent.contains(l.card),
         )
         .firstOrNull;
-    if (dog == null) return false;
-    final now = situation(player);
-    _unmoved = player;
-    final hand = _hands[player];
-    final more = situation(player).plays(hand).any(
-          (play) => now.readings(play.cards).isEmpty,
-        );
-    if (!more || _isSilenced(player)) {
-      _unmoved = null;
-      return false;
-    }
-    _unmoved = null;
+    if (dog == null) return;
+    final hampered = _isHampered(player);
+    _unmoved.add(player);
+    final works = !_isSilenced(player) && !_isResting(player);
+    _unmoved.remove(player);
+    if (!works) return;
     _ask(
       KroneQuestion(
         player,
         KroneAsk.option,
-        KroneAbility.seaDog,
-        options: const [
-          [1],
+        ability,
+        // Ob ihn gerade etwas stört.
+        options: [
+          [hampered ? 1 : 0],
         ],
       ),
       (choices) {
-        if (choices.isEmpty) {
-          _keepsDog.add(player);
-          return then();
-        }
+        if (choices.isEmpty) return;
         _useItem(dog);
-        _unmoved = player;
-        _turnTo(player);
+        _unmoved.add(player);
+        _events.add(KroneFeat(player, ability));
       },
     );
-    return true;
   }
+
+  /// Ob [player] gerade etwas schadet, was die anderen bewirkt haben.
+  bool _isHampered(int player) =>
+      _puppetOf(player) != null ||
+      _leadOn(player) > 0 ||
+      _effects.any(
+        (e) =>
+            e.mark.isHarmful &&
+            e.owner != player &&
+            !e.isFixed &&
+            _applies(e, player),
+      ) ||
+      _lifts.any(
+        (l) =>
+            l.owner != player &&
+            l.amount < 0 &&
+            _hands[player].contains(l.card),
+      );
 
   // --- Riesenpirat ---------------------------------------------------------
 
@@ -534,6 +584,7 @@ extension _Pack7 on KroneRound {
     if (_echoOn(player) case final by? when !_isShielded(player)) {
       return _turnAround(acting, by, KroneAbility.echo);
     }
+    if (_unmoved.contains(player)) return then();
     for (final by in _rivals(player)) {
       final item = _ready(by, KroneAbility.ricochet)
           .where((l) => (l.strings[player] ?? 0) > 0)

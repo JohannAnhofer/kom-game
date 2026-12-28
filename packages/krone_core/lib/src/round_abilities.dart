@@ -9,7 +9,7 @@ extension _Abilities on KroneRound {
     if (_acting case Acting(player: final p, :final puller?) when p == player) {
       return puller;
     }
-    return _puppet?.target == player ? _puppet!.owner : player;
+    return _puppetOf(player)?.owner ?? player;
   }
 
   bool _isKlabauter(Card card) =>
@@ -81,11 +81,13 @@ extension _Abilities on KroneRound {
     bool lasting = false,
     _Step? blocked,
   }) {
-    if (!isPlaying(victim)) return;
+    if (!isPlaying(victim) && !_swimmers.contains(victim)) return;
     if (_acting case final acting?
         when acting.player == attacker && acting.isRelentless) {
       return hit();
     }
+    // Mit dem Seebären gilt für ihn auch kein Schutz der anderen.
+    if (victim != attacker && _unmoved.contains(attacker)) return hit();
     final immune = (victim == attacker || by.isPurelyNegative) &&
         _has(victim, KroneMark.immune);
     if (immune || _isShielded(victim) && !lasting) {
@@ -610,7 +612,11 @@ extension _Abilities on KroneRound {
   void _pull(int player, List<(Card, KroneAbility)> effects) {
     _pulled.clear();
     _mutinied.clear();
-    if (!isPlaying(player) || _isShielded(player)) return;
+    if (!isPlaying(player) ||
+        _isShielded(player) ||
+        _unmoved.contains(player)) {
+      return;
+    }
     final some = [
       for (final e in effects)
         if (_asksFirst.contains(e.$2) || _alsoSteerable.contains(e.$2)) e,
@@ -661,6 +667,7 @@ extension _Abilities on KroneRound {
 
   /// [player] hat [owner] gestochen und tappt vielleicht in dessen Falle.
   void _spring(int owner, int player) {
+    if (_unmoved.contains(player)) return;
     final trap = _traps.where((t) => t.owner == owner).firstOrNull;
     if (trap == null) return;
     _traps.remove(trap);
@@ -682,6 +689,7 @@ extension _Abilities on KroneRound {
   /// [player] hat [victim] gestochen und kann den Schlangendolch nutzen.
   void _stab(int player, int victim) {
     if (!isPlaying(player) || !isPlaying(victim)) return;
+    if (_unmoved.contains(victim)) return;
     final target = _echoOn(player) == null ? victim : player;
     final dagger = _ready(player, KroneAbility.snakeDagger).firstOrNull;
     if (dagger == null) return;
@@ -1432,6 +1440,7 @@ extension _Abilities on KroneRound {
   void _shatter(int player) {
     final any = _skipped.isNotEmpty;
     _skipped.clear();
+    _swimmers.clear();
     final (hit, laid) = _undo(
       (owner, start) => owner != player && start == _stamp,
     );
@@ -1486,7 +1495,9 @@ extension _Abilities on KroneRound {
     _jumped.clear();
     if (jumped.isNotEmpty) return _skip(player, card, factor, used, jumped);
     final next = _rivals(player)
-        .where((p) => !hasActed(p) && !_skipped.contains(p))
+        .where(
+          (p) => !hasActed(p) && !_skipped.contains(p) && !_unmoved.contains(p),
+        )
         .toList();
     _askPlayer(player, KroneAbility.huntress, next, (last) {
       _skip(
@@ -1509,7 +1520,7 @@ extension _Abilities on KroneRound {
     used();
     final hit = <int>[];
     _first([
-      for (final p in players)
+      for (final p in players.where((p) => !_unmoved.contains(p)))
         () => _strike(p, KroneAbility.huntress, player, () => hit.add(p)),
       () {
         if (hit.isEmpty) return;
@@ -2122,7 +2133,7 @@ extension _Abilities on KroneRound {
   /// und der Hehler verteilt den Rest.
   void _redeem(Claim claim) {
     final Claim(:owner, :ability, :card) = claim;
-    if (!isPlaying(owner)) return;
+    if (!isPlaying(owner) && !_swimmers.contains(owner)) return;
     final acting = _acting = Acting(
       owner,
       card,

@@ -944,7 +944,6 @@ class KroneController extends HostedTableController<KroneSnapshot> {
             '${switch (ability) {
               KroneAbility.klabauter => 'den Klabautermann',
               KroneAbility.pirateTreasure => 'den Piratenschatz',
-              KroneAbility.captain when count > 1 => 'den Piratenschatz und die Piraten',
               _ when ability == KroneAbility.captain || ability.isPirate => 'den Piratenschatz',
               _ => _cards(count),
             }}';
@@ -1094,6 +1093,12 @@ class KroneController extends HostedTableController<KroneSnapshot> {
                   '${_whom(target!)}',
             KroneAbility.hotSpring =>
               'Die Heilquelle verkürzt, was ${_whom(player)} schadet',
+            KroneAbility.captain =>
+              '${other!.label} von ${_whom(target!)} wechselt zu '
+                  '${_whom(player)}',
+            KroneAbility.seaDog =>
+              'Der Seebär schützt ${player == human ? 'dich' : nameOf(player)} '
+                  'diese Runde lang',
             KroneAbility.ricochet || KroneAbility.echo =>
               '${event.ability.label}: ${other!.label} trifft '
                   '${_them([target!])} selbst',
@@ -1104,7 +1109,7 @@ class KroneController extends HostedTableController<KroneSnapshot> {
               '${_does(player, 'nutzt', 'nutzt')} noch einmal: ${other.label}',
             KroneAbility.leadDwarf when other == null && target != null =>
               '${target == human ? 'Deine Karten' : 'Die Karten von ${nameOf(target)}'} '
-                  'sind bis zum Austeilen niedriger',
+                  'sind ab jetzt niedriger',
             final ability when event.cards.isNotEmpty =>
               '${_does(player, 'beendest', 'beendet')} mit dem '
                   '${ability.label}: ${nameOfCard(event.cards.single)}',
@@ -1220,7 +1225,8 @@ class KroneController extends HostedTableController<KroneSnapshot> {
             KroneAbility.mineRescue =>
               '${_does(player, 'holst dir', 'holt sich')} mit der '
                   'Grubenrettung $names',
-            final ability when ability.isPirate =>
+            final ability
+                when ability == KroneAbility.captain || ability.isPirate =>
               '${_does(player, 'nimmst dir', 'nimmt sich')} den Piratenschatz',
             _ => '${_does(player, 'nimmst', 'nimmt')} $names zurück',
           });

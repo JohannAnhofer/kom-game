@@ -104,7 +104,7 @@ extension _Pack6 on KroneRound {
   /// wechseln und einmal an die Schatzkammer gehen. Die Sirene darf nicht
   /// hineinsehen.
   List<(Card, KroneAbility)> _places(int player) => [
-        if (!_stowed.contains(player) && _puppet?.target != player)
+        if (!_stowed.contains(player) && _puppetOf(player) == null)
           for (final l in _ready(player, KroneAbility.treasury))
             if (_storable(player, l).isNotEmpty) (l.card, l.ability),
         if (!_switched.contains(player))

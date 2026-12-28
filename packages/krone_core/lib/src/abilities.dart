@@ -738,7 +738,7 @@ enum KroneAbility {
     [KroneKind.negative],
     KroneUse.acts,
     'Du kannst sie nur allein legen. Beim ersten Mal kommt sie am Ende des '
-        'Stichs auf deine Hand zurück.',
+        'Stichs auf deine Hand zurück, auch als letzte Karte.',
     once: true,
   ),
   dinghy(
@@ -760,8 +760,9 @@ enum KroneAbility {
     'Kapitänin',
     [KroneKind.attack],
     KroneUse.acts,
-    'Nimm dem Spieler, der ihn gerade hat, den Piratenschatz weg und dazu alle '
-        'seine Piraten: Ausguck, Bootsmann, Kanonier und Ankerwache.',
+    'Nimm dir den Piratenschatz, egal wo er ist. Hast du ihn gestohlen, '
+        'bekommst du dazu einen Piraten, der vor einem Mitspieler liegt: '
+        'Ausguck, Bootsmann, Kanonier oder Ankerwache.',
   ),
   letterOfMarque(
     'Kaperbrief',
@@ -783,9 +784,10 @@ enum KroneAbility {
     'Seebär',
     [KroneKind.counter],
     KroneUse.acts,
-    'Nach dem Stich bleibt er vor dir liegen. Bist du dran, kannst du ihn '
-        'ablegen: In diesem Zug stört dich nichts, was die anderen bewirkt '
-        'haben, auch keine Sperre. Nur gegen den Basilisken hilft er nicht.',
+    'Nach dem Stich bleibt er vor dir liegen. Vor jeder Runde kannst du ihn '
+        'ablegen: Dann stört dich diese Runde lang nichts, was die anderen '
+        'gerade bewirken, auch keine Sperre. Nur gegen den Basilisken hilft '
+        'er nicht.',
   ),
   ricochet(
     'Querschläger',
@@ -870,8 +872,8 @@ enum KroneAbility {
     'Dickschädel',
     [KroneKind.negative],
     KroneUse.held,
-    'Du kannst ihn nur legen, wenn du in dieser Runde noch nichts ausgespielt '
-        'hast oder wenn es deine letzten Karten sind.',
+    'Du kannst ihn nur mit deinen ersten oder mit deinen letzten Karten '
+        'legen, allein oder zusammen mit anderen.',
     once: true,
   ),
   hotSpring(
@@ -904,7 +906,8 @@ enum KroneAbility {
     [KroneKind.statue, KroneKind.attack, KroneKind.counter],
     KroneUse.acts,
     'Wähle: Bis zum nächsten Austeilen sind alle Karten eines Mitspielers um '
-        'eins niedriger, nur seine Joker nicht. Oder er beendet, was ein '
+        'eins niedriger, nur seine Joker nicht. Bist du fertig, ist es '
+        'vorbei. Oder er beendet, was ein '
         'anderer Zwerg bewirkt. Aus der Hand kannst du ihn ablegen, um einen '
         'anderen Zwerg zu verhindern.',
     doubles: true,
@@ -952,8 +955,7 @@ enum KroneAbility {
     [KroneKind.support],
     KroneUse.event,
     'Hast du es am Ende des Stichs noch auf der Hand, darfst du mit ihm und '
-        'deinen anderen Jokern noch einmal stechen, auch wenn du schon dran '
-        'warst.',
+        'deinen anderen Jokern noch einmal stechen, auch deine eigenen Karten.',
   );
 
   const KroneAbility(

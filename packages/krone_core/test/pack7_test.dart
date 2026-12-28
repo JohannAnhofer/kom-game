@@ -219,7 +219,7 @@ void main() {
       expect(r.hand(1), contains(treasure));
     });
 
-    test('Kapitänin: nimmt ihn samt allen Piraten', () {
+    test('Kapitänin: stiehlt ihn, und ein Pirat kommt mit', () {
       final r = newRound([
         [gunner, c('♠5'), anchorWatch, ...low],
         [treasure, ...low],
@@ -230,10 +230,38 @@ void main() {
         ..answer(0, [0])
         ..lay(2, [captain])
         ..answer(2, [0]);
+      expect(r.question, isNull);
       expect(r.laidBy(0), isEmpty);
       expect(r.laidBy(2), unorderedEquals([gunner, treasure]));
-      expect(r.hand(2), containsAll([anchorWatch, treasure]));
-      expect(r.hand(0), isNot(contains(anchorWatch)));
+      expect(last<KroneFeat>(r).target, 0);
+      // Auf der Hand bleibt ein Pirat, wo er ist.
+      expect(r.hand(0), contains(anchorWatch));
+    });
+
+    test('Kapitänin: aus dem Stapel, und von mehreren Piraten einen', () {
+      final r = newRound([
+        [gunner, boatswain, ...low],
+        [treasure, captain, ...low],
+        low,
+        low,
+      ])
+        ..lay(0, [gunner, boatswain])
+        ..answer(0, [0]);
+      expect(r.laidBy(0), unorderedEquals([gunner, boatswain, treasure]));
+      finish(r);
+      r.lay(0, [treasure]);
+      finish(r);
+      r
+        ..lay(0, [c('♦3')])
+        ..lay(1, [captain]);
+      expect(r.question!.to, isNull);
+      r.answer(1, [0]);
+      expect(r.question!.cards, unorderedEquals([gunner, boatswain]));
+      expect(r.question!.owners, [0, 0]);
+      expect(r.question!.optional, isFalse);
+      r.choose([boatswain]);
+      expect(r.laidBy(0), [gunner]);
+      expect(r.laidBy(1), unorderedEquals([boatswain, treasure]));
     });
 
     test('Die Galionsfigur schützt davor', () {
@@ -274,14 +302,47 @@ void main() {
       expect(r.hand(0), isNot(contains(shipRat)));
     });
 
-    test('Als letzte Karte macht sie fertig', () {
+    test('kommt auch als letzte Karte zurück', () {
       final r = newRound([
         [shipRat],
-        low,
+        [c('♥K'), ...low],
         low,
         low,
       ])
         ..lay(0, [shipRat]);
+      expect(r.hand(0), isEmpty);
+      expect(r.hasFinished(0), isFalse);
+      finish(r);
+      expect(r.hand(0), [shipRat]);
+      expect(r.toMove, 0);
+      r.lay(0, [shipRat]);
+      expect(r.hasFinished(0), isTrue);
+    });
+
+    test('Wird sonst jemand fertig, ist die Runde trotzdem nicht vorbei', () {
+      final r = newRound([
+        [shipRat],
+        cs('♥K'),
+        cs('♥A'),
+        cs('♥2'),
+      ])
+        ..lay(0, [shipRat])
+        ..lay(1, [c('♥K')])
+        ..lay(2, [c('♥A')])
+        ..lay(3, [c('♥2')]);
+      expect(r.isOver, isTrue);
+      expect(r.finishOrder, [1, 2, 3, 0]);
+    });
+
+    test('Zerstört der Drache ihre Fähigkeit, ist man fertig', () {
+      final r = newRound([
+        [shipRat],
+        [dragon, ...low],
+        low,
+        low,
+      ])
+        ..lay(0, [shipRat])
+        ..lay(1, [dragon]);
       expect(r.hasFinished(0), isTrue);
     });
   });
@@ -488,52 +549,52 @@ void main() {
   });
 
   group('Seebär', () {
-    KroneRound ready() {
+    /// Der Kerkermeister hat Platz 0 gesperrt, vor dem der Seebär liegt.
+    KroneRound jailed() {
       final r = newRound([
         [seaDog, ...cs('♠9 ♠8 ♠7')],
         [jailer, guard, ...cs('♥3 ♥4 ♥5')],
         low,
         low,
       ])
-        ..lay(0, [seaDog]);
-      return r;
-    }
-
-    test('hilft gegen eine Sperre, auf Wunsch', () {
-      final r = ready()
+        ..lay(0, [seaDog])
         ..lay(1, [jailer])
         ..choose([0]);
       finish(r);
+      return r;
+    }
+
+    test('Vor dem Stich gefragt, hilft er gegen eine Sperre', () {
+      final r = jailed();
       expect(r.laidBy(0), [seaDog]);
       expect(r.lockedFor(0), greaterThan(0));
+      expect(r.toBeat, isNull);
+      expect(r.question!.ability, KroneAbility.seaDog);
+      expect(r.question!.options, [
+        [1],
+      ]);
+      r.answer(0, [0]);
+      expect(r.laidBy(0), isEmpty);
       r
         ..lay(1, [c('♥3')])
         ..pass(2)
         ..pass(3);
-      expect(r.question!.ability, KroneAbility.seaDog);
-      r.answer(0, [0]);
       expect(r.toMove, 0);
-      expect(r.laidBy(0), isEmpty);
       r.lay(0, [c('♠9')]);
       expect(last<KronePlayed>(r).player, 0);
     });
 
-    test('Behält man ihn, fragt er erst im nächsten Stich wieder', () {
-      final r = ready()
-        ..lay(1, [jailer])
-        ..choose([0]);
+    test('Behält man ihn, fragt er vor dem nächsten Stich wieder', () {
+      final r = jailed()
+        ..answer(0, [])
+        ..lay(1, [c('♥3')]);
       finish(r);
-      r
-        ..lay(1, [c('♥3')])
-        ..pass(2)
-        ..pass(3)
-        ..answer(0, []);
-      expect(r.laidBy(0), [seaDog]);
       expect(lockedOut(r), [0]);
-      expect(r.toBeat, isNull);
+      expect(r.question!.ability, KroneAbility.seaDog);
+      expect(r.laidBy(0), [seaDog]);
     });
 
-    test('hilft auch gegen die Wächterin', () {
+    test('gilt für den ganzen Stich, aber nur für einen', () {
       final r = newRound([
         [c('♠3'), ...low],
         [guard, ...low],
@@ -545,25 +606,48 @@ void main() {
         ..lay(2, [seaDog])
         ..lay(3, [c('♥2')]);
       finish(r);
-      expect(r.laidBy(2), [seaDog]);
-      r
-        ..lay(3, [c('♥3')])
-        ..pass(0)
-        ..lay(1, [guard]);
-      expect(r.question!.ability, KroneAbility.seaDog);
+      expect(r.question!.options, [
+        [0],
+      ]);
       r
         ..answer(2, [0])
+        ..lay(3, [c('♥3')])
+        ..pass(0)
+        ..lay(1, [guard])
         ..lay(2, [c('♠A')]);
       expect(last<KroneTrickWon>(r).player, 2);
+      expect(r.situation(2).bare, isNull);
+      expect(r.question, isNull);
     });
 
-    test('Läuft nichts, wird nicht gefragt', () {
-      final r = ready();
+    test('Die Jägerin kann ihn nicht überspringen', () {
+      final r = newRound([
+        [seaDog, ...cs('♠9 ♠8 ♠7')],
+        [huntress, ...cs('♥3 ♥4 ♥5')],
+        low,
+        low,
+      ])
+        ..lay(0, [seaDog]);
       finish(r);
-      r.lay(0, [c('♠7')]);
+      r
+        ..answer(0, [0])
+        ..lay(0, [c('♠7')])
+        ..lay(1, [huntress]);
+      expect(r.question!.players, [2, 3]);
+    });
+
+    test('Auch ohne Störung wird gefragt', () {
+      final r = newRound([
+        [seaDog, ...cs('♠9 ♠8 ♠7')],
+        low,
+        low,
+        low,
+      ])
+        ..lay(0, [seaDog]);
       finish(r);
-      expect(r.question, isNull);
-      expect(r.laidBy(0), [seaDog]);
+      expect(r.question!.options, [
+        [0],
+      ]);
     });
   });
 

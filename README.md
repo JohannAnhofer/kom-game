@@ -305,13 +305,13 @@ Namen und Texte der Figuren stehen in `KroneAbility`, hier das Zusammenspiel:
 - Die Schwarzmagierin verdoppelt aus Pack 6 die Köchin nach dem Wirtshaus (zwei Karten je Mitspieler), den Intriganten (zwei Karten, zwei Würfe), den Gelehrten (vier Fähigkeiten, zwei davon auch genutzt) und beim Baumeister das Abreißen (zwei Orte).
 - Basilisk: Im laufenden Stich sticht ihn niemand mehr, auch nicht der Drache. Alle anderen setzen die nächsten zwei Runden aus, und im laufenden Stich und diesen zwei Runden wirkt keine ihrer Fähigkeiten. Nichts wehrt ihn ab, verkürzt ihn oder bringt ihn zurück, und als Tribut geht er nicht weg.
 - Piratenschatz: Er liegt offen, zählt aber zur Hand und lässt sich ausspielen. Eins höher und eine mehr gelten neben anderen Erhöhungen nur, wenn sie stärker sind. Er geht zu Beginn eines Stichs weiter, zwei Runden nachdem ihn jemand bekommen hat, mit der Ankerwache drei. Mehrere Piraten, die man zusammen legt, haben ihn gemeinsam gestohlen und bleiben alle liegen.
-- Die Kapitänin nimmt den Schatz nur jemandem weg, der ihn gerade hat, dazu alle seine Piraten, auch die auf der Hand. Gegen den Ausguck hilft weder sie noch ein anderer Pirat.
-- Die Schiffsratte kommt immer zurück, wenn sie noch wirkt. War sie die letzte Karte, ist man trotzdem fertig.
+- Die Kapitänin stiehlt den Schatz wie ein Pirat. Danach kommt ein Pirat mit, der offen vor einem Mitspieler liegt, egal bei wem. Gibt es mehrere, sucht man einen aus. Gegen den Ausguck hilft weder sie noch ein anderer Pirat.
+- Die Schiffsratte kommt immer zurück, wenn sie noch wirkt, auch als letzte Karte (`_swimmers`). So lange ist man nicht fertig.
 - Schaluppe: Kommt ein dritter Ort dazu, sucht man aus, welcher weicht (`KroneAsk.cards` mit `cause`).
 - Navigatorin: Sie ändert jede Karte mit einer Dauer, auch die Zeit von Unglücksring und Piratenschatz, aber nicht den Basilisken.
 - Kaperbrief: Er wird bei der ersten Fähigkeit verbraucht, die jemand verhindern oder abwehren könnte, nicht bei Orten und Karten, die nur liegen bleiben.
 - Meuterer: Er wartet auf eine Karte, bei der es etwas zu entscheiden gibt. Sirene und Drahtzieher kann er nicht lenken.
-- Seebär: Die App fragt nur, wenn er einen Zug bringt, der sonst nicht ginge. Es zählt dann, was auf den Karten steht.
+- Seebär: Die App fragt vor jedem Stich, solange er daliegt. Bis zum nächsten Stich gilt dann nichts von den anderen, was läuft oder daliegt: Sperren, Erhöhungen, Fallen, Schilde, Stadtmauer, Schwarzer Fleck. Fähigkeiten, die einmal wirken, treffen einen trotzdem, zum Beispiel der Zöllner.
 - Querschläger und Bergecho treffen nur Fähigkeiten aus `_turnable`. Wer dabei handelt, ist der, der sie abwendet; er wählt also zum Beispiel aus, welche Karte jemand hergibt. Der Querschläger fragt jeden Mitspieler einmal, bei seiner nächsten schädlichen Fähigkeit.
 - Schwarzer Fleck: Die Sperre gilt für den Stich nach dem gewonnenen, dafür spielt an, wer ihn gelegt hat.
 - Ereignisse (`KroneUse.event`) werden abgelegt, nicht ausgespielt. Wer gesperrt ist, kann sie nicht nutzen.
@@ -320,12 +320,12 @@ Namen und Texte der Figuren stehen in `KroneAbility`, hier das Zusammenspiel:
 - Förderkorb: Er macht alles rückgängig, was die Karten dieser Runde bewirkt haben, auch Karten, die dadurch den Besitzer gewechselt haben, und die ausgelegten Orte. Wer schon fertig ist, bleibt es.
 - Grubenrettung: Gefragt wird einmal, zu Beginn des ersten Stichs nach der Sperre.
 - Leiterschacht: Die Karte daneben zählt mit, hat aber selbst eine andere Höhe. Ausgebaut dürfen es zwei sein.
-- Dickschädel geht beim ersten eigenen Zug der Runde oder mit den letzten Karten.
+- Dickschädel geht beim ersten eigenen Zug nach dem Austeilen oder mit den letzten Karten, beides auch zusammen mit anderen.
 - Heilquelle: Mindestens eine Runde bleibt übrig, und gegen den Basilisken hilft sie nicht. Ausgebaut sind es zwei Runden.
 - Zwergenstatuen lassen sich von jedem mit einer anderen Statue verhindern (`_counterStatue`). Wer eine hat, verrät die App nicht. Silberzwerg und Eisenzwerg kann nur ein anderer Zwerg verhindern.
-- Bleizwerg: Er wirkt bis zum nächsten Austeilen, auch wenn Karten den Besitzer wechseln, zählt der Spieler. Joker bleiben Joker.
+- Bleizwerg: Er wirkt bis zum nächsten Austeilen, auch wenn Karten den Besitzer wechseln, zählt der Spieler. Joker bleiben Joker. Ist fertig, wer ihn gelegt hat, ist es vorbei.
 - Goldzwerg: Gefragt wird nach jeder Fähigkeit aus `_repeats`, sobald sie gewirkt hat.
-- Grubenherr: Er borgt sich, was vor den anderen liegt, ihre Fallen und was sie höher macht oder schützt. Orte, Schaluppe, Gelehrter und Schwarzer Fleck bleiben. Was andere ihm antun, ruht so lange.
-- Nachbeben: Ein Zug mehr je Stich, nur mit dem Nachbeben und weiteren Jokern und nicht, wenn man den Stich ohnehin gewinnt.
+- Grubenherr: Er borgt sich, was vor den anderen liegt, ihre Fallen und was sie höher macht oder schützt. Orte, Gelehrter und Schwarzer Fleck bleiben. Nimmt er die Schaluppe, sucht der andere aus, welcher Ort verdeckt weiterliegt. Bekommt der sie zurück, gilt für den Grubenherrn dasselbe. Was andere ihm antun, ruht so lange.
+- Nachbeben: Ein Zug mehr je Stich, nur mit dem Nachbeben und weiteren Jokern, auch wenn man den Stich schon gewonnen hätte.
 - Riesenpirat: Sobald jemand den Riesen allein gegen mehrere Karten legt, ist er nur noch ein Joker.
 - Doppelklinge: Zahlen, Ass und 2 treffen in allen Packs. Danach nennt zuerst, wer am meisten verloren hat.

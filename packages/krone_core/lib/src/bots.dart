@@ -357,12 +357,16 @@ class KroneMediumBot extends KroneBot {
             ? const []
             : const [0];
       case KroneAbility.lookout ||
-            KroneAbility.boatswain ||
-            KroneAbility.gunner ||
-            KroneAbility.anchorWatch ||
-            KroneAbility.captain:
+              KroneAbility.boatswain ||
+              KroneAbility.gunner ||
+              KroneAbility.anchorWatch ||
+              KroneAbility.captain
+          when question.ask == KroneAsk.option:
         // Den Schatz müsste man auch wieder loswerden.
         return nearlyDone ? const [] : const [0];
+      case KroneAbility.seaDog:
+        // Er hilft nur einmal, also nicht umsonst.
+        return question.options.single.single == 1 ? const [0] : const [];
       case KroneAbility.navigator when question.ask == KroneAsk.cards:
         final mine = question.owners.indexOf(question.player);
         return [max(0, mine)];

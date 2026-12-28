@@ -181,6 +181,28 @@ void main() {
       expect(r.toMove, 1);
     });
 
+    test('holt einen Piraten auch von einer Kapitänin zurück', () {
+      final gunner = c('♣B', pack: 7);
+      final captain = c('♠D', pack: 7);
+      final r = newRound([
+        [gunner, mineLift, ...low],
+        [kroneDeck[330 + 53], ...low],
+        [captain, ...low],
+        low,
+      ])
+        ..lay(0, [gunner])
+        ..answer(0, [0])
+        ..lay(2, [captain])
+        ..answer(2, [0]);
+      expect(r.laidBy(2), contains(gunner));
+      while (r.question?.ability != KroneAbility.mineLift) {
+        r.question != null ? r.answer(r.toMove!, []) : r.pass(r.toMove!);
+      }
+      r.answer(0, [0]);
+      expect(r.hand(0), contains(gunner));
+      expect(r.laidBy(2), isNot(contains(gunner)));
+    });
+
     test('Auch ein Ort liegt danach nicht mehr da', () {
       final r = newRound([
         [mineLift, hotSpring, ...low],
@@ -281,6 +303,22 @@ void main() {
     expect(as(r, 0, [stubborn]), hasLength(1));
     r.lay(0, [stubborn]);
     expect(r.hasFinished(0), isTrue);
+  });
+
+  test('Dickschädel: auch zusammen mit den ersten Karten', () {
+    final r = newRound([
+      [stubborn, ...cs('♠D ♠3 ♠4')],
+      low,
+      low,
+      low,
+    ]);
+    expect(as(r, 0, [stubborn, c('♠D')]), hasLength(1));
+    expect(
+      r.situation(0).plays(r.hand(0)).any(
+            (p) => p.cards.contains(stubborn) && p.cards.length == 2,
+          ),
+      isTrue,
+    );
   });
 
   test('Heilquelle: Was einem schadet, dauert eine Runde kürzer', () {
@@ -415,6 +453,23 @@ void main() {
       );
     });
 
+    test('Ist fertig, wer ihn gespielt hat, ist es vorbei', () {
+      final r = newRound([
+        [leadDwarf, c('♠3')],
+        [c('♥9'), ...low],
+        low,
+        low,
+      ])
+        ..lay(0, [leadDwarf])
+        ..choose([1]);
+      finish(r);
+      expect(r.situation(1).sag, 1);
+      r.lay(0, [c('♠3')]);
+      expect(r.hasFinished(0), isTrue);
+      expect(r.situation(1).sag, 0);
+      expect(r.statuses, isEmpty);
+    });
+
     test('Eine andere Statue aus der Hand verhindert ihn', () {
       final r = newRound([
         [leadDwarf, ...low],
@@ -514,6 +569,45 @@ void main() {
       expect(r.laidBy(1), [strengthBelt]);
     });
 
+    test('nimmt die Schaluppe: Ein Ort geht zu den anderen', () {
+      final dinghy = c('♦D', pack: 7);
+      final tiltyard = c('♥B', pack: 6);
+      final grove = c('♦B', pack: 6);
+      final r = newRound([
+        [dinghy, tiltyard, grove, ...low],
+        [pitLord, ...cs('♠4 ♠5 ♠6 ♠7 ♠8 ♠9 ♠10')],
+        low,
+        low,
+      ]);
+      for (final card in [dinghy, tiltyard, grove]) {
+        playTrick(r, 0, card);
+      }
+      r
+        ..lay(0, [c('♦3')])
+        ..lay(1, [pitLord]);
+      final rounds = last<KroneCast>(r).rounds;
+      expect(r.laidBy(1), [dinghy]);
+      expect(r.question!.player, 0);
+      expect(r.question!.ability, KroneAbility.dinghy);
+      expect(r.question!.cause, isNull);
+      r.choose([tiltyard]);
+      expect(r.closed, {tiltyard});
+      while (r.toBeat != null) {
+        r.pass(r.toMove!);
+      }
+      for (var n = 0; n < rounds; n++) {
+        while (r.question != null) {
+          r.answer(r.toMove!, []);
+        }
+        expect(r.laidBy(1), [dinghy], reason: 'Runde $n');
+        r.lay(1, [r.hand(1).first]);
+        while (r.toBeat != null) {
+          r.question != null ? r.answer(r.toMove!, []) : r.pass(r.toMove!);
+        }
+      }
+      expect(r.laidBy(0), contains(dinghy));
+    });
+
     test('nimmt Erhöhungen mit und lässt Sperren ruhen', () {
       final r = newRound([
         [c('♠3'), pitLord, ...cs('♠4 ♠5 ♠6 ♠7 ♠8 ♠9 ♠10')],
@@ -584,6 +678,24 @@ void main() {
       r.lay(0, [aftershock]);
       expect(last<KroneTrickWon>(r).player, 0);
       expect(r.toMove, 0);
+    });
+
+    test('Auch wer den Stich schon hat, darf noch einmal', () {
+      final r = newRound([
+        [aftershock, c('Joker'), ...cs('♠3 ♠4')],
+        low,
+        low,
+        low,
+      ])
+        ..lay(0, [c('♠3')]);
+      while (r.toMove != 0) {
+        r.pass(r.toMove!);
+      }
+      expect(r.situation(0).only, aftershock);
+      r.lay(0, [aftershock]);
+      expect(last<KroneTrickWon>(r).player, 0);
+      expect(r.toMove, 0);
+      expect(r.hand(0), hasLength(2));
     });
 
     test('Verzichten geht auch', () {

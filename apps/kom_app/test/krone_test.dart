@@ -1135,21 +1135,41 @@ void main() {
             limit: limit,
           ),
         // Pack 7.
-        for (final to in const [2, null])
+        for (final ability in const [
+          core.KroneAbility.gunner,
+          core.KroneAbility.captain,
+        ])
+          for (final to in const [2, null])
+            ask(
+              core.KroneAsk.option,
+              ability,
+              options: const [
+                [1],
+              ],
+              to: to,
+            ),
+        ask(
+          core.KroneAsk.cards,
+          core.KroneAbility.captain,
+          cards: [
+            _figure(core.KroneAbility.gunner),
+            _figure(core.KroneAbility.lookout),
+          ],
+          owners: const [1, 3],
+          optional: false,
+        ),
+        for (final hampered in const [0, 1])
           ask(
             core.KroneAsk.option,
-            core.KroneAbility.gunner,
-            options: const [
-              [1],
+            core.KroneAbility.seaDog,
+            options: [
+              [hampered],
             ],
-            to: to,
           ),
         for (final ability in const [
-          core.KroneAbility.captain,
           core.KroneAbility.caveIn,
           core.KroneAbility.goldVein,
           core.KroneAbility.mineLift,
-          core.KroneAbility.seaDog,
         ])
           ask(
             core.KroneAsk.option,
@@ -1172,16 +1192,17 @@ void main() {
             to: ability == core.KroneAbility.ricochet ? 1 : null,
             cause: core.KroneAbility.jailer,
           ),
-        ask(
-          core.KroneAsk.cards,
-          core.KroneAbility.dinghy,
-          cards: [
-            _figure(core.KroneAbility.tavern),
-            _figure(core.KroneAbility.dungeon),
-          ],
-          cause: core.KroneAbility.hotSpring,
-          optional: false,
-        ),
+        for (final cause in const [core.KroneAbility.hotSpring, null])
+          ask(
+            core.KroneAsk.cards,
+            core.KroneAbility.dinghy,
+            cards: [
+              _figure(core.KroneAbility.tavern),
+              _figure(core.KroneAbility.dungeon),
+            ],
+            cause: cause,
+            optional: false,
+          ),
         for (final ability in const [
           core.KroneAbility.navigator,
           core.KroneAbility.mutineer,
@@ -1709,8 +1730,24 @@ void main() {
           null,
         ),
         (
-          const core.KroneHanded(1, 2, 3, null, core.KroneAbility.captain),
-          'Resi gibt Franz den Piratenschatz und die Piraten',
+          const core.KroneHanded(1, 2, 1, null, core.KroneAbility.captain),
+          'Resi gibt Franz den Piratenschatz',
+          null,
+        ),
+        (
+          core.KroneFeat(
+            2,
+            core.KroneAbility.captain,
+            target: 1,
+            cards: [_figure(core.KroneAbility.gunner)],
+            other: core.KroneAbility.gunner,
+          ),
+          'Kanonier von Resi wechselt zu Franz',
+          null,
+        ),
+        (
+          const core.KroneFeat(0, core.KroneAbility.seaDog),
+          'Der Seebär schützt dich diese Runde lang',
           null,
         ),
         (
@@ -1841,7 +1878,7 @@ void main() {
         ),
         (
           const core.KroneFeat(1, core.KroneAbility.leadDwarf, target: 0),
-          'Deine Karten sind bis zum Austeilen niedriger',
+          'Deine Karten sind ab jetzt niedriger',
           null,
         ),
         (

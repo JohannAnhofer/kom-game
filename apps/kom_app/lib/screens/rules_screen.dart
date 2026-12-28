@@ -182,7 +182,8 @@ class RulesScreen extends StatelessWidget {
       'Der Schatz aus Pack 7 liegt immer offen vor dem, der ihn hat. Ausguck, '
           'Bootsmann, Kanonier und Ankerwache können ihn stehlen, sogar aus '
           'dem Stapel. Der Pirat bleibt dann vor dir liegen und macht den '
-          'Schatz stärker, solange du ihn hast.',
+          'Schatz stärker, solange du ihn hast. Auch die Kapitänin stiehlt ihn '
+          'und holt sich dazu einen Piraten, der vor jemand anderem liegt.',
     ),
     (
       'Ereignisse',
