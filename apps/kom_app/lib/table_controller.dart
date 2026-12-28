@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:praesident_core/praesident_core.dart';
 
 import 'card_table_controller.dart';
+import 'round_log.dart';
 
 export 'card_table_controller.dart';
 
@@ -169,6 +170,44 @@ abstract class TableController extends CardTableController {
     places.clear();
   }
 
+  final Map<int, RoundLog> _logs = {};
+
+  /// Das Protokoll der laufenden Runde. Es wächst beim Abspielen mit und
+  /// verrät deshalb nichts im Voraus.
+  RoundLog get _course {
+    final log = _logs.putIfAbsent(
+      roundNumber,
+      () => RoundLog(
+        roundNumber,
+        nameOf,
+        openingTitle: 'Dein Tausch',
+        onlyLastTrick: true,
+      ),
+    );
+    // Was zurückkommt, steht erst später fest.
+    log.opening.clear();
+    if (exchange case final ex?) {
+      log.opening.addAll([
+        (log.does(ex.from, 'gibst ab', 'gibt ab'), ex.forced),
+        if (ex.returned case final returned?)
+          (log.does(ex.to, 'gibst zurück', 'gibt zurück'), returned),
+      ]);
+    }
+    return log;
+  }
+
+  /// Alle bisher miterlebten Runden, die laufende zuletzt.
+  List<RoundLog> get roundLogs {
+    final current = _course;
+    for (final log in _logs.values) {
+      log.isOver =
+          log != current ||
+          stage == TableStage.roundOver ||
+          stage == TableStage.matchOver;
+    }
+    return [..._logs.values];
+  }
+
   /// Zeit zum Austeilen und Umschauen, bevor [leader] anspielt.
   @protected
   void announceLeader(int leader) {
@@ -200,6 +239,7 @@ abstract class TableController extends CardTableController {
           active = p;
           message = null;
           addToPile(p, combination.cards);
+          _course.play(p, combination.cards);
           // Mit der Option „Wiedereinsteigen“ hebt ein Zug das Passen auf.
           if (!rules.passIsFinal) passed.clear();
           _remarkOnPlay(p, combination);
@@ -208,6 +248,7 @@ abstract class TableController extends CardTableController {
         addStep(automatic ? 380 : 480, () {
           active = p;
           passed.add(p);
+          _course.sitOut(p, 'Gepasst');
           if (p == human && automatic) message = 'Du hast nichts Höheres';
           if (!automatic) {
             remark(TauntOccasion.scaredOff, [pile.last.player]);
@@ -220,6 +261,7 @@ abstract class TableController extends CardTableController {
           message = p == human
               ? 'Der Stich gehört dir'
               : 'Stich für ${nameOf(p)}';
+          _course.win(p);
           remark(TauntOccasion.trickWon, [p]);
         });
         addStep(120, () {
@@ -231,6 +273,7 @@ abstract class TableController extends CardTableController {
       case FinishedEvent(:final place):
         addStep(500, () {
           places[p] = place;
+          _course.finish(p, place);
           if (p == human) message = 'Du bist fertig: Platz ${place + 1}';
           _remarkOnFinish(p, place);
         });

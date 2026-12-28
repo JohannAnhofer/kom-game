@@ -9,6 +9,7 @@ import 'seat_view.dart';
 import 'table_corner.dart';
 import 'table_scaffold.dart';
 import 'table_view.dart';
+import 'whist_log.dart';
 
 /// Die Spielfläche einer Partie Knock-out-Whist.
 class KnockoutTable extends StatelessWidget {
@@ -75,6 +76,7 @@ class KnockoutTable extends StatelessWidget {
       scores: _Standings(game: game, finished: false),
       prompt: _prompt,
       actions: _actions(context),
+      onLog: () => showKnockoutLog(context, game),
     ),
   );
 
@@ -83,20 +85,23 @@ class KnockoutTable extends StatelessWidget {
       thumpHaptic(context);
       action();
     };
+    final log = LogButton(onPressed: () => showKnockoutLog(context, game));
     // Neben dem Hinweis statt auf der Tafel: Mit vielen Spielern müsste man
     // dort erst zur Taste scrollen.
     if (game.stage == TableStage.roundOver) {
       return [
-        if (nextRoundHint == null)
+        log,
+        if (nextRoundHint == null) ...[
+          const SizedBox(width: 6),
           FilledButton(
             onPressed: game.nextRound,
             child: const Text('Nächste Runde'),
           ),
+        ],
       ];
     }
-    if (game.stage == TableStage.matchOver || !game.isIn(_human)) {
-      return const [];
-    }
+    if (game.stage == TableStage.matchOver) return [log];
+    if (!game.isIn(_human)) return const [];
     if (game.canNameTrump) {
       return [
         for (final suit in core.Suit.values.take(4))

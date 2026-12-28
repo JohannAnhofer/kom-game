@@ -8,6 +8,7 @@ import 'die_view.dart';
 import 'krone_figures.dart';
 import 'krone_question.dart';
 import 'playing_card.dart';
+import 'round_log_sheet.dart';
 import 'seat_view.dart';
 import 'table_corner.dart';
 import 'table_scaffold.dart';
@@ -74,8 +75,12 @@ class KroneTable extends StatelessWidget {
         idle: game.isIdle(card),
       ),
       actions: _actions(context),
+      onLog: () => _showLog(context),
     ),
   );
+
+  void _showLog(BuildContext context) =>
+      showRoundLogs(context, game, () => game.roundLogs);
 
   bool get _hasEffects =>
       game.bans.isNotEmpty ||
@@ -134,6 +139,10 @@ class KroneTable extends StatelessWidget {
   }
 
   List<Widget> _actions(BuildContext context) {
+    if (game.stage == TableStage.roundOver ||
+        game.stage == TableStage.matchOver) {
+      return [LogButton(onPressed: () => _showLog(context))];
+    }
     if (game.givesAlms) {
       return [
         FilledButton(

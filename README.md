@@ -191,11 +191,15 @@ Auch als „German Whist“ bekannt.
 - Die Runde endet, sobald das Ergebnis feststeht.
 - Eine Partie dauert 4, 8 oder 12 Runden. Runden, in denen alle passen, zählen nicht.
 
-## Protokoll beim Schnapsen
+## Protokoll
 
 - Nach der Runde öffnet es die Taste „Protokoll“ neben dem Hinweis, während der Runde steht sie unter dem Punktestand. Mit den Pfeilen blättert man durch die Runden, die man in dieser Partie miterlebt hat. Gespeichert werden sie nicht.
-- Es zeigt die Ansagen, jeden Stich mit allen Karten, was beim Auflegen jeder auf der Hand hatte, und den Talon samt abgelegten Karten.
-- Solange die Runde läuft, verrät es nicht mehr als der Tisch: Von der Gegenseite ist nur der erste Stich offen (beim Bettler alle), Talon und Abgelegtes der anderen bleiben verdeckt. Dafür sorgt schon die Tischleitung mit `eventsFor` und `revealedTalon`.
+- Es zeigt jeden Stich mit allen Karten und wer ihn macht, dazu je nach Spiel die Ansagen, den Trumpf, wer gepasst hat, den Tausch und bei Kingsrush die Fähigkeiten.
+- Schnapsen: Nach der Runde kommt der Talon samt abgelegten Karten dazu, beim Auflegen auch, was jeder auf der Hand hatte. Solange die Runde läuft, verrät es nicht mehr als der Tisch: Von der Gegenseite ist nur der erste Stich offen (beim Bettler alle), Talon und Abgelegtes der anderen bleiben verdeckt. Dafür sorgt schon die Tischleitung mit `eventsFor` und `revealedTalon`.
+- Alle anderen Spiele: Solange die Runde läuft, sind nur der laufende und der letzte fertige Stich offen, ältere erst nach der Runde. Das macht nur die Anzeige, die Stiche waren ja für alle zu sehen.
+- Whist zu zweit: Was der Gegner verdeckt gezogen hat, steht nach der Runde da (`DuelMatch.eventsFor`).
+- Präsident und Kingsrush: Vom Tausch und von verschenkten Karten sieht man auch nach der Runde nur, was man selbst gegeben oder bekommen hat.
+- Im Code: `RoundLog` ist der Inhalt einer Runde, `widgets/round_log_sheet.dart` zeigt ihn. Schnapsen und Whist bauen ihn aus den Ständen der Runden (`playedRounds`), Präsident und Kingsrush schreiben beim Abspielen mit (`roundLogs`).
 
 ## Regeln Schnapsen zu zweit (Stand 23.12.2026)
 
