@@ -83,7 +83,7 @@ class KroneTable extends StatelessWidget {
   );
 
   void _showLog(BuildContext context) =>
-      showRoundLogs(context, game, () => game.roundLogs);
+      showRoundLogs(context, game, 'Kingsrush', () => game.roundLogs);
 
   bool get _hasEffects =>
       game.bans.isNotEmpty ||

@@ -21,10 +21,7 @@ class QrView extends StatelessWidget {
 class _QrPainter extends CustomPainter {
   _QrPainter(this.data)
     : _image = QrImage(
-        QrCode(
-          payload: QrPayload.fromString(data),
-          errorCorrectLevel: QrErrorCorrectLevel.medium,
-        ),
+        QrCode.fromData(data: data, errorCorrectLevel: QrErrorCorrectLevel.M),
       );
 
   final String data;

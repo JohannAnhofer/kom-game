@@ -214,6 +214,26 @@ void drawPlainCard(Canvas canvas, Size size, core.Card card) {
   _drawFace(canvas, size, card);
 }
 
+/// Eine Karte ohne Schatten, etwa für ein PDF. Das Bild von [figure] muss
+/// schon geladen sein.
+void drawCardForPrint(
+  Canvas canvas,
+  Size size,
+  core.Card card,
+  CardFigure? figure,
+) {
+  canvas.clipRRect(_shapeOf(size));
+  drawPlainCard(canvas, size, card);
+  if (figure != null) _drawFigure(canvas, size, card, figure);
+  canvas.drawRRect(
+    _shapeOf(size).deflate(size.width * 0.01),
+    Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = size.width * 0.02
+      ..color = const Color(0x99201A1A),
+  );
+}
+
 class _CardPainter extends CustomPainter {
   _CardPainter(this.card, this.selected, this.dimmed, this.fresh, this.figure)
     : super(repaint: figure?.picture == null ? null : CardPictures.instance);

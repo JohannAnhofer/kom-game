@@ -12,19 +12,19 @@ import 'solo_table.dart' show soloName;
 
 /// Zeigt das Protokoll einer Partie Whist zu viert.
 void showWhistLog(BuildContext context, WhistController game) =>
-    showTableLog(context, game, _whistLog);
+    showTableLog(context, game, 'Whist', _whistLog);
 
 /// Zeigt das Protokoll einer Partie Whist zu zweit.
 void showDuelLog(BuildContext context, DuelController game) =>
-    showTableLog(context, game, _duelLog);
+    showTableLog(context, game, 'Whist zu zweit', _duelLog);
 
 /// Zeigt das Protokoll einer Partie Knock-out-Whist.
 void showKnockoutLog(BuildContext context, KnockoutController game) =>
-    showTableLog(context, game, _knockoutLog);
+    showTableLog(context, game, 'Knock-out-Whist', _knockoutLog);
 
 /// Zeigt das Protokoll einer Partie Solo-Whist.
 void showSoloLog(BuildContext context, SoloController game) =>
-    showTableLog(context, game, _soloLog);
+    showTableLog(context, game, 'Solo-Whist', _soloLog);
 
 RoundLog _whistLog(core.WhistSnapshot table, String Function(int) nameOf) {
   final log = RoundLog(

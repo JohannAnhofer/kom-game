@@ -56,7 +56,7 @@ class GameTable extends StatelessWidget {
   );
 
   void _showLog(BuildContext context) =>
-      showRoundLogs(context, game, () => game.roundLogs);
+      showRoundLogs(context, game, 'Präsident', () => game.roundLogs);
 
   String get _prompt {
     final message = game.message;
