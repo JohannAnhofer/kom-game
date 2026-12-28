@@ -121,7 +121,7 @@ class _LogPage extends StatelessWidget {
         ),
       if (log.opening.isNotEmpty) ...[
         _Title(log.openingTitle),
-        for (final line in log.opening) _LineView(line),
+        for (final line in log.opening) _LineView(line, log),
       ],
       const _Title('Gespielte Karten'),
       if (log.course.isEmpty) const Text('Noch keine', style: _text),
@@ -134,7 +134,7 @@ class _LogPage extends StatelessWidget {
       ..._course(),
       if (log.closing.isNotEmpty) ...[
         _Title(log.closingTitle),
-        for (final line in log.closing) _LineView(line),
+        for (final line in log.closing) _LineView(line, log),
       ],
     ],
   );
@@ -153,7 +153,7 @@ class _LogPage extends StatelessWidget {
         2 => '$from. und $number.',
         _ => '$from. bis $number.',
       };
-      views.add(_LineView(('$which Stich: $_covered', const [])));
+      views.add(_LineView(('$which Stich: $_covered', const []), log));
       folded = 0;
     }
 
@@ -168,7 +168,9 @@ class _LogPage extends StatelessWidget {
         number++;
         final winner = log.nameOf(entry.winner!);
         views
-          ..add(_LineView(('$number. Stich ($winner): $_covered', const [])))
+          ..add(
+            _LineView(('$number. Stich ($winner): $_covered', const []), log),
+          )
           ..addAll([
             for (final text in entry.remarks) Text(text, style: _text),
           ]);
@@ -178,7 +180,7 @@ class _LogPage extends StatelessWidget {
       views.add(
         entry is LogTrick
             ? _TrickView(entry, ++number, log)
-            : _LineView(entry as LogLine),
+            : _LineView(entry as LogLine, log),
       );
     }
     unfold();
@@ -210,8 +212,9 @@ class _Title extends StatelessWidget {
 }
 
 class _LineView extends StatelessWidget {
-  const _LineView(this.line);
+  const _LineView(this.line, this.log);
   final LogLine line;
+  final RoundLog log;
 
   @override
   Widget build(BuildContext context) {
@@ -232,8 +235,15 @@ class _LineView extends StatelessWidget {
                   children: [
                     Text(text, style: _text),
                     Semantics(
-                      label: cards.map(cardName).join(', '),
-                      child: OverlappingCards(cards, maxWidth: box.maxWidth),
+                      label: [
+                        for (final c in cards)
+                          log.figures[c]?.name ?? cardName(c),
+                      ].join(', '),
+                      child: OverlappingCards(
+                        cards,
+                        maxWidth: box.maxWidth,
+                        figureOf: (card) => log.figures[card],
+                      ),
                     ),
                   ],
                 ),

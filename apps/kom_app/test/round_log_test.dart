@@ -16,6 +16,7 @@ import 'package:kom_app/widgets/duel_table.dart';
 import 'package:kom_app/widgets/game_table.dart';
 import 'package:kom_app/widgets/knockout_table.dart';
 import 'package:kom_app/widgets/krone_table.dart';
+import 'package:kom_app/widgets/playing_card.dart';
 import 'package:kom_app/widgets/solo_table.dart';
 import 'package:kom_app/widgets/whist_table.dart';
 import 'package:kom_games/kom_games.dart';
@@ -293,6 +294,22 @@ Future<void> _close(WidgetTester tester) async {
   await _settle(tester);
 }
 
+/// Jede Karte im Protokoll, die eine Figur hat, zeigt sie auch.
+void _expectFigures(WidgetTester tester) {
+  final cards = tester
+      .widgetList<PlayingCard>(
+        find.descendant(
+          of: find.byType(BottomSheet),
+          matching: find.byType(PlayingCard),
+        ),
+      )
+      .where((c) => krone.kroneAbilityOf(c.card) != null);
+  expect(cards, isNotEmpty);
+  for (final card in cards) {
+    expect(card.figure?.picture, isNotNull, reason: '${card.card}');
+  }
+}
+
 void _expectText(List<Object> texts) {
   for (final text in texts) {
     final finder = text is Pattern && text is! String
@@ -397,6 +414,7 @@ void main() {
         await _settle(tester);
         _expectText(test.after);
         expect(find.textContaining(_covered), findsNothing);
+        if (match.game is KroneController) _expectFigures(tester);
         expect(tester.takeException(), isNull);
         await _close(tester);
 
