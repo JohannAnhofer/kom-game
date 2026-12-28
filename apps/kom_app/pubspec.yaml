@@ -1,7 +1,7 @@
 name: kom_app
 description: "Cards of Magic: Präsident mit Rommé-Karten gegen die KI oder gemeinsam im WLAN oder online."
 publish_to: 'none'
-version: 0.29.0+52
+version: 0.30.0+53
 
 environment:
   sdk: ^3.14.3

@@ -15,7 +15,7 @@ Konzept: siehe Projektdokument „Kartenspiel KoM – Erstes App-Konzept“.
 | `packages/praesident_core` | Präsident: Regeln, Rundenablauf, Kartentausch, Wertung und KI. |
 | `packages/whist_core` | Whist: das klassische Spiel zu viert (`Whist*`), das Spiel zu zweit mit Stapel (`Duel*`), Knock-out-Whist (`Knockout*`) und Solo-Whist (`Solo*`), je mit Wertung und KI. |
 | `packages/schnapsen_core` | Schnapsen: das Spiel zu zweit mit Talon und die Spiele zu dritt und zu viert mit Ansagen, je mit Wertung und KI. |
-| `packages/krone_core` | Kingsrush: Ablegen wie bei Präsident mit zehn verschiedenen Packs, Tribut, Almosen und Würfeln, mit Wertung und KI (bisher Leicht und Mittel). Fähigkeiten haben bisher die Karten aus Pack 1 (`abilities.dart`). |
+| `packages/krone_core` | Kingsrush: Ablegen wie bei Präsident mit zehn verschiedenen Packs, Tribut, Almosen und Würfeln, mit Wertung und KI (bisher Leicht und Mittel). Fähigkeiten haben bisher die Karten aus den Packs 1 bis 8 (`abilities.dart`). |
 | `packages/kom_games` | Alle Spiele mit dem, was man vor einer Partie wählt (Spiel, Regeln, Spielstärke). Damit legen App und Server dieselben Partien an. |
 | `apps/kom_server` | Online-Server in reinem Dart: viele Tische zugleich, Beitritt mit Tischcode. |
 | `apps/kom_app` | Flutter-App (Android, iOS, Web): Spielauswahl, Kartentisch mit Animationen, gegen die KI in den Stufen Leicht, Mittel und Schwer oder gemeinsam im WLAN oder online. Einstellungen und Spielstand (nach jeder Runde) bleiben auf dem Gerät. |
@@ -245,9 +245,9 @@ Auch als „German Whist“ bekannt.
 - Die Punkte bekommt das Paar. Partie bis 24 Punkte, Bummerl wie zu zweit.
 - Nicht enthalten: Mitziehen mit einer gleichwertigen Ansage.
 
-## Regeln Kingsrush (Stand 27.12.2026)
+## Regeln Kingsrush (Stand 28.12.2026)
 
-Der Untertitel lautet „Der Kampf um die Krone“. Bisher gibt es das Grundspiel und die Fähigkeiten aus den Packs 1 bis 6, die anderen kommen Pack für Pack dazu.
+Der Untertitel lautet „Der Kampf um die Krone“. Bisher gibt es das Grundspiel und die Fähigkeiten aus den Packs 1 bis 8, die anderen kommen Pack für Pack dazu.
 
 - 4 bis 8 Spieler, jeder für sich, Rangfolge wie bei Präsident: 3, 4, …, K, A, 2, Joker.
 - Zehn Packs zu je 55 Karten (`kroneDeck`), vor der Partie wählt man, welche mitspielen. Alle Karten werden reihum verteilt, übrige bekommen die Ersten links vom Geber.
@@ -304,4 +304,28 @@ Namen und Texte der Figuren stehen in `KroneAbility`, hier das Zusammenspiel:
 - Der Gelehrte (`KroneSituation.learned`) lernt keine Orte, nichts rein Negatives, nichts, was nur Buben stärkt, und nicht Wiedergänger und Basilisk. Was liegen bleibt, lernt er auch; hat er mehreres davon, liegt er mit allem zugleich da. Mit der Bandenchefin erhöhen ihn und die Karten, die mit ihm gelegt werden, je zwei Karten um eins. Mehrere Fähigkeiten nutzt man nacheinander.
 - Die Schwarzmagierin verdoppelt aus Pack 6 die Köchin nach dem Wirtshaus (zwei Karten je Mitspieler), den Intriganten (zwei Karten, zwei Würfe), den Gelehrten (vier Fähigkeiten, zwei davon auch genutzt) und beim Baumeister das Abreißen (zwei Orte).
 - Basilisk: Im laufenden Stich sticht ihn niemand mehr, auch nicht der Drache. Alle anderen setzen die nächsten zwei Runden aus, und im laufenden Stich und diesen zwei Runden wirkt keine ihrer Fähigkeiten. Nichts wehrt ihn ab, verkürzt ihn oder bringt ihn zurück, und als Tribut geht er nicht weg.
+- Piratenschatz: Er liegt offen, zählt aber zur Hand und lässt sich ausspielen. Eins höher und eine mehr gelten neben anderen Erhöhungen nur, wenn sie stärker sind. Er geht zu Beginn eines Stichs weiter, zwei Runden nachdem ihn jemand bekommen hat, mit der Ankerwache drei. Mehrere Piraten, die man zusammen legt, haben ihn gemeinsam gestohlen und bleiben alle liegen.
+- Die Kapitänin nimmt den Schatz nur jemandem weg, der ihn gerade hat, dazu alle seine Piraten, auch die auf der Hand. Gegen den Ausguck hilft weder sie noch ein anderer Pirat.
+- Die Schiffsratte kommt immer zurück, wenn sie noch wirkt. War sie die letzte Karte, ist man trotzdem fertig.
+- Schaluppe: Kommt ein dritter Ort dazu, sucht man aus, welcher weicht (`KroneAsk.cards` mit `cause`).
+- Navigatorin: Sie ändert jede Karte mit einer Dauer, auch die Zeit von Unglücksring und Piratenschatz, aber nicht den Basilisken.
+- Kaperbrief: Er wird bei der ersten Fähigkeit verbraucht, die jemand verhindern oder abwehren könnte, nicht bei Orten und Karten, die nur liegen bleiben.
+- Meuterer: Er wartet auf eine Karte, bei der es etwas zu entscheiden gibt. Sirene und Drahtzieher kann er nicht lenken.
+- Seebär: Die App fragt nur, wenn er einen Zug bringt, der sonst nicht ginge. Es zählt dann, was auf den Karten steht.
+- Querschläger und Bergecho treffen nur Fähigkeiten aus `_turnable`. Wer dabei handelt, ist der, der sie abwendet; er wählt also zum Beispiel aus, welche Karte jemand hergibt. Der Querschläger fragt jeden Mitspieler einmal, bei seiner nächsten schädlichen Fähigkeit.
+- Schwarzer Fleck: Die Sperre gilt für den Stich nach dem gewonnenen, dafür spielt an, wer ihn gelegt hat.
+- Ereignisse (`KroneUse.event`) werden abgelegt, nicht ausgespielt. Wer gesperrt ist, kann sie nicht nutzen.
+- Goldader zählt alle Spieler, die in dem Stich vor dem Gewinner gelegt haben. Wer niemanden gestochen hat, wird nicht gefragt.
+- Stolleneinsturz gilt für jede Fähigkeit, durch die ein anderer Karten ablegt, aber nicht für das Ablegen der Karte, die gerade genutzt wird.
+- Förderkorb: Er macht alles rückgängig, was die Karten dieser Runde bewirkt haben, auch Karten, die dadurch den Besitzer gewechselt haben, und die ausgelegten Orte. Wer schon fertig ist, bleibt es.
+- Grubenrettung: Gefragt wird einmal, zu Beginn des ersten Stichs nach der Sperre.
+- Leiterschacht: Die Karte daneben zählt mit, hat aber selbst eine andere Höhe. Ausgebaut dürfen es zwei sein.
+- Dickschädel geht beim ersten eigenen Zug der Runde oder mit den letzten Karten.
+- Heilquelle: Mindestens eine Runde bleibt übrig, und gegen den Basilisken hilft sie nicht. Ausgebaut sind es zwei Runden.
+- Zwergenstatuen lassen sich von jedem mit einer anderen Statue verhindern (`_counterStatue`). Wer eine hat, verrät die App nicht. Silberzwerg und Eisenzwerg kann nur ein anderer Zwerg verhindern.
+- Bleizwerg: Er wirkt bis zum nächsten Austeilen, auch wenn Karten den Besitzer wechseln, zählt der Spieler. Joker bleiben Joker.
+- Goldzwerg: Gefragt wird nach jeder Fähigkeit aus `_repeats`, sobald sie gewirkt hat.
+- Grubenherr: Er borgt sich, was vor den anderen liegt, ihre Fallen und was sie höher macht oder schützt. Orte, Schaluppe, Gelehrter und Schwarzer Fleck bleiben. Was andere ihm antun, ruht so lange.
+- Nachbeben: Ein Zug mehr je Stich, nur mit dem Nachbeben und weiteren Jokern und nicht, wenn man den Stich ohnehin gewinnt.
+- Riesenpirat: Sobald jemand den Riesen allein gegen mehrere Karten legt, ist er nur noch ein Joker.
 - Doppelklinge: Zahlen, Ass und 2 treffen in allen Packs. Danach nennt zuerst, wer am meisten verloren hat.

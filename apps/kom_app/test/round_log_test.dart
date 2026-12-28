@@ -220,7 +220,7 @@ _Match _praesidentMatch() {
   );
 }
 
-_Match _kroneMatch([List<int> packs = const [1, 2, 3, 4, 5]]) {
+_Match _kroneMatch([List<int> packs = const [1, 2, 3, 4, 5, 6, 7, 8]]) {
   final random = Random(3);
   final match = krone.KroneMatch(
     players: 6,
