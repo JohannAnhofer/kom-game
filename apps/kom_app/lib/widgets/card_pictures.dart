@@ -10,30 +10,47 @@ import 'package:flutter/services.dart';
 /// Meldet sich, sobald ein Bild da ist, damit die Karten neu gezeichnet
 /// werden.
 class CardPictures extends ChangeNotifier {
-  CardPictures._();
+  @visibleForTesting
+  CardPictures({AssetBundle? bundle, this.pause = const Duration(seconds: 3)})
+    : _bundle = bundle ?? rootBundle;
 
-  static final instance = CardPictures._();
+  static final instance = CardPictures();
+
+  final AssetBundle _bundle;
+
+  /// So lange wartet ein Bild nach einem Fehler auf den nächsten Versuch.
+  final Duration pause;
 
   final Map<String, ui.Image?> _images = {};
+  final Map<String, DateTime> _failed = {};
 
   /// Das Bild [asset] oder `null`, solange es noch lädt.
   ui.Image? operator [](String asset) {
-    if (!_images.containsKey(asset)) unawaited(load(asset));
+    final failed = _failed[asset];
+    if (failed == null
+        ? !_images.containsKey(asset)
+        : DateTime.now().difference(failed) >= pause) {
+      unawaited(load(asset));
+    }
     return _images[asset];
   }
 
-  /// Lädt [asset]. Geht das nicht, bleibt es beim Zeichen auf der Karte.
+  /// Lädt [asset]. Geht das nicht, etwa weil im Browser kurz die Verbindung
+  /// fehlt, zeigt die Karte nur das Zeichen, bis ein späterer Versuch gelingt.
   Future<void> load(String asset) async {
+    _failed.remove(asset);
     _images[asset] = null;
     try {
       // `ImmutableBuffer.fromAsset` gibt es im Browser nicht.
-      final buffer = await rootBundle.loadBuffer(asset);
+      final buffer = await _bundle.loadBuffer(asset);
       final codec = await ui.instantiateImageCodecFromBuffer(buffer);
       final frame = await codec.getNextFrame();
       codec.dispose();
       _images[asset] = frame.image;
       notifyListeners();
-    } on Exception catch (e) {
+    } on Object catch (e) {
+      // Fehlt ein Asset, wirft Flutter einen `FlutterError`, keine `Exception`.
+      _failed[asset] = DateTime.now();
       debugPrint('Bild $asset fehlt: $e');
     }
   }

@@ -54,7 +54,8 @@ class CardFigure {
   /// Asset mit dem Bild der Figur. Ohne Bild steht [icon] groß im Feld.
   final String? picture;
 
-  /// Die Fähigkeit ist verbraucht.
+  /// Die Fähigkeit ist verbraucht oder gerade nicht nutzbar. Das Bild ist dann
+  /// grau.
   final bool spent;
 
   /// Dieselbe Figur, ohne dass die Fähigkeit verbraucht ist.
@@ -254,6 +255,15 @@ class _CardPainter extends CustomPainter {
       old.figure != figure;
 }
 
+/// Macht das Bild einer Figur grau und etwas blasser, solange ihre Fähigkeit
+/// nichts bewirkt.
+const _faded = ColorFilter.matrix([
+  0.17, 0.57, 0.06, 0, 56, //
+  0.17, 0.57, 0.06, 0, 54, //
+  0.17, 0.57, 0.06, 0, 51, //
+  0, 0, 0, 1, 0, //
+]);
+
 /// Zeichnet [figure] über das Bild in der Kartenmitte.
 void _drawFigure(Canvas canvas, Size size, core.Card card, CardFigure figure) {
   final w = size.width;
@@ -272,9 +282,9 @@ void _drawFigure(Canvas canvas, Size size, core.Card card, CardFigure figure) {
   }
   final color = figure.spent ? const Color(0xFF9A948C) : _inkOf(card);
   final field = panel.deflate(w * 0.02);
-  final picture = switch (figure) {
-    CardFigure(:final picture?, spent: false) => CardPictures.instance[picture],
-    _ => null,
+  final picture = switch (figure.picture) {
+    final asset? => CardPictures.instance[asset],
+    null => null,
   };
   if (picture == null) {
     canvas.drawRRect(field, Paint()..color = color);
@@ -284,7 +294,9 @@ void _drawFigure(Canvas canvas, Size size, core.Card card, CardFigure figure) {
       picture,
       Offset.zero & Size(picture.width.toDouble(), picture.height.toDouble()),
       field.outerRect,
-      Paint()..filterQuality = FilterQuality.medium,
+      Paint()
+        ..filterQuality = FilterQuality.medium
+        ..colorFilter = figure.spent ? _faded : null,
     );
   }
   if (!figure.spent) {

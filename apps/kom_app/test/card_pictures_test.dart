@@ -1,5 +1,8 @@
+import 'dart:async';
 import 'dart:io';
+import 'dart:ui' as ui;
 
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kom_app/widgets/card_pictures.dart';
 import 'package:kom_app/widgets/krone_figures.dart';
@@ -38,7 +41,7 @@ void main() {
     });
   });
 
-  testWidgets('verbraucht zeigt die Karte nur das Zeichen', (tester) async {
+  testWidgets('verbraucht zeigt die Karte ihr Bild in Grau', (tester) async {
     const ability = core.KroneAbility.darkMage;
     final card = core.kroneDeck.firstWhere(
       (c) => core.kroneAbilityOf(c) == ability,
@@ -61,8 +64,51 @@ void main() {
           ),
         ),
       );
-      final shown = paints..drawImageRect();
-      expect(find.byType(PlayingCard), spent ? isNot(shown) : shown);
+      expect(
+        find.byType(PlayingCard),
+        paints..something((method, arguments) {
+          if (method != #drawImageRect) return false;
+          final filter = (arguments[3] as Paint).colorFilter;
+          return spent ? filter != null : filter == null;
+        }),
+      );
     }
   });
+
+  testWidgets('ein Bild, das nicht lädt, kommt beim nächsten Versuch', (
+    tester,
+  ) async {
+    final picture = pictures.first;
+    await tester.runAsync(() async {
+      final flaky = CardPictures(bundle: _Flaky(), pause: Duration.zero);
+      await flaky.load(picture);
+      final loaded = Completer<void>();
+      flaky.addListener(loaded.complete);
+      expect(flaky[picture], isNull);
+      await loaded.future;
+      expect(flaky[picture], isNotNull);
+
+      // Ohne Pause dazwischen versucht es die Karte nicht gleich wieder.
+      final bundle = _Flaky();
+      final patient = CardPictures(bundle: bundle);
+      await patient.load(picture);
+      expect(patient[picture], isNull);
+      expect(bundle.calls, 1);
+    });
+  });
+}
+
+/// Findet beim ersten Mal nichts, wie der Browser ohne Verbindung.
+class _Flaky extends CachingAssetBundle {
+  int calls = 0;
+
+  @override
+  Future<ByteData> load(String key) => rootBundle.load(key);
+
+  @override
+  Future<ui.ImmutableBuffer> loadBuffer(String key) {
+    calls++;
+    if (calls == 1) throw FlutterError('Unable to load asset: "$key".');
+    return rootBundle.loadBuffer(key);
+  }
 }
