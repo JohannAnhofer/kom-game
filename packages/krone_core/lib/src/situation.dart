@@ -53,7 +53,8 @@ class KroneSituation {
                 size: toBeat.size,
                 copied: toBeat.copied,
                 mimicked: toBeat.mimicked,
-                unbeatable: toBeat.cards.any(kroneUntouchable),
+                // Die Wächterin schützt auch gegen den Seebären.
+                unbeatable: toBeat.unbeatable,
               );
 
   /// Der Stand aus [toJson]. Was auf dem Tisch liegt und lag, steht schon in

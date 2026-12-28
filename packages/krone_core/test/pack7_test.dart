@@ -600,12 +600,12 @@ void main() {
       expect(r.question!.ability, KroneAbility.seaDog);
     });
 
-    test('hilft auch gegen die Wächterin, aber nur einen Stich', () {
+    test('hilft nicht gegen die Wächterin', () {
       final r = newRound([
         [c('♠3'), ...low],
         [guard, ...low],
         [seaDog, ...cs('♠A ♠8 ♠7')],
-        cs('♥2 ♥3 ♥4'),
+        cs('♥2 ♥3 ♥4 ♥K'),
       ])
         ..lay(0, [c('♠3')])
         ..pass(1)
@@ -616,13 +616,15 @@ void main() {
         ..lay(3, [c('♥3')])
         ..pass(0)
         ..lay(1, [guard]);
+      // Er könnte nichts legen, also fragt auch niemand.
+      expect(last<KroneTrickWon>(r).player, 1);
+      expect(r.laidBy(2), [seaDog]);
+      r.lay(1, [c('♦3')]);
       expect(r.question!.ability, KroneAbility.seaDog);
       r
         ..answer(2, [0])
-        ..lay(2, [c('♠A')]);
-      expect(last<KroneTrickWon>(r).player, 2);
-      expect(r.situation(2).bare, isNull);
-      expect(r.question, isNull);
+        ..lay(2, [c('♠7')]);
+      expect(last<KronePlayed>(r).player, 2);
     });
 
     test('hilft, wenn die Jägerin einen überspringt', () {
@@ -699,12 +701,18 @@ void main() {
   });
 
   test('Seebär: Es zählt, was auf den Karten steht', () {
-    final beat = KronePlayed(1, [c('♠7')], rank: Rank.king, unbeatable: true);
+    final beat = KronePlayed(1, [c('♠7')], rank: Rank.king);
     final now = KroneSituation(toBeat: beat);
     final free = KroneSituation(toBeat: beat, bare: Rank.seven);
     expect(now.readings([c('♥8')]), isEmpty);
     expect(free.readings([c('♥8')]), hasLength(1));
     expect(free.readings([c('♥7')]), isEmpty);
+    // Eine Wächterin bleibt unüberstechbar.
+    final guarded = KroneSituation(
+      toBeat: KronePlayed(1, [c('♠7')], rank: Rank.seven, unbeatable: true),
+      bare: Rank.seven,
+    );
+    expect(guarded.readings([c('♥8')]), isEmpty);
   });
 
   group('Querschläger', () {
