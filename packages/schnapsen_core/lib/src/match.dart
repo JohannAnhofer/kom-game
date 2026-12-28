@@ -66,9 +66,17 @@ class SchnapsenMatch {
   List<Card> hand(int player) => List.unmodifiable(_hands[player]);
   List<SchnapsenEvent> get events => List.unmodifiable(_events);
 
+  /// Was im Talon liegen geblieben ist, die offene Trumpfkarte zuletzt. Erst
+  /// nach der Runde zu sehen, bis dahin `null`.
+  List<Card>? get revealedTalon => phase == SchnapsenPhase.playing
+      ? null
+      : [..._talon, if (board.talon > 0) board.trumpCard];
+
   /// Die Ereignisse, wie [player] sie sehen darf. Was der andere zieht,
-  /// bleibt verdeckt, außer der offenen Trumpfkarte ganz unten.
+  /// bleibt bis zum Ende der Runde verdeckt, außer der offenen Trumpfkarte ganz
+  /// unten.
   List<SchnapsenEvent> eventsFor(int player) {
+    if (phase != SchnapsenPhase.playing) return events;
     final open =
         board.talon == 0 ? _events.lastWhere((e) => e is SchnapsenDrew) : null;
     return [

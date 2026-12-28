@@ -124,8 +124,9 @@ void main() {
     expect({for (final g in guests) ...g.table!.hand}, hasLength(10));
     expect(guests.first.raw!.keys, {
       'seats', 'round', 'phase', 'scores', 'dealer', 'turnUp', //
-      'hand', 'events', 'toMove',
+      'hand', 'events', 'toMove', 'talon',
     });
+    expect(guests.first.table!.talon, isNull);
 
     final first = guests.firstWhere((g) => g.table!.toMove == 0);
     final second = guests.firstWhere((g) => g != first);

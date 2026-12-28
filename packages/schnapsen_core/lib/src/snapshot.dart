@@ -5,7 +5,8 @@ import 'match.dart';
 import 'rules.dart';
 
 /// Alles, was ein Spieler von der laufenden Partie sehen darf. Der Empfänger
-/// ist immer Platz 0. Die Karten des Gegners sind nie enthalten.
+/// ist immer Platz 0. Die Handkarten des Gegners sind nie enthalten, was er
+/// gezogen hat, erst nach der Runde.
 class SchnapsenSnapshot {
   SchnapsenSnapshot({
     required this.seats,
@@ -17,6 +18,7 @@ class SchnapsenSnapshot {
     required this.hand,
     required this.events,
     required this.toMove,
+    this.talon,
   });
 
   /// Der Stand von [match] aus Sicht von Platz [seat].
@@ -47,6 +49,7 @@ class SchnapsenSnapshot {
           },
       ],
       toMove: match.toMove == null ? null : turned(match.toMove!),
+      talon: match.revealedTalon,
     );
   }
 
@@ -80,6 +83,12 @@ class SchnapsenSnapshot {
               },
           ],
           toMove: json['toMove'] as int?,
+          talon: switch (json['talon']) {
+            null => null,
+            final ids => [
+                for (final id in ids as List) schnapsenDeck[id as int]
+              ],
+          },
         ),
       );
 
@@ -98,6 +107,10 @@ class SchnapsenSnapshot {
   /// Alle Ereignisse der laufenden Runde von Anfang an.
   final List<SchnapsenEvent> events;
   final int? toMove;
+
+  /// Was im Talon liegen geblieben ist, die offene Trumpfkarte zuletzt; `null`,
+  /// solange die Runde läuft.
+  final List<Card>? talon;
 
   /// Die eigenen Karten gleich nach dem Austeilen.
   List<Card> get dealtHand {
@@ -139,5 +152,6 @@ class SchnapsenSnapshot {
             },
         ],
         'toMove': toMove,
+        'talon': talon == null ? null : [for (final c in talon!) c.id],
       };
 }

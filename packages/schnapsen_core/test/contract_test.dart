@@ -803,9 +803,13 @@ void main() {
         if (message is! SnapshotMessage) return;
         expect(message.game, ContractGame.threeId);
         final t = tables[name] = ContractSnapshot.fromJson(message.body);
+        // Erst nach der Runde wird aufgedeckt.
+        final hidden =
+            t.phase == SchnapsenPhase.playing ? isNull : hasLength(2);
+        expect(t.talon, hidden);
         for (final e in t.events.where((e) => e.player != 0)) {
-          if (e is ContractTalonTaken) expect(e.cards, isNull);
-          if (e is ContractDiscarded) expect(e.cards, isNull);
+          if (e is ContractTalonTaken) expect(e.cards, hidden);
+          if (e is ContractDiscarded) expect(e.cards, hidden);
         }
         final view = ContractView(
           seats: ContractSeats.three,
