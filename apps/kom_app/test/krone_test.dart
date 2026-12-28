@@ -11,8 +11,11 @@ import 'package:kom_app/main.dart';
 import 'package:kom_app/screens/lan_table_screen.dart';
 import 'package:kom_app/theme.dart';
 import 'package:kom_app/widgets/die_view.dart';
+import 'package:kom_app/widgets/krone_figures.dart';
 import 'package:kom_app/widgets/krone_question.dart';
 import 'package:kom_app/widgets/krone_table.dart';
+import 'package:kom_app/widgets/playing_card.dart';
+import 'package:kom_app/widgets/round_log_sheet.dart';
 import 'package:kom_app/widgets/seat_view.dart';
 import 'package:kom_games/kom_games.dart';
 import 'package:krone_core/krone_core.dart' as core;
@@ -2287,6 +2290,59 @@ void main() {
       await table.close(tester);
     });
 
+    testWidgets('die Vampirin behält als Joker ihr Bild', (tester) async {
+      final vampire = _figure(core.KroneAbility.vampire);
+      final table = _tableAfter(
+        '♠5',
+        [vampire, _plain('♠3')],
+        now: {
+          'risen': [vampire.id],
+          'spent': [vampire.id],
+        },
+      );
+      await table.show(tester);
+      final figure = table.game.figureOf(vampire)!;
+      expect(figure.picture, kronePicture(core.KroneAbility.vampire));
+      expect(figure.icon, Icons.star);
+      expect(figure.spent, isFalse);
+      await table.close(tester);
+    });
+
+    testWidgets('im Protokoll zeigt auch der Tribut die Figuren', (
+      tester,
+    ) async {
+      final match = _resumed(const [0, 1, 2, 3])..startNextRound();
+      final table = _FixedTable(match);
+      await table.show(tester);
+      while (match.round.question != null) {
+        final count = match.round.question!.count;
+        match.answer(match.toMove!, [for (var i = 0; i < count; i++) i]);
+      }
+      table.update();
+      await table.settle(tester);
+      final given = [
+        for (final (_, cards) in table.game.roundLogs.last.opening)
+          for (final card in cards)
+            if (core.kroneAbilityOf(card) != null) card,
+      ];
+      expect(given, isNotEmpty);
+      final context = tester.element(find.byType(KroneTable));
+      showRoundLogs(context, table.game, () => table.game.roundLogs);
+      await table.settle(tester);
+      for (final card in given) {
+        final shown = tester.widget<PlayingCard>(
+          find.descendant(
+            of: find.byType(BottomSheet),
+            matching: find.byWidgetPredicate(
+              (w) => w is PlayingCard && w.card == card,
+            ),
+          ),
+        );
+        expect(shown.figure?.picture, isNotNull);
+      }
+      await table.close(tester);
+    });
+
     group('Runenschild', () {
       final shield = _figure(core.KroneAbility.runeShield);
 
@@ -2311,6 +2367,13 @@ void main() {
         );
         await tester.pump();
         expect(find.text('Kerkermeister'), findsOneWidget);
+        expect(
+          tester
+              .widget<FigurePicture>(find.byType(FigurePicture))
+              .figure
+              .picture,
+          kronePicture(core.KroneAbility.jailer),
+        );
         expect(table.game.canPrevent, isTrue);
         expect(table.game.freshCards, {shield});
         return table;

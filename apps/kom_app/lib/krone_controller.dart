@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math';
 
 import 'package:krone_core/krone_core.dart';
@@ -6,6 +7,7 @@ import 'package:material_ui/material_ui.dart' show Icons;
 import 'card_table_controller.dart';
 import 'hosted_table_controller.dart';
 import 'round_log.dart';
+import 'widgets/card_pictures.dart';
 import 'widgets/krone_figures.dart';
 import 'widgets/playing_card.dart'
     show CardFigure, cardName, rankName, suitName;
@@ -27,7 +29,15 @@ class KroneController extends HostedTableController<KroneSnapshot> {
     super.onRoundEnd,
     super.pace,
     this.quickSelect = _always,
-  });
+  }) {
+    unawaited(
+      CardPictures.instance.prepare({
+        for (final card in kroneDeck)
+          if (rules.packs.contains(kronePackOf(card)))
+            if (kroneAbilityOf(card) case final ability?) kronePicture(ability),
+      }),
+    );
+  }
 
   static bool _always() => true;
 
@@ -263,13 +273,14 @@ class KroneController extends HostedTableController<KroneSnapshot> {
       ? KroneAbility.scholar
       : situation.ownAbilityOf(card);
 
+  /// Eine Vampirin, die schon Joker ist, trägt am Rand den Stern.
   @override
   CardFigure? figureOf(Card card) => switch (lookOf(card)) {
     null => null,
     final ability => CardFigure(
       name: ability.label,
       icon: situation.risen.contains(card) ? Icons.star : kroneIcon(ability),
-      picture: situation.risen.contains(card) ? null : kronePicture(ability),
+      picture: kronePicture(ability),
       spent: isIdle(card) || isSpent(card) && !situation.risen.contains(card),
     ),
   };
@@ -663,19 +674,28 @@ class KroneController extends HostedTableController<KroneSnapshot> {
 
   void _logPlay(int player, List<Card> cards) {
     _course.play(player, cards);
+    _logFigures(cards);
+    if (message case final text?) _course.remark('${nameOf(player)}: $text');
+  }
+
+  void _logGift(KroneGift gift) {
+    final cards = gift.cards ?? const <Card>[];
+    _course.opening.add((
+      '${_does(gift.from, 'gibst', 'gibt')} ${_whom(gift.to)} '
+          '${_cards(gift.count)}',
+      cards,
+    ));
+    _logFigures(cards);
+  }
+
+  /// Merkt sich fürs Protokoll, wie [cards] gerade aussehen.
+  void _logFigures(List<Card> cards) {
     for (final card in cards) {
       if (figureOf(card) case final figure?) {
         _course.figures[card] = figure.fresh;
       }
     }
-    if (message case final text?) _course.remark('${nameOf(player)}: $text');
   }
-
-  void _logGift(KroneGift gift) => _course.opening.add((
-    '${_does(gift.from, 'gibst', 'gibt')} ${_whom(gift.to)} '
-        '${_cards(gift.count)}',
-    gift.cards ?? const [],
-  ));
 
   static String _cards(int count) => count == 1 ? '1 Karte' : '$count Karten';
 
@@ -736,6 +756,7 @@ class KroneController extends HostedTableController<KroneSnapshot> {
             'beginnt mit der Startkarte',
           );
           _course.opening.add((message!, [card]));
+          _logFigures([card]);
         });
         addStep(480, () => sweepTo = player);
         addStep(120, () {

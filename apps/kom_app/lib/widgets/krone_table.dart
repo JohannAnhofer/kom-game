@@ -761,13 +761,22 @@ class _AnnouncedPanel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final core.KroneAnnounced(:player, :ability, :target) = announced;
-    return Column(
+    // Quer ist auf dem Handy unter dem Bild kein Platz mehr für Text.
+    final beside = MediaQuery.sizeOf(context).height < 480;
+    final picture = FigurePicture(
+      CardFigure(
+        name: ability.label,
+        icon: kroneIcon(ability),
+        picture: kronePicture(ability),
+      ),
+      width: beside ? 72 : 88,
+    );
+    final text = Column(
       mainAxisSize: MainAxisSize.min,
       children: [
         PanelHeading(ability.label),
         const SizedBox(height: 8),
-        Icon(kroneIcon(ability), size: 44, color: KomColors.brass),
-        const SizedBox(height: 8),
+        if (!beside) ...[picture, const SizedBox(height: 8)],
         Text(
           [
             'von ${player == KroneController.human ? 'dir' : game.nameOf(player)}',
@@ -798,6 +807,14 @@ class _AnnouncedPanel extends StatelessWidget {
             ),
           ),
         ],
+      ],
+    );
+    if (!beside) return text;
+    return Row(
+      children: [
+        picture,
+        const SizedBox(width: 14),
+        Expanded(child: text),
       ],
     );
   }
