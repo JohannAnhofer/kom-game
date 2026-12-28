@@ -284,6 +284,44 @@ const _faded = ColorFilter.matrix([
   0, 0, 0, 1, 0, //
 ]);
 
+/// Das Bild von [figure] ohne Karte drumherum, für Hinweise, bei denen es nur
+/// um die Fähigkeit geht.
+class FigurePicture extends StatelessWidget {
+  const FigurePicture(this.figure, {super.key, required this.width});
+
+  final CardFigure figure;
+  final double width;
+
+  @override
+  Widget build(BuildContext context) => CustomPaint(
+    size: Size(width, width * _panelAspect),
+    painter: _FigurePainter(figure),
+  );
+}
+
+class _FigurePainter extends CustomPainter {
+  _FigurePainter(this.figure) : super(repaint: CardPictures.instance);
+
+  final CardFigure figure;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width / _panelWidth;
+    final panel = RRect.fromRectAndRadius(
+      Offset.zero & size,
+      Radius.circular(w * 0.07),
+    );
+    _drawPanel(canvas, panel, w, figure, KomColors.ink);
+  }
+
+  @override
+  bool shouldRepaint(_FigurePainter old) => old.figure != figure;
+}
+
+/// Breite des Felds mit der Figur, gemessen an der Kartenbreite.
+const _panelWidth = 0.59;
+const _panelAspect = 0.65 * cardAspect / _panelWidth;
+
 /// Zeichnet [figure] über das Bild in der Kartenmitte.
 void _drawFigure(Canvas canvas, Size size, core.Card card, CardFigure figure) {
   final w = size.width;
@@ -292,7 +330,6 @@ void _drawFigure(Canvas canvas, Size size, core.Card card, CardFigure figure) {
     Rect.fromLTRB(w * 0.36, h * 0.3, w * 0.95, h * 0.95),
     Radius.circular(w * 0.07),
   );
-  canvas.drawRRect(panel, Paint()..color = KomColors.paper);
   if (card.isJoker) {
     // Von der Narrenkappe bleibt sonst links ein Stück stehen.
     canvas.drawRect(
@@ -301,6 +338,27 @@ void _drawFigure(Canvas canvas, Size size, core.Card card, CardFigure figure) {
     );
   }
   final color = figure.spent ? const Color(0xFF9A948C) : _inkOf(card);
+  _drawPanel(canvas, panel, w, figure, color);
+  // Klein auch am linken Rand: Nur der ist in der gefächerten Hand zu sehen.
+  _paintGlyph(
+    canvas,
+    card.isJoker ? Offset(w * 0.2, w * 0.6) : Offset(w * 0.2, w * 0.78),
+    figure.icon,
+    card.isJoker ? w * 0.32 : w * 0.22,
+    color,
+  );
+}
+
+/// Zeichnet das Feld [panel] mit dem Bild von [figure] für eine Karte der
+/// Breite [w].
+void _drawPanel(
+  Canvas canvas,
+  RRect panel,
+  double w,
+  CardFigure figure,
+  Color color,
+) {
+  canvas.drawRRect(panel, Paint()..color = KomColors.paper);
   final field = panel.deflate(w * 0.02);
   final picture = switch (figure.picture) {
     final asset? => CardPictures.instance[asset],
@@ -337,14 +395,6 @@ void _drawFigure(Canvas canvas, Size size, core.Card card, CardFigure figure) {
       figure.spent ? const Color(0xFFD8D3CB) : KomColors.paper,
     );
   }
-  // Klein auch am linken Rand: Nur der ist in der gefächerten Hand zu sehen.
-  _paintGlyph(
-    canvas,
-    card.isJoker ? Offset(w * 0.2, w * 0.6) : Offset(w * 0.2, w * 0.78),
-    figure.icon,
-    card.isJoker ? w * 0.32 : w * 0.22,
-    color,
-  );
 }
 
 void _paintGlyph(

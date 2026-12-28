@@ -1,6 +1,7 @@
 import 'dart:ui' as ui;
 
 import 'package:card_core/card_core.dart' as core;
+import 'package:collection/collection.dart';
 import 'package:flutter/services.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart';
@@ -145,6 +146,9 @@ class _LogPages {
 
   static const _cardWidth = 30.0;
 
+  /// So viele Karten oder Zeilen stehen höchstens in einem Block.
+  static const _blockSize = 15;
+
   TextStyle heading(double size) => TextStyle(
     font: display,
     fontNormal: display,
@@ -167,10 +171,10 @@ class _LogPages {
     if (log.hidesOlder)
       Text('Ältere Stiche sind bis zum Ende der Runde verdeckt.'),
     for (final row in log.rows)
-      switch (row) {
-        (final int number, final LogTrick trick) => _trick(number, trick, log),
-        _ => _line(row as LogLine, log),
-      },
+      if (row case (final int number, final LogTrick trick))
+        ..._trick(number, trick, log)
+      else
+        _line(row as LogLine, log),
     if (log.closing.isNotEmpty) ...[
       ..._title(log.closingTitle),
       for (final line in log.closing) _line(line, log),
@@ -208,66 +212,78 @@ class _LogPages {
     );
   }
 
-  Widget _trick(int number, LogTrick trick, RoundLog log) {
+  /// Meist ein Block. Nur sehr lange Stiche werden geteilt, denn ein Block
+  /// muss auf eine Seite passen.
+  List<Widget> _trick(int number, LogTrick trick, RoundLog log) {
     final winner = trick.winner;
     final visible = log.shows(trick);
     final best = trick.plays.lastIndexWhere((play) => play.$1 == winner);
+    final plays = [
+      if (visible)
+        for (final (i, (player, cards)) in trick.plays.indexed)
+          _played(
+            log.nameOf(player),
+            _cards(cards, log.figures),
+            wins: i == best,
+          ),
+    ];
     final notes = [
+      if (!visible) 'verdeckt bis zum Ende der Runde',
       if (visible)
         for (final MapEntry(key: reason, value: players) in trick.idle.entries)
           '$reason: ${players.map(log.nameOf).join(', ')}',
       ...trick.remarks,
       if (visible) ...trick.details,
     ];
-    return Inseparable(
-      child: Padding(
-        padding: const EdgeInsets.only(top: 6),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            SizedBox(
-              width: 70,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  SizedBox(height: 8),
-                  Text('$number. Stich'),
-                  if (winner != null || !log.isOver)
-                    Text(
-                      winner == null ? 'offen' : log.nameOf(winner),
-                      maxLines: 1,
-                      style: TextStyle(fontWeight: FontWeight.bold),
-                    ),
-                ],
-              ),
+    final blocks = [
+      for (final part in plays.slices(_blockSize))
+        <Widget>[Wrap(spacing: 8, runSpacing: 4, children: part)],
+    ];
+    for (final (i, part) in notes.slices(_blockSize).indexed) {
+      final lines = [for (final note in part) Text(note)];
+      if (i == 0 && blocks.isNotEmpty) {
+        blocks.last.addAll(lines);
+      } else {
+        blocks.add(lines);
+      }
+    }
+    return [
+      for (final (i, block) in blocks.indexed)
+        Inseparable(
+          child: Padding(
+            padding: EdgeInsets.only(top: i == 0 ? 6 : 0),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                SizedBox(
+                  width: 70,
+                  child: i > 0
+                      ? null
+                      : Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            SizedBox(height: 8),
+                            Text('$number. Stich'),
+                            if (winner != null || !log.isOver)
+                              Text(
+                                winner == null ? 'offen' : log.nameOf(winner),
+                                maxLines: 1,
+                                style: TextStyle(fontWeight: FontWeight.bold),
+                              ),
+                          ],
+                        ),
+                ),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: block,
+                  ),
+                ),
+              ],
             ),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  if (visible)
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 4,
-                      children: [
-                        for (final (i, (player, cards)) in trick.plays.indexed)
-                          _played(
-                            log.nameOf(player),
-                            _cards(cards, log.figures),
-                            wins: i == best,
-                          ),
-                      ],
-                    )
-                  else
-                    Text('verdeckt bis zum Ende der Runde'),
-                  for (final note in notes) Text(note),
-                ],
-              ),
-            ),
-          ],
+          ),
         ),
-      ),
-    );
+    ];
   }
 
   Widget _played(String name, Widget cards, {required bool wins}) => Column(

@@ -7,6 +7,7 @@ import 'package:kom_app/game_controller.dart';
 import 'package:kom_app/knockout_controller.dart';
 import 'package:kom_app/krone_controller.dart';
 import 'package:kom_app/lan/lan_controller.dart';
+import 'package:kom_app/log_pdf.dart';
 import 'package:kom_app/round_log.dart';
 import 'package:kom_app/solo_controller.dart';
 import 'package:kom_app/table_controller.dart';
@@ -16,6 +17,7 @@ import 'package:kom_app/widgets/duel_table.dart';
 import 'package:kom_app/widgets/game_table.dart';
 import 'package:kom_app/widgets/knockout_table.dart';
 import 'package:kom_app/widgets/krone_table.dart';
+import 'package:kom_app/widgets/playing_card.dart';
 import 'package:kom_app/widgets/solo_table.dart';
 import 'package:kom_app/widgets/whist_table.dart';
 import 'package:kom_games/kom_games.dart';
@@ -252,36 +254,6 @@ _Match _kroneMatch([List<int> packs = const [1, 2, 3, 4, 5, 6, 7, 8]]) {
 
 const _covered = 'verdeckt';
 
-/// Merkt sich, was geteilt wird, statt das Menü des Geräts zu öffnen.
-class _FakeShare extends SharePlatform {
-  final List<ShareParams> shared = [];
-  bool fails = false;
-
-  @override
-  Future<ShareResult> share(ShareParams params) async {
-    if (fails) throw Exception('geht nicht');
-    shared.add(params);
-    return const ShareResult('', ShareResultStatus.success);
-  }
-}
-
-/// Tippt auf [button] und wartet, bis das PDF fertig ist.
-Future<void> _share(WidgetTester tester, String button) async {
-  final finder = find.widgetWithText(OutlinedButton, button);
-  await tester.tap(finder);
-  await tester.pump();
-  bool busy() => tester.widget<OutlinedButton>(finder).onPressed == null;
-  expect(busy(), isTrue);
-  for (var i = 0; i < 500 && busy(); i++) {
-    // Bilder und Schriften lädt nur die echte Uhr.
-    await tester.runAsync(
-      () => Future<void>.delayed(const Duration(milliseconds: 10)),
-    );
-    await tester.pump();
-  }
-  expect(busy(), isFalse);
-}
-
 Future<void> _settle(WidgetTester tester) async {
   for (var i = 0; i < 30; i++) {
     await tester.pump(const Duration(milliseconds: 100));
@@ -322,6 +294,22 @@ Future<void> _openFromScores(WidgetTester tester) async {
 Future<void> _close(WidgetTester tester) async {
   await tester.tapAt(const Offset(5, 5));
   await _settle(tester);
+}
+
+/// Jede Karte im Protokoll, die eine Figur hat, zeigt sie auch.
+void _expectFigures(WidgetTester tester) {
+  final cards = tester
+      .widgetList<PlayingCard>(
+        find.descendant(
+          of: find.byType(BottomSheet),
+          matching: find.byType(PlayingCard),
+        ),
+      )
+      .where((c) => krone.kroneAbilityOf(c.card) != null);
+  expect(cards, isNotEmpty);
+  for (final card in cards) {
+    expect(card.figure?.picture, isNotNull, reason: '${card.card}');
+  }
 }
 
 void _expectText(List<Object> texts) {
@@ -428,6 +416,7 @@ void main() {
         await _settle(tester);
         _expectText(test.after);
         expect(find.textContaining(_covered), findsNothing);
+        if (match.game is KroneController) _expectFigures(tester);
         expect(tester.takeException(), isNull);
         await _close(tester);
 
@@ -449,7 +438,7 @@ void main() {
   }
 
   // Das Plugin merkt sich beim ersten Teilen, mit wem es spricht.
-  final platform = _FakeShare();
+  final platform = FakeShare();
   setUpAll(() => SharePlatform.instance = platform);
   for (final MapEntry(key: name, value: test) in cases.entries) {
     testWidgets('$name als PDF teilen', (tester) async {
@@ -463,7 +452,7 @@ void main() {
       await tester.tap(find.text('Protokoll'));
       await _settle(tester);
       expect(find.text('Alle Runden'), findsNothing);
-      await _share(tester, 'Als PDF teilen');
+      await tapShare(tester, 'Als PDF teilen');
       await _close(tester);
 
       match
@@ -471,7 +460,7 @@ void main() {
         ..play(test.moves);
       await _playBack(tester, match.game);
       await _openFromScores(tester);
-      await _share(tester, 'Alle Runden');
+      await tapShare(tester, 'Alle Runden');
       expect(tester.takeException(), isNull);
 
       final game = name.replaceFirst(' mit Orten', '');
@@ -488,7 +477,7 @@ void main() {
       }
 
       platform.fails = true;
-      await _share(tester, 'Als PDF teilen');
+      await tapShare(tester, 'Als PDF teilen');
       expect(
         find.text('Das Teilen hat nicht geklappt. Versuch es noch einmal.'),
         findsOneWidget,
@@ -497,6 +486,29 @@ void main() {
       match.game.dispose();
     });
   }
+
+  testWidgets('auch ein sehr langer Stich passt ins PDF', (tester) async {
+    final cards = [
+      for (final (i, suit) in praesident.Suit.values.indexed)
+        praesident.Card(i, praesident.Rank.five, suit),
+    ];
+    final log = RoundLog(1, (p) => _names[p]);
+    for (var i = 0; i < 80; i++) {
+      log
+        ..play(i % 8, cards)
+        ..openTrick.details.add('Zeile $i');
+    }
+    log.win(0);
+    final pdf = await tester.runAsync(
+      () => roundLogPdf(
+        game: 'Präsident',
+        you: '',
+        time: DateTime(2026),
+        rounds: [log],
+      ),
+    );
+    expect(String.fromCharCodes(pdf!.take(5)), '%PDF-');
+  });
 
   testWidgets('zu zweit bleibt geheim, was der Gegner zieht', (tester) async {
     final match = _duelMatch();

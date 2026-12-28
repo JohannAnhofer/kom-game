@@ -35,6 +35,14 @@ class CardPictures extends ChangeNotifier {
     return _images[asset];
   }
 
+  /// Lädt [assets] der Reihe nach, bevor eine Karte sie braucht. Sonst zeigt
+  /// sie beim ersten Mal kurz nur das Zeichen.
+  Future<void> prepare(Iterable<String> assets) async {
+    for (final asset in assets) {
+      if (!_images.containsKey(asset)) await load(asset);
+    }
+  }
+
   /// Lädt [asset]. Geht das nicht, etwa weil im Browser kurz die Verbindung
   /// fehlt, zeigt die Karte nur das Zeichen, bis ein späterer Versuch gelingt.
   Future<void> load(String asset) async {

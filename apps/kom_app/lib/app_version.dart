@@ -5,5 +5,5 @@ const String appName = 'Cards of Magic';
 
 /// Version der App, wie sie auf dem Startbildschirm steht. Ein Test hält sie
 /// gleich mit `version` in der `pubspec.yaml`.
-const String appVersion = '0.30.4';
-const int appBuild = 57;
+const String appVersion = '0.31.0';
+const int appBuild = 59;

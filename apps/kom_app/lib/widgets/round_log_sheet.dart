@@ -245,7 +245,7 @@ class _LogPage extends StatelessWidget {
         ),
       if (log.opening.isNotEmpty) ...[
         _Title(log.openingTitle),
-        for (final line in log.opening) _LineView(line),
+        for (final line in log.opening) _LineView(line, log),
       ],
       const _Title('Gespielte Karten'),
       if (log.course.isEmpty) const Text('Noch keine', style: _text),
@@ -261,11 +261,11 @@ class _LogPage extends StatelessWidget {
             number,
             log,
           ),
-          _ => _LineView(row as LogLine),
+          _ => _LineView(row as LogLine, log),
         },
       if (log.closing.isNotEmpty) ...[
         _Title(log.closingTitle),
-        for (final line in log.closing) _LineView(line),
+        for (final line in log.closing) _LineView(line, log),
       ],
     ],
   );
@@ -293,8 +293,9 @@ class _Title extends StatelessWidget {
 }
 
 class _LineView extends StatelessWidget {
-  const _LineView(this.line);
+  const _LineView(this.line, this.log);
   final LogLine line;
+  final RoundLog log;
 
   @override
   Widget build(BuildContext context) {
@@ -315,8 +316,15 @@ class _LineView extends StatelessWidget {
                   children: [
                     Text(text, style: _text),
                     Semantics(
-                      label: cards.map(cardName).join(', '),
-                      child: OverlappingCards(cards, maxWidth: box.maxWidth),
+                      label: [
+                        for (final c in cards)
+                          log.figures[c]?.name ?? cardName(c),
+                      ].join(', '),
+                      child: OverlappingCards(
+                        cards,
+                        maxWidth: box.maxWidth,
+                        figureOf: (card) => log.figures[card],
+                      ),
                     ),
                   ],
                 ),

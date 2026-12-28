@@ -7,6 +7,7 @@ import 'package:kom_app/widgets/contract_table.dart';
 import 'package:kom_app/widgets/schnapsen_table.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:schnapsen_core/schnapsen_core.dart' as core;
+import 'package:share_plus_platform_interface/share_plus_platform_interface.dart';
 
 import 'helpers.dart';
 
@@ -69,6 +70,14 @@ Future<void> _close(WidgetTester tester) async {
 }
 
 void main() {
+  // Das Plugin merkt sich beim ersten Teilen, mit wem es spricht.
+  final platform = FakeShare();
+  setUpAll(() => SharePlatform.instance = platform);
+  setUp(platform.shared.clear);
+  void expectShared(List<String> files) => expect([
+    for (final params in platform.shared) params.fileNameOverrides!.single,
+  ], files);
+
   for (final size in _sizes) {
     testWidgets('zu dritt bei ${size.width.toInt()} Breite', (tester) async {
       final match = core.ContractMatch(core.ContractSeats.three, firstDealer: 2)
@@ -163,6 +172,12 @@ void main() {
       await _settle(tester);
       expect(find.text('Protokoll Runde 1'), findsOneWidget);
       expect(find.text('Resi hat abgelegt'), findsOneWidget);
+      await tapShare(tester, 'Als PDF teilen');
+      await tapShare(tester, 'Alle Runden');
+      expectShared([
+        'Protokoll Schnapsen zu dritt Runde 1.pdf',
+        'Protokoll Schnapsen zu dritt.pdf',
+      ]);
       await tester.tap(find.byTooltip('Folgende Runde'));
       await _settle(tester);
       expect(find.text('Protokoll Runde 2'), findsOneWidget);
@@ -229,6 +244,8 @@ void main() {
       ]) {
         expect(find.text(text), findsOneWidget, reason: text);
       }
+      await tapShare(tester, 'Als PDF teilen');
+      expectShared(['Protokoll Schnapsen zu zweit Runde 1.pdf']);
       expect(tester.takeException(), isNull);
       await _close(tester);
       game.dispose();
@@ -273,6 +290,8 @@ void main() {
     expect(find.text('verdeckt bis zum Ende der Runde'), findsNothing);
     // Zu viert gibt es keinen Talon.
     expect(find.text('Talon'), findsNothing);
+    await tapShare(tester, 'Als PDF teilen');
+    expectShared(['Protokoll Schnapsen zu viert Runde 1.pdf']);
     expect(tester.takeException(), isNull);
     await _close(tester);
     game.dispose();
