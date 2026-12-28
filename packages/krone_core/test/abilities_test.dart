@@ -12,7 +12,7 @@ void main() {
       () {
     final gifted = kroneDeck.where((c) => kroneAbilityOf(c) != null).toList();
     expect(gifted, hasLength(15 * kronePacksWithAbilities));
-    expect(gifted.map(kronePackOf).toSet(), {1, 2, 3, 4, 5});
+    expect(gifted.map(kronePackOf).toSet(), {1, 2, 3, 4, 5, 6});
     expect(gifted.map(kroneAbilityOf).toSet(), KroneAbility.values.toSet());
     expect(gifted.every((c) => c.rank.index >= Rank.jack.index), isTrue);
   });
@@ -192,6 +192,140 @@ void main() {
     expect(r.lockedFor(1), 0);
     r.lay(0, cs('♥3'));
     expect(r.toMove, 1);
+  });
+
+  group('Jägerin außer der Reihe', () {
+    void jump(KroneRound r, int player, List<Card> cards) =>
+        r.play(player, r.outlook(player).readings(cards).first);
+    List<List<int>> skipped(KroneRound r) =>
+        [for (final e in r.events.whereType<KroneSkipped>()) e.skipped];
+
+    test('überspringt alle, die vorher dran gewesen wären', () {
+      final r = newRound([
+        cs('♠3 ♥3 ♦3'),
+        cs('♠A ♥A ♠4'),
+        cs('♠K ♥K ♠5'),
+        [huntress, ...cs('♦4 ♣4')],
+        cs('♦A ♣A ♠6'),
+      ])
+        ..lay(0, cs('♠3'));
+      expect(r.toMove, 1);
+      expect([for (var p = 0; p < 5; p++) r.mayJumpIn(p)],
+          [false, false, true, true, true]);
+      // Nur mit der Jägerin.
+      expect(r.outlook(3).plays(r.hand(3)).map((p) => p.cards), [
+        [huntress],
+      ]);
+      expect(r.outlook(2).plays(r.hand(2)), isEmpty);
+      expect(() => r.play(3, KronePlay.plain(cs('♦4'))), illegal);
+      expect(() => r.pass(3), illegal);
+      jump(r, 3, [huntress]);
+      expect(skipped(r), [
+        [1, 2],
+      ]);
+      // Wer nach ihr kommt, ist ganz normal dran.
+      expect(r.question, isNull);
+      expect(r.toMove, 4);
+      r.pass(4);
+      // Platz 1 und 2 waren nicht mehr dran und sind jetzt gesperrt.
+      expect(r.toMove, 3);
+      expect([for (var p = 0; p < 5; p++) r.lockedFor(p)], [0, 1, 1, 0, 0]);
+      r.lay(3, cs('♦4'));
+      expect(r.toMove, 4);
+      r.pass(4);
+      expect(r.toMove, 3);
+      expect(lockedOut(r), [1, 2]);
+    });
+
+    test('geht auch zusammen mit anderen Karten und beim Ausspielen', () {
+      final r = newRound([
+        cs('♠3 ♥3 ♦3'),
+        cs('♠A ♥A ♠4'),
+        [huntress, ...cs('♥D ♣D ♠5')],
+        cs('♦4 ♣4 ♥5'),
+      ]);
+      expect((r.toMove, r.toBeat), (0, null));
+      final plays = r.outlook(2).plays(r.hand(2));
+      expect(plays.every((p) => p.cards.contains(huntress)), isTrue);
+      expect({for (final p in plays) ...p.cards}, {huntress, ...cs('♥D ♣D')});
+      jump(r, 2, [huntress, ...cs('♥D')]);
+      expect(skipped(r), [
+        [0, 1],
+      ]);
+      expect(r.events.whereType<KronePlayed>().last.size, 2);
+      expect(r.question, isNull);
+    });
+
+    test('nicht mehr, wenn man gelegt oder gepasst hat oder gesperrt ist', () {
+      final r = newRound([
+        [huntress, ...cs('♠3 ♥3')],
+        [jailer, ...cs('♠4 ♥4')],
+        [dragon, ...cs('♥5 ♦5')],
+        cs('♠6 ♥6 ♦6'),
+        cs('♠7 ♥7 ♦7'),
+      ])
+        ..lay(0, cs('♠3'))
+        ..pass(1);
+      expect(r.toMove, 2);
+      expect([for (var p = 0; p < 5; p++) r.mayJumpIn(p)],
+          [false, false, false, true, true]);
+      r
+        ..pass(2)
+        ..pass(3)
+        ..pass(4)
+        ..lay(0, cs('♥3'))
+        ..lay(1, [jailer])
+        ..choose([3]);
+      expect(r.toMove, 2);
+      expect([for (var p = 0; p < 5; p++) r.mayJumpIn(p)],
+          [false, false, false, false, true]);
+    });
+
+    test('muss stechen und braucht ihre Fähigkeit', () {
+      final r = newRound([
+        cs('♠K ♠3 ♥3'),
+        cs('♠4 ♥4 ♠A'),
+        [huntress, ...cs('♠5 ♥5')],
+        cs('♠6 ♥6 ♦6'),
+      ])
+        ..lay(0, cs('♠K'));
+      expect(r.mayJumpIn(2), isTrue);
+      expect(r.outlook(2).plays(r.hand(2)), isEmpty);
+      expect(
+        KroneSituation(jumpsIn: true, spent: {huntress}).readings([huntress]),
+        isEmpty,
+      );
+      expect(
+        KroneSituation(jumpsIn: true, copyable: [huntress])
+            .readings([shifter]).map((p) => p.copied),
+        everyElement(huntress),
+      );
+    });
+
+    test('Wer geschützt ist, kommt danach noch dran', () {
+      final figurehead = kroneDeck.firstWhere(
+        (c) => kroneAbilityOf(c) == KroneAbility.figurehead,
+      );
+      final r = newRound([
+        [figurehead, ...cs('♠3 ♥3 ♥A')],
+        cs('♠4 ♥4 ♠A'),
+        [huntress, ...cs('♠5 ♥5')],
+        cs('♠6 ♥6 ♦A'),
+      ]);
+      playTrick(r, 0, figurehead);
+      expect(r.toMove, 0);
+      jump(r, 2, [huntress]);
+      expect(r.question!.ability, KroneAbility.figurehead);
+      r.answer(0, [0]);
+      expect(skipped(r), [
+        [1],
+      ]);
+      expect(r.question, isNull);
+      expect(r.toMove, 3);
+      r.pass(3);
+      expect(r.toMove, 0);
+      expect(r.lockedFor(0), 0);
+    });
   });
 
   test('Kerkermeister: zählt ab dem nächsten Mal, dass der andere dran wäre',

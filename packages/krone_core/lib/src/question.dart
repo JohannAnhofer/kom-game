@@ -125,7 +125,8 @@ class KroneQuestion {
   /// mehreren Fähigkeiten gehört zu jeder Karte die Nummer der ihren.
   final List<List<int>> options;
 
-  /// Bei der Frage nach einem Spieler: 2, wenn die Fähigkeit doppelt wirkt.
+  /// Bei der Frage nach einem Spieler und beim Gelehrten: 2, wenn die Fähigkeit
+  /// doppelt wirkt.
   final int limit;
 
   /// So viele Karten sind abzugeben.
@@ -134,7 +135,8 @@ class KroneQuestion {
   /// Wer die gewählten Karten bekommt oder wer angreift.
   final int? to;
 
-  /// Die Fähigkeit, gegen die [ability] helfen soll.
+  /// Die Fähigkeit, gegen die [ability] helfen oder die der Gelehrte lernen
+  /// soll.
   final KroneAbility? cause;
 
   /// Man darf auch ablehnen, mit einer leeren Antwort.

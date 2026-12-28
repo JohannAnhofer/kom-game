@@ -30,6 +30,13 @@ class KroneSituation {
     this.more = 0,
     this.fewer = 0,
     this.only,
+    this.tilt = 0,
+    this.aid = 0,
+    this.extra = 0,
+    this.wall = 0,
+    this.stored = const {},
+    this.learned = const {},
+    this.jumpsIn = false,
   });
 
   /// Der Stand aus [toJson]. Was auf dem Tisch liegt und lag, steht schon in
@@ -76,6 +83,21 @@ class KroneSituation {
         null => null,
         final id => kroneDeck[id as int],
       },
+      tilt: json['tilt'] as int? ?? 0,
+      aid: json['aid'] as int? ?? 0,
+      extra: json['extra'] as int? ?? 0,
+      wall: json['wall'] as int? ?? 0,
+      stored: {
+        for (final id in json['stored'] as List? ?? const [])
+          kroneDeck[id as int],
+      },
+      learned: {
+        for (final l in json['learned'] as List? ?? const [])
+          kroneDeck[(l as List)[0] as int]: [
+            for (final i in l.skip(1)) KroneAbility.values[i as int],
+          ],
+      },
+      jumpsIn: json['jumpsIn'] as bool? ?? false,
     );
   }
 
@@ -116,7 +138,7 @@ class KroneSituation {
   /// Karten, die mit dem Hütchenspieler die Fähigkeit getauscht haben.
   final Map<Card, KroneAbility> swapped;
 
-  /// Karten, die das Goldzepter erhöht hat, und um wie viel.
+  /// Karten, die Goldzepter oder Intrigant verändert haben, und um wie viel.
   final Map<Card, int> lifts;
 
   /// Zauberspiegel und Kraftgürtel vor dem Spieler und wie oft sie noch helfen.
@@ -135,6 +157,28 @@ class KroneSituation {
 
   /// Der Spieler darf nur diese Karte und Karten mit ihr legen.
   final Card? only;
+
+  /// Turnierplatz: 1, wenn auch gleich hohe Karten stechen, ausgebaut 2, dann
+  /// auch um eins niedrigere.
+  final int tilt;
+
+  /// Feenhain und Kaserne: Um so viele Karten weniger oder mehr als nötig darf
+  /// er stechen.
+  final int aid;
+  final int extra;
+
+  /// Stadtmauer dessen, der zu stechen ist: Um so viel muss man höher sein.
+  final int wall;
+
+  /// Karten des Spielers, die sicher in der Schatzkammer liegen.
+  final Set<Card> stored;
+
+  /// Der Gelehrte, sobald er wieder auf der Hand ist, und was er dann kann.
+  final Map<Card, List<KroneAbility>> learned;
+
+  /// Jemand anderes ist am Zug: Der Spieler darf nur dazwischen, und zwar mit
+  /// der Jägerin.
+  final bool jumpsIn;
 
   Map<String, Object?> toJson() {
     List<int> ids(Iterable<Card> cards) => [for (final c in cards) c.id];
@@ -161,36 +205,58 @@ class KroneSituation {
       if (more > 0) 'more': more,
       if (fewer > 0) 'fewer': fewer,
       if (only != null) 'only': only!.id,
+      if (tilt > 0) 'tilt': tilt,
+      if (aid > 0) 'aid': aid,
+      if (extra > 0) 'extra': extra,
+      if (wall > 0) 'wall': wall,
+      if (stored.isNotEmpty) 'stored': ids(stored),
+      if (learned.isNotEmpty)
+        'learned': [
+          for (final MapEntry(key: c, value: all) in learned.entries)
+            [c.id, for (final a in all) a.index],
+        ],
+      if (jumpsIn) 'jumpsIn': true,
     };
   }
 
   /// Die Fähigkeit, die [card] in dieser Runde bekommen oder von Haus aus hat,
-  /// auch wenn sie verbraucht ist.
+  /// auch wenn sie verbraucht ist. Beim Gelehrten, der schon zwei kann, die
+  /// erste davon.
   KroneAbility? ownAbilityOf(Card card) =>
-      swapped[card] ?? kroneAbilityOf(card);
+      learned[card]?.first ?? swapped[card] ?? kroneAbilityOf(card);
 
   /// Die Fähigkeit, die [card] jetzt noch hat.
   KroneAbility? abilityOf(Card card) {
     final ability = ownAbilityOf(card);
     if (ability == null || spent.contains(card)) return null;
-    if (ability.isPurelyNegative) return ability;
+    if (ability.isPurelyNegative || kroneUntouchable(card)) return ability;
     final stopped =
         silenced || isMuted(card) || betrayed && !ability.isNegative;
     return stopped ? null : ability;
   }
 
+  /// Alles, was [card] jetzt noch kann.
+  List<KroneAbility> abilitiesOf(Card card) => switch (abilityOf(card)) {
+        null => const [],
+        final one => learned[card] ?? [one],
+      };
+
+  /// Keine Fähigkeit kann [card] gerade etwas anhaben.
+  bool isSafe(Card card) => stored.contains(card) || kroneUntouchable(card);
+
   /// [card] zählt beim Legen nicht mit.
   bool isMuted(Card card) =>
-      muted.contains(card.suit) && !kronePurelyNegative(card);
+      muted.contains(card.suit) && !kronePurelyNegative(card) && !isSafe(card);
 
   /// Die Höhe, die [card] in dieser Runde von sich aus hat.
   Rank rankOf(Card card) => risen.contains(card) ? Rank.joker : card.rank;
 
   bool isBanned(Card card) =>
-      sealed.contains(rankOf(card)) && !kronePurelyNegative(card) ||
-      bans.any((b) => kroneSameCard(b, card));
+      !isSafe(card) &&
+      (sealed.contains(rankOf(card)) && !kronePurelyNegative(card) ||
+          bans.any((b) => kroneSameCard(b, card)));
 
-  /// Die Höhe, auf die das Goldzepter [card] gehoben hat.
+  /// Die Höhe, auf die Goldzepter oder Intrigant [card] gebracht haben.
   Rank _liftedRankOf(Card card) => _shifted(rankOf(card), lifts[card] ?? 0);
 
   /// [card] schadet nur dem, der sie hat oder legt.
@@ -205,7 +271,9 @@ class KroneSituation {
                 .contains(kroneAbilityOf(c)),
           ),
         KroneAbility.necromancer => true,
-        _ => risen.contains(card) || lifts.containsKey(card),
+        _ => risen.contains(card) ||
+            lifts.containsKey(card) ||
+            abilitiesOf(card).contains(KroneAbility.juggler),
       };
 
   /// Was der Doppelgänger beim Ausspielen übernehmen kann.
@@ -215,7 +283,9 @@ class KroneSituation {
   ];
 
   static bool _canMimic(KroneAbility ability) => switch (ability.use) {
-        KroneUse.acts => true,
+        // Den Gelehrten und den Basilisken gibt es nur einmal.
+        KroneUse.acts =>
+          ability != KroneAbility.scholar && ability != KroneAbility.basilisk,
         KroneUse.counts => const {
             KroneAbility.juggler,
             KroneAbility.giant,
@@ -245,7 +315,25 @@ class KroneSituation {
         _read(cards, shifter, copied, mimic, mimicked, result);
       }
     }
-    return result.values.toList();
+    return [
+      for (final play in result.values)
+        if (!jumpsIn || _hunts(play)) play,
+    ];
+  }
+
+  /// Ob mit [play] die Jägerin wirkt.
+  bool _hunts(KronePlay play) {
+    if (play.cards.any(kroneUntouchable)) return false;
+    bool borrowed(Card? from) =>
+        from != null && ownAbilityOf(from) == KroneAbility.huntress;
+    return play.cards.any(
+      (c) => switch (abilityOf(c)) {
+        KroneAbility.shifter => borrowed(play.copied),
+        KroneAbility.doppelganger => play.mimicked != null &&
+            kroneAbilityOf(play.mimicked!) == KroneAbility.huntress,
+        _ => abilitiesOf(c).contains(KroneAbility.huntress),
+      },
+    );
   }
 
   void _read(
@@ -261,15 +349,22 @@ class KroneSituation {
       KroneAbility.doppelganger => null,
       final ability => ability,
     };
-    KroneAbility? abilityIn(Card c) {
-      if (c == shifter) return borrowed;
-      if (c == mimic) return mimicked == null ? null : kroneAbilityOf(mimicked);
-      return abilityOf(c);
+    // Neben dem Basilisken wirkt keine andere Fähigkeit.
+    final petrified = cards.any(kroneUntouchable);
+    bool has(Card c, KroneAbility ability) {
+      if (petrified && !kroneUntouchable(c)) return false;
+      if (c == shifter) return borrowed == ability;
+      if (c == mimic) {
+        return mimicked != null && kroneAbilityOf(mimicked) == ability;
+      }
+      final own = abilityOf(c);
+      return own == ability ||
+          own != null && (learned[c]?.contains(ability) ?? false);
     }
 
     Iterable<Card> having(KroneAbility ability) =>
-        cards.where((c) => abilityIn(c) == ability);
-    bool isWild(Card c) => abilityIn(c) == KroneAbility.juggler;
+        cards.where((c) => has(c, ability));
+    bool isWild(Card c) => has(c, KroneAbility.juggler);
     final hasDragon = having(KroneAbility.dragon).isNotEmpty;
     if (dragonOnly && !hasDragon) return;
     final beatsAll = hasDragon || having(KroneAbility.willOWisp).isNotEmpty;
@@ -315,15 +410,22 @@ class KroneSituation {
       bool fixed = false,
     }) {
       for (var belt = 0; belt <= belts.length; belt++) {
-        final rank = _shifted(from, up + shift + belt);
-        final higher = _isHigher(rank, beatsAll);
-        final ties =
-            !higher && equals && _isHigher(rank, true) && rank == toBeat!.rank;
+        // Den Basilisken erniedrigt nichts.
+        final rank = _shifted(
+            from, up + (petrified ? max<int>(0, shift) : shift) + belt);
+        final higher = _isHigher(rank, beatsAll) || _isLevel(rank, tilt);
+        final ties = !higher && equals && _isLevel(rank, 1, jokers: true);
         if (!higher && !ties) continue;
         for (var mirror = 0; mirror <= (fixed ? 0 : mirrors.length); mirror++) {
           for (var size = least; size <= most + (fixed ? 0 : more); size++) {
-            final total = fixed ? size : max(1, size - fewer + mirror);
-            if (toBeat != null && total != toBeat!.size) continue;
+            var total = fixed ? size : max(1, size - fewer + mirror);
+            if (toBeat case final beat?) {
+              if (total < beat.size - aid || total > beat.size + extra) {
+                continue;
+              }
+              // Für die anderen gilt weiter die alte Anzahl.
+              total = max(total, beat.size);
+            }
             final key = (rank, total, effects);
             final items = [...mirrors.take(mirror), ...belts.take(belt)];
             final known = result[key];
@@ -336,6 +438,7 @@ class KroneSituation {
               mimicked: mimicked,
               used: used((size - more).clamp(least, most), ties: ties).toSet(),
               items: items,
+              belts: belt,
             );
           }
         }
@@ -348,12 +451,14 @@ class KroneSituation {
         continue;
       }
       final guests = cards.where((c) => isWild(c) && !isOf(c, rank));
-      // Mit Karten ihrer alten Höhe hebt eine erhöhte auch die anderen.
-      final lift = [
+      // Mit Karten ihrer alten Höhe verändert sie auch die anderen: Es zählen
+      // die stärkste Erhöhung und die stärkste Erniedrigung.
+      final changes = [
         0,
         for (final c in cards)
           if (isOf(c, rank) && _liftedRankOf(c) != rank) lifts[c] ?? 0,
-      ].reduce(max);
+      ];
+      final lift = changes.reduce(max) + changes.reduce(min);
       if (rank == Rank.jack) {
         final goblins = having(KroneAbility.goblin).toList();
         final wolves = having(KroneAbility.sailor);
@@ -390,12 +495,14 @@ class KroneSituation {
       }
       // Eine Vampirin macht die Damen neben ihr zu Jokern.
       final boss = having(KroneAbility.gangBoss);
-      final led = rank == Rank.queen && boss.isNotEmpty ? cards.length ~/ 2 : 0;
+      // Der Gelehrte zählt mit dem, was er von ihr gelernt hat, die Könige.
+      final leads =
+          boss.any((c) => rank == Rank.queen || learned.containsKey(c));
+      final led = leads ? cards.length ~/ 2 : 0;
       final up = rank == Rank.queen && cards.any(risen.contains)
           ? Rank.joker.index - rank.index
           : lift + led;
-      final giant =
-          cards.length == 1 && abilityIn(cards.single) == KroneAbility.giant;
+      final giant = cards.length == 1 && has(cards.single, KroneAbility.giant);
       final beat = toBeat?.size ?? 1;
       if (giant && beat > 1) {
         add(rank, up, beat, beat, fixed: true, (_, {required ties}) => cards);
@@ -442,7 +549,20 @@ class KroneSituation {
   bool _isHigher(Rank rank, bool beatsAll) {
     final beat = toBeat;
     if (beat == null) return true;
-    return !beat.unbeatable && (beatsAll || rank > beat.rank);
+    if (beat.unbeatable) return false;
+    // Joker kommen über jede Stadtmauer.
+    return beatsAll ||
+        rank > beat.rank &&
+            (rank == Rank.joker || rank.index - beat.rank.index >= wall);
+  }
+
+  /// Ob [rank] höchstens [below] - 1 unter dem liegt, was zu stechen ist.
+  bool _isLevel(Rank rank, int below, {bool jokers = false}) {
+    final beat = toBeat;
+    if (beat == null || beat.unbeatable || wall > 0) return false;
+    if (beat.rank == Rank.joker && !jokers) return false;
+    final gap = beat.rank.index - rank.index;
+    return gap >= 0 && gap < below;
   }
 
   /// Der erlaubte Zug, der dasselbe bedeutet wie [play]; sonst `null`.
@@ -474,7 +594,7 @@ class KroneSituation {
     // Karten, die nicht zählen, kommen noch dazu.
     final most = toBeat == null
         ? null
-        : toBeat!.size + fewer + free.where(isMuted).length;
+        : toBeat!.size + extra + fewer + free.where(isMuted).length;
     final wild = free.where(isFlexible).toList();
     for (final rank in Rank.values) {
       final own = [
@@ -544,7 +664,7 @@ class KroneSituation {
     ];
     final most = toBeat == null
         ? own.length
-        : toBeat!.size + fewer + own.where(isMuted).length;
+        : toBeat!.size + extra + fewer + own.where(isMuted).length;
     for (final guest in [null, ...guests]) {
       for (var g = 0; g <= goblins.length; g++) {
         for (var w = 0; w <= wolves.length; w++) {
@@ -597,7 +717,9 @@ class KroneSituation {
         KroneAbility.necromancer,
         KroneAbility.doppelganger,
         KroneAbility.shifter,
-      }.contains(abilityOf(card));
+      }.contains(abilityOf(card)) ||
+      jumpsIn && abilityOf(card) == KroneAbility.huntress ||
+      learned.containsKey(card);
 
   int _byRank(Card a, Card b) {
     final byRank = rankOf(a).index.compareTo(rankOf(b).index);

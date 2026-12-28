@@ -220,11 +220,11 @@ _Match _praesidentMatch() {
   );
 }
 
-_Match _kroneMatch() {
+_Match _kroneMatch([List<int> packs = const [1, 2, 3, 4, 5]]) {
   final random = Random(3);
   final match = krone.KroneMatch(
     players: 6,
-    rules: krone.KroneRules(packs: const [1, 2, 3, 4, 5]),
+    rules: krone.KroneRules(packs: packs),
     random: random,
   )..startNextRound();
   final bot = krone.KroneEasyBot(random: random);
@@ -362,6 +362,16 @@ void main() {
           moves: 40,
           during: [RegExp('Stich.*: $_covered\$')],
           after: ['1. Stich', RegExp('^Gepasst: '), RegExp('^Fertig: ')],
+        ),
+        'Kingsrush mit Orten': (
+          match: () => _kroneMatch(const [6]),
+          moves: 40,
+          during: [RegExp('Stich.*: $_covered\$')],
+          after: [
+            '1. Stich',
+            RegExp('bleibt vor .* liegen'),
+            RegExp('^Fertig: '),
+          ],
         ),
       };
   for (final MapEntry(key: name, value: test) in cases.entries) {

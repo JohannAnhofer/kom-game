@@ -53,6 +53,11 @@ abstract class HostedTableController<S> extends CardTableController
 
   final Queue<S> _waiting = Queue();
   bool _busy = false;
+
+  /// Alles ist abgespielt, und seither ging kein eigener Zug hinaus.
+  @protected
+  bool get isUpToDate => !_busy && !_sent;
+  bool _sent = false;
   int? _round;
   int _seenEvents = 0;
 
@@ -127,6 +132,7 @@ abstract class HostedTableController<S> extends CardTableController
   @protected
   void submit(MoveMessage Function(MoveTime at) move) {
     stage = TableStage.watching;
+    _sent = true;
     notifyListeners();
     send(move((roundOf(received), eventsOf(received).length)));
   }
@@ -153,6 +159,7 @@ abstract class HostedTableController<S> extends CardTableController
     final table = _waiting.removeFirst();
     received = table;
     _busy = true;
+    _sent = false;
     if (roundOf(table) != _round) _beginRound(table);
     final events = eventsOf(table);
     events.skip(_seenEvents).forEach(enqueue);

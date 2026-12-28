@@ -6,6 +6,32 @@ import 'package:test/test.dart';
 import 'helpers.dart';
 
 void main() {
+  test('Die KI wartet, wenn ein Mensch die Jägerin legen könnte', () {
+    for (var seed = 0; seed < 40; seed++) {
+      final match = KroneMatch(
+        players: 4,
+        rules: KroneRules(packs: [1]),
+        random: Random(seed),
+      );
+      final table = KroneGame(
+        settings: match.rules,
+        createBot: KroneMediumBot.new,
+        resume: (_) => match,
+      ).begin(4, Random(seed))
+        ..nextRound();
+      final owner = [
+        for (var p = 0; p < 4; p++)
+          if (match.round.hand(p).contains(huntress)) p,
+      ].firstOrNull;
+      final waits = owner != null && owner != table.toMove;
+      expect(
+        table.hesitation((seat) => seat != owner),
+        waits ? kroneJumpTime : Duration.zero,
+      );
+      expect(table.hesitation((seat) => true), Duration.zero);
+    }
+  });
+
   test('am gemeinsamen Tisch: Nachrichten werden geprüft', () {
     final match = KroneMatch.resume(
       rules: KroneRules(rounds: 3),

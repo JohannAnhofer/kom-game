@@ -5,7 +5,7 @@ Die Bilder auf den Fähigkeitskarten und die kleinen Zeichen am linken Kartenran
 | Datei | Inhalt |
 | --- | --- |
 | `style.py` | Gemeinsame Teile: Farben, Hintergrund, Mond, Umhang, Hände, Krone |
-| `pack1.py` bis `pack5.py` | Die Figuren der einzelnen Packs |
+| `pack1.py` bis `pack6.py` | Die Figuren der einzelnen Packs |
 | `signs.py` | Die einfarbigen Zeichen im 24er-Raster |
 | `build.py` | Schreibt `assets/figures/*.webp` und `fonts/KroneZeichen.ttf` in die App |
 

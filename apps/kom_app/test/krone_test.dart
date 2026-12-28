@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:math';
 
+import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kom_app/app_settings.dart';
 import 'package:kom_app/card_table_controller.dart';
@@ -85,7 +86,7 @@ Future<void> _playRound(WidgetTester tester) async {
   // Jede vierte Frage wird verneint. Wer den Wiedergänger immer zurücknimmt,
   // könnte sonst ewig mit ihm weiterspielen.
   var questions = 0;
-  for (var i = 0; i < 4000; i++) {
+  for (var i = 0; i < 8000; i++) {
     final game = _game(tester);
     if (game.stage == TableStage.yourTurn) {
       expect(game.handSizes[0], game.hand.length);
@@ -250,7 +251,7 @@ core.KroneMatch _afterRound(List<int> order) {
 
 /// Eine Karte ohne Fähigkeit, z. B. `_plain('♠5')`.
 core.Card _plain(String name) =>
-    core.kroneDeck.firstWhere((c) => '$c' == name && core.kronePackOf(c) == 6);
+    core.kroneDeck.firstWhere((c) => '$c' == name && core.kronePackOf(c) == 7);
 
 core.Card _figure(core.KroneAbility ability) =>
     core.kroneDeck.firstWhere((c) => core.kroneAbilityOf(c) == ability);
@@ -294,7 +295,7 @@ _FixedTable _tableAfter(
   final start = core.kroneDeck.firstWhere(core.isStartCard);
   final played = lead.split(' ').map(_plain).toList();
   final spare = core.kroneDeck
-      .where((c) => core.kronePackOf(c) == 7 && !c.isJoker)
+      .where((c) => core.kronePackOf(c) == 8 && !c.isJoker)
       .iterator;
   final size = max(mine.length, played.length + 2);
   final hands = [
@@ -337,7 +338,8 @@ void main() {
     for (final (players, packs) in const [
       (4, [4, 5]),
       (6, [2, 3]),
-      (8, [1, 2, 3, 4, 5]),
+      (5, [6]),
+      (8, [1, 2, 3, 4, 5, 6]),
     ]) {
       testWidgets('$size, $players Spieler: ganze Partie ohne Layoutfehler', (
         tester,
@@ -752,7 +754,10 @@ void main() {
         players: players,
         cards: cards,
         owners: owners,
-        single: ask == core.KroneAsk.cards ? cards.toSet() : const {},
+        // Ist die Schatzkammer voll, geht es nur noch heraus.
+        single: ask == core.KroneAsk.cards && limit > 0
+            ? cards.toSet()
+            : const {},
         sets: sets,
         options: options,
         limit: limit,
@@ -1029,6 +1034,106 @@ void main() {
           cards: cards,
           to: 2,
         ),
+        // Pack 6.
+        for (final ability in core.KroneAbility.values)
+          if (ability.isPlace)
+            ask(
+              core.KroneAsk.option,
+              ability,
+              options: const [
+                [1],
+              ],
+            ),
+        for (final (ability, limit) in const [
+          (core.KroneAbility.treasury, 0),
+          (core.KroneAbility.treasury, 1),
+          (core.KroneAbility.treasury, 4),
+          (core.KroneAbility.monastery, 1),
+          (core.KroneAbility.postStation, 1),
+          (core.KroneAbility.postStation, 2),
+          (core.KroneAbility.schemer, 1),
+          (core.KroneAbility.schemer, 2),
+        ])
+          ask(core.KroneAsk.cards, ability, cards: cards, limit: limit),
+        ask(
+          core.KroneAsk.gift,
+          core.KroneAbility.cook,
+          cards: few,
+          count: 1,
+          to: 1,
+          optional: false,
+        ),
+        for (final limit in const [1, 2])
+          ask(
+            core.KroneAsk.cards,
+            core.KroneAbility.cook,
+            cards: cards,
+            limit: limit,
+            to: 1,
+          ),
+        ask(
+          core.KroneAsk.option,
+          core.KroneAbility.courier,
+          options: const [
+            [1],
+          ],
+        ),
+        for (var roll = 1; roll < 5; roll++)
+          ask(
+            core.KroneAsk.option,
+            core.KroneAbility.tavern,
+            options: [
+              [0, roll],
+            ],
+          ),
+        ask(
+          core.KroneAsk.option,
+          core.KroneAbility.tavern,
+          options: const [
+            [1],
+            [2],
+          ],
+          optional: false,
+        ),
+        for (final options in const [
+          [
+            [0],
+          ],
+          [
+            [1],
+          ],
+          [
+            [0],
+            [1],
+          ],
+        ]) ...[
+          for (final limit in const [1, 2])
+            ask(
+              core.KroneAsk.option,
+              core.KroneAbility.scholar,
+              cards: [few.first],
+              cause: core.kroneAbilityOf(few.first),
+              options: options,
+              limit: limit,
+            ),
+          ask(
+            core.KroneAsk.option,
+            core.KroneAbility.masterBuilder,
+            options: options,
+          ),
+        ],
+        for (final limit in const [1, 2])
+          ask(
+            core.KroneAsk.cards,
+            core.KroneAbility.masterBuilder,
+            cards: [
+              _figure(core.KroneAbility.tavern),
+              _figure(core.KroneAbility.dungeon),
+              _figure(core.KroneAbility.cityWall),
+            ],
+            owners: const [0, 1, 3],
+            limit: limit,
+          ),
       ];
       _setSize(tester, const Size(320, 568));
       for (final question in questions) {
@@ -1339,6 +1444,132 @@ void main() {
           'Du hast den Unglücksring',
           null,
         ),
+        // Pack 6.
+        for (final (value, text, result) in const [
+          (1, 'Deine Karten sind in dieser Runde höher', 'Höher'),
+          (2, 'Deine Karten zählen in dieser Runde mehrfach', 'Mehr Karten'),
+          (
+            3,
+            'Deine Karten sind in dieser Runde höher und zählen mehrfach',
+            'Höher und mehr Karten',
+          ),
+        ])
+          (
+            core.KroneCast(
+              0,
+              core.KroneAbility.tavern,
+              value == 3 ? 4 : value,
+              rounds: 1,
+              value: value,
+            ),
+            text,
+            result,
+          ),
+        (
+          const core.KroneCast(
+            0,
+            core.KroneAbility.dungeon,
+            2,
+            rounds: 1,
+            target: 2,
+          ),
+          'Das Verlies sperrt Franz für eine Runde',
+          'Verlies',
+        ),
+        (
+          const core.KroneCast(
+            1,
+            core.KroneAbility.dungeon,
+            3,
+            rounds: 2,
+            target: 0,
+          ),
+          'Das Verlies sperrt dich für 2 Runden',
+          'Verlies',
+        ),
+        (
+          core.KroneCast(
+            1,
+            core.KroneAbility.schemer,
+            1,
+            target: 0,
+            card: judge,
+          ),
+          'Richter von dir ist um 5 niedriger',
+          'Um 5 niedriger',
+        ),
+        (
+          core.KroneDiscarded(1, core.KroneAbility.courier, [
+            _figure(core.KroneAbility.courier),
+          ]),
+          'Resi verkürzt mit der Eilbotin alle Zeiten',
+          'Eilbotin',
+        ),
+        (
+          core.KroneMoved(1, _figure(core.KroneAbility.tavern)),
+          'Resi wechselt den Ort: Wirtshaus',
+          null,
+        ),
+        (
+          core.KroneGone(0, _figure(core.KroneAbility.tavern)),
+          'Wirtshaus vor dir ist weg',
+          null,
+        ),
+        (
+          core.KroneTaken(0, core.KroneAbility.postStation, [_plain('♠9')]),
+          'Du nimmst Pik 9 aus dem Stich',
+          null,
+        ),
+        (
+          core.KroneTaken(1, core.KroneAbility.scholar, [
+            _figure(core.KroneAbility.scholar),
+          ]),
+          'Der Gelehrte kommt zu Resi zurück',
+          null,
+        ),
+        (
+          core.KroneFeat(1, core.KroneAbility.monastery, cards: [judge]),
+          'Resi nimmt Richter für eine Runde die Fähigkeit',
+          'Diese Karte hat in dieser Runde keine Fähigkeit.',
+        ),
+        (
+          const core.KroneFeat(1, core.KroneAbility.treasury),
+          'Resi geht an die Schatzkammer',
+          null,
+        ),
+        (
+          const core.KroneFeat(
+            0,
+            core.KroneAbility.scholar,
+            other: core.KroneAbility.huntress,
+          ),
+          'Dein Gelehrter lernt: Jägerin',
+          null,
+        ),
+        (
+          const core.KroneFeat(
+            0,
+            core.KroneAbility.masterBuilder,
+            other: core.KroneAbility.dungeon,
+          ),
+          'Du baust aus: Verlies',
+          null,
+        ),
+        (
+          const core.KroneFeat(
+            1,
+            core.KroneAbility.masterBuilder,
+            target: 0,
+            other: core.KroneAbility.dungeon,
+          ),
+          'Resi reißt ab: Verlies von dir',
+          null,
+        ),
+        (
+          const core.KroneFeat(2, core.KroneAbility.basilisk),
+          'Der Basilisk von Franz versteinert alle anderen',
+          null,
+        ),
       ]) {
         final table = _tableWith(core.KroneAbility.jailer, pace: 1);
         await tester.pumpWidget(const SizedBox());
@@ -1450,6 +1681,84 @@ void main() {
       await table.close(tester);
     });
 
+    group('Jägerin außer der Reihe', () {
+      /// Resi hat eine 5 ausgespielt, jetzt ist Franz am Zug.
+      _FixedTable whileOthersPlay() {
+        final huntress = _figure(core.KroneAbility.huntress);
+        final hands = [
+          [huntress, ...'♥D ♠3 ♥3 ♠2'.split(' ').map(_plain)],
+          [
+            core.kroneDeck.firstWhere(core.isStartCard),
+            ...'♠5 ♥6 ♦7 ♣8'.split(' ').map(_plain),
+          ],
+          '♥7 ♦6 ♣7 ♠A ♥9'.split(' ').map(_plain).toList(),
+          '♦5 ♣6 ♠7 ♥8 ♦9'.split(' ').map(_plain).toList(),
+        ];
+        final match =
+            core.KroneMatch(
+              players: 4,
+              rules: core.KroneRules(packs: const [1]),
+              firstDealer: 3,
+              random: Random(3),
+            )..deal([
+              for (var i = 0; i < 5; i++)
+                for (final hand in hands) hand[i],
+            ]);
+        match.play(1, core.KronePlay.plain([_plain('♠5')]));
+        return _FixedTable(match, quickSelect: false);
+      }
+
+      const hint = 'Jägerin jetzt möglich';
+
+      testWidgets('legen und dabei andere überspringen', (tester) async {
+        _setSize(tester, const Size(320, 568));
+        final table = whileOthersPlay();
+        await table.show(tester);
+        final game = table.game;
+        expect((game.active, game.stage), (2, TableStage.watching));
+        final prompt = tester.renderObject<RenderParagraph>(
+          find.descendant(of: find.text(hint), matching: find.byType(RichText)),
+        );
+        expect(prompt.didExceedMaxLines, isFalse);
+        expect(game.canPass, isFalse);
+        // Andere Karten gehen nur zusammen mit ihr.
+        game.toggle(_plain('♠2'));
+        expect(game.selected, isEmpty);
+        game.toggle(_figure(core.KroneAbility.huntress));
+        await tester.pump();
+        await tester.tap(find.text('Legen'));
+        await tester.pump();
+        // Bis zur Antwort geht nichts mehr.
+        expect(game.canPlay, isFalse);
+        expect(find.text(hint), findsNothing);
+        await carryOut(tester, table);
+        expect(
+          game.log,
+          contains('Du überspringst Franz und Lisl'),
+          reason: '${game.log}',
+        );
+        expect(table.sent, hasLength(1));
+        await table.close(tester);
+      });
+
+      testWidgets('Kommt jemand zuvor, passt die Auswahl nicht mehr', (
+        tester,
+      ) async {
+        _setSize(tester, const Size(390, 844));
+        final table = whileOthersPlay();
+        await table.show(tester);
+        final game = table.game;
+        game.toggle(_figure(core.KroneAbility.huntress));
+        expect(game.canPlay, isTrue);
+        table.match.play(2, core.KronePlay.plain([_plain('♠A')]));
+        table.update();
+        await table.settle(tester);
+        expect(game.selected, isEmpty);
+        expect(find.text(hint), findsNothing);
+        await table.close(tester);
+      });
+    });
+
     testWidgets('Goldzepter: eigene und fremde Karten stehen getrennt', (
       tester,
     ) async {
@@ -1475,6 +1784,152 @@ void main() {
       expect(find.text('Von den anderen'), findsOneWidget);
       table.game.choose(mine.length);
       expect(table.game.canAnswer, isTrue);
+      await table.close(tester);
+    });
+
+    testWidgets('Orte: offen, verdeckt, ausgebaut und gewechselt', (
+      tester,
+    ) async {
+      _setSize(tester, const Size(320, 568));
+      final places = [
+        for (final a in const [
+          core.KroneAbility.tiltyard,
+          core.KroneAbility.fairyGrove,
+        ])
+          _figure(a),
+      ];
+      final builder = _figure(core.KroneAbility.masterBuilder);
+      final table = _tableAfter('♠5', [...places, builder, _plain('♠3')]);
+      final match = table.match;
+      await table.show(tester);
+      final game = table.game;
+
+      /// Der Mensch legt [card], alle anderen passen.
+      Future<void> lay(core.Card card) async {
+        while (match.toMove != 0) {
+          match.pass(match.toMove!);
+        }
+        match.play(0, match.round.situation(0).readings([card]).first);
+        while (match.round.toBeat != null && match.round.question == null) {
+          match.pass(match.toMove!);
+        }
+        table.update();
+        await table.settle(tester);
+      }
+
+      await lay(places.first);
+      expect(find.text('Turnierplatz'), findsOneWidget);
+      await lay(places.last);
+      expect(find.text('Feenhain: zu'), findsOneWidget);
+      expect(game.place, places.first);
+      expect(find.text('Ort wechseln?'), findsOneWidget);
+      expect(
+        find.text(
+          'Dein aktiver Ort ist dann: Feenhain. Turnierplatz bleibt verdeckt '
+          'liegen, weil beide gleich hoch sind.',
+        ),
+        findsOneWidget,
+      );
+      await tester.tap(find.text('Wechseln'));
+      match.answer(0, table.sent.single.cards);
+      table.update();
+      await table.settle(tester);
+      expect(game.place, places.last);
+      expect(find.text('Turnierplatz: zu'), findsOneWidget);
+      await lay(builder);
+      expect(game.question!.ability, core.KroneAbility.masterBuilder);
+      while (match.round.question != null) {
+        match.answer(match.toMove!, [0]);
+      }
+      while (match.round.toBeat != null) {
+        match.pass(match.toMove!);
+      }
+      table.update();
+      await table.settle(tester);
+      expect(find.text('Baumeister: ×2'), findsOneWidget);
+      await table.close(tester);
+    });
+
+    testWidgets('Pack 6: Die App sagt, was gerade sticht', (tester) async {
+      _setSize(tester, const Size(320, 568));
+      for (final (now, text) in const [
+        (<String, Object?>{'tilt': 1}, '2 gleiche ab 5'),
+        ({'tilt': 2}, '2 gleiche ab 4'),
+        ({'aid': 1}, '1 bis 2 gleiche über 5'),
+        ({'extra': 2}, '2 bis 4 gleiche über 5'),
+        ({'wall': 2}, '2 gleiche mindestens 2 über 5'),
+      ]) {
+        final table = _tableAfter('♠5 ♥5', [
+          _plain('♠9'),
+          _plain('♥9'),
+        ], now: now);
+        await table.show(tester);
+        expect(find.textContaining(text), findsOneWidget, reason: text);
+        await table.close(tester);
+      }
+    });
+
+    testWidgets('Schatzkammer: eine Karte hineinlegen', (tester) async {
+      _setSize(tester, const Size(320, 568));
+      final table = _tableAfter('♠5', [
+        _figure(core.KroneAbility.treasury),
+        _plain('♠3'),
+        _plain('♥A'),
+      ]);
+      final match = table.match;
+      while (match.toMove != 0) {
+        match.pass(match.toMove!);
+      }
+      match.play(
+        0,
+        match.round.situation(0).readings([
+          _figure(core.KroneAbility.treasury),
+        ]).first,
+      );
+      while (match.round.toBeat != null && match.round.question == null) {
+        match.pass(match.toMove!);
+      }
+      await table.show(tester);
+      final game = table.game;
+      expect(find.text('Schatzkammer: leer'), findsOneWidget);
+      expect(find.text('Hinein oder heraus?'), findsOneWidget);
+      game.choose(game.question!.cards.indexOf(_plain('♥A')));
+      await tester.pump();
+      await tester.tap(find.text('Fertig'));
+      match.answer(0, table.sent.single.cards);
+      table.update();
+      await table.settle(tester);
+      expect(find.text('Schatzkammer'), findsOneWidget);
+      expect(find.text('Sicher: Herz Ass'), findsOneWidget);
+      expect(game.hand, contains(_plain('♥A')));
+      await table.close(tester);
+    });
+
+    testWidgets('ein Gelehrter zeigt, was er kann', (tester) async {
+      _setSize(tester, const Size(320, 568));
+      final scholar = _figure(core.KroneAbility.scholar);
+      final table = _tableAfter(
+        '♠5',
+        [scholar, _plain('♠3')],
+        now: {
+          'learned': [
+            [
+              scholar.id,
+              core.KroneAbility.huntress.index,
+              core.KroneAbility.vampire.index,
+            ],
+          ],
+        },
+      );
+      await table.show(tester);
+      expect(table.game.figureOf(scholar)!.name, 'Gelehrter');
+      await tester.longPress(find.bySemanticsLabel(RegExp('Gelehrter')).first);
+      await tester.pumpAndSettle();
+      expect(
+        find.textContaining('Er kann jetzt zwei Fähigkeiten zugleich.'),
+        findsOneWidget,
+      );
+      expect(find.textContaining('Vampirin: '), findsOneWidget);
       await table.close(tester);
     });
 

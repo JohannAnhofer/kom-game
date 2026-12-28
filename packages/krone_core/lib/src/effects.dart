@@ -19,6 +19,9 @@ enum KroneMark {
   muted('Farbe zählt nicht'),
   sealed('Höhe verboten'),
   shackled('gefesselt'),
+
+  /// Eine Karte hat für eine Runde keine Fähigkeit.
+  hushed('ohne Fähigkeit'),
   trapping('Falle gestellt'),
   banned('verboten');
 
@@ -85,13 +88,30 @@ class Effect {
   /// Wie bei [KroneStatus.amount].
   final int amount;
 
-  /// Diese Karte ist verboten oder gefesselt.
+  /// Diese Karte ist verboten, gefesselt oder ohne Fähigkeit.
   final Card? card;
 
   /// Vom Kerkermeister: endet, sobald [owner] keine Karten mehr hat.
   final bool jailed;
 
   bool activeAt(int time) => from <= time && time < until;
+
+  /// Vom Basilisken: Nichts kann daran etwas ändern.
+  bool get isFixed => kroneUntouchable(source);
+
+  /// Dieselbe Wirkung zu einer anderen Zeit.
+  Effect during(int from, int until) => Effect(
+        mark,
+        source: source,
+        owner: owner,
+        target: target,
+        start: start,
+        from: from,
+        until: until,
+        amount: amount,
+        card: card,
+        jailed: jailed,
+      );
 }
 
 /// Der Poltergeist geht um: Nach der laufenden Sperre ist der Nächste dran.
@@ -110,7 +130,7 @@ class Frost {
   int until = 0;
 }
 
-/// Eine Karte, die offen vor [player] liegen bleibt.
+/// Eine Karte, die vor [player] liegen bleibt.
 class Laid {
   Laid(this.player, this.card, this.ability, this.start) : uses = ability.uses;
 
@@ -125,6 +145,30 @@ class Laid {
   /// Beim Drahtzieher: Wie viele Fähigkeiten der Mitspieler zum Lenken er sich
   /// noch ansehen kann.
   final Map<int, int> strings = {};
+
+  /// Bei Orten: ob er der aktive ist. Die anderen liegen verdeckt daneben.
+  bool open = true;
+
+  /// Der Baumeister neben diesem Ort.
+  Card? builder;
+
+  /// Ob ihn die Schwarzmagierin verdoppelt hat.
+  bool doubled = false;
+
+  /// So oft wirkt er: 2, wenn ihn die Schwarzmagierin verdoppelt oder einen Ort
+  /// der Baumeister ausgebaut hat.
+  int get factor => doubled || builder != null ? 2 : 1;
+
+  /// Ab dann, in halben Runden, wirkt ein Ort wieder, der es nur jede zweite
+  /// Runde tut.
+  int due = 0;
+
+  /// Was in der Schatzkammer liegt. Gezählt wird es weiter zur Hand.
+  final Set<Card> stored = {};
+
+  /// Was der Gelehrte schon kann, und wie viele davon auch genutzt wurden.
+  final List<KroneAbility> lessons = [];
+  int practised = 0;
 }
 
 /// Eine Falle der Fallenstellerin [source] für den Nächsten, der [owner]
@@ -138,10 +182,12 @@ class Trap {
   final int rounds;
 }
 
-/// Das Goldzepter [source] hat eine Karte um [amount] erhöht.
+/// Das Goldzepter [source] hat [card] um [amount] erhöht oder der Intrigant sie
+/// erniedrigt, dann ist er unter 0.
 class Lift {
-  const Lift(this.source, this.owner, this.start, this.amount);
+  const Lift(this.card, this.source, this.owner, this.start, this.amount);
 
+  final Card card;
   final Card source;
   final int owner;
   final int start;
@@ -158,8 +204,8 @@ class Ring {
   final Card card;
   final int player;
   final int rounds;
-  final int free;
-  final int until;
+  int free;
+  int until;
   bool struck = false;
 }
 
