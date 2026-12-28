@@ -91,6 +91,7 @@ class KroneTable extends StatelessWidget {
       game.situation.betrayed ||
       game.situation.stored.isNotEmpty ||
       game.statusesOf(_human).isNotEmpty ||
+      game.counting.isNotEmpty ||
       game.laidBy(_human).isNotEmpty;
 
   /// Je Spieler eine Zeile mit allem, was auf ihn wirkt und vor ihm liegt.
@@ -135,7 +136,22 @@ class KroneTable extends StatelessWidget {
         if (game.situation.mustBeat) {
           return 'Du musst stechen, höher als $over';
         }
-        if (game.situation.dragonOnly) return 'Gesperrt, nur der Drache hilft';
+        if (game.situation.dragonOnly) {
+          final help = {
+            for (final c in game.playableCards)
+              if (game.lookOf(c) case final ability?
+                  when const {
+                    core.KroneAbility.dragon,
+                    core.KroneAbility.rebel,
+                  }.contains(ability))
+                ability,
+          };
+          return switch (help.toList()) {
+            [core.KroneAbility.rebel] => 'Gesperrt, nur die Rebellin hilft',
+            [_, _] => 'Gesperrt, nur Drache oder Rebellin',
+            _ => 'Gesperrt, nur der Drache hilft',
+          };
+        }
         if (game.situation.needsDragon) return 'Hier hilft nur noch der Drache';
         return '${_count(toBeat.size)} ${_height(toBeat.rank)}';
       default:
@@ -377,6 +393,8 @@ String shortStatus(core.KroneStatus status) => switch (status.mark) {
   core.KroneMark.echoing => 'Bergecho: ${status.rounds}',
   core.KroneMark.silenced => 'machtlos: ${status.rounds}',
   core.KroneMark.immune => 'gefeit: ${status.rounds}',
+  core.KroneMark.presiding => 'Geheimrat: ${status.rounds}',
+  core.KroneMark.cowed => 'Hydra: noch ${status.amount}',
   core.KroneMark.muted => '${_suitOf(status)} zählt nicht: ${status.rounds}',
   core.KroneMark.sealed => '${_rankOf(status)} verboten: ${status.rounds}',
   _ when status.rounds == 0 => status.mark.label,
@@ -394,6 +412,10 @@ String longStatus(core.KroneStatus status) => [
   ...switch (status.mark) {
     core.KroneMark.muted => ['${_suitOf(status)} zählt nicht'],
     core.KroneMark.sealed => ['${_rankOf(status)} verboten'],
+    core.KroneMark.cowed => [
+      'ohne Fähigkeiten, bis die Hydra noch '
+          '${status.amount == 1 ? 'eine' : '${status.amount}'} bekommt',
+    ],
     final mark => [if (status.amount > 0) 'um ${status.amount}', mark.label],
   },
   if (status.rounds > 0) 'für ${KroneController.rounds(status.rounds)}',
@@ -412,7 +434,9 @@ class _RollPanel extends StatelessWidget {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        const PanelHeading('Wer beginnt?'),
+        PanelHeading(
+          game.rollsForMask ? core.KroneAbility.nameless.label : 'Wer beginnt?',
+        ),
         const SizedBox(height: 10),
         Wrap(
           alignment: WrapAlignment.center,
@@ -519,7 +543,8 @@ class _EffectPanel extends StatelessWidget {
         '$by: ${rankName(core.Rank.values[cast.value!])}',
       core.KroneAbility.shackle =>
         '${game.nameOf(cast.target!)}: ${game.nameOfCard(cast.card!)}',
-      core.KroneAbility.echo =>
+      core.KroneAbility.secretSociety => '$by: ${game.nameOfCard(cast.card!)}',
+      core.KroneAbility.echo || core.KroneAbility.blackCat =>
         '$by gegen '
             '${cast.target == KroneController.human ? 'dich' : game.nameOf(cast.target!)}',
       core.KroneAbility.goldenScepter || core.KroneAbility.schemer =>
@@ -538,7 +563,7 @@ class _EffectPanel extends StatelessWidget {
       final core.KroneCast cast => (
         cast.ability,
         switch (cast.ability) {
-          core.KroneAbility.gambler => core.Die.d6,
+          core.KroneAbility.gambler || core.KroneAbility.phantom => core.Die.d6,
           core.KroneAbility.dungeon => core.kroneDungeonDie(game.playerCount),
           _ => core.Die.d4,
         },
@@ -590,7 +615,7 @@ class _EffectPanel extends StatelessWidget {
       core.KroneAbility.schemer => 'niedriger',
       _ => null,
     };
-    // Bei Wirtshaus und Verlies sagt der Würfel nicht, wie lange.
+    // Hier sagt der Würfel nicht, wie lange.
     final (String, String)? outcome = switch (effect) {
       core.KroneCast(ability: core.KroneAbility.tavern, :final value) => (
         'Was wirkt?',
@@ -604,12 +629,26 @@ class _EffectPanel extends StatelessWidget {
         'Wen trifft es?',
         game.nameOf(target!),
       ),
+      core.KroneCast(ability: core.KroneAbility.sphinx, :final value) => (
+        'Was trifft dich?',
+        switch (value) {
+          1 => 'Niedrigere Karten',
+          2 => 'Zwei Karten weniger',
+          _ => 'Keine Fähigkeiten',
+        },
+      ),
+      core.KroneCast(ability: core.KroneAbility.secretSociety, :final roll) => (
+        'Wie viele mehr?',
+        'Bis zu ${core.kroneOneAsFive(roll)} mehr',
+      ),
       _ => null,
     };
     // So lange wäre es ohne die Schwarzmagierin.
     final plain = switch (ability) {
       core.KroneAbility.gambler => dice.single.isOdd ? 1 : 2,
       core.KroneAbility.banSeal ||
+      core.KroneAbility.blackCat ||
+      core.KroneAbility.secretPassage ||
       core.KroneAbility.echo ||
       core.KroneAbility.ironDwarf ||
       core.KroneAbility.pitLord => core.kroneOneAsFive(dice.single),
@@ -960,6 +999,16 @@ class _EffectsCorner extends StatelessWidget {
           '${cardName(card)} um ${amount.abs()} '
               '${amount < 0 ? 'niedriger' : 'höher'}',
         ),
+      for (final MapEntry(key: card, value: n) in game.counting.entries)
+        game.lookOf(card) == core.KroneAbility.phantom
+            ? (
+                'Phantom: noch $n',
+                'das Phantom noch ${KroneController.rounds(n)}',
+              )
+            : (
+                'Sammlerin: ${n == 1 ? '1 Stich' : '$n Stiche'}',
+                'die Sammlerin zählt ${n == 1 ? 'einen Stich' : '$n Stiche'}',
+              ),
       if (stored.isNotEmpty) ('Sicher: $stored', 'sicher verwahrt: $stored'),
       for (final card in game.laidBy(human))
         (

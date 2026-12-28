@@ -373,6 +373,8 @@ extension _Abilities on KroneRound {
 
   void _take(int player, KroneAbility ability, List<Card> cards) {
     _record(cards, null, player);
+    // Kommt er auf eine Hand zurück, würfelt niemand mehr um ihn.
+    if (cards.contains(_nameless)) _onStage = null;
     _hands[player] = [..._hands[player], ...cards]..sort(_byRank);
     _events.add(KroneTaken(player, ability, cards));
   }

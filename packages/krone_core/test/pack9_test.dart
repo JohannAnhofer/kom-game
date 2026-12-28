@@ -571,6 +571,50 @@ void main() {
       expect(r.events.whereType<KroneContest>(), isEmpty);
     });
 
+    test('Als Gelehrter kommt er zurück, ohne dass jemand würfelt', () {
+      final scholar = c('♠K', pack: 6);
+      final spy = c('♥D', pack: 4);
+      final r = seeded(
+        (seed) => newRound(
+          [
+            [nameless, spy, thief, ...cs('♠3 ♥3')],
+            [scholar, ...cs('♠4 ♥4 ♦4')],
+            cs('♠5 ♥5 ♦5 ♣5'),
+            cs('♠6 ♥6 ♦6 ♣6'),
+          ],
+          seed: seed,
+        ),
+        (r) => r.question!.options.single.single == KroneAbility.shifter.index,
+      );
+      for (var p = 0; p < 4; p++) {
+        r.answer(p, []);
+      }
+      r
+        ..lay(0, [c('♠3')])
+        ..lay(1, [scholar]);
+      idle(r);
+      r
+        ..lay(1, [c('♠4')])
+        ..pass(2)
+        ..pass(3)
+        ..lay(0, [nameless], as: scholar);
+      idle(r);
+      expect(r.laidBy(0), [nameless]);
+      for (final lesson in [spy, thief]) {
+        r.lay(0, [lesson]);
+        expect(r.question!.ability, KroneAbility.scholar);
+        r.answer(0, [r.question!.options.length - 1]);
+        idle(r);
+      }
+      expect(r.hand(0), contains(nameless));
+      expect(r.events.whereType<KroneContest>(), isEmpty);
+      // Erst nach dem zweiten Mal geht er weiter.
+      r.lay(0, [nameless]);
+      idle(r);
+      expect(r.hand(0), isNot(contains(nameless)));
+      expect(r.events.whereType<KroneContest>(), hasLength(1));
+    });
+
     test('Als Basilisk wirkt er wie dieser', () {
       final r = as(KroneAbility.basilisk);
       r.lay(0, [nameless]);

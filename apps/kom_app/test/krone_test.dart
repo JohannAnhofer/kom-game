@@ -295,7 +295,7 @@ _FixedTable _tableAfter(
   final start = core.kroneDeck.firstWhere(core.isStartCard);
   final played = lead.split(' ').map(_plain).toList();
   final spare = core.kroneDeck
-      .where((c) => core.kronePackOf(c) == 10 && !c.isJoker)
+      .where((c) => core.kronePackOf(c) > 7 && core.kroneAbilityOf(c) == null)
       .iterator;
   final size = max(mine.length, played.length + 2);
   final hands = [
@@ -340,7 +340,8 @@ void main() {
       (6, [2, 3]),
       (5, [6]),
       (4, [7, 8]),
-      (8, [1, 2, 3, 4, 5, 6, 7, 8]),
+      (4, [9, 10]),
+      (8, [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]),
     ]) {
       testWidgets('$size, $players Spieler: ganze Partie ohne Layoutfehler', (
         tester,
@@ -364,7 +365,10 @@ void main() {
         await tester.pump();
         expect(find.byType(SeatView), findsNWidgets(players - 1));
         expect(find.text('Runde 1 von 3'), findsOneWidget);
-        if (packs.contains(2)) {
+        if (packs.contains(9)) {
+          // Zuerst geht es um das Phantom und den Namenlosen.
+          expect(find.text('Wer beginnt?'), findsNothing);
+        } else if (packs.contains(2)) {
           expect(find.byType(DieView), findsNothing);
           expect(find.textContaining('mit der Startkarte'), findsOneWidget);
         } else {
@@ -1278,6 +1282,178 @@ void main() {
             limit: limit,
             to: 1,
           ),
+        // Pack 9 und 10.
+        for (final (ability, options, optional) in const [
+          (
+            core.KroneAbility.midnight,
+            [
+              [4],
+            ],
+            true,
+          ),
+          (
+            core.KroneAbility.sphinx,
+            [
+              [1],
+              [3],
+            ],
+            false,
+          ),
+          (
+            core.KroneAbility.phantom,
+            [
+              [1],
+              [0],
+            ],
+            false,
+          ),
+          (
+            core.KroneAbility.duelist,
+            [
+              [1],
+            ],
+            true,
+          ),
+          (
+            core.KroneAbility.tallier,
+            [
+              [2, 0, 3],
+              [0, 2, 3],
+              [1, 1, 3],
+            ],
+            true,
+          ),
+        ])
+          ask(
+            core.KroneAsk.option,
+            ability,
+            options: options,
+            optional: optional,
+          ),
+        // Der Namenlose steht mit seinem ganzen Text da.
+        for (final mask in core.kroneMasks)
+          ask(
+            core.KroneAsk.option,
+            core.KroneAbility.nameless,
+            options: [
+              [mask.index],
+            ],
+          ),
+        ask(
+          core.KroneAsk.option,
+          core.KroneAbility.mindReader,
+          options: const [
+            [1],
+          ],
+          to: 2,
+        ),
+        ask(
+          core.KroneAsk.option,
+          core.KroneAbility.privyCouncil,
+          cards: few.take(3).toList(),
+          options: [
+            [core.Rank.queen.index, 3],
+          ],
+          to: 1,
+        ),
+        ask(
+          core.KroneAsk.order,
+          core.KroneAbility.privyCouncil,
+          players: players,
+          to: 0,
+        ),
+        ask(
+          core.KroneAsk.option,
+          core.KroneAbility.moonTemple,
+          cards: few.take(1).toList(),
+          owners: const [2],
+          options: const [
+            [1],
+            [-1],
+          ],
+          optional: false,
+        ),
+        ask(
+          core.KroneAsk.option,
+          core.KroneAbility.sunTemple,
+          options: [
+            for (var i = 0; i < core.Rank.jack.index; i++) [i],
+            const [-1],
+          ],
+          to: 3,
+        ),
+        for (final ability in const [
+          core.KroneAbility.blackCat,
+          core.KroneAbility.sunTemple,
+          core.KroneAbility.tyrant,
+          core.KroneAbility.minotaur,
+        ])
+          ask(core.KroneAsk.player, ability, players: players),
+        ask(
+          core.KroneAsk.player,
+          core.KroneAbility.tyrant,
+          players: [0, ...players],
+          cards: few.take(1).toList(),
+          owners: const [2],
+          to: 2,
+        ),
+        for (final ability in const [
+          core.KroneAbility.mindReader,
+          core.KroneAbility.moonTemple,
+        ])
+          ask(
+            core.KroneAsk.cards,
+            ability,
+            cards: few.take(2).toList(),
+            owners: const [2, 2],
+          ),
+        ask(
+          core.KroneAsk.cards,
+          core.KroneAbility.secretPassage,
+          cards: few.take(2).toList(),
+          to: 2,
+          optional: false,
+        ),
+        for (final limit in const [1, 2]) ...[
+          ask(
+            core.KroneAsk.cards,
+            core.KroneAbility.secretSociety,
+            cards: few,
+            limit: limit,
+          ),
+          ask(
+            core.KroneAsk.cards,
+            core.KroneAbility.seer,
+            cards: cards,
+            limit: limit,
+          ),
+        ],
+        ask(core.KroneAsk.cards, core.KroneAbility.archmage, cards: cards),
+        ask(core.KroneAsk.cards, core.KroneAbility.archmage, cards: few),
+        ask(
+          core.KroneAsk.cards,
+          core.KroneAbility.conqueror,
+          cards: few.take(2).toList(),
+          options: [
+            for (final c in few.take(2)) [core.kroneAbilityOf(c)!.index],
+          ],
+          to: 3,
+        ),
+        for (final (ability, to) in const [
+          (core.KroneAbility.abyss, 1),
+          (core.KroneAbility.moonTemple, 0),
+          (core.KroneAbility.tyrant, 1),
+          (core.KroneAbility.mindReader, 1),
+          (core.KroneAbility.sunTemple, 1),
+        ])
+          ask(
+            core.KroneAsk.gift,
+            ability,
+            cards: few,
+            count: ability == core.KroneAbility.abyss ? 3 : 1,
+            to: to,
+            optional: false,
+          ),
       ];
       _setSize(tester, const Size(320, 568));
       for (final question in questions) {
@@ -1915,6 +2091,258 @@ void main() {
           'Resi legt ab: Förderkorb',
           'Förderkorb',
         ),
+        (
+          const core.KroneCast(
+            1,
+            core.KroneAbility.blackCat,
+            1,
+            rounds: 5,
+            target: 0,
+          ),
+          'Deine Karten sind 5 Runden lang um zwei niedriger',
+          'Resi gegen dich',
+        ),
+        (
+          const core.KroneCast(
+            1,
+            core.KroneAbility.blackCat,
+            3,
+            rounds: 6,
+            target: 2,
+          ),
+          'Die Karten von Franz sind 6 Runden lang um zwei niedriger',
+          'Verdoppelt: 6 Runden',
+        ),
+        (
+          const core.KroneCast(1, core.KroneAbility.midnight, 0, rounds: 2),
+          'Mitternacht: 2 Runden lang vergeht keine Zeit',
+          null,
+        ),
+        (
+          core.KroneCast(
+            0,
+            core.KroneAbility.secretSociety,
+            1,
+            target: 0,
+            card: judge,
+          ),
+          'Hinter Richter von dir steht jetzt der Geheimbund: bis zu 5 Karten mehr',
+          'Bis zu 5 mehr',
+        ),
+        (
+          const core.KroneCast(
+            2,
+            core.KroneAbility.secretPassage,
+            1,
+            rounds: 5,
+          ),
+          'Die Orte der anderen gehören 5 Runden lang Franz',
+          '5 Runden',
+        ),
+        (
+          const core.KroneCast(0, core.KroneAbility.privyCouncil, 1, rounds: 1),
+          'Du bestimmst eine Runde lang die Reihenfolge',
+          'eine Runde',
+        ),
+        (
+          const core.KroneCast(1, core.KroneAbility.phantom, 6, rounds: 6),
+          'Resi behält das Phantom höchstens 6 Runden lang',
+          '6 Runden',
+        ),
+        (
+          const core.KroneCast(1, core.KroneAbility.archmage, 3, rounds: 3),
+          'Der Erzmagier zaubert 3 Runden lang für Resi',
+          'Erzmagier',
+        ),
+        (
+          const core.KroneCast(
+            0,
+            core.KroneAbility.sphinx,
+            1,
+            rounds: 1,
+            value: 1,
+          ),
+          'Die Sphinx macht deine Karten für diese Runde niedriger',
+          'Niedrigere Karten',
+        ),
+        (
+          const core.KroneCast(
+            1,
+            core.KroneAbility.sphinx,
+            2,
+            rounds: 1,
+            value: 2,
+          ),
+          'Wegen der Sphinx zählen die Karten von Resi diese Runde als zwei weniger',
+          'Zwei Karten weniger',
+        ),
+        (
+          const core.KroneCast(
+            1,
+            core.KroneAbility.sphinx,
+            4,
+            rounds: 1,
+            value: 3,
+          ),
+          'Die Sphinx nimmt Resi für diese Runde alle Fähigkeiten',
+          'Keine Fähigkeiten',
+        ),
+        (
+          const core.KroneCast(
+            1,
+            core.KroneAbility.tallier,
+            0,
+            rounds: 3,
+            value: 2,
+          ),
+          'Die Karten von Resi sind 3 Runden lang um eins höher und zählen als eine mehr',
+          null,
+        ),
+        (
+          core.KroneCast(
+            0,
+            core.KroneAbility.moonTemple,
+            0,
+            rounds: -1,
+            card: judge,
+          ),
+          'Du nutzt den Mondtempel: Richter wirkt eine Runde kürzer',
+          null,
+        ),
+        (
+          const core.KroneCast(
+            1,
+            core.KroneAbility.sunTemple,
+            0,
+            target: 0,
+            value: -1,
+          ),
+          'Resi fordert von dir: eine Karte ab Bube',
+          null,
+        ),
+        (
+          core.KroneCast(
+            0,
+            core.KroneAbility.sunTemple,
+            0,
+            target: 1,
+            value: core.Rank.ten.index,
+          ),
+          'Du forderst von Resi: 10',
+          null,
+        ),
+        (
+          const core.KroneContest({0: 3, 2: 17, 3: 4}),
+          'Franz gewinnt',
+          'Namenloser',
+        ),
+        (
+          const core.KroneContest({0: 17, 2: 17}),
+          'Gleichstand, die Besten würfeln noch einmal',
+          'Namenloser',
+        ),
+        (
+          core.KroneTaken(2, core.KroneAbility.nameless, [
+            _figure(core.KroneAbility.nameless),
+          ]),
+          'Der Namenlose geht an Franz',
+          null,
+        ),
+        (
+          core.KroneTaken(0, core.KroneAbility.phantom, [
+            _figure(core.KroneAbility.phantom),
+          ]),
+          'Das Phantom geht an dich',
+          null,
+        ),
+        (
+          core.KroneTaken(0, core.KroneAbility.seer, [judge]),
+          'Die Seherin hatte recht: Du bekommst Richter',
+          null,
+        ),
+        (
+          core.KroneGone(1, _figure(core.KroneAbility.phantom)),
+          'Niemand will das Phantom, es ist fort',
+          null,
+        ),
+        (
+          core.KroneHanded(1, 0, 1, [
+            _figure(core.KroneAbility.phantom),
+          ], core.KroneAbility.phantom),
+          'Resi gibt dir das Phantom',
+          'Phantom',
+        ),
+        (
+          const core.KroneReseated(1, [
+            0,
+            3,
+            2,
+            1,
+          ], ability: core.KroneAbility.privyCouncil),
+          'Resi bestimmt: Es folgen Lisl, dann Franz, dann Resi',
+          null,
+        ),
+        (
+          core.KroneFeat(
+            0,
+            core.KroneAbility.privyCouncil,
+            target: 1,
+            cards: [judge, giant],
+          ),
+          'Du lässt Resi zurücknehmen: Richter und Riese',
+          'Resi muss diese Karten zurücknehmen.',
+        ),
+        (
+          core.KroneFeat(1, core.KroneAbility.seer, cards: [judge]),
+          'Die Seherin sagt Resi voraus: Richter',
+          'Seherin',
+        ),
+        (
+          const core.KroneFeat(0, core.KroneAbility.rebel),
+          'Die Rebellin befreit dich von allem, was schadet',
+          null,
+        ),
+        (
+          core.KroneFeat(
+            1,
+            core.KroneAbility.conqueror,
+            target: 0,
+            cards: [judge],
+            other: core.KroneAbility.judge,
+          ),
+          'Resi erobert von dir: Richter',
+          null,
+        ),
+        (
+          const core.KroneFeat(
+            1,
+            core.KroneAbility.archmage,
+            other: core.KroneAbility.coiner,
+          ),
+          'Der Erzmagier von Resi nutzt: Falschmünzer',
+          null,
+        ),
+        (
+          const core.KroneFeat(0, core.KroneAbility.duelist),
+          'Du bist mit dem Duellanten noch einmal dran',
+          null,
+        ),
+        (
+          const core.KroneJailed(
+            1,
+            0,
+            0,
+            ability: core.KroneAbility.minotaur,
+            rounds: 1,
+          ),
+          'Resi sperrt dich für eine Runde',
+          null,
+        ),
+        (
+          core.KroneDiscarded(1, core.KroneAbility.abyss, [judge, giant]),
+          'Resi legt ab: Richter und Riese',
+          'Abgrund',
+        ),
       ]) {
         final table = _tableWith(core.KroneAbility.jailer, pace: 1);
         await tester.pumpWidget(const SizedBox());
@@ -1928,6 +2356,82 @@ void main() {
         if (panel != null) expect(find.text(panel), findsOneWidget);
         expect(tester.takeException(), isNull);
         await table.settle(tester);
+        await table.close(tester);
+      }
+    });
+
+    testWidgets('Namenloser: Zuerst zieht jeder, was er kann', (tester) async {
+      _setSize(tester, const Size(320, 568));
+      final match = core.KroneMatch(
+        players: 4,
+        rules: core.KroneRules(packs: const [9]),
+        random: Random(2),
+      )..startNextRound();
+      final table = _FixedTable(match);
+      await table.show(tester);
+      final game = table.game;
+      // Franz hat das Phantom und wird noch früher gefragt.
+      expect(match.toMove, 2);
+      expect(match.round.events, isEmpty);
+      expect(find.text('Franz entscheidet noch etwas'), findsOneWidget);
+      match.answer(2, const [0]);
+      table.update();
+      await table.settle(tester);
+      expect(find.text('Namenloser'), findsOneWidget);
+      expect(find.text('Behältst du das?'), findsOneWidget);
+      final first = game.question!.options.single.single;
+      expect(
+        find.textContaining(core.KroneAbility.values[first].label),
+        findsOneWidget,
+      );
+      await tester.tap(find.text('Neu ziehen'));
+      match.answer(0, table.sent.single.cards);
+      while (match.round.question != null) {
+        final question = match.round.question!;
+        match.answer(match.toMove!, [if (!question.optional) 0]);
+      }
+      table.update();
+      await table.settle(tester);
+      expect(game.question, isNull);
+      expect(match.round.events.whereType<core.KroneRolled>(), isNotEmpty);
+      await table.close(tester);
+
+      // Wer ihn hat, sieht ihn als die gezogene Figur.
+      final card = _figure(core.KroneAbility.nameless);
+      final seat = [
+        for (var p = 0; p < 4; p++)
+          if (match.round.hand(p).contains(card)) p,
+      ].single;
+      final snapshot = core.KroneSnapshot.of(match, _seats, seat);
+      final owner = KroneController(
+        first: core.KroneSnapshot.fromJson(snapshot.toJson()),
+        send: (_) {},
+        pace: () => 0,
+      );
+      final figure = owner.figureOf(card)!;
+      expect(figure.name, isNot('Namenloser'));
+      expect(figure.icon, kroneIcon(core.KroneAbility.nameless));
+      expect(core.kroneMasks.map((a) => a.label), contains(figure.name));
+      await tester.pumpWidget(const SizedBox());
+      owner.dispose();
+    });
+
+    testWidgets('Phantom und Sammlerin zählen am Tisch mit', (tester) async {
+      _setSize(tester, const Size(320, 568));
+      for (final (ability, text) in const [
+        (core.KroneAbility.phantom, 'Phantom: noch 3'),
+        (core.KroneAbility.tallier, 'Sammlerin: 3 Stiche'),
+      ]) {
+        final table = _tableWith(ability);
+        await table.show(tester);
+        table.game.receive({
+          ...core.KroneSnapshot.of(table.match, _seats, 0).toJson(),
+          'uses': [
+            [_figure(ability).id, 3],
+          ],
+        });
+        await table.settle(tester);
+        expect(find.text(text), findsOneWidget);
         await table.close(tester);
       }
     });
