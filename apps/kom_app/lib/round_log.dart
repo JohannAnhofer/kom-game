@@ -26,6 +26,9 @@ class LogTrick {
   final List<String> details = [];
 }
 
+/// Ein sichtbarer Stich und der wievielte er ist.
+typedef NumberedTrick = (int number, LogTrick trick);
+
 /// Was in einer Runde passiert ist, soweit man es schon wissen darf.
 class RoundLog {
   RoundLog(
@@ -94,6 +97,50 @@ class RoundLog {
   bool shows(LogTrick trick) =>
       trick.visible &&
       (!onlyLastTrick || isOver || trick.winner == null || trick == _last);
+
+  /// Ob ältere Stiche noch verdeckt sind.
+  bool get hidesOlder =>
+      onlyLastTrick && course.whereType<LogTrick>().any((t) => !shows(t));
+
+  /// [course] zum Anzeigen: Stiche ([NumberedTrick]) und Zeilen ([LogLine]).
+  /// Verdeckte Stiche, zu denen es nichts zu sagen gibt, stehen zusammen in
+  /// einer Zeile.
+  List<Object> get rows {
+    final rows = <Object>[];
+    var number = 0;
+    var folded = 0;
+    void add(String text) => rows.add((text, const <Card>[]));
+    void unfold() {
+      if (folded == 0) return;
+      final from = number - folded + 1;
+      final which = switch (folded) {
+        1 => '$number.',
+        2 => '$from. und $number.',
+        _ => '$from. bis $number.',
+      };
+      add('$which Stich: verdeckt');
+      folded = 0;
+    }
+
+    for (final entry in course) {
+      if (entry is! LogTrick) {
+        unfold();
+        rows.add(entry);
+      } else if (!onlyLastTrick || shows(entry)) {
+        unfold();
+        rows.add((++number, entry));
+      } else if (entry.remarks.isEmpty) {
+        number++;
+        folded++;
+      } else {
+        unfold();
+        add('${++number}. Stich (${nameOf(entry.winner!)}): verdeckt');
+        entry.remarks.forEach(add);
+      }
+    }
+    unfold();
+    return rows;
+  }
 
   /// Der letzte fertige Stich.
   LogTrick? get _last =>

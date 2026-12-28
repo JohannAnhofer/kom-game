@@ -199,7 +199,8 @@ Auch als „German Whist“ bekannt.
 - Alle anderen Spiele: Solange die Runde läuft, sind nur der laufende und der letzte fertige Stich offen, ältere erst nach der Runde. Das macht nur die Anzeige, die Stiche waren ja für alle zu sehen.
 - Whist zu zweit: Was der Gegner verdeckt gezogen hat, steht nach der Runde da (`DuelMatch.eventsFor`).
 - Präsident und Kingsrush: Vom Tausch und von verschenkten Karten sieht man auch nach der Runde nur, was man selbst gegeben oder bekommen hat.
-- Im Code: `RoundLog` ist der Inhalt einer Runde, `widgets/round_log_sheet.dart` zeigt ihn. Schnapsen und Whist bauen ihn aus den Ständen der Runden (`playedRounds`), Präsident und Kingsrush schreiben beim Abspielen mit (`roundLogs`).
+- Teilen: „Als PDF teilen“ gibt die gezeigte Runde weiter, „Alle Runden“ alle bisher miterlebten. Auf Handy und Tablet öffnet sich das Teilen-Menü des Geräts, im Browser ebenso oder, wo es das nicht gibt, wird die Datei heruntergeladen. Im PDF steht genau das, was auch auf dem Bildschirm zu sehen ist, Verdecktes bleibt also verdeckt. Wer mit „Du“ gemeint ist, steht oben.
+- Im Code: `RoundLog` ist der Inhalt einer Runde, `widgets/round_log_sheet.dart` zeigt ihn, `log_pdf.dart` macht das PDF daraus. Schnapsen und Whist bauen ihn aus den Ständen der Runden (`playedRounds`), Präsident und Kingsrush schreiben beim Abspielen mit (`roundLogs`).
 
 ## Regeln Schnapsen zu zweit (Stand 23.12.2026)
 

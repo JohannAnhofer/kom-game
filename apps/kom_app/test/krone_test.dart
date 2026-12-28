@@ -2327,7 +2327,12 @@ void main() {
       ];
       expect(given, isNotEmpty);
       final context = tester.element(find.byType(KroneTable));
-      showRoundLogs(context, table.game, () => table.game.roundLogs);
+      showRoundLogs(
+        context,
+        table.game,
+        'Kingsrush',
+        () => table.game.roundLogs,
+      );
       await table.settle(tester);
       for (final card in given) {
         final shown = tester.widget<PlayingCard>(

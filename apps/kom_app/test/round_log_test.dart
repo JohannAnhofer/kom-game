@@ -7,6 +7,7 @@ import 'package:kom_app/game_controller.dart';
 import 'package:kom_app/knockout_controller.dart';
 import 'package:kom_app/krone_controller.dart';
 import 'package:kom_app/lan/lan_controller.dart';
+import 'package:kom_app/log_pdf.dart';
 import 'package:kom_app/round_log.dart';
 import 'package:kom_app/solo_controller.dart';
 import 'package:kom_app/table_controller.dart';
@@ -23,6 +24,7 @@ import 'package:kom_games/kom_games.dart';
 import 'package:krone_core/krone_core.dart' as krone;
 import 'package:material_ui/material_ui.dart';
 import 'package:praesident_core/praesident_core.dart' as praesident;
+import 'package:share_plus_platform_interface/share_plus_platform_interface.dart';
 import 'package:whist_core/whist_core.dart' as whist;
 
 import 'helpers.dart';
@@ -434,6 +436,79 @@ void main() {
       });
     }
   }
+
+  // Das Plugin merkt sich beim ersten Teilen, mit wem es spricht.
+  final platform = FakeShare();
+  setUpAll(() => SharePlatform.instance = platform);
+  for (final MapEntry(key: name, value: test) in cases.entries) {
+    testWidgets('$name als PDF teilen', (tester) async {
+      platform
+        ..shared.clear()
+        ..fails = false;
+      final match = test.match();
+      await _show(tester, const Size(320, 568), match.table);
+      match.finish();
+      await _playBack(tester, match.game);
+      await tester.tap(find.text('Protokoll'));
+      await _settle(tester);
+      expect(find.text('Alle Runden'), findsNothing);
+      await tapShare(tester, 'Als PDF teilen');
+      await _close(tester);
+
+      match
+        ..deal()
+        ..play(test.moves);
+      await _playBack(tester, match.game);
+      await _openFromScores(tester);
+      await tapShare(tester, 'Alle Runden');
+      expect(tester.takeException(), isNull);
+
+      final game = name.replaceFirst(' mit Orten', '');
+      expect(
+        [for (final p in platform.shared) p.fileNameOverrides!.single],
+        ['Protokoll $game Runde 1.pdf', 'Protokoll $game.pdf'],
+      );
+      for (final params in platform.shared) {
+        expect(params.sharePositionOrigin!.isEmpty, isFalse);
+        final file = params.files!.single;
+        expect(file.mimeType, 'application/pdf');
+        final bytes = (await tester.runAsync(file.readAsBytes))!;
+        expect(String.fromCharCodes(bytes.take(5)), '%PDF-');
+      }
+
+      platform.fails = true;
+      await tapShare(tester, 'Als PDF teilen');
+      expect(
+        find.text('Das Teilen hat nicht geklappt. Versuch es noch einmal.'),
+        findsOneWidget,
+      );
+      await _close(tester);
+      match.game.dispose();
+    });
+  }
+
+  testWidgets('auch ein sehr langer Stich passt ins PDF', (tester) async {
+    final cards = [
+      for (final (i, suit) in praesident.Suit.values.indexed)
+        praesident.Card(i, praesident.Rank.five, suit),
+    ];
+    final log = RoundLog(1, (p) => _names[p]);
+    for (var i = 0; i < 80; i++) {
+      log
+        ..play(i % 8, cards)
+        ..openTrick.details.add('Zeile $i');
+    }
+    log.win(0);
+    final pdf = await tester.runAsync(
+      () => roundLogPdf(
+        game: 'Präsident',
+        you: '',
+        time: DateTime(2026),
+        rounds: [log],
+      ),
+    );
+    expect(String.fromCharCodes(pdf!.take(5)), '%PDF-');
+  });
 
   testWidgets('zu zweit bleibt geheim, was der Gegner zieht', (tester) async {
     final match = _duelMatch();

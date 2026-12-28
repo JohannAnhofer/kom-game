@@ -2,8 +2,11 @@ import 'dart:math';
 
 import 'package:card_core/card_core.dart' as core;
 import 'package:material_ui/material_ui.dart';
+import 'package:share_plus/share_plus.dart';
 
+import '../app_settings.dart';
 import '../hosted_table_controller.dart';
+import '../log_pdf.dart';
 import '../round_log.dart';
 import '../theme.dart';
 import 'playing_card.dart';
@@ -16,17 +19,21 @@ const _text = TextStyle(fontSize: 16);
 void showTableLog<S>(
   BuildContext context,
   HostedTableController<S> game,
+  String name,
   RoundLog Function(S table, String Function(int) nameOf) logOf,
 ) => showRoundLogs(
   context,
   game,
+  name,
   () => [for (final table in game.playedRounds) logOf(table, game.nameOf)],
 );
 
-/// Zeigt das Protokoll mit allen [rounds], die laufende zuletzt.
+/// Zeigt das Protokoll mit allen [rounds], die laufende zuletzt. [name] ist
+/// der Name des Spiels.
 void showRoundLogs(
   BuildContext context,
   Listenable game,
+  String name,
   List<RoundLog> Function() rounds,
 ) => showModalBottomSheet<void>(
   context: context,
@@ -36,13 +43,14 @@ void showRoundLogs(
   builder: (context) => ListenableBuilder(
     // Der Tisch kann weiterspielen, während das Protokoll offen ist.
     listenable: game,
-    builder: (context, _) => _LogSheet(rounds()),
+    builder: (context, _) => _LogSheet(name, rounds()),
   ),
 );
 
 /// Das Protokoll, aufgeschlagen bei der letzten Runde.
 class _LogSheet extends StatefulWidget {
-  const _LogSheet(this.rounds);
+  const _LogSheet(this.name, this.rounds);
+  final String name;
   final List<RoundLog> rounds;
 
   @override
@@ -96,9 +104,125 @@ class _LogSheetState extends State<_LogSheet> {
               // Jede Runde beginnt wieder oben.
               key: ValueKey(log.round),
               padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
-              child: SizedBox(width: double.infinity, child: _LogPage(log)),
+              child: SizedBox(
+                width: double.infinity,
+                child: Column(
+                  children: [
+                    _ShareButtons(name: widget.name, log: log, rounds: rounds),
+                    _LogPage(log),
+                  ],
+                ),
+              ),
             ),
           ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Verschickt die gezeigte Runde oder die ganze Partie als PDF.
+class _ShareButtons extends StatefulWidget {
+  const _ShareButtons({
+    required this.name,
+    required this.log,
+    required this.rounds,
+  });
+
+  final String name;
+  final RoundLog log;
+  final List<RoundLog> rounds;
+
+  @override
+  State<_ShareButtons> createState() => _ShareButtonsState();
+}
+
+class _ShareButtonsState extends State<_ShareButtons> {
+  bool _busy = false;
+  bool _failed = false;
+
+  /// [button] gibt an, wo das Teilen-Menü auf dem iPad erscheint.
+  Future<void> _share(
+    BuildContext button,
+    List<RoundLog> rounds,
+    String title,
+  ) async {
+    final box = button.findRenderObject()! as RenderBox;
+    // Beide Ecken einzeln, denn auf Tablets ist die Oberfläche vergrößert.
+    final origin = Rect.fromPoints(
+      box.localToGlobal(Offset.zero),
+      box.localToGlobal(box.size.bottomRight(Offset.zero)),
+    );
+    final you = SettingsScope.of(context).playerName;
+    setState(() {
+      _busy = true;
+      _failed = false;
+    });
+    var failed = false;
+    try {
+      final pdf = await roundLogPdf(
+        game: widget.name,
+        you: you,
+        time: DateTime.now(),
+        rounds: rounds,
+      );
+      final file = '$title.pdf';
+      await SharePlus.instance.share(
+        ShareParams(
+          title: title,
+          subject: title,
+          files: [XFile.fromData(pdf, mimeType: 'application/pdf', name: file)],
+          fileNameOverrides: [file],
+          sharePositionOrigin: origin,
+        ),
+      );
+    } on Object catch (e) {
+      debugPrint('Teilen fehlgeschlagen: $e');
+      failed = true;
+    }
+    if (!mounted) return;
+    setState(() {
+      _busy = false;
+      _failed = failed;
+    });
+  }
+
+  Widget _button(String label, List<RoundLog> rounds, String title) => Builder(
+    builder: (context) => OutlinedButton.icon(
+      style: OutlinedButton.styleFrom(
+        padding: const EdgeInsets.symmetric(horizontal: 12),
+      ),
+      onPressed: _busy ? null : () => _share(context, rounds, title),
+      icon: const Icon(Icons.share, size: 18),
+      label: Text(label),
+    ),
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    final title = 'Protokoll ${widget.name}';
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Column(
+        children: [
+          Wrap(
+            alignment: WrapAlignment.center,
+            spacing: 8,
+            runSpacing: 4,
+            children: [
+              _button('Als PDF teilen', [
+                widget.log,
+              ], '$title ${widget.log.title}'),
+              if (widget.rounds.length > 1)
+                _button('Alle Runden', widget.rounds, title),
+            ],
+          ),
+          if (_failed)
+            const Text(
+              'Das Teilen hat nicht geklappt. Versuch es noch einmal.',
+              textAlign: TextAlign.center,
+              style: _text,
+            ),
         ],
       ),
     );
@@ -125,70 +249,27 @@ class _LogPage extends StatelessWidget {
       ],
       const _Title('Gespielte Karten'),
       if (log.course.isEmpty) const Text('Noch keine', style: _text),
-      if (log.onlyLastTrick &&
-          log.course.whereType<LogTrick>().any((t) => !log.shows(t)))
+      if (log.hidesOlder)
         const Text(
           'Ältere Stiche bleiben bis zum Ende der Runde verdeckt.',
           style: _text,
         ),
-      ..._course(),
+      for (final row in log.rows)
+        switch (row) {
+          (final int number, final LogTrick trick) => _TrickView(
+            trick,
+            number,
+            log,
+          ),
+          _ => _LineView(row as LogLine, log),
+        },
       if (log.closing.isNotEmpty) ...[
         _Title(log.closingTitle),
         for (final line in log.closing) _LineView(line, log),
       ],
     ],
   );
-
-  /// Stiche und Zeilen. Verdeckte Stiche, zu denen es nichts zu sagen gibt,
-  /// stehen zusammen in einer Zeile.
-  List<Widget> _course() {
-    final views = <Widget>[];
-    var number = 0;
-    var folded = 0;
-    void unfold() {
-      if (folded == 0) return;
-      final from = number - folded + 1;
-      final which = switch (folded) {
-        1 => '$number.',
-        2 => '$from. und $number.',
-        _ => '$from. bis $number.',
-      };
-      views.add(_LineView(('$which Stich: $_covered', const []), log));
-      folded = 0;
-    }
-
-    for (final entry in log.course) {
-      if (entry is LogTrick && log.onlyLastTrick && !log.shows(entry)) {
-        if (entry.remarks.isEmpty) {
-          number++;
-          folded++;
-          continue;
-        }
-        unfold();
-        number++;
-        final winner = log.nameOf(entry.winner!);
-        views
-          ..add(
-            _LineView(('$number. Stich ($winner): $_covered', const []), log),
-          )
-          ..addAll([
-            for (final text in entry.remarks) Text(text, style: _text),
-          ]);
-        continue;
-      }
-      unfold();
-      views.add(
-        entry is LogTrick
-            ? _TrickView(entry, ++number, log)
-            : _LineView(entry as LogLine, log),
-      );
-    }
-    unfold();
-    return views;
-  }
 }
-
-const _covered = 'verdeckt';
 
 class _Title extends StatelessWidget {
   const _Title(this.text);

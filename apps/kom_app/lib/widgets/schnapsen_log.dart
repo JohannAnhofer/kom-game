@@ -12,11 +12,16 @@ const _human = CardTableController.human;
 
 /// Zeigt das Protokoll einer Partie zu zweit.
 void showSchnapsenLog(BuildContext context, SchnapsenController game) =>
-    showTableLog(context, game, _duelLog);
+    showTableLog(context, game, 'Schnapsen zu zweit', _duelLog);
 
 /// Zeigt das Protokoll einer Partie mit Ansagen.
 void showContractLog(BuildContext context, ContractController game) =>
-    showTableLog(context, game, _contractLog);
+    showTableLog(
+      context,
+      game,
+      'Schnapsen zu ${game.playerCount == 3 ? 'dritt' : 'viert'}',
+      _contractLog,
+    );
 
 void _play(RoundLog log, int player, core.Card card, int meld) {
   log.play(player, [card]);
