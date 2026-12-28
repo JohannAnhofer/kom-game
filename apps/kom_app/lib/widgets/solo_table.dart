@@ -10,6 +10,7 @@ import 'seat_view.dart';
 import 'table_corner.dart';
 import 'table_scaffold.dart';
 import 'table_view.dart';
+import 'whist_log.dart';
 
 /// Wie eine Ansage heißt.
 String soloName(core.SoloCall call) => switch (call) {
@@ -119,6 +120,7 @@ class SoloTable extends StatelessWidget {
       scores: _Scores(game: game, withRound: false),
       prompt: _prompt,
       actions: _actions(context),
+      onLog: () => showSoloLog(context, game),
     ),
   );
 
@@ -135,18 +137,22 @@ class SoloTable extends StatelessWidget {
       thumpHaptic(context);
       action();
     };
+    final log = LogButton(onPressed: () => showSoloLog(context, game));
     // Neben dem Hinweis statt auf der Tafel: Im Querformat müsste man dort
     // erst zur Taste scrollen.
     if (game.stage == TableStage.roundOver) {
       return [
-        if (nextRoundHint == null)
+        log,
+        if (nextRoundHint == null) ...[
+          const SizedBox(width: 6),
           FilledButton(
             onPressed: game.nextRound,
             child: const Text('Nächste Runde'),
           ),
+        ],
       ];
     }
-    if (game.stage == TableStage.matchOver) return const [];
+    if (game.stage == TableStage.matchOver) return [log];
     if (game.canCall) {
       return [
         FilledButton(

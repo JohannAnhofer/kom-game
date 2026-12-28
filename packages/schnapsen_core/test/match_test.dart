@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:math';
 
 import 'package:schnapsen_core/schnapsen_core.dart';
@@ -101,6 +102,37 @@ void main() {
       expect(drawn.where((c) => c != null && c != m.board.trumpCard), isEmpty);
     }
     expect(m.events.whereType<SchnapsenDrew>().last.card, m.board.trumpCard);
+  });
+
+  test('nach der Runde sind Gezogenes und Talon offen', () {
+    final m = SchnapsenMatch(random: Random(3))..startNextRound();
+    m.play(m.toMove!, m.legalCards().first);
+    m.play(m.toMove!, m.legalCards().first);
+    const seats = [
+      SeatInfo('Johny', SeatStatus.present),
+      SeatInfo('Resi', SeatStatus.bot),
+    ];
+    SchnapsenSnapshot sent(int seat) => SchnapsenSnapshot.fromJson(
+          (jsonDecode(jsonEncode(SchnapsenSnapshot.of(m, seats, seat))) as Map)
+              .cast(),
+        );
+    expect(sent(0).talon, isNull);
+    while (!m.board.canClaim(m.toMove!)) {
+      m.play(m.toMove!, m.legalCards().first);
+    }
+    m.claim(m.toMove!);
+    for (final seat in [0, 1]) {
+      final table = sent(seat);
+      final drawn = table.events.whereType<SchnapsenDrew>();
+      expect(drawn.where((e) => e.card == null), isEmpty);
+      expect(table.talon, hasLength(m.board.talon));
+      expect(table.talon!.last, m.board.trumpCard);
+      final known = [
+        ...drawn.map((e) => e.card!),
+        ...table.talon!,
+      ];
+      expect(known.toSet(), hasLength(10));
+    }
   });
 
   test('ein verdeckt gezogener Bube bleibt auch nach dem Tausch geheim', () {

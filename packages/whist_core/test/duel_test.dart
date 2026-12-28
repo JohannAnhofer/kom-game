@@ -105,8 +105,10 @@ void main() {
         );
         expect(snapshot.dealtHand.toSet(), dealt[seat]);
         for (final e in snapshot.events.whereType<DuelDrew>()) {
-          // Nur wer den Stich verloren hat, kennt die verdeckte Karte.
-          expect(e.hidden == null, e.player == 0);
+          // Bis zum Ende der Runde kennt nur, wer den Stich verloren hat, die
+          // verdeckte Karte.
+          final playing = match.phase == WhistPhase.playing;
+          expect(e.hidden == null, playing && e.player == 0);
         }
       }
     });

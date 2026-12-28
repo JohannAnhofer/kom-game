@@ -40,6 +40,17 @@ abstract class HostedTableController<S> extends CardTableController
   @protected
   late S shown;
 
+  /// Der letzte Stand jeder fertigen Runde dieser Partie.
+  final Map<int, S> _finished = {};
+
+  /// Alle bisher miterlebten Runden, die laufende zuletzt. Sie enthält nur, was
+  /// schon abgespielt ist.
+  List<S> get playedRounds => [
+    for (final MapEntry(:key, :value) in _finished.entries)
+      if (key != roundOf(shown)) value,
+    shown,
+  ];
+
   final Queue<S> _waiting = Queue();
   bool _busy = false;
   int? _round;
@@ -181,6 +192,7 @@ abstract class HostedTableController<S> extends CardTableController
     stage = matchOver ? TableStage.matchOver : TableStage.roundOver;
     active = null;
     message = null;
+    _finished[roundOf(received)] = received;
     onRoundEnd?.call(received);
   }
 

@@ -6,6 +6,7 @@ import '../schnapsen_controller.dart';
 import '../theme.dart';
 import 'motion.dart';
 import 'playing_card.dart';
+import 'schnapsen_log.dart';
 import 'schnapsen_parts.dart';
 import 'seat_view.dart';
 import 'table_corner.dart';
@@ -72,6 +73,7 @@ class SchnapsenTable extends StatelessWidget {
       scores: _ScoreTable(game: game, withRound: false),
       prompt: _prompt,
       actions: _actions(context),
+      onLog: () => showSchnapsenLog(context, game),
     ),
   );
 
@@ -82,6 +84,10 @@ class SchnapsenTable extends StatelessWidget {
       thumpHaptic(context);
       action();
     };
+    if (game.stage == TableStage.roundOver ||
+        game.stage == TableStage.matchOver) {
+      return [LogButton(onPressed: () => showSchnapsenLog(context, game))];
+    }
     if (game.confirmingClose) {
       return confirmActions(
         'Zudrehen',

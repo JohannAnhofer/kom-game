@@ -5,6 +5,7 @@ import '../app_settings.dart';
 import '../table_controller.dart';
 import '../theme.dart';
 import 'playing_card.dart';
+import 'round_log_sheet.dart';
 import 'seat_view.dart';
 import 'table_scaffold.dart';
 import 'table_view.dart';
@@ -49,9 +50,13 @@ class GameTable extends StatelessWidget {
         scores: _ScoreTable(game: game, byScore: true),
         prompt: _prompt,
         actions: _actions(context),
+        onLog: () => _showLog(context),
       );
     },
   );
+
+  void _showLog(BuildContext context) =>
+      showRoundLogs(context, game, () => game.roundLogs);
 
   String get _prompt {
     final message = game.message;
@@ -88,6 +93,8 @@ class GameTable extends StatelessWidget {
         child: const Text('Weiter'),
       ),
     ],
+    TableStage.roundOver ||
+    TableStage.matchOver => [LogButton(onPressed: () => _showLog(context))],
     _ => [
       OutlinedButton(
         onPressed: game.canPass

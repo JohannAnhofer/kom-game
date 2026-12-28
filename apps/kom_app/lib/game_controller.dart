@@ -103,6 +103,13 @@ class GameController extends TableController {
   @override
   void submitReturn(List<Card> cards) {
     match.returnCards(TableController.human, cards);
+    final ExchangeView(:from, :to, :forced) = exchange!;
+    exchange = ExchangeView(
+      from: from,
+      to: to,
+      forced: forced,
+      returned: cards,
+    );
     _beginPlay();
   }
 

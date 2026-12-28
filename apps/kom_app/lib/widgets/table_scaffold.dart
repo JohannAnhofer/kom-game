@@ -35,6 +35,7 @@ class TableScaffold extends StatelessWidget {
     this.panel,
     this.banner,
     this.onInspect,
+    this.onLog,
   });
 
   final CardTableController game;
@@ -57,6 +58,10 @@ class TableScaffold extends StatelessWidget {
   /// Langer Druck auf eine Handkarte mit Figur.
   final void Function(core.Card)? onInspect;
 
+  /// Öffnet das Protokoll der Runde; ohne gibt es unter dem Punktestand keine
+  /// Taste dafür.
+  final VoidCallback? onLog;
+
   void _showScores(BuildContext context) => showModalBottomSheet<void>(
     context: context,
     backgroundColor: KomColors.room,
@@ -69,6 +74,15 @@ class TableScaffold extends StatelessWidget {
             const PanelHeading('Punktestand'),
             const SizedBox(height: 8),
             scores,
+            if (onLog case final onLog?) ...[
+              const SizedBox(height: 14),
+              LogButton(
+                onPressed: () {
+                  Navigator.of(context).pop();
+                  onLog();
+                },
+              ),
+            ],
           ],
         ),
       ),
@@ -273,6 +287,22 @@ class TablePanel extends StatelessWidget {
         child: child,
       ),
     ),
+  );
+}
+
+/// Taste zum Protokoll der Runde.
+class LogButton extends StatelessWidget {
+  const LogButton({super.key, required this.onPressed});
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) => OutlinedButton(
+    // Schmal, damit daneben „Nächste Runde“ Platz hat.
+    style: OutlinedButton.styleFrom(
+      padding: const EdgeInsets.symmetric(horizontal: 12),
+    ),
+    onPressed: onPressed,
+    child: const Text('Protokoll'),
   );
 }
 
