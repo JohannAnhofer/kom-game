@@ -491,7 +491,7 @@ class KroneQuestionPanel extends StatelessWidget {
       _ => 'Was dieser Zwerg bewirkt, ist dann vorbei.',
     },
     core.KroneAbility.blackCat =>
-      'Seine Karten sind dann um zwei niedriger. Der Vierer-Würfel zeigt, wie '
+      'Seine Karten zählen dann als zwei weniger. Der Vierer-Würfel zeigt, wie '
           'viele Runden.',
     core.KroneAbility.midnight =>
       '${KroneController.rounds(question.options.single.single)} lang vergeht '
@@ -546,6 +546,10 @@ class KroneQuestionPanel extends StatelessWidget {
           'ablegen lassen.',
     core.KroneAbility.tyrant =>
       'Es muss eine mit Fähigkeit sein, aber welche, sucht der Spieler aus.',
+    core.KroneAbility.duelist when question.cards.isNotEmpty =>
+      'Der Stich ist eigentlich vorbei. Legst du den Duellanten ab, bist du '
+          'gleich noch einmal dran und darfst auch deine eigenen Karten '
+          'stechen.',
     core.KroneAbility.duelist =>
       'Der Stich ist eigentlich vorbei. Mit dem Duellanten darfst du noch '
           'einmal stechen, auch deine eigenen Karten.',

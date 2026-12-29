@@ -839,7 +839,7 @@ extension _Abilities on KroneRound {
             drain();
             final roll = Die.d4.roll(_random);
             final rounds = kroneOneAsFive(roll) * factor;
-            _impose(KroneMark.lowered, card, player, target, rounds, amount: 2);
+            _impose(KroneMark.fewer, card, player, target, rounds, amount: 2);
             _events.add(
               KroneCast(player, ability, roll, rounds: rounds, target: target),
             );

@@ -1512,7 +1512,7 @@ class KroneController extends HostedTableController<KroneSnapshot> {
             'anderen nützt',
       KroneAbility.blackCat =>
         '${cast.target == human ? 'Deine Karten' : 'Die Karten von ${nameOf(cast.target!)}'} '
-            'sind $length lang um zwei niedriger',
+            'zählen $length lang als zwei weniger',
       KroneAbility.midnight =>
         'Mitternacht: ${rounds(cast.rounds)} lang vergeht keine Zeit',
       KroneAbility.secretSociety =>

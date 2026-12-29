@@ -2100,7 +2100,7 @@ void main() {
             rounds: 5,
             target: 0,
           ),
-          'Deine Karten sind 5 Runden lang um zwei niedriger',
+          'Deine Karten zählen 5 Runden lang als zwei weniger',
           'Resi gegen dich',
         ),
         (
@@ -2111,7 +2111,7 @@ void main() {
             rounds: 6,
             target: 2,
           ),
-          'Die Karten von Franz sind 6 Runden lang um zwei niedriger',
+          'Die Karten von Franz zählen 6 Runden lang als zwei weniger',
           'Verdoppelt: 6 Runden',
         ),
         (

@@ -71,10 +71,10 @@ void main() {
     expect(as([masked, skeleton]), contains((Rank.jack, 4)));
   });
 
-  test('Schwarze Katze: Die Karten sind zwei niedriger', () {
+  test('Schwarze Katze: Die Karten zählen als zwei weniger', () {
     final r = newRound([
       [blackCat, ...cs('♠3 ♥3')],
-      cs('♠4 ♥K ♥9'),
+      cs('♠4 ♥K ♣K ♦K ♠K'),
       cs('♦4 ♦5'),
       cs('♣4 ♣5'),
     ]);
@@ -82,11 +82,13 @@ void main() {
     r.choose([1]);
     final cast = casts(r, KroneAbility.blackCat).single;
     expect(cast.rounds, kroneOneAsFive(cast.roll));
-    expect(status(r, 1, KroneMark.lowered)!.amount, 2);
-    // Aus dem König wird ein Bube: zu niedrig für die Dame.
-    expect(r.situation(1).readings([c('♥K')]).single.rank, Rank.jack);
-    expect(r.hand(1), hasLength(3));
-    expect(r.toMove, 0);
+    expect(status(r, 1, KroneMark.fewer)!.amount, 2);
+    expect(status(r, 1, KroneMark.lowered), isNull);
+    // Drei Könige sind einer, vier wären zwei. Weniger als einer geht nicht.
+    final now = r.situation(1);
+    expect(now.readings(cs('♥K ♣K ♦K')).single.rank, Rank.king);
+    expect(now.readings(cs('♥K ♣K ♦K ♠K')), isEmpty);
+    expect(now.readings([c('♥K')]).single.size, 1);
   });
 
   group('Mitternacht', () {
@@ -131,7 +133,7 @@ void main() {
       r.lay(0, [blackCat]);
       r.choose([1]);
       final rounds = casts(r, KroneAbility.blackCat).single.rounds;
-      expect(status(r, 1, KroneMark.lowered)!.rounds, rounds + 2);
+      expect(status(r, 1, KroneMark.fewer)!.rounds, rounds + 2);
     });
 
     test('Die Eilbotin hilft dann nicht', () {
@@ -441,18 +443,18 @@ void main() {
       }
     });
 
-    test('zählt als eins bis drei, allein als bis zu fünf', () {
+    test('zählt als eins bis drei', () {
       final s = KroneSituation();
       Set<int> sizes(List<Card> cards) =>
           {for (final p in s.readings(cards)) p.size};
-      expect(sizes([phantom]), {1, 2, 3, 4, 5});
+      expect(sizes([phantom]), {1, 2, 3});
       expect(sizes([phantom, seventhSense]), {2, 3, 4});
     });
 
     test('geht nach dem Ausspielen an den Spieler davor', () {
       final r = haunted();
       r.answer(0, [0]);
-      r.lay(0, [phantom], size: 4);
+      r.lay(0, [phantom], size: 3);
       idle(r);
       expect(r.hand(3), contains(phantom));
       expect(casts(r, KroneAbility.phantom).last.player, 3);

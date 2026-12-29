@@ -137,20 +137,7 @@ class KroneTable extends StatelessWidget {
           return 'Du musst stechen, höher als $over';
         }
         if (game.situation.dragonOnly) {
-          final help = {
-            for (final c in game.playableCards)
-              if (game.lookOf(c) case final ability?
-                  when const {
-                    core.KroneAbility.dragon,
-                    core.KroneAbility.rebel,
-                  }.contains(ability))
-                ability,
-          };
-          return switch (help.toList()) {
-            [core.KroneAbility.rebel] => 'Gesperrt, nur die Rebellin hilft',
-            [_, _] => 'Gesperrt, nur Drache oder Rebellin',
-            _ => 'Gesperrt, nur der Drache hilft',
-          };
+          return 'Gesperrt, nur der Drache hilft';
         }
         if (game.situation.needsDragon) return 'Hier hilft nur noch der Drache';
         return '${_count(toBeat.size)} ${_height(toBeat.rank)}';

@@ -341,12 +341,12 @@ Namen und Texte der Figuren stehen in `KroneAbility`, hier das Zusammenspiel:
 - Siebter Sinn: Höchstens so hoch wie eine 2. Wie Zauberspiegel und Kraftgürtel steckt er in den Bedeutungen eines Zugs (`KronePlay.sense`).
 - Namenloser (`_masks`): Alle Fähigkeiten von Jokern sind im Topf, außer seiner eigenen. Auf der Hand ist er unantastbar, auf dem Tisch nicht. Gewürfelt wird um ihn, sobald er nicht mehr liegt. Was er kann, sieht nur, wer ihn hat, und alle, solange er liegt.
 - Sammlerin: Sie zählt nur Stiche, die man gewinnt, während man sie auf der Hand hat. Wechselt sie den Besitzer, beginnt sie von vorn.
-- Rebellin: Sie beendet alles Schädliche, was auf einen wirkt, und lässt sich weder verbieten noch stumm machen.
+- Rebellin: Sie beendet alles Schädliche, was auf einen wirkt, und lässt sich weder verbieten noch stumm machen. Wer gesperrt ist, kann sie nicht legen.
 - Seherin (`Prophecy`): Sie nennt eine Karte, die man selbst nicht hat. Der andere nutzt sie noch, am Ende des Stichs bekommt man sie erneuert.
 - Mondtempel und Sonnentempel: „Beide gespielt“ gilt für die laufende Runde, „beide aktiv“ egal bei wem, „beide deine“ nur für den eigenen Platz. Jede Zeit lässt sich mit dem Mondtempel einmal ändern, sind beide aktiv, zweimal.
 - Eroberer: Er übernimmt, was die gestochenen Karten gerade bewirkt haben, aber nicht Wächterin, Drache, Irrlicht, Basilisk, Rebellin, Sammlerin und rein Negatives.
 - Tyrann: Viermal, und wer aufgefordert wird, sucht die Karte mit Fähigkeit selbst aus.
-- Duellant: Am Ende des Stichs, nur für den, der schon gelegt hat, auch über die eigenen Karten.
+- Duellant: Am Ende des Stichs, nur für den, der schon gelegt hat, auch über die eigenen Karten. Er geht direkt aus der Hand; wer ihn vorher ausspielt, behält ihn dafür vor sich.
 - Erzmagier: Er zaubert ab der nächsten Runde und ahmt nur nach, was schon ausgespielt wurde (`_isCastable`), jedes einmal.
 - Minotaurus: Nicht den, der anspielt, jeden höchstens zweimal, und wer mehrere sperrt, muss noch jemanden übrig lassen.
 - Hydra: Orte wirken weiter. Nach zwei Karten, deren Fähigkeit wegen ihr nicht gewirkt hat, ist ein Spieler frei.

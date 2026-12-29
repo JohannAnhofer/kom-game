@@ -461,8 +461,8 @@ class KroneSituation {
         cards.where((c) => has(c, ability));
     bool isWild(Card c) => has(c, KroneAbility.juggler);
     final hasDragon = having(KroneAbility.dragon).isNotEmpty;
-    // Gesperrt darf man nur mit Drache oder Rebellin legen.
-    if (dragonOnly && !hasDragon && having(KroneAbility.rebel).isEmpty) return;
+    // Gesperrt darf man nur mit dem Drachen legen.
+    if (dragonOnly && !hasDragon) return;
     final beatsAll = hasDragon || having(KroneAbility.willOWisp).isNotEmpty;
 
     // Ohne eine Karte, die zählt, geht es nicht.
@@ -650,7 +650,7 @@ class KroneSituation {
       }
       final frauds = having(KroneAbility.impostor);
       final ghosts = having(KroneAbility.phantom);
-      final ghostly = (cards.length == 1 ? 4 : 2) * ghosts.length;
+      final ghostly = 2 * ghosts.length;
       add(
         rank,
         up,
@@ -927,7 +927,6 @@ class KroneSituation {
         KroneAbility.doppelganger,
         KroneAbility.shifter,
         KroneAbility.phantom,
-        KroneAbility.rebel,
       }.contains(abilityOf(card)) ||
       crowds.containsKey(card) ||
       jumpsIn && abilityOf(card) == KroneAbility.huntress ||
@@ -942,7 +941,6 @@ class KroneSituation {
   /// kommt ganz zum Schluss.
   int _worth(Card card) => switch (abilityOf(card)) {
         KroneAbility.dragon when dragonOnly || needsDragon => 0,
-        KroneAbility.rebel when dragonOnly => 0,
         _ when isMuted(card) => 3,
         null => 1,
         _ => 2,

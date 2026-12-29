@@ -788,20 +788,28 @@ extension _Pack10 on KroneRound {
   // --- Duellant ------------------------------------------------------------
 
   /// Am Ende des Stichs darf mit dem Duellanten noch einmal ran, wer schon
-  /// gelegt hat, auch wenn er ihn gerade gewinnt. Ob jemand gefragt wird.
+  /// gelegt hat, auch wenn er ihn gerade gewinnt. Der Duellant kann schon
+  /// liegen oder kommt dafür aus der Hand. Ob jemand gefragt wird.
   bool _offerDuel() {
     const ability = KroneAbility.duelist;
     for (final p in [..._after(_trickWinner), _trickWinner]) {
       if (!isPlaying(p) || _isSkipped(p) || _keepsDuel.contains(p)) continue;
       if (!_trick.any((e) => e.player == p)) continue;
       final duelist = _ready(p, ability).firstOrNull;
-      if (duelist == null || situation(p).plays(_hands[p]).isEmpty) continue;
+      final fresh = duelist == null ? _eventOf(p, ability) : null;
+      if (duelist == null && fresh == null) continue;
+      final rest = [
+        for (final c in _hands[p])
+          if (c != fresh) c,
+      ];
+      if (situation(p).plays(rest).isEmpty) continue;
       _ask(
         KroneQuestion(
           _decider(p),
           KroneAsk.option,
           ability,
           on: p,
+          cards: [if (fresh != null) fresh],
           options: const [
             [1],
           ],
@@ -811,9 +819,14 @@ extension _Pack10 on KroneRound {
             _keepsDuel.add(p);
             return _wrapUp();
           }
-          _useItem(duelist);
+          if (duelist != null) {
+            _useItem(duelist);
+          } else {
+            _useUp(fresh!, ability);
+            _discard(p, ability, [fresh], loss: false);
+          }
           _events.add(KroneFeat(p, ability));
-          _turnTo(p);
+          _first([() => _turnTo(p)]);
         },
       );
       return true;

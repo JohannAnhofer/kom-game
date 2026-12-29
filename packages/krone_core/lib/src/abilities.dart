@@ -972,7 +972,7 @@ enum KroneAbility {
     [KroneKind.attack],
     KroneUse.acts,
     'Bestimme einen Mitspieler und wirf den Vierer-Würfel, eine 1 zählt als 5. '
-        'So viele Runden sind seine Karten um zwei niedriger.',
+        'So viele Runden zählen seine Karten als zwei weniger.',
     doubles: true,
   ),
   midnight(
@@ -1043,8 +1043,7 @@ enum KroneAbility {
     'Phantom',
     [KroneKind.support],
     KroneUse.counts,
-    'Es zählt als bis zu drei Karten, allein gelegt sogar als bis zu fünf. '
-        'Danach geht es an den Spieler vor dir, spätestens nach so vielen '
+    'Es zählt als bis zu drei Karten. Danach geht es an den Spieler vor dir, spätestens nach so vielen '
         'Runden, wie der Sechser-Würfel zeigt. Wer es bekommt, darf es gleich '
         'weitergeben. Will es niemand, ist es fort.',
   ),
@@ -1089,8 +1088,8 @@ enum KroneAbility {
     [KroneKind.counter],
     KroneUse.acts,
     'Alles, was dir gerade schadet, ist für dich vorbei. Niemand kann sie '
-        'verbieten oder ihr die Fähigkeit nehmen, und du darfst sie auch '
-        'legen, wenn du gesperrt bist.',
+        'verbieten oder ihr die Fähigkeit nehmen. Gegen eine Sperre hilft sie '
+        'nicht, denn gesperrt kannst du sie nicht legen.',
   ),
   seer(
     'Seherin',
@@ -1132,9 +1131,10 @@ enum KroneAbility {
     'Duellant',
     [KroneKind.support],
     KroneUse.acts,
-    'Er bleibt vor dir liegen. Hast du im Stich schon gelegt, kannst du ihn am '
-        'Ende des Stichs ablegen: Du bist noch einmal an der Reihe und darfst '
-        'auch deine eigenen Karten stechen.',
+    'Hast du im Stich schon gelegt, kannst du ihn am Ende des Stichs aus der '
+        'Hand ablegen: Du bist gleich noch einmal an der Reihe und darfst auch '
+        'deine eigenen Karten stechen. Spielst du ihn aus, bleibt er dafür vor '
+        'dir liegen.',
   ),
   sunTemple(
     'Sonnentempel',

@@ -123,7 +123,7 @@ void main() {
   });
 
   group('Rebellin', () {
-    test('beendet eine Sperre, obwohl man gesperrt ist', () {
+    test('hilft nicht, wenn man gesperrt ist', () {
       final r = newRound(seed: 2, [
         [jailer, ...cs('♠3 ♥3 ♦3')],
         [rebel, ...cs('♠4 ♥4')],
@@ -136,10 +136,8 @@ void main() {
       final locked = r.lockedFor(1);
       expect(locked, greaterThan(0));
       r.lay(0, [n('♠3')]);
-      expect(r.toMove, 1);
-      expect(r.situation(1).readings([n('♠4')]), isEmpty);
-      r.lay(1, [rebel]);
-      expect(r.lockedFor(1), 0);
+      expect(r.toMove, isNot(1));
+      expect(r.situation(1).readings([rebel]), isEmpty);
     });
 
     test('Niemand kann sie verbieten', () {
@@ -152,7 +150,7 @@ void main() {
       );
     });
 
-    test('macht die eigenen Karten wieder höher', () {
+    test('macht rückgängig, dass die eigenen Karten weniger zählen', () {
       final r = newRound([
         [blackCat, ...cs('♠3 ♥3')],
         [rebel, ...cs('♠4 ♥4 ♠2')],
@@ -163,9 +161,9 @@ void main() {
       r.choose([1]);
       idle(r);
       r.lay(0, [n('♠3')]);
-      expect(status(r, 1, KroneMark.lowered), isNotNull);
+      expect(status(r, 1, KroneMark.fewer), isNotNull);
       r.lay(1, [rebel]);
-      expect(status(r, 1, KroneMark.lowered), isNull);
+      expect(status(r, 1, KroneMark.fewer), isNull);
     });
   });
 
@@ -334,15 +332,15 @@ void main() {
     idle(r);
     r.lay(2, [blackCat]);
     r.choose([3]);
-    expect(status(r, 3, KroneMark.lowered), isNotNull);
+    expect(status(r, 3, KroneMark.fewer), isNotNull);
     r.lay(1, [n('♠2')]);
     expect(r.question!.ability, KroneAbility.conqueror);
     r.choose([blackCat]);
-    expect(status(r, 3, KroneMark.lowered), isNull);
+    expect(status(r, 3, KroneMark.fewer), isNull);
     expect(r.question!.ability, KroneAbility.blackCat);
     expect(r.question!.player, 1);
     r.choose([2]);
-    expect(status(r, 2, KroneMark.lowered), isNotNull);
+    expect(status(r, 2, KroneMark.fewer), isNotNull);
     expect(r.laidBy(1), isEmpty);
   });
 
@@ -399,6 +397,42 @@ void main() {
       expect(r.laidBy(0), isEmpty);
     });
 
+    test('kommt am Ende des Stichs direkt aus der Hand', () {
+      final r = newRound([
+        [duelist, ...cs('♠3 ♥3 ♠2')],
+        cs('♠4 ♥4 ♦4'),
+        cs('♠5 ♥5 ♦5'),
+        cs('♠6 ♥6 ♦6'),
+      ]);
+      r.lay(0, [n('♠3')]);
+      r.lay(1, [n('♠4')]);
+      r.pass(2);
+      r.pass(3);
+      final q = r.question!;
+      expect(q.ability, KroneAbility.duelist);
+      expect(q.cards, [duelist]);
+      r.answer(0, [0]);
+      expect(r.hand(0), isNot(contains(duelist)));
+      expect(r.laidBy(0), isEmpty);
+      expect(r.toMove, 0);
+      r.lay(0, [n('♠2')]);
+      expect(r.events.whereType<KroneTrickWon>().last.player, 0);
+    });
+
+    test('Wer damit nicht stechen könnte, wird nicht gefragt', () {
+      final r = newRound([
+        [duelist, ...cs('♠3 ♥3')],
+        cs('♠4 ♥4 ♦A'),
+        cs('♠5 ♥5 ♦5'),
+        cs('♠6 ♥6 ♦6'),
+      ]);
+      r.lay(0, [n('♠3')]);
+      r.lay(1, [n('♦A')]);
+      idle(r);
+      expect(r.hand(0), contains(duelist));
+      expect(r.events.whereType<KroneTrickWon>().last.player, 1);
+    });
+
     test('Wer nicht gelegt hat, wird nicht gefragt', () {
       final r = newRound([
         [duelist, ...cs('♠3 ♥3 ♠2')],
@@ -448,7 +482,7 @@ void main() {
       r.answer(0, [0]);
       expect(r.question!.ability, KroneAbility.blackCat);
       r.choose([2]);
-      expect(status(r, 2, KroneMark.lowered)!.amount, 2);
+      expect(status(r, 2, KroneMark.fewer)!.amount, 2);
       expect(r.laidBy(0), [archmage]);
       expect(r.uses[archmage], 2);
       r.lay(0, [n('♠3')]);
