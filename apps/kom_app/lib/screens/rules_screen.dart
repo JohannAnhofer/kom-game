@@ -416,8 +416,9 @@ class RulesScreen extends StatelessWidget {
     (
       '20 und 40',
       'Hast du beim Anspielen König und Dame einer Farbe, sagst du sie an, '
-          'indem du eine der beiden ausspielst: 20 Augen, in Trumpf 40. Sie '
-          'zählen, sobald du einen Stich hast.',
+          'indem du eine der beiden ausspielst: 20 Augen, in Trumpf 40. Alle '
+          'am Tisch sehen dabei das Paar, die zweite Karte bleibt auf deiner '
+          'Hand. Die Augen zählen, sobald du einen Stich hast.',
     ),
     (
       'Trumpfbube tauschen',

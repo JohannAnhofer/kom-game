@@ -2,6 +2,7 @@ import 'package:schnapsen_core/schnapsen_core.dart';
 
 import 'card_table_controller.dart';
 import 'hosted_table_controller.dart';
+import 'schnapsen_controller.dart' show pairMeld;
 import 'widgets/playing_card.dart' show suitName;
 
 /// Ein Tisch mit Schnapsen mit Ansagen, zu dritt oder zu viert.
@@ -374,7 +375,7 @@ class ContractController extends HostedTableController<ContractSnapshot> {
           board.apply(event);
           active = p;
           if (p == human) _hand = [..._hand]..remove(card);
-          addToPile(p, [card]);
+          addToPile(p, [card], meld: pairMeld(card, meld));
           message = meld == 0
               ? null
               : _does(p, 'sagst $meld an', 'sagt $meld an');
