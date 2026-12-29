@@ -20,7 +20,8 @@ class ContractSnapshot {
     this.talon,
   });
 
-  /// Der Stand von [match] aus Sicht von Platz [seat].
+  /// Der Stand von [match] aus Sicht von Platz [seat], beim Platz hinter dem
+  /// letzten für Zuschauer.
   factory ContractSnapshot.of(
     ContractMatch match,
     List<SeatInfo> seats,
@@ -34,7 +35,7 @@ class ContractSnapshot {
       phase: match.phase,
       scores: [for (var p = 0; p < n; p++) match.scores[(p + seat) % n]],
       dealer: turned(match.dealer),
-      dealt: match.dealt(seat),
+      dealt: seat < n ? match.dealt(seat) : const [],
       events: [
         for (final e in match.eventsFor(seat))
           switch (e) {

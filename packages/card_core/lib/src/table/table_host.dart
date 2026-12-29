@@ -30,7 +30,8 @@ class _Person {
 /// dem Online-Server und kennt den Transportweg nicht.
 ///
 /// Der Gastgeber setzt sich mit der ersten [connect]-Verbindung selbst an
-/// den Tisch. Freie Plätze übernimmt die KI.
+/// den Tisch, oder sein Gerät zeigt mit [watch] nur den Tisch. Freie Plätze
+/// übernimmt die KI.
 class TableHost {
   TableHost({
     required int size,
@@ -86,6 +87,9 @@ class TableHost {
   /// Alle Menschen, der Gastgeber zuerst. Vor der Partie zugleich die
   /// Sitzordnung im Uhrzeigersinn.
   final List<_Person> _people = [];
+
+  /// Geräte ohne eigenen Platz, z. B. der Fernseher, auf dem der Tisch läuft.
+  final List<TableLink> _watchers = [];
   TableMatch? _match;
   List<String> _names = const [];
 
@@ -124,6 +128,23 @@ class TableHost {
 
   /// Niemand will an den Tisch zurück.
   bool get isAbandoned => _people.every((p) => p.left);
+
+  /// Zeigt den Tisch auf einem Gerät ohne eigenen Platz. Es sieht nur, was
+  /// alle sehen, und kann selbst nichts schicken: Wer den Tisch leitet, ruft
+  /// [start] und die anderen Tasten direkt auf.
+  void watch(TableLink link) {
+    if (_closed) {
+      link.close();
+      return;
+    }
+    _watchers.add(link);
+    link.messages.listen(
+      (_) {},
+      onError: (Object _) {},
+      onDone: () => _watchers.remove(link),
+    );
+    _changed();
+  }
 
   /// Verbindet ein Gerät mit dem Tisch.
   void connect(TableLink link) {
@@ -203,8 +224,10 @@ class TableHost {
     if (_closed) return;
     person.link = null;
     // Vor der Partie wird der Platz gleich wieder frei. Der Gastgeber sitzt
-    // immer am Tisch.
-    if (!isPlaying && person != _people.first) _people.remove(person);
+    // immer am Tisch, außer der Tisch läuft auf einem Gerät ohne Platz.
+    if (!isPlaying && (person != _people.first || _watchers.isNotEmpty)) {
+      _people.remove(person);
+    }
     _changed();
   }
 
@@ -275,6 +298,10 @@ class TableHost {
       person?.link?.send(
         SaidMessage((speaker - seat + _size) % _size, taunt).toJson(),
       );
+    }
+    if (_seats.isEmpty) return;
+    for (final link in _watchers) {
+      link.send(SaidMessage(speaker, taunt).toJson());
     }
   }
 
@@ -390,7 +417,7 @@ class TableHost {
     if (!(_match?.isOver ?? false)) return;
     _match = null;
     _seats = const [];
-    final host = _people.first;
+    final host = _watchers.isEmpty ? _people.first : null;
     _people.removeWhere((p) => p != host && p.link == null);
     _changed();
   }
@@ -406,6 +433,11 @@ class TableHost {
     for (final p in _people.toList()) {
       p.link
         ?..send(const ClosedMessage().toJson())
+        ..close();
+    }
+    for (final link in _watchers.toList()) {
+      link
+        ..send(const ClosedMessage().toJson())
         ..close();
     }
   }
@@ -466,6 +498,12 @@ class TableHost {
         ).toJson(),
       );
     }
+    for (final link in _watchers) {
+      link.send(
+        SnapshotMessage(_game.id, match.view(_size, infos), youLead: true)
+            .toJson(),
+      );
+    }
     _waitForAway(match);
     _maybeBotTurn(match);
   }
@@ -479,23 +517,27 @@ class TableHost {
           p.link == null ? SeatStatus.away : SeatStatus.present,
         ),
     ];
+    void send(TableLink? link, int you) => link?.send(
+          LobbyMessage(
+            LobbyView(
+              people: people,
+              you: you,
+              size: _size,
+              game: _game.id,
+              rules: _game.rules,
+              partner: partner == null ? null : _people.indexOf(partner),
+              minSize: _game.minSize,
+              maxSize: _game.maxSize,
+              hasPartners: _game.hasPartners,
+              code: code,
+            ),
+          ).toJson(),
+        );
     for (final (i, person) in _people.indexed) {
-      person.link?.send(
-        LobbyMessage(
-          LobbyView(
-            people: people,
-            you: i,
-            size: _size,
-            game: _game.id,
-            rules: _game.rules,
-            partner: partner == null ? null : _people.indexOf(partner),
-            minSize: _game.minSize,
-            maxSize: _game.maxSize,
-            hasPartners: _game.hasPartners,
-            code: code,
-          ),
-        ).toJson(),
-      );
+      send(person.link, i);
+    }
+    for (final link in _watchers) {
+      send(link, LobbyView.watcher);
     }
   }
 

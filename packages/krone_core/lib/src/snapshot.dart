@@ -32,7 +32,8 @@ class KroneSnapshot {
     this.closed = const {},
   });
 
-  /// Der Stand von [match] aus Sicht von Platz [seat].
+  /// Der Stand von [match] aus Sicht von Platz [seat], beim Platz hinter dem
+  /// letzten für Zuschauer.
   factory KroneSnapshot.of(KroneMatch match, List<SeatInfo> seats, int seat) {
     final n = match.players;
     int turned(int p) => (p - seat) % n;
@@ -51,11 +52,12 @@ class KroneSnapshot {
       scores: fromHere(match.scores),
       lastFinishOrder: match.lastFinishOrder?.map(turned).toList(),
       dealtSizes: fromHere(match.dealtSizes),
-      hand: match.round.hand(seat),
+      hand: seat < n ? match.round.hand(seat) : const [],
       events: [for (final e in match.round.events) e.seenBy(seat, n)],
       toMove: match.toMove == null || secret ? null : turned(match.toMove!),
       question: question?.player == seat ? question!.seenBy(seat, n) : null,
-      situation: match.round.outlook(seat),
+      situation:
+          seat < n ? match.round.outlook(seat) : match.round.publicSituation,
       bans: match.round.bansFor(seat),
       statuses: [for (final s in match.round.statuses) s.seenBy(seat, n)],
       laid: fromHere([for (var p = 0; p < n; p++) match.round.laidBy(p)]),

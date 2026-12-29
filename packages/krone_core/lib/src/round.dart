@@ -659,6 +659,24 @@ class KroneRound {
   KroneSituation outlook(int player) =>
       _outlook(player, jumpsIn: mayJumpIn(player));
 
+  /// Was alle über die Karten auf dem Tisch wissen, für Zuschauer. Was der
+  /// Namenlose kann, gehört erst dazu, wenn er gespielt ist.
+  KroneSituation get publicSituation => KroneSituation(
+        toBeat: toBeat,
+        spent: spent,
+        copyable: kroneCopyable(_events),
+        lastUsed: _lastUsed,
+        risen: _risen,
+        swapped: {
+          for (final MapEntry(key: c, value: swap) in _swaps.entries)
+            c: swap.$1,
+          if (_masks[_onStage] case final mask?) _nameless!: mask,
+        },
+        lifts: _changes(playerCount),
+        learned: _learned,
+        crowds: _crowdSizes,
+      );
+
   /// Was [player] legen darf, wenn er am Zug ist.
   KroneSituation situation(int player) => _outlook(player, jumpsIn: false);
 
@@ -762,17 +780,20 @@ class KroneRound {
       stored: storedBy(player),
       learned: _learned,
       jumpsIn: jumpsIn,
-      crowds: {
-        for (final c in _crowds)
-          c.card: _crowds
-              .where((o) => o.card == c.card)
-              .fold(0, (most, o) => max(most, o.amount)),
-      },
+      crowds: _crowdSizes,
       sense: _sensed.contains(player)
           ? null
           : _ready(player, KroneAbility.seventhSense).firstOrNull?.card,
     );
   }
+
+  /// Als wie viele mehr zählt, was man mit den Karten des Geheimbunds legt.
+  Map<Card, int> get _crowdSizes => {
+        for (final c in _crowds)
+          c.card: _crowds
+              .where((o) => o.card == c.card)
+              .fold(0, (most, o) => max(most, o.amount)),
+      };
 
   /// Um wie viel jede Karte höher oder niedriger ist. Es zählen die stärkste
   /// Erhöhung und die stärkste Erniedrigung.

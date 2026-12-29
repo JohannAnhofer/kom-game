@@ -19,7 +19,8 @@ class KnockoutSnapshot {
     required this.toMove,
   });
 
-  /// Der Stand von [match] aus Sicht von Platz [seat].
+  /// Der Stand von [match] aus Sicht von Platz [seat], beim Platz hinter dem
+  /// letzten für Zuschauer.
   factory KnockoutSnapshot.of(
     KnockoutMatch match,
     List<SeatInfo> seats,
@@ -36,7 +37,7 @@ class KnockoutSnapshot {
       ],
       graceUsed: match.graceUsed,
       start: match.start.turned(seat),
-      hand: match.hand(seat),
+      hand: seat < n ? match.hand(seat) : const [],
       events: [
         for (final e in match.events)
           switch (e) {

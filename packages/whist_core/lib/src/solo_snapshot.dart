@@ -23,7 +23,8 @@ class SoloSnapshot {
     required this.toMove,
   });
 
-  /// Der Stand von [match] aus Sicht von Platz [seat].
+  /// Der Stand von [match] aus Sicht von Platz [seat], beim Platz hinter dem
+  /// letzten für Zuschauer.
   factory SoloSnapshot.of(SoloMatch match, List<SeatInfo> seats, int seat) {
     int turned(int p) => (p - seat) % whistPlayers;
     List<T> turnedList<T>(List<T> list) => [
@@ -39,7 +40,7 @@ class SoloSnapshot {
       scores: turnedList(match.scores),
       dealer: turned(match.dealer),
       turnUp: match.board.turnUp,
-      hand: match.hand(seat),
+      hand: seat < whistPlayers ? match.hand(seat) : const [],
       openHand: match.openHand,
       events: [
         for (final e in match.events)

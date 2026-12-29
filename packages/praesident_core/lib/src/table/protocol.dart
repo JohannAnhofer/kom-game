@@ -64,7 +64,8 @@ class TableSnapshot {
     required this.toMove,
   });
 
-  /// Der Stand von [match] aus Sicht von Platz [seat].
+  /// Der Stand von [match] aus Sicht von Platz [seat], beim Platz hinter dem
+  /// letzten für Zuschauer.
   factory TableSnapshot.of(Match match, List<SeatInfo> seats, int seat) {
     final n = match.playerCount;
     int turned(int p) => (p - seat + n) % n;
@@ -80,7 +81,7 @@ class TableSnapshot {
       phase: match.phase,
       scores: [for (var p = 0; p < n; p++) match.scores[original(p)]],
       lastFinishOrder: match.lastFinishOrder?.map(turned).toList(),
-      hand: match.hand(seat),
+      hand: seat < n ? match.hand(seat) : const [],
       handSizes: [for (var p = 0; p < n; p++) match.hand(original(p)).length],
       exchange: own == null
           ? null

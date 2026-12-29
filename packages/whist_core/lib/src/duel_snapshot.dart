@@ -5,7 +5,8 @@ import 'match.dart' show WhistPhase;
 import 'rules.dart';
 
 /// Alles, was ein Spieler von der laufenden Partie zu zweit sehen darf. Der
-/// Empfänger ist immer Platz 0. Die Karten des Gegners sind nie enthalten.
+/// Empfänger ist immer Platz 0. Die Karten des Gegners sind nie enthalten, für
+/// Zuschauer auch nicht, was verdeckt gezogen wurde.
 class DuelSnapshot {
   DuelSnapshot({
     required this.seats,
@@ -20,18 +21,20 @@ class DuelSnapshot {
     required this.toMove,
   });
 
-  /// Der Stand von [match] aus Sicht von Platz [seat].
+  /// Der Stand von [match] aus Sicht von Platz [seat], beim Platz hinter dem
+  /// letzten für Zuschauer.
   factory DuelSnapshot.of(DuelMatch match, List<SeatInfo> seats, int seat) {
     int turned(int p) => (p - seat) % duelPlayers;
+    final own = seat % duelPlayers;
     return DuelSnapshot(
-      seats: [seats[seat], seats[1 - seat]],
+      seats: [seats[own], seats[1 - own]],
       rules: match.rules,
       roundNumber: match.roundNumber,
       phase: match.phase,
-      scores: [match.scores[seat], match.scores[1 - seat]],
+      scores: [match.scores[own], match.scores[1 - own]],
       dealer: turned(match.dealer),
       trumpCard: match.board.trumpCard,
-      hand: match.hand(seat),
+      hand: seat < duelPlayers ? match.hand(seat) : const [],
       events: [
         for (final e in match.eventsFor(seat))
           switch (e) {
