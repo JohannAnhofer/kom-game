@@ -164,8 +164,15 @@ sealed class KroneEvent {
         KroneAnnounced(p, KroneAbility.values.byName(ability), target),
       ['item', final int p, final int id, final int left] =>
         KroneItemUsed(p, kroneDeck[id], left),
-      ['seats', final int p, final List<Object?> seating] =>
-        KroneReseated(p, seating.cast<int>()),
+      ['seats', final int p, final List<Object?> seating, final String by] =>
+        KroneReseated(
+          p,
+          seating.cast<int>(),
+          ability: KroneAbility.values.byName(by),
+        ),
+      ['contest', final List<Object?> rolls] => KroneContest({
+          for (final r in rolls) (r! as List)[0] as int: (r as List)[1] as int,
+        }),
       ['puppet', final int p, final int target, final c, final int tricks] =>
         KronePuppet(p, target, cards(c), tricks: tricks),
       ['retreat', final int p, final int id] => KroneRetreat(p, kroneDeck[id]),
@@ -897,20 +904,49 @@ class KroneItemUsed extends KroneEvent {
   List<Object?> toJson() => ['item', player, card.id, left];
 }
 
-/// Mahlstrom: Reihum ist jetzt in der Reihenfolge [seating] jeder dran.
+/// Reihum ist jetzt in der Reihenfolge [seating] jeder dran, durch den Mahlstrom
+/// für den Rest der Runde, durch den Geheimrat nur in diesem Stich.
 class KroneReseated extends KroneEvent {
-  const KroneReseated(this.player, this.seating);
+  const KroneReseated(
+    this.player,
+    this.seating, {
+    this.ability = KroneAbility.maelstrom,
+  });
   final int player;
   final List<int> seating;
+  final KroneAbility ability;
 
   @override
   KroneReseated seenBy(int viewer, int players) => KroneReseated(
         (player - viewer) % players,
         [for (final p in seating) (p - viewer) % players],
+        ability: ability,
       );
 
   @override
-  List<Object?> toJson() => ['seats', player, seating];
+  List<Object?> toJson() => ['seats', player, seating, ability.name];
+}
+
+/// So würfeln alle, die ihn noch nicht gespielt haben, um den Namenlosen.
+class KroneContest extends KroneEvent {
+  const KroneContest(this.rolls);
+
+  /// Spieler und ihre Augenzahl.
+  final Map<int, int> rolls;
+
+  @override
+  KroneContest seenBy(int viewer, int players) => KroneContest({
+        for (final MapEntry(key: p, value: roll) in rolls.entries)
+          (p - viewer) % players: roll,
+      });
+
+  @override
+  List<Object?> toJson() => [
+        'contest',
+        [
+          for (final MapEntry(key: p, value: roll) in rolls.entries) [p, roll],
+        ],
+      ];
 }
 
 /// Sirene: Bis zum nächsten Stich spielt [player] auch für [target].

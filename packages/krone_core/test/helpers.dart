@@ -2,9 +2,18 @@ import 'dart:math';
 
 import 'package:krone_core/krone_core.dart';
 
+/// Sobald ein Test hier Karten aus Pack 10 holt, haben sie keine Fähigkeiten.
+/// Nur `pack10_test.dart` tut das nicht.
+final bool _plain = () {
+  kroneBlankPack(10);
+  return true;
+}();
+
 /// Die Karte aus Pack [pack], z. B. `c('♠D')` oder `c('Joker')`.
-Card c(String name, {int pack = 10}) =>
-    kroneDeck.firstWhere((c) => '$c' == name && kronePackOf(c) == pack);
+Card c(String name, {int pack = 10}) {
+  assert(pack != 10 || _plain);
+  return kroneDeck.firstWhere((c) => '$c' == name && kronePackOf(c) == pack);
+}
 
 /// Karten ohne Fähigkeit aus Pack 10, durch Leerzeichen getrennt.
 List<Card> cs(String names) => [for (final n in names.split(' ')) c(n)];

@@ -19,10 +19,14 @@ String kroneAsk(
   core.KroneQuestion question,
   String Function(int player) nameOf,
 ) => switch (question.ability) {
-  _ when question.isGift =>
-    question.count == 1
-        ? 'Welche Karte gibst du?'
-        : 'Welche ${question.count} Karten gibst du?',
+  _ when question.isGift => [
+    question.count == 1 ? 'Welche Karte' : 'Welche ${question.count} Karten',
+    switch (question.ability) {
+      core.KroneAbility.abyss || core.KroneAbility.moonTemple => 'legst du ab?',
+      core.KroneAbility.tyrant => 'zeigst du?',
+      _ => 'gibst du?',
+    },
+  ].join(' '),
   null => 'Was nutzt du?',
   _ when kroneOpensPlace(question) => 'Ort wechseln?',
   core.KroneAbility.huntress => 'Wen überspringst du?',
@@ -126,6 +130,34 @@ String kroneAsk(
     _ when question.to != null => 'Was nimmst du?',
     _ => 'Welchen Zwerg beendest du?',
   },
+  core.KroneAbility.blackCat => 'Wen trifft sie?',
+  core.KroneAbility.midnight => 'Hältst du die Zeit an?',
+  core.KroneAbility.mindReader when question.ask == core.KroneAsk.cards =>
+    'Was nimmst du?',
+  core.KroneAbility.mindReader =>
+    'Liest du die Gedanken von ${nameOf(question.to!)}?',
+  core.KroneAbility.secretSociety => 'Hinter welcher Karte steht er?',
+  core.KroneAbility.secretPassage => 'Welchen Ort von ${nameOf(question.to!)}?',
+  core.KroneAbility.sphinx => 'Was soll gelten?',
+  core.KroneAbility.privyCouncil when question.ask == core.KroneAsk.order =>
+    'Wer folgt ${question.to == KroneController.human ? 'dir' : nameOf(question.to!)}?',
+  core.KroneAbility.privyCouncil => 'Erlaubst du das?',
+  core.KroneAbility.phantom => 'Behältst du es?',
+  core.KroneAbility.nameless => 'Behältst du das?',
+  core.KroneAbility.tallier => 'Was bekommst du?',
+  core.KroneAbility.seer => 'Welche Karte willst du?',
+  core.KroneAbility.moonTemple when question.ask == core.KroneAsk.option =>
+    'Länger oder kürzer?',
+  core.KroneAbility.moonTemple => 'Welche Zeit änderst du?',
+  core.KroneAbility.sunTemple when question.ask == core.KroneAsk.option =>
+    'Welche Höhe von ${nameOf(question.to!)}?',
+  core.KroneAbility.sunTemple => 'Von wem forderst du?',
+  core.KroneAbility.conqueror => 'Welche Fähigkeit eroberst du?',
+  core.KroneAbility.tyrant when question.cards.isNotEmpty => 'Wohin damit?',
+  core.KroneAbility.tyrant => 'Wer zeigt dir eine Karte?',
+  core.KroneAbility.duelist => 'Legst du noch einmal?',
+  core.KroneAbility.archmage => 'Was macht er nach?',
+  core.KroneAbility.minotaur => 'Wen sperrst du?',
   _ => 'Nutzt du die Fähigkeit?',
 };
 
@@ -139,7 +171,14 @@ bool kroneOpensPlace(core.KroneQuestion question) =>
 /// Beschriftung der Tasten zum Ablehnen und Bestätigen.
 (String, String) kroneAnswers(core.KroneQuestion question) =>
     switch (question.ask) {
-      core.KroneAsk.gift => ('', 'Geben'),
+      core.KroneAsk.gift => (
+        '',
+        switch (question.ability) {
+          core.KroneAbility.abyss || core.KroneAbility.moonTemple => 'Ablegen',
+          core.KroneAbility.tyrant => 'Zeigen',
+          _ => 'Geben',
+        },
+      ),
       core.KroneAsk.play => ('Passen', 'Legen'),
       core.KroneAsk.look => ('', 'Weiter'),
       core.KroneAsk.pair => ('Nein', 'Tauschen'),
@@ -178,6 +217,20 @@ bool kroneOpensPlace(core.KroneQuestion question) =>
         core.KroneAbility.seaDog => ('Nein', 'Ablegen'),
         core.KroneAbility.silverDwarf => ('Nichts', 'Fertig'),
         core.KroneAbility.ironDwarf => ('Aufhören', 'Sperren'),
+        core.KroneAbility.midnight => ('Nein', 'Ablegen'),
+        core.KroneAbility.mindReader when question.ask == core.KroneAsk.cards =>
+          ('Nichts', 'Nehmen'),
+        core.KroneAbility.privyCouncil => ('Zulassen', 'Zurücknehmen'),
+        core.KroneAbility.nameless => ('Behalten', 'Neu ziehen'),
+        core.KroneAbility.seer => ('Nein', 'Bestimmen'),
+        core.KroneAbility.sunTemple => ('Nein', 'Fordern'),
+        core.KroneAbility.conqueror => ('Nein', 'Erobern'),
+        core.KroneAbility.tyrant when question.cards.isNotEmpty => (
+          'Ablegen',
+          'Geben',
+        ),
+        core.KroneAbility.tyrant => ('Aufhören', 'Auffordern'),
+        core.KroneAbility.minotaur => ('Nein', 'Sperren'),
         _ => _usual(question),
       },
     };
@@ -437,8 +490,82 @@ class KroneQuestionPanel extends StatelessWidget {
             '${game.nameOf(question.to!)} darfst du nehmen.',
       _ => 'Was dieser Zwerg bewirkt, ist dann vorbei.',
     },
+    core.KroneAbility.blackCat =>
+      'Seine Karten zählen dann als zwei weniger. Der Vierer-Würfel zeigt, wie '
+          'viele Runden.',
+    core.KroneAbility.midnight =>
+      '${KroneController.rounds(question.options.single.single)} lang vergeht '
+          'dann keine Zeit. Was gerade läuft, dauert so viel länger.',
+    core.KroneAbility.mindReader when question.ask == core.KroneAsk.cards =>
+      'Das sind die höchsten Karten. Eine davon darfst du nehmen.',
+    core.KroneAbility.mindReader =>
+      'Du hast die Karten von ${game.nameOf(question.to!)} gestochen. Jetzt '
+          'kannst du dir die zwei höchsten zeigen lassen und eine nehmen.',
+    core.KroneAbility.secretSociety =>
+      '${question.limit == 1 ? '' : 'Bis zu zwei Karten, jede mit eigenem Wurf. '}'
+          'Wenn du sie legst, darf mehr zählen. Der Vierer-Würfel zeigt, wie '
+          'viel.',
+    core.KroneAbility.secretPassage =>
+      'Diesen einen nutzt du, solange der Geheimgang offen ist.',
+    core.KroneAbility.sphinx =>
+      'Du hast eine 4 und suchst dir aus, was dich in dieser Runde trifft.',
+    core.KroneAbility.privyCouncil when question.ask == core.KroneAsk.order =>
+      'Tippe die anderen der Reihe nach an. Das gilt nur für diesen Stich.',
+    core.KroneAbility.privyCouncil =>
+      '${game.nameOf(question.to!)} will '
+          '${question.options.single.last == 1 ? '' : '${question.options.single.last} × '}'
+          '${rankName(core.Rank.values[question.options.single.first])} legen. '
+          'Lässt du das zurücknehmen, ist der Geheimrat verbraucht.',
+    core.KroneAbility.phantom =>
+      'Behältst du es, zeigt der Sechser-Würfel, wie lange höchstens.',
+    core.KroneAbility.nameless => switch (_mask) {
+      final mask => 'Bei dir ist er: ${mask.label}. ${mask.text}',
+    },
+    core.KroneAbility.tallier => switch (question.options.first.last) {
+      final n =>
+        'So viele Stiche hast du damit gewonnen'
+            '${game.mayDouble(question) ? ', verdoppelt' : ''}: $n. Es gilt '
+            '${KroneController.rounds(n)} lang.',
+    },
+    core.KroneAbility.seer =>
+      '${question.limit == 1 ? '' : 'Bis zu zwei Karten. '}Du bekommst sie, '
+          'sobald sie jemand ausspielt oder ablegt.',
+    core.KroneAbility.moonTemple when question.ask == core.KroneAsk.option =>
+      '${game.nameOfCard(question.cards.single)} von '
+          '${game.nameOf(question.owners.single)}.',
+    core.KroneAbility.moonTemple =>
+      'Dafür legst du eine Karte ab Bube ab. Die Zeit ändert sich um eine '
+          'Runde.',
+    core.KroneAbility.sunTemple when question.ask == core.KroneAsk.option =>
+      'Hat ${game.nameOf(question.to!)} so eine Karte, bekommst du sie.',
+    core.KroneAbility.sunTemple => 'Danach nennst du eine Höhe bis 10.',
+    core.KroneAbility.conqueror =>
+      'Sie wirkt dann für dich statt für ${game.nameOf(question.to!)}.',
+    core.KroneAbility.tyrant when question.cards.isNotEmpty =>
+      'Diese Karte zeigt dir ${game.nameOf(question.to!)}. Du kannst sie auch '
+          'ablegen lassen.',
+    core.KroneAbility.tyrant =>
+      'Es muss eine mit Fähigkeit sein, aber welche, sucht der Spieler aus.',
+    core.KroneAbility.duelist when question.cards.isNotEmpty =>
+      'Der Stich ist eigentlich vorbei. Legst du den Duellanten ab, bist du '
+          'gleich noch einmal dran und darfst auch deine eigenen Karten '
+          'stechen.',
+    core.KroneAbility.duelist =>
+      'Der Stich ist eigentlich vorbei. Mit dem Duellanten darfst du noch '
+          'einmal stechen, auch deine eigenen Karten.',
+    core.KroneAbility.archmage =>
+      'Was schon ausgespielt wurde, kann er nachmachen, jedes nur einmal.',
+    core.KroneAbility.minotaur =>
+      'Für diese Runde. Jeden kannst du höchstens zweimal sperren.',
     _ => '',
   };
+
+  /// Die Karten stehen hier nur für ihre Fähigkeit.
+  bool get _isBook => question.ability == core.KroneAbility.archmage;
+
+  /// Was der Namenlose bei dem ist, der gefragt wird.
+  core.KroneAbility get _mask =>
+      core.KroneAbility.values[question.options.single.single];
 
   /// Was die Statue [ability] selbst kann.
   static String _statue(core.KroneAbility ability) => switch (ability) {
@@ -569,6 +696,14 @@ class KroneQuestionPanel extends StatelessWidget {
           '$other bekommt sie.',
         core.KroneAbility.fishmonger when question.optional => '',
         core.KroneAbility.fishmonger => 'Der Tausch mit $other.',
+        core.KroneAbility.abyss =>
+          'Der Abgrund von $other verschlingt sie. Es müssen Karten ab Bube '
+              'sein.',
+        core.KroneAbility.moonTemple => 'Dafür ändert sich die Zeit.',
+        core.KroneAbility.tyrant =>
+          '$other bestimmt, ob du sie ablegst oder wer sie bekommt.',
+        core.KroneAbility.mindReader =>
+          '$other sieht deine zwei höchsten Karten und darf eine nehmen.',
         core.KroneAbility.reaper =>
           '$other sieht deine zwei höchsten Karten, eine davon legst du ab.',
         core.KroneAbility.maelstrom when question.to == question.player =>
@@ -607,6 +742,22 @@ class KroneQuestionPanel extends StatelessWidget {
             style: const TextStyle(fontSize: 16, height: 1.25),
           ),
         const SizedBox(height: 12),
+        if (question.ability == core.KroneAbility.nameless &&
+            MediaQuery.sizeOf(context).height >= 480)
+          FigurePicture(KroneController.printedFigure(_mask), width: 88),
+        // Hier geht es um diese Karten, aber auszuwählen ist etwas anderes.
+        if (question.cards.isNotEmpty &&
+            const {
+              core.KroneAsk.player,
+              core.KroneAsk.option,
+            }.contains(question.ask)) ...[
+          _CardChoices(
+            game: game,
+            enabled: false,
+            cards: [for (final c in question.cards) (-1, c)],
+          ),
+          const SizedBox(height: 10),
+        ],
         switch (question.ask) {
           core.KroneAsk.player || core.KroneAsk.order => _players(context),
           core.KroneAsk.option => _options(context),
@@ -636,19 +787,31 @@ class KroneQuestionPanel extends StatelessWidget {
             key: ObjectKey(question),
             game: game,
             question: question,
+            printed: _isBook,
           ),
-          _ => _CardChoices(game: game, cards: question.cards.indexed),
+          _ => _CardChoices(
+            game: game,
+            cards: question.cards.indexed,
+            printed: _isBook,
+          ),
         },
         if ((question.limit > 1 && question.ask == core.KroneAsk.cards ||
                 question.cards.any((c) => game.figureOf(c) != null)) &&
-            question.ask != core.KroneAsk.look &&
+            !const {
+              core.KroneAsk.look,
+              core.KroneAsk.player,
+              core.KroneAsk.option,
+            }.contains(question.ask) &&
             question.options.isEmpty)
           Padding(
             padding: const EdgeInsets.only(top: 8),
             child: Text(
               KroneController.inWords([
                 for (final i in game.choices)
-                  game.nameOfCard(question.cards[i]),
+                  if (_isBook)
+                    core.kroneAbilityOf(question.cards[i])!.label
+                  else
+                    game.nameOfCard(question.cards[i]),
               ]),
               textAlign: TextAlign.center,
               style: const TextStyle(fontSize: 15, color: KomColors.brass),
@@ -704,7 +867,22 @@ class KroneQuestionPanel extends StatelessWidget {
       option.single == 1 ? 'Höhere Karten' : 'Mehr Karten',
     core.KroneAbility.scholar =>
       option.single == 0 ? 'Nutzen und beibringen' : 'Nur beibringen',
-    core.KroneAbility.navigator =>
+    core.KroneAbility.sphinx => switch (option.single) {
+      1 => 'Niedrigere Karten',
+      2 => 'Zwei Karten weniger',
+      _ => 'Keine Fähigkeiten',
+    },
+    core.KroneAbility.phantom =>
+      option.single == 0 ? 'Behalten' : 'Weitergeben',
+    core.KroneAbility.tallier => switch (option) {
+      [final up, 0, _] => 'Um $up höher',
+      [0, final more, _] => '$more Karten mehr',
+      [final up, final more, _] => 'Um $up höher, $more mehr',
+      _ => '',
+    },
+    core.KroneAbility.sunTemple =>
+      option.single < 0 ? 'Ab Bube' : rankName(core.Rank.values[option.single]),
+    core.KroneAbility.navigator || core.KroneAbility.moonTemple =>
       '${KroneController.rounds(option.single.abs())} '
           '${option.single < 0 ? 'kürzer' : 'länger'}',
     core.KroneAbility.silverDwarf when question.to != null => rankName(
@@ -854,7 +1032,11 @@ class _CardChoices extends StatelessWidget {
     required this.cards,
     this.width = 50,
     this.enabled = true,
+    this.printed = false,
   });
+
+  /// Sie zeigen, was auf ihnen gedruckt ist, egal was gerade gilt.
+  final bool printed;
 
   final KroneController game;
   final double width;
@@ -862,6 +1044,10 @@ class _CardChoices extends StatelessWidget {
   /// Sonst gibt es sie nur anzusehen.
   final bool enabled;
   final Iterable<(int, core.Card)> cards;
+
+  CardFigure? _figureOf(core.Card card) => printed
+      ? KroneController.printedFigure(core.kroneAbilityOf(card)!)
+      : game.figureOf(card);
 
   @override
   Widget build(BuildContext context) => Wrap(
@@ -873,7 +1059,7 @@ class _CardChoices extends StatelessWidget {
         Semantics(
           button: enabled,
           selected: game.choices.contains(i),
-          label: [cardName(c), ?game.figureOf(c)?.name].join(', '),
+          label: [cardName(c), ?_figureOf(c)?.name].join(', '),
           child: GestureDetector(
             onTap: enabled
                 ? () {
@@ -885,7 +1071,7 @@ class _CardChoices extends StatelessWidget {
               card: c,
               width: width,
               selected: game.choices.contains(i),
-              figure: game.figureOf(c),
+              figure: _figureOf(c),
             ),
           ),
         ),
@@ -900,7 +1086,10 @@ class _CardPicker extends StatefulWidget {
     required this.game,
     required this.question,
     this.byOwner = false,
+    this.printed = false,
   });
+
+  final bool printed;
 
   final KroneController game;
   final core.KroneQuestion question;
@@ -955,7 +1144,11 @@ class _CardPickerState extends State<_CardPicker> {
             ] else
               ...[]
         else
-          _CardChoices(game: widget.game, cards: shown),
+          _CardChoices(
+            game: widget.game,
+            cards: shown,
+            printed: widget.printed,
+          ),
       ],
     );
   }
@@ -1016,6 +1209,7 @@ class KroneReadingPanel extends StatelessWidget {
           'mit ${nameOf(item)}',
           if (play.items.where((i) => i == item).length > 1) 'zweimal',
         ].join(' '),
+      if (play.sense case final sense?) 'mit ${nameOf(sense)}',
     ].join(', ');
   }
 

@@ -85,9 +85,8 @@ class RulesScreen extends StatelessWidget {
       'Packs',
       'Es gibt zehn Packs mit je 52 Karten und 3 Jokern. Ihr sucht aus, '
           'welche mitspielen. Alle Karten werden reihum verteilt, übrige '
-          'bekommen die Ersten links vom Geber. Eigene Fähigkeiten bekommen '
-          'die Karten der Packs erst nach und nach, bisher gibt es sie in '
-          'den Packs 1 bis 8. In Pack 2 steckt die Startkarte.',
+          'bekommen die Ersten links vom Geber. In Pack 2 steckt die '
+          'Startkarte.',
     ),
     (
       'Kartenwerte',
@@ -129,7 +128,7 @@ class RulesScreen extends StatelessWidget {
     ),
     (
       'Fähigkeiten',
-      'Bube, Dame, König und Joker aus den Packs 1 bis 8 zeigen eine Figur. '
+      'Bube, Dame, König und Joker zeigen in jedem Pack eine Figur. '
           'Ihre Fähigkeit darfst du nutzen, wenn du die Karte legst, du musst '
           'aber nicht. Negative wirken immer. Jede wirkt nur einmal, danach '
           'ist ihr Bild grau, ebenso, solange du sie nicht nutzen kannst. '
@@ -171,7 +170,7 @@ class RulesScreen extends StatelessWidget {
     ),
     (
       'Orte',
-      'Orte aus Pack 6 und 8 bleiben nach dem Stich vor dir liegen. Der erste ist '
+      'Orte aus Pack 6, 8 und 10 bleiben nach dem Stich vor dir liegen. Der erste ist '
           'aktiv, jeder weitere liegt verdeckt daneben. In der Zwischenrunde '
           'darfst du einmal wechseln. Sind beide gleich hoch, wird der alte '
           'verdeckt, sonst kommt er weg. Dein Ort wirkt auch, wenn du gesperrt '
@@ -198,6 +197,21 @@ class RulesScreen extends StatelessWidget {
           'Fähigkeit nutzen oder beenden, was ein anderer Zwerg bewirkt. Hast '
           'du eine Statue auf der Hand, während jemand eine andere nutzt, '
           'kannst du sie ablegen und verhinderst das damit.',
+    ),
+    (
+      'Zeit',
+      'Viele Fähigkeiten wirken einige Runden lang. Eine Runde vergeht mit '
+          'jedem Stich und der Zwischenrunde danach. Mitternacht aus Pack 9 '
+          'hält die Zeit für alle an: Was gerade läuft, dauert länger, auch '
+          'Sperren.',
+    ),
+    (
+      'Der Namenlose',
+      'Ist er dabei, zieht jeder vor dem ersten Stich heimlich die Fähigkeit '
+          'eines anderen Jokers und darf einmal neu ziehen. Wer den Namenlosen '
+          'hat, nutzt ihn mit seiner Fähigkeit. Danach würfeln alle um ihn, '
+          'die ihn noch nicht hatten. So kann er mehrmals im Spiel sein, und '
+          'jedes Mal kann er etwas anderes.',
     ),
     (
       'Eingreifen',

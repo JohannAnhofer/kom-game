@@ -15,7 +15,7 @@ Konzept: siehe Projektdokument „Kartenspiel KoM – Erstes App-Konzept“.
 | `packages/praesident_core` | Präsident: Regeln, Rundenablauf, Kartentausch, Wertung und KI. |
 | `packages/whist_core` | Whist: das klassische Spiel zu viert (`Whist*`), das Spiel zu zweit mit Stapel (`Duel*`), Knock-out-Whist (`Knockout*`) und Solo-Whist (`Solo*`), je mit Wertung und KI. |
 | `packages/schnapsen_core` | Schnapsen: das Spiel zu zweit mit Talon und die Spiele zu dritt und zu viert mit Ansagen, je mit Wertung und KI. |
-| `packages/krone_core` | Kingsrush: Ablegen wie bei Präsident mit zehn verschiedenen Packs, Tribut, Almosen und Würfeln, mit Wertung und KI (bisher Leicht und Mittel). Fähigkeiten haben bisher die Karten aus den Packs 1 bis 8 (`abilities.dart`). |
+| `packages/krone_core` | Kingsrush: Ablegen wie bei Präsident mit zehn verschiedenen Packs, Tribut, Almosen und Würfeln, mit Wertung und KI (bisher Leicht und Mittel). Fähigkeiten haben Bube, Dame, König und Joker aus allen zehn Packs (`abilities.dart`). |
 | `packages/kom_games` | Alle Spiele mit dem, was man vor einer Partie wählt (Spiel, Regeln, Spielstärke). Damit legen App und Server dieselben Partien an. |
 | `apps/kom_server` | Online-Server in reinem Dart: viele Tische zugleich, Beitritt mit Tischcode. |
 | `apps/kom_app` | Flutter-App (Android, iOS, Web): Spielauswahl, Kartentisch mit Animationen, gegen die KI in den Stufen Leicht, Mittel und Schwer oder gemeinsam im WLAN oder online. Einstellungen und Spielstand (nach jeder Runde) bleiben auf dem Gerät. |
@@ -248,7 +248,7 @@ Auch als „German Whist“ bekannt.
 
 ## Regeln Kingsrush (Stand 28.12.2026)
 
-Der Untertitel lautet „Der Kampf um die Krone“. Bisher gibt es das Grundspiel und die Fähigkeiten aus den Packs 1 bis 8, die anderen kommen Pack für Pack dazu.
+Der Untertitel lautet „Der Kampf um die Krone“. Es gibt das Grundspiel und die Fähigkeiten aus allen zehn Packs.
 
 - 4 bis 8 Spieler, jeder für sich, Rangfolge wie bei Präsident: 3, 4, …, K, A, 2, Joker.
 - Zehn Packs zu je 55 Karten (`kroneDeck`), vor der Partie wählt man, welche mitspielen. Alle Karten werden reihum verteilt, übrige bekommen die Ersten links vom Geber.
@@ -268,7 +268,7 @@ Namen und Texte der Figuren stehen in `KroneAbility`, hier das Zusammenspiel:
 - Auf jeden Stich folgt eine Zwischenrunde. Eine Sperre von n Runden trifft n Stiche und n Zwischenrunden, ab dem nächsten Mal, wo der Spieler dran wäre. Mehrere Sperren zählen nicht zusammen.
 - Die Jägerin sperrt in der Runde nach dem Überspringen. Wer in einem Stich weder gelegt noch gepasst hat und nicht gesperrt ist, darf sie auch außer der Reihe legen, allein oder mit anderen Karten (`KroneRound.mayJumpIn`). Wer vor ihm dran gewesen wäre, ist dann übersprungen, weitere Spieler nicht. Damit ein Mensch dazu kommt, wartet die KI dann etwas länger (`kroneJumpTime`).
 - Beim Poltergeist kann man auch sich selbst als Ersten bestimmen.
-- Der Drache darf auch gesperrt gelegt werden und sticht Joker, aber nicht die Wächterin. Er beendet, was die anderen zuvor in diesem Stich bewirkt haben; Wirkungen aus früheren Stichen laufen weiter.
+- Der Drache sticht Joker, aber nicht die Wächterin. Gesperrt darf man ihn nur legen, wenn die sperrende Karte im selben Stich gelegt wurde (`KroneSituation.barred`); eine Sperre aus einem früheren Stich, von einer schon liegenden Karte oder von einem Ort hält er nicht auf. Er beendet, was die anderen zuvor in diesem Stich bewirkt haben; Wirkungen aus früheren Stichen laufen weiter.
 - Zuerst nimmt die Diebin Karten zurück, dann der Wiedergänger. Wer keine Karten mehr hat, bekommt keine mehr.
 - Fordern (Zöllner, Totenbeschwörer) darf nur, wer in der Zwischenrunde als Erster dran ist. Hat der Totenbeschwörer nach Tribut und Almosen einmal den Besitzer gewechselt, kann niemand mehr mit ihm fordern, als 2 geht er weiterhin.
 - Wer die Schmugglerin hat, gibt statt einer geforderten Karte eine beliebige andere, aber keine negative.
@@ -330,3 +330,23 @@ Namen und Texte der Figuren stehen in `KroneAbility`, hier das Zusammenspiel:
 - Nachbeben: Ein Zug mehr je Stich, nur mit dem Nachbeben und weiteren Jokern, auch wenn man den Stich schon gewonnen hätte.
 - Riesenpirat: Sobald jemand den Riesen allein gegen mehrere Karten legt, ist er nur noch ein Joker.
 - Doppelklinge: Zahlen, Ass und 2 treffen in allen Packs. Danach nennt zuerst, wer am meisten verloren hat.
+- Maskierter: Er bildet auch mit Skeletten und Halunken Paare. Doppelt zählt höchstens einer.
+- Fahnenträger: Er zählt selbst mit. Je zwei Buben seiner Farbe bringen eins Höhe und bis zu eins Anzahl.
+- Mitternacht (`_halt`): Zwei Runden lang vergeht keine Zeit. Was läuft, dauert so viel länger, was neu beginnt, zählt erst danach. Eilbotin, Navigatorin, Mondtempel und Heilquelle ändern so lange nichts.
+- Sphinx: Gewürfelt wird zu Beginn der Runde, nie zweimal hintereinander dasselbe. Bei 4 sucht man selbst aus.
+- Geheimbund (`Crowd`): Er bleibt an der Karte, auch wenn sie den Besitzer wechselt, und wird mit jedem Ausspielen um eins schwächer.
+- Geheimgang (`Loan`): Von jedem Mitspieler ein Ort. Was in einer fremden Schatzkammer lag, geht auf die Hand zurück. Danach ist alles wie vorher.
+- Geheimrat: Er wird vor jedem Stich nach der Reihenfolge gefragt und bei jedem Zug eines Mitspielers, ob der die Karten zurücknehmen soll. Dann ist der Zug vorbei, die Fähigkeiten bleiben frisch, und der Geheimrat ist verbraucht. Gegen den Basilisken geht das nicht.
+- Phantom (`_haunt`): Es geht an den Spieler davor, wenn es gelegt wurde oder die Zeit um ist. Wer es bekommt, darf es gleich weitergeben; wollte es niemand, ist es aus dem Spiel.
+- Siebter Sinn: Höchstens so hoch wie eine 2. Wie Zauberspiegel und Kraftgürtel steckt er in den Bedeutungen eines Zugs (`KronePlay.sense`).
+- Namenloser (`_masks`): Alle Fähigkeiten von Jokern sind im Topf, außer seiner eigenen. Auf der Hand ist er unantastbar, auf dem Tisch nicht. Gewürfelt wird um ihn, sobald er nicht mehr liegt. Was er kann, sieht nur, wer ihn hat, und alle, solange er liegt.
+- Sammlerin: Sie zählt nur Stiche, die man gewinnt, während man sie auf der Hand hat. Wechselt sie den Besitzer, beginnt sie von vorn.
+- Rebellin: Sie beendet alles Schädliche, was auf einen wirkt, und lässt sich weder verbieten noch stumm machen. Wer gesperrt ist, kann sie nicht legen.
+- Seherin (`Prophecy`): Sie nennt eine Karte, die man selbst nicht hat. Der andere nutzt sie noch, am Ende des Stichs bekommt man sie erneuert.
+- Mondtempel und Sonnentempel: „Beide gespielt“ gilt für die laufende Runde, „beide aktiv“ egal bei wem, „beide deine“ nur für den eigenen Platz. Jede Zeit lässt sich mit dem Mondtempel einmal ändern, sind beide aktiv, zweimal.
+- Eroberer: Er übernimmt, was die gestochenen Karten gerade bewirkt haben, aber nicht Wächterin, Drache, Irrlicht, Basilisk, Rebellin, Sammlerin und rein Negatives.
+- Tyrann: Viermal, und wer aufgefordert wird, sucht die Karte mit Fähigkeit selbst aus.
+- Duellant: Am Ende des Stichs, nur für den, der schon gelegt hat, auch über die eigenen Karten. Er geht direkt aus der Hand; wer ihn vorher ausspielt, behält ihn dafür vor sich.
+- Erzmagier: Er zaubert ab der nächsten Runde und ahmt nur nach, was schon ausgespielt wurde (`_isCastable`), jedes einmal.
+- Minotaurus: Nicht den, der anspielt, jeden höchstens zweimal, und wer mehrere sperrt, muss noch jemanden übrig lassen.
+- Hydra: Orte wirken weiter. Nach zwei Karten, deren Fähigkeit wegen ihr nicht gewirkt hat, ist ein Spieler frei.

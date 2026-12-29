@@ -53,7 +53,7 @@ class KroneGame extends TableGame {
 
   /// Die Zahl steigt, wenn sich die Nachrichten ändern: Ältere Apps erkennen
   /// das Spiel dann nicht, statt am Tisch zu scheitern.
-  static const gameId = 'krone9';
+  static const gameId = 'krone10';
 
   final KroneRules settings;
   final KroneBot Function() createBot;
@@ -188,7 +188,7 @@ Duration kroneShowTime(KroneEvent event) => Duration(
         // Tribut kommt immer doppelt und ist zu sehen, bis die Almosen da sind.
         KroneTribute() => 300,
         KroneAlms() => 2600,
-        KroneRolled() => 2800,
+        KroneRolled() || KroneContest() => 2800,
         KroneStartCard() => 1700,
         KronePlayed(copied: null, mimicked: null) => 650,
         KronePlayed() => 1100,
@@ -208,12 +208,16 @@ Duration kroneShowTime(KroneEvent event) => Duration(
         KroneGone() => 500,
         KroneStripped() || KroneDiscarded() => 2600,
         KroneShattered() || KroneTaken() => 1700,
-        // Der Klabautermann wandert oft.
-        KroneHanded(ability: KroneAbility.klabauter) => 1300,
+        // Klabautermann und Phantom wandern oft.
+        KroneHanded(ability: KroneAbility.klabauter || KroneAbility.phantom) =>
+          1300,
         KroneHanded() || KroneDemanded() || KroneClaimed() => 2600,
         KroneReseated() || KronePuppet() => 2000,
         KroneRetreat() || KroneRisen() => 2000,
         KroneCast(ability: KroneAbility.cursedRing) => 2600,
+        // Der Sonnentempel fragt in jeder Zwischenrunde, manchmal alle.
+        KroneCast(ability: KroneAbility.sunTemple) => 1300,
+        KroneCast(ability: KroneAbility.sphinx || KroneAbility.phantom) => 2200,
         KroneCast() => 3200,
         KroneGiftsRolled() => 2800,
         KroneFeat(
@@ -227,7 +231,11 @@ Duration kroneShowTime(KroneEvent event) => Duration(
               KroneAbility.goldDwarf ||
               KroneAbility.leadDwarf ||
               KroneAbility.silverDwarf ||
-              KroneAbility.ironDwarf
+              KroneAbility.ironDwarf ||
+              KroneAbility.privyCouncil ||
+              KroneAbility.seer ||
+              KroneAbility.conqueror ||
+              KroneAbility.archmage
         ) =>
           2600,
         KroneFeat(ability: KroneAbility.treasury) => 900,

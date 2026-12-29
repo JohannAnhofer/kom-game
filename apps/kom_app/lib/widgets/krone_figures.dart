@@ -128,6 +128,30 @@ IconData kroneIcon(core.KroneAbility ability) => switch (ability) {
   core.KroneAbility.pitLord => const IconData(0xE969, fontFamily: _signs),
   core.KroneAbility.rockfall => const IconData(0xE96A, fontFamily: _signs),
   core.KroneAbility.aftershock => const IconData(0xE96B, fontFamily: _signs),
+  core.KroneAbility.masked => const IconData(0xE96C, fontFamily: _signs),
+  core.KroneAbility.blackCat => const IconData(0xE96D, fontFamily: _signs),
+  core.KroneAbility.sphinx => const IconData(0xE96E, fontFamily: _signs),
+  core.KroneAbility.midnight => const IconData(0xE96F, fontFamily: _signs),
+  core.KroneAbility.secretPassage => const IconData(0xE970, fontFamily: _signs),
+  core.KroneAbility.mindReader => const IconData(0xE971, fontFamily: _signs),
+  core.KroneAbility.secretSociety => const IconData(0xE972, fontFamily: _signs),
+  core.KroneAbility.abyss => const IconData(0xE973, fontFamily: _signs),
+  core.KroneAbility.privyCouncil => const IconData(0xE974, fontFamily: _signs),
+  core.KroneAbility.phantom => const IconData(0xE975, fontFamily: _signs),
+  core.KroneAbility.seventhSense => const IconData(0xE976, fontFamily: _signs),
+  core.KroneAbility.nameless => const IconData(0xE977, fontFamily: _signs),
+  core.KroneAbility.bannerman => const IconData(0xE978, fontFamily: _signs),
+  core.KroneAbility.tallier => const IconData(0xE979, fontFamily: _signs),
+  core.KroneAbility.conqueror => const IconData(0xE97A, fontFamily: _signs),
+  core.KroneAbility.rebel => const IconData(0xE97B, fontFamily: _signs),
+  core.KroneAbility.tyrant => const IconData(0xE97C, fontFamily: _signs),
+  core.KroneAbility.seer => const IconData(0xE97D, fontFamily: _signs),
+  core.KroneAbility.duelist => const IconData(0xE97E, fontFamily: _signs),
+  core.KroneAbility.moonTemple => const IconData(0xE97F, fontFamily: _signs),
+  core.KroneAbility.sunTemple => const IconData(0xE980, fontFamily: _signs),
+  core.KroneAbility.archmage => const IconData(0xE981, fontFamily: _signs),
+  core.KroneAbility.minotaur => const IconData(0xE982, fontFamily: _signs),
+  core.KroneAbility.hydra => const IconData(0xE983, fontFamily: _signs),
 };
 
 /// Name von [card], bei Karten mit Fähigkeit der ihrer Figur vor jedem Tausch.
@@ -182,7 +206,9 @@ void showKroneCard(
                     'Er kann jetzt zwei Fähigkeiten zugleich.',
                     for (final a in learned) '${a.label}: ${a.text}',
                   ],
-                  if (ability != core.kroneAbilityOf(card))
+                  if (core.kroneAbilityOf(card) == core.KroneAbility.nameless)
+                    'Das ist der Namenlose. Was er kann, hast du gezogen.'
+                  else if (ability != core.kroneAbilityOf(card))
                     'Sie hat ihre Fähigkeit beim Hütchenspieler getauscht.',
                   if (spent) 'In dieser Runde ist die Fähigkeit verbraucht.',
                   if (idle) 'Im Moment kannst du die Fähigkeit nicht nutzen.',
