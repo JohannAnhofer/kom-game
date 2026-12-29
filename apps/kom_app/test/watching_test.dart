@@ -130,6 +130,8 @@ void _expectNeutral(WidgetTester tester, String when) {
   );
   for (final text in tester.widgetList<Text>(find.byType(Text))) {
     final words = text.data ?? text.textSpan?.toPlainText() ?? '';
+    // Sprüche gelten den Mitspielern, die dürfen so reden.
+    if (core.Taunt.values.any((t) => t.text == words)) continue;
     expect(personal.hasMatch(words), isFalse, reason: '$when: „$words“');
   }
 }
