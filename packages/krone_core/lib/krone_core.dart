@@ -11,6 +11,7 @@ export 'src/dice.dart';
 export 'src/effects.dart' show KroneMark, KroneStatus;
 export 'src/events.dart';
 export 'src/krone_game.dart';
+export 'src/krone_search.dart';
 export 'src/match.dart';
 export 'src/moves.dart';
 export 'src/question.dart';

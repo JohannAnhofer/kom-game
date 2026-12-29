@@ -433,6 +433,31 @@ void main() {
       expect(r.events.whereType<KroneTrickWon>().last.player, 1);
     });
 
+    test('Kann man danach nicht mehr stechen, ist der Stich zu Ende', () {
+      final mimic = kroneDeck
+          .firstWhere((c) => kroneAbilityOf(c) == KroneAbility.doppelganger);
+      final r = newRound([
+        [duelist, mimic, ...cs('♠3 ♥3 ♠5')],
+        [siren, ...cs('♠4 ♥4')],
+        cs('♥5 ♦5 ♣5'),
+        [dragon, ...cs('♦3 ♦6')],
+      ]);
+      r.lay(0, [n('♠3')]);
+      r.pass(1);
+      r.pass(2);
+      r.lay(3, [dragon]);
+      idle(r);
+      r.lay(3, [n('♦3')]);
+      r.lay(0, [n('♠5')]);
+      r.lay(1, [siren]);
+      r.answer(1, []);
+      // Bis jetzt wäre der Doppelgänger ein Drache, danach ein Duellant.
+      expect(r.question!.ability, KroneAbility.duelist);
+      r.answer(0, [0]);
+      expect(r.events.whereType<KroneTrickWon>().last.player, 1);
+      expect(r.toMove, 1);
+    });
+
     test('Wer nicht gelegt hat, wird nicht gefragt', () {
       final r = newRound([
         [duelist, ...cs('♠3 ♥3 ♠2')],

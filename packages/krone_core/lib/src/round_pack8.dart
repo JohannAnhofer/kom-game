@@ -774,7 +774,7 @@ extension _Pack8 on KroneRound {
       if (_isSkipped(p)) continue;
       if (_eventOf(p, KroneAbility.aftershock) == null) continue;
       _quaking = p;
-      if (situation(p).plays(_hands[p]).isEmpty) {
+      if (!situation(p).canPlay(_hands[p])) {
         _quaking = null;
         continue;
       }

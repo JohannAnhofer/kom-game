@@ -17,6 +17,7 @@ part 'round_pack7.dart';
 part 'round_pack8.dart';
 part 'round_pack9.dart';
 part 'round_pack10.dart';
+part 'round_fork.dart';
 
 typedef _Step = void Function();
 
@@ -42,7 +43,15 @@ class KroneRound {
     required Random random,
   })  : _hands = [for (final h in hands) sortedCards(h)],
         _seating = [for (var p = 0; p < hands.length; p++) p],
-        _random = random {
+        _random = _Dice(random) {
+    final dealt = [
+      for (final h in hands) [...h],
+    ];
+    _outset = (random) => KroneRound(
+          hands: dealt,
+          lastFinishOrder: lastFinishOrder,
+          random: random,
+        );
     final all = hands.expand((h) => h).toList();
     Card? only(KroneAbility ability) =>
         all.where((c) => kroneAbilityOf(c) == ability).firstOrNull;
@@ -66,9 +75,28 @@ class KroneRound {
     _run();
   }
 
+  /// Dieselbe Runde wie [other], nur dass es ab jetzt mit [_random] weitergeht.
+  /// Es darf kein Schritt offen sein.
+  KroneRound._from(KroneRound other, this._random)
+      : _hands = [
+          for (final h in other._hands) [...h],
+        ],
+        _seating = [...other._seating],
+        _treasure = other._treasure,
+        _ghost = other._ghost,
+        _nameless = other._nameless,
+        _packs = other._packs {
+    _adopt(other);
+  }
+
   final List<List<Card>> _hands;
   final Random _random;
   final List<KroneEvent> _events = [];
+
+  /// Der Stand vor dem letzten Zug, und was seither geschehen ist. Daraus lässt
+  /// sich auch mitten in einer Frage eine Kopie machen.
+  KroneRound Function(Random random)? _outset;
+  final List<void Function(KroneRound round)> _since = [];
 
   /// Offene Almosen: Wer gibt wem?
   final List<(int, int)> _almsDue = [];
@@ -659,7 +687,7 @@ class KroneRound {
     if (jumpsIn) return _situation(player, jumpsIn: true);
     for (final card in _due.where(_hands[player].contains)) {
       final now = _situation(player, only: card, mustBeat: true);
-      if (now.plays(_hands[player]).isNotEmpty) return now;
+      if (now.canPlay(_hands[player])) return now;
     }
     return _situation(player);
   }
@@ -792,6 +820,7 @@ class KroneRound {
     if (cards.isEmpty) {
       throw IllegalMoveException('Keine Karte dieser Höhe zu verschenken');
     }
+    _remember((r) => r.giveAlms(player, rank));
     final (_, to) = _almsDue.removeAt(0);
     _move(cards, player, to);
     _events.add(KroneAlms(player, to, cards.length, cards));
@@ -809,6 +838,7 @@ class KroneRound {
     if (reading == null) {
       throw IllegalMoveException('$play darf hier nicht gelegt werden');
     }
+    _remember((r) => r.play(player, play));
     _jumped.clear();
     if (jumpsIn) {
       _jumped.addAll([
@@ -830,6 +860,7 @@ class KroneRound {
     if (situation(player).mustBeat) {
       throw IllegalMoveException('Passen ist gerade nicht erlaubt');
     }
+    _remember((r) => r.pass(player));
     _pass(player);
     _run();
   }
@@ -843,6 +874,7 @@ class KroneRound {
     if (!question.allows(choices)) {
       throw IllegalMoveException('$choices steht nicht zur Wahl');
     }
+    _since.add((r) => r.answer(player, choices));
     _open = null;
     // Beim Tyrannen heißt nichts zu wählen, dass die Karte abgelegt wird.
     final discards =
@@ -1019,7 +1051,7 @@ class KroneRound {
     for (final p in [winner, ..._after(winner)]) {
       if (!isPlaying(p) || _isLocked(p) || _isResting(p)) continue;
       final key = _ready(p, KroneAbility.worldKey).firstOrNull;
-      if (key == null || situation(p).plays(_hands[p]).isEmpty) continue;
+      if (key == null || !situation(p).canPlay(_hands[p])) continue;
       _ask(
         KroneQuestion(
           _decider(p),
@@ -1051,7 +1083,7 @@ class KroneRound {
     if (p == null || !isPlaying(p) || _isLocked(p) || _isResting(p)) {
       return false;
     }
-    if (situation(p).plays(_hands[p]).isEmpty) return false;
+    if (!situation(p).canPlay(_hands[p])) return false;
     _side = p;
     _winner = winner;
     _events.add(KroneFeat(p, KroneAbility.worldKey));
@@ -1134,7 +1166,7 @@ class KroneRound {
             isPlaying(p) &&
             !_isLocked(p) &&
             !_isResting(p) &&
-            situation(p).plays(_hands[p]).isNotEmpty,
+            situation(p).canPlay(_hands[p]),
       )
       .firstOrNull;
 
@@ -1190,7 +1222,7 @@ class KroneRound {
       _jumped.clear();
       // Mit der Jägerin war er gar nicht an der Reihe.
       if (mayJumpIn(player)) return;
-      if (situation(player).plays(_hands[player]).isNotEmpty) {
+      if (situation(player).canPlay(_hands[player])) {
         return _turnTo(player);
       }
       _acted.add(player);
@@ -1498,7 +1530,7 @@ class KroneRound {
       if (!isPlaying(next) || hasActed(next)) continue;
       if (_offerDog(next, () => _advance(player))) return;
       final resting = _isResting(next);
-      if (!resting && situation(next).plays(_hands[next]).isNotEmpty) {
+      if (!resting && situation(next).canPlay(_hands[next])) {
         _turnTo(next);
         return;
       }

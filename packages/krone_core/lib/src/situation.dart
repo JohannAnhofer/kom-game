@@ -307,7 +307,13 @@ class KroneSituation {
       learned[card]?.first ?? swapped[card] ?? kroneAbilityOf(card);
 
   /// Die Fähigkeit, die [card] jetzt noch hat.
-  KroneAbility? abilityOf(Card card) {
+  KroneAbility? abilityOf(Card card) => _abilities.containsKey(card)
+      ? _abilities[card]
+      : _abilities[card] = _abilityOf(card);
+
+  final Map<Card, KroneAbility?> _abilities = {};
+
+  KroneAbility? _abilityOf(Card card) {
     final ability = ownAbilityOf(card);
     if (ability == null || spent.contains(card)) return null;
     if (ability.isPurelyNegative ||
@@ -405,12 +411,28 @@ class KroneSituation {
         cards.length < (stubborn ?? 0) && cards.any(_isStubborn)) {
       return const [];
     }
+    if (_isPlain && cards.every(_countsAsIs)) return _readPlain(cards);
     Card? withAbility(KroneAbility ability) =>
         cards.where((c) => abilityOf(c) == ability).firstOrNull;
     final shifter = withAbility(KroneAbility.shifter);
     final mimic = withAbility(KroneAbility.doppelganger);
     final result = <Object, KronePlay>{};
-    for (final copied in [null, if (shifter != null) ...copyable]) {
+    // Neben Karten einer festen Höhe muss der Gestaltwandler zu ihr passen.
+    final fixed = shifter == null || ladder > 0
+        ? null
+        : cards
+            .where((c) => c != shifter && !isFlexible(c) && c != mimic)
+            .firstOrNull;
+    bool fits(Card copied) =>
+        fixed == null ||
+        fixed.isJoker ||
+        copied.rank == fixed.rank ||
+        const {KroneAbility.juggler, KroneAbility.necromancer}
+            .contains(ownAbilityOf(copied));
+    for (final copied in [
+      null,
+      if (shifter != null) ...copyable.where(fits),
+    ]) {
       for (final mimicked
           in mimic == null || _mimicable.isEmpty ? [null] : _mimicable) {
         _read(cards, shifter, copied, mimic, mimicked, result);
@@ -420,6 +442,73 @@ class KroneSituation {
       for (final play in result.values)
         if (!jumpsIn || _hunts(play)) play,
     ];
+  }
+
+  /// Nichts am Tisch lässt Karten anders zählen als sonst, außer dass alle
+  /// höher oder niedriger sind.
+  late final bool _isPlain = !jumpsIn &&
+      ladder == 0 &&
+      more == 0 &&
+      mirrors.isEmpty &&
+      belts.isEmpty &&
+      muted.isEmpty &&
+      sense == null;
+
+  /// [card] zählt als genau eine Karte ihrer Höhe.
+  bool _countsAsIs(Card card) =>
+      !_shaping.contains(abilityOf(card)) && _isUnchanged(card);
+
+  /// An [card] selbst hat nichts etwas verändert.
+  bool _isUnchanged(Card card) =>
+      !lifts.containsKey(card) &&
+      !risen.contains(card) &&
+      !learned.containsKey(card) &&
+      !crowds.containsKey(card) &&
+      !kroneUntouchable(card) &&
+      card != treasure;
+
+  /// Fähigkeiten, die verändern, als was Karten zählen.
+  static const _shaping = {
+    KroneAbility.goblin,
+    KroneAbility.juggler,
+    KroneAbility.giant,
+    KroneAbility.shifter,
+    KroneAbility.dragon,
+    KroneAbility.sailor,
+    KroneAbility.skeleton,
+    KroneAbility.doppelganger,
+    KroneAbility.necromancer,
+    KroneAbility.willOWisp,
+    KroneAbility.rogue,
+    KroneAbility.gangBoss,
+    KroneAbility.impostor,
+    KroneAbility.masked,
+    KroneAbility.bannerman,
+    KroneAbility.giantPirate,
+    KroneAbility.phantom,
+    KroneAbility.basilisk,
+  };
+
+  /// Ob Karten der Höhe [from], die zählen, wie sie sind, hoch genug sind.
+  bool _reaches(Rank from) {
+    final rank = _shifted(from, shift - (from == Rank.joker ? 0 : sag));
+    return _isHigher(rank, false) || _isLevel(rank, tilt);
+  }
+
+  /// Dasselbe wie [_read] für den häufigsten Fall.
+  List<KronePlay> _readPlain(List<Card> cards) {
+    final from = cards.first.rank;
+    if (barred || dragonOnly || cards.any((c) => c.rank != from)) {
+      return const [];
+    }
+    if (!_reaches(from)) return const [];
+    final rank = _shifted(from, shift - (from == Rank.joker ? 0 : sag));
+    var size = max(1, cards.length - fewer);
+    if (toBeat case final beat?) {
+      if (size < beat.size - aid || size > beat.size + extra) return const [];
+      size = max(size, beat.size);
+    }
+    return [KronePlay(cards, rank: rank, size: size)];
   }
 
   /// Ob mit [play] die Jägerin wirkt.
@@ -722,22 +811,28 @@ class KroneSituation {
 
   /// Eine Auswahl erlaubter Züge aus [hand]. Jede Karte, die sich überhaupt
   /// legen lässt, kommt in mindestens einem vor.
-  List<KronePlay> plays(List<Card> hand) {
+  List<KronePlay> plays(List<Card> hand) => _plays(hand, first: false);
+
+  /// Ob [plays] etwas findet.
+  bool canPlay(List<Card> hand) => _plays(hand, first: true).isNotEmpty;
+
+  /// Mit [first] ist nach dem ersten erlaubten Zug Schluss.
+  List<KronePlay> _plays(List<Card> hand, {required bool first}) {
     // Manche gehen nur allein oder ganz zum Schluss.
     bool isSpecial(Card c) => isLoner(c) || stubborn != null && _isStubborn(c);
     final free = [
       for (final c in hand)
         if (!isBanned(c) && !isSpecial(c)) c,
     ]..sort(_byRank);
-    final result = <String, KronePlay>{};
-    final tried = <String, bool>{};
+    final result = <KronePlay>[];
+    final tried = <(int, int), bool>{};
+    bool done() => first && result.isNotEmpty;
     bool add(Iterable<Card> cards) {
-      final sorted = cards.toSet().toList()..sort(_byRank);
-      return tried[_ids(sorted)] ??= () {
-        final all = readings(sorted);
-        for (final play in all) {
-          result['$play ${_ids(play.cards)}'] ??= play;
-        }
+      final some = cards.toSet();
+      return tried[_key(some)] ??= () {
+        if (_isTooFew(some)) return false;
+        final all = readings(some.toList()..sort(_byRank));
+        result.addAll(all);
         return all.isNotEmpty;
       }();
     }
@@ -753,17 +848,28 @@ class KroneSituation {
         : toBeat!.size + extra + fewer + free.where(isMuted).length;
     final wild = free.where(isFlexible).toList();
     for (final rank in Rank.values) {
+      if (done()) break;
       final own = [
         for (final c in free)
           if (rankOf(c) == rank) c,
       ]..sort((a, b) => _worth(a).compareTo(_worth(b)));
       if (own.isEmpty && wild.isEmpty) continue;
+      if (_isPlain &&
+          !_reaches(rank) &&
+          own.every(_countsAsIs) &&
+          wild.every(
+            (c) => abilityOf(c) == KroneAbility.juggler && _isUnchanged(c),
+          )) {
+        // Auch mit einer Gauklerin bleibt die Höhe zu niedrig.
+        continue;
+      }
       if (rank == Rank.jack) {
         _addJacks(own, wild, add);
         _addBanners(own, add);
       }
       _addSteps(rank, own, free, most, add);
       final guests = wild.where((c) => rankOf(c) != rank).toList();
+      final least = _leastOf([...own, ...guests]);
       // Karten, mit denen auch andere legbar werden.
       final leaders = [
         null,
@@ -772,12 +878,13 @@ class KroneSituation {
       ];
       for (final must in [null, ...own, ...guests]) {
         for (final leader in leaders) {
+          if (done()) break;
           final base = {
             if (must != null) must,
             if (leader != null) leader,
             ...own
           };
-          for (var n = 1; n <= (most ?? base.length); n++) {
+          for (var n = least; n <= (most ?? base.length); n++) {
             if (n <= base.length && add(base.take(n))) continue;
             // Es fehlen Karten: mit Gauklerin und Gestaltwandler auffüllen.
             for (final some in [
@@ -798,7 +905,7 @@ class KroneSituation {
         }
       }
     }
-    return result.values.toList();
+    return result;
   }
 
   /// Zu den Karten [own] der Höhe [rank] jede, die über den Leiterschacht
@@ -956,7 +1063,71 @@ class KroneSituation {
   bool get needsDragon =>
       toBeat != null && !toBeat!.unbeatable && toBeat!.rank == Rank.joker;
 
-  static String _ids(List<Card> cards) => cards.map((c) => c.id).join(',');
+  /// Mindestens so viele Karten, gleich welche, braucht es aus [cards], um zu
+  /// stechen.
+  int _leastOf(List<Card> cards) {
+    if (toBeat == null) return 1;
+    final counts = [for (final c in cards) _mostFor(c)]
+      ..sort((a, b) => b.compareTo(a));
+    var missing = toBeat!.size - aid - _spare;
+    var n = 0;
+    while (n < counts.length && missing > 0) {
+      missing -= counts[n++];
+    }
+    return missing > 0 ? cards.length + 1 : max(1, n);
+  }
+
+  /// Ob [cards] sicher zu wenige sind, um zu stechen.
+  bool _isTooFew(Set<Card> cards) =>
+      toBeat != null &&
+      cards.fold(_spare, (sum, c) => sum + _mostFor(c)) < toBeat!.size - aid;
+
+  /// Um so viel kann alles, was vor dem Spieler liegt, die Anzahl erhöhen.
+  late final int _spare = more + mirrors.values.fold(0, (sum, n) => sum + n);
+
+  /// Als mehr Karten zählt [card] sicher nicht.
+  int _mostFor(Card card) =>
+      (crowds[card] ?? 0) +
+      (learned.containsKey(card)
+          ? 99
+          : switch (abilityOf(card)) {
+              KroneAbility.goblin ||
+              KroneAbility.skeleton ||
+              KroneAbility.rogue ||
+              KroneAbility.masked =>
+                2,
+              KroneAbility.impostor => 4,
+              KroneAbility.phantom => 3,
+              // Je mehr Buben, desto mehr. Und als Riese reicht einer.
+              KroneAbility.bannerman ||
+              KroneAbility.giant ||
+              KroneAbility.giantPirate ||
+              KroneAbility.shifter ||
+              KroneAbility.doppelganger =>
+                99,
+              _ => 1,
+            });
+
+  /// Zwei Summen, an denen sich eine Menge von Karten erkennen lässt, egal in
+  /// welcher Reihenfolge.
+  static (int, int) _key(Iterable<Card> cards) {
+    var a = 0;
+    var b = 0;
+    for (final c in cards) {
+      final (x, y) = _marks[c.id];
+      a += x;
+      b += y;
+    }
+    return (a, b);
+  }
+
+  static final List<(int, int)> _marks = () {
+    final random = Random(1);
+    return [
+      for (var i = 0; i < kroneDeck.length; i++)
+        (random.nextInt(1 << 30), random.nextInt(1 << 30)),
+    ];
+  }();
 }
 
 /// Karten, die ihr Besitzer noch nicht ausspielen darf: der Klabautermann bei

@@ -1,7 +1,8 @@
 part of 'round.dart';
 
-/// So lange dauert es, wenn es nie endet.
-const _never = 1 << 40;
+/// So lange dauert es, wenn es nie endet. Mehr als 31 Stellen kann man im Browser
+/// nicht verschieben.
+const _never = 1 << 30;
 
 /// Pack 9: was die Zeit, die Reihenfolge und die Orte der anderen betrifft, und
 /// zwei Karten, die von Hand zu Hand gehen.

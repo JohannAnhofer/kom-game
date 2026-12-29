@@ -802,7 +802,7 @@ extension _Pack10 on KroneRound {
         for (final c in _hands[p])
           if (c != fresh) c,
       ];
-      if (situation(p).plays(rest).isEmpty) continue;
+      if (!situation(p).canPlay(rest)) continue;
       _ask(
         KroneQuestion(
           _decider(p),
@@ -826,7 +826,11 @@ extension _Pack10 on KroneRound {
             _discard(p, ability, [fresh], loss: false);
           }
           _events.add(KroneFeat(p, ability));
-          _first([() => _turnTo(p)]);
+          // Ist er jetzt die zuletzt genutzte Fähigkeit, kann der Doppelgänger
+          // vielleicht nicht mehr stechen.
+          _first([
+            () => situation(p).canPlay(_hands[p]) ? _turnTo(p) : _wrapUp(),
+          ]);
         },
       );
       return true;

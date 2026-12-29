@@ -87,10 +87,10 @@ enum BotLevel {
     BotLevel.hard => ContractBot.hard(),
   };
 
-  /// Kingsrush kennt noch kein „Schwer“, siehe [KroneSetup.levels].
   KroneBot createKrone() => switch (this) {
     BotLevel.easy => KroneEasyBot(),
-    BotLevel.medium || BotLevel.hard => KroneMediumBot(),
+    BotLevel.medium => KroneMediumBot(),
+    BotLevel.hard => KroneHardBot(),
   };
 }
 
@@ -572,9 +572,6 @@ class KroneSetup {
     rules: KroneRules.fromJson(json['rules']! as Map<String, Object?>),
   );
 
-  /// Die Stufen, die es für dieses Spiel gibt.
-  static const levels = [BotLevel.easy, BotLevel.medium];
-
   final int players;
   final BotLevel level;
   final KroneRules rules;
@@ -586,6 +583,7 @@ class KroneSetup {
   TableGame tableGame({SavedKrone? resumeFrom}) => KroneGame(
     settings: rules,
     createBot: level.createKrone,
+    think: thinkKroneInBackground,
     resume: resumeFrom?.toMatch,
   );
 

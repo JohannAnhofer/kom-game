@@ -5,7 +5,7 @@ import 'package:krone_core/krone_core.dart';
 /// Wie oft einer mit der ersten Stufe die Partie gewinnt, wenn alle anderen
 /// auf der zweiten spielen:
 ///
-///     dart run bin/simulate.dart 400 1 mittel leicht 4 1,3
+///     dart run bin/simulate.dart 100 1 schwer mittel 4 1,3
 ///
 /// Die letzten beiden Zahlen sind Spieler und Packs.
 void main(List<String> args) {
@@ -21,6 +21,7 @@ void main(List<String> args) {
       switch (n) {
         'leicht' => KroneEasyBot(random: random),
         'mittel' => KroneMediumBot(),
+        'schwer' => KroneHardBot(random: random),
         _ => throw ArgumentError('unbekannte Stufe: $n'),
       },
   ];
@@ -35,9 +36,9 @@ void main(List<String> args) {
       match.startNextRound();
       while (match.toMove != null) {
         final p = match.toMove!;
-        (p == seat ? one : others)
-            .chooseMove(KroneView.of(match, p))
-            .applyTo(match, p);
+        final bot = p == seat ? one : others;
+        final view = KroneView.of(match, p, sketched: bot.looksAhead);
+        bot.chooseMove(view).applyTo(match, p);
       }
       rounds++;
       if (match.lastFinishOrder!.first == seat) kings++;

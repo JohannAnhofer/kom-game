@@ -43,13 +43,23 @@ class KroneMoveMessage extends MoveMessage {
   static const answerName = 'answer';
 }
 
+/// Berechnet den Zug eines Bots.
+typedef KroneThinking = Future<KroneMove> Function(
+  KroneBot bot,
+  KroneView view,
+);
+
 /// Kingsrush am gemeinsamen Tisch.
 class KroneGame extends TableGame {
   const KroneGame({
     required this.settings,
     required this.createBot,
+    this.think = _thinkNow,
     this.resume,
   });
+
+  static Future<KroneMove> _thinkNow(KroneBot bot, KroneView view) async =>
+      bot.chooseMove(view);
 
   /// Die Zahl steigt, wenn sich die Nachrichten ändern: Ältere Apps erkennen
   /// das Spiel dann nicht, statt am Tisch zu scheitern.
@@ -57,6 +67,7 @@ class KroneGame extends TableGame {
 
   final KroneRules settings;
   final KroneBot Function() createBot;
+  final KroneThinking think;
 
   /// Setzt eine gespeicherte Partie fort, statt eine neue zu beginnen.
   final KroneMatch Function(Random random)? resume;
@@ -78,14 +89,16 @@ class KroneGame extends TableGame {
         resume?.call(random) ??
             KroneMatch(players: size, rules: settings, random: random),
         [for (var i = 0; i < size; i++) createBot()],
+        think,
       );
 }
 
 class _KroneTableMatch extends TableMatch {
-  _KroneTableMatch(this._match, this._bots);
+  _KroneTableMatch(this._match, this._bots, this._think);
 
   final KroneMatch _match;
   final List<KroneBot> _bots;
+  final KroneThinking _think;
 
   @override
   void nextRound() => _match.startNextRound();
@@ -112,7 +125,7 @@ class _KroneTableMatch extends TableMatch {
       for (var p = 0; p < _match.players; p++)
         if (!isBot(p) &&
             round.mayJumpIn(p) &&
-            round.outlook(p).plays(round.hand(p)).isNotEmpty)
+            round.outlook(p).canPlay(round.hand(p)))
           p,
     ];
     return jumps.isEmpty ? Duration.zero : kroneJumpTime;
@@ -169,7 +182,9 @@ class _KroneTableMatch extends TableMatch {
 
   @override
   Future<void Function()> think(int seat) async {
-    final move = _bots[seat].chooseMove(KroneView.of(_match, seat));
+    final bot = _bots[seat];
+    final view = KroneView.of(_match, seat, sketched: bot.looksAhead);
+    final move = await _think(bot, view);
     return () => move.applyTo(_match, seat);
   }
 

@@ -3153,7 +3153,7 @@ void main() {
     _setSize(tester, const Size(320, 568));
     await tester.pumpWidget(KomApp(settings: await testSettings()));
     await _tapText(tester, 'Kingsrush');
-    expect(find.text('Schwer'), findsNothing);
+    await _tapText(tester, 'Schwer');
     await _tapText(tester, '10');
     expect(find.text('Etwa 42 Karten für jeden'), findsOneWidget);
     await tester.ensureVisible(find.text('9'));
@@ -3163,6 +3163,7 @@ void main() {
       await _tapText(tester, pack);
     }
     AppSettings settings = await AppSettings.load();
+    expect(settings.kroneSetup.level, BotLevel.hard);
     expect(settings.kroneSetup.rules.packs, [3]);
     // Ein Pack bleibt immer im Spiel. Es gibt auch die „3“ bei den Runden.
     await tester.tap(find.text('3').last);

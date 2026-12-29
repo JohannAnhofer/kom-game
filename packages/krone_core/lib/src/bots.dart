@@ -6,6 +6,7 @@ import 'abilities.dart';
 import 'match.dart';
 import 'moves.dart';
 import 'question.dart';
+import 'round.dart';
 import 'situation.dart';
 
 /// Was die KI auf ihrem Platz wissen darf.
@@ -20,12 +21,21 @@ class KroneView {
     required this.lockedFor,
     required this.smallestOpponentHand,
     this.hasPlace = false,
+    this.sketch,
   });
 
-  factory KroneView.of(KroneMatch match, int seat) {
-    final round = match.round;
+  factory KroneView.of(KroneMatch match, int seat, {bool sketched = false}) =>
+      KroneView.ofRound(match.round, seat, sketched: sketched);
+
+  /// Nur mit [sketched] kann die KI „Schwer“ damit rechnen.
+  factory KroneView.ofRound(
+    KroneRound round,
+    int seat, {
+    bool sketched = false,
+  }) {
+    final players = round.playerCount;
     final others = [
-      for (var p = 0; p < match.players; p++)
+      for (var p = 0; p < players; p++)
         if (p != seat && !round.hasFinished(p)) p,
     ];
     return KroneView(
@@ -35,11 +45,12 @@ class KroneView {
       situation: round.situation(seat),
       othersToAct: others.where((p) => !round.hasActed(p)).length,
       handSizes: [
-        for (var p = 0; p < match.players; p++) round.hand(p).length,
+        for (var p = 0; p < players; p++) round.hand(p).length,
       ],
-      lockedFor: [for (var p = 0; p < match.players; p++) round.lockedFor(p)],
+      lockedFor: [for (var p = 0; p < players; p++) round.lockedFor(p)],
       smallestOpponentHand: others.map((p) => round.hand(p).length).reduce(min),
       hasPlace: round.hasPlace(seat),
+      sketch: sketched ? round.sketch(seat) : null,
     );
   }
 
@@ -52,6 +63,9 @@ class KroneView {
   final KroneQuestion? question;
   final KroneSituation situation;
 
+  /// Was man legen könnte, siehe [KroneSituation.plays].
+  late final List<KronePlay> plays = situation.plays(hand);
+
   /// Wie viele in diesem Stich noch nach dem eigenen Zug dran sind.
   final int othersToAct;
 
@@ -62,10 +76,16 @@ class KroneView {
 
   /// Ob schon ein aktiver Ort vor einem liegt.
   final bool hasPlace;
+
+  /// Damit lässt sich die Runde zur Probe weiterspielen.
+  final KroneSketch? sketch;
 }
 
 /// Gemeinsame Schnittstelle aller KI-Stufen.
 abstract class KroneBot {
+  /// Ob sie eine [KroneView] mit [KroneView.sketch] braucht.
+  bool get looksAhead => false;
+
   KroneMove chooseMove(KroneView view);
 }
 
@@ -85,10 +105,10 @@ class KroneEasyBot extends KroneBot {
       if (question.optional && _random.nextDouble() < 0.4) {
         return const KroneAnswer([]);
       }
-      return KroneAnswer(_anyAnswer(question, _random));
+      return KroneAnswer(kroneAnyAnswer(question, _random));
     }
     final situation = view.situation;
-    final options = situation.plays(view.hand);
+    final options = view.plays;
     if (situation.toBeat != null &&
         !situation.mustBeat &&
         _random.nextDouble() < 0.25) {
@@ -99,7 +119,7 @@ class KroneEasyBot extends KroneBot {
 }
 
 /// Irgendeine erlaubte Antwort auf [question], die etwas bewirkt.
-List<int> _anyAnswer(KroneQuestion question, Random random) {
+List<int> kroneAnyAnswer(KroneQuestion question, Random random) {
   List<int> mixed(int n) => [for (var i = 0; i < n; i++) i]..shuffle(random);
   final cards = mixed(question.cards.length);
   List<int> onePerOwner() {
@@ -182,7 +202,7 @@ class KroneMediumBot extends KroneBot {
     }
 
     final situation = view.situation;
-    final options = situation.plays(view.hand);
+    final options = view.plays;
     for (final play in options) {
       if (play.cards.length == view.hand.length) return play;
     }
@@ -237,7 +257,7 @@ class KroneMediumBot extends KroneBot {
       if (question.optional) return const [];
       return question.ask == KroneAsk.play
           ? question.sets.first
-          : _anyAnswer(question, Random(0));
+          : kroneAnyAnswer(question, Random(0));
     }
     final situation = view.situation;
     final players = question.players;
@@ -263,6 +283,12 @@ class KroneMediumBot extends KroneBot {
     final ahead = sorted(
       Iterable.generate(players.length),
       (i) => view.handSizes[players[i]] + 100 * view.lockedFor[players[i]],
+    );
+
+    /// Der Erste davon, außer es bleibt nur man selbst.
+    late final rival = ahead.firstWhere(
+      (i) => players[i] != question.player,
+      orElse: () => ahead.first,
     );
 
     /// Wer viele Karten hat, hat am ehesten eine gute.
@@ -403,7 +429,7 @@ class KroneMediumBot extends KroneBot {
         return [players.length - 1];
       case KroneAbility.poltergeist:
         // Sich selbst sperrt man lieber erst zum Schluss.
-        return [ahead.firstWhere((i) => players[i] != question.player)];
+        return [rival];
       case KroneAbility.collector:
         return richest();
       case KroneAbility.fishmonger:
@@ -453,10 +479,10 @@ class KroneMediumBot extends KroneBot {
       case KroneAbility.messageBottle:
         // Die niedrigsten Karten bekommt, wer vorn liegt.
         final gone = byWorth().take(question.limit).toSet();
-        final to = ahead.firstWhere((i) => players[i] != question.player);
         final self = players.indexOf(question.player);
         return [
-          for (var i = 0; i < cards.length; i++) gone.contains(i) ? to : self,
+          for (var i = 0; i < cards.length; i++)
+            gone.contains(i) ? rival : self,
         ];
       case KroneAbility.maelstrom when question.ask == KroneAsk.deal:
         // Die besten behält man, den Rest bekommen reihum die anderen.
@@ -510,11 +536,10 @@ class KroneMediumBot extends KroneBot {
             : byWorth().reversed.take(question.limit).toList();
       case KroneAbility.fence:
         // Schwache Karten bekommt, wer vorn liegt. Der Rest bleibt liegen.
-        final to = ahead.firstWhere((i) => players[i] != question.player);
         final self = players.indexOf(question.player);
         return [
           for (final (i, c) in cards.indexed)
-            isStrong(i) || kroneAbilityOf(c) != null ? self : to,
+            isStrong(i) || kroneAbilityOf(c) != null ? self : rival,
         ];
       case KroneAbility.cornucopia:
         return [
