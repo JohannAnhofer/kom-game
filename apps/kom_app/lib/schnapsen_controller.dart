@@ -4,6 +4,13 @@ import 'card_table_controller.dart';
 import 'hosted_table_controller.dart';
 import 'widgets/playing_card.dart' show cardName;
 
+/// Was alle am Tisch sehen, wenn mit [card] ein Paar für [eyes] Augen angesagt
+/// wird; `null` ohne Ansage.
+PairMeld? pairMeld(Card card, int eyes) => switch (schnapsenMate(card)) {
+  final mate? when eyes > 0 => (mate: mate, eyes: eyes),
+  _ => null,
+};
+
 /// Ein Tisch mit Schnapsen zu zweit.
 class SchnapsenController extends HostedTableController<SchnapsenSnapshot> {
   SchnapsenController({
@@ -187,7 +194,7 @@ class SchnapsenController extends HostedTableController<SchnapsenSnapshot> {
             freshCards = const {};
             _hand = [..._hand]..remove(card);
           }
-          addToPile(p, [card]);
+          addToPile(p, [card], meld: pairMeld(card, meld));
           message = meld == 0
               ? null
               : _does(p, 'sagst $meld an', 'sagt $meld an');

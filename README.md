@@ -229,7 +229,7 @@ Auch als „German Whist“ bekannt.
 - Mit offenem Talon ist jede Karte erlaubt. Ist er leer oder zugedreht, gilt Farb- und Stichzwang.
 - Der Trumpfbube lässt sich vor dem Anspielen tauschen, solange der Talon offen ist, auch vor dem ersten Stich.
 - Zudrehen geht vor dem Anspielen, solange mindestens zwei verdeckte Karten im Talon liegen. Die offene Trumpfkarte kommt dabei verdeckt auf den Talon, und niemand zieht mehr nach.
-- Wer König oder Dame anspielt und das Paar hat, sagt damit automatisch 20 oder 40 an. Das zählt mit dem ersten Stich.
+- Wer König oder Dame anspielt und das Paar hat, sagt damit automatisch 20 oder 40 an. Das zählt mit dem ersten Stich. Alle am Tisch sehen dabei das ganze Paar mit den Augen, bis der Stich abgeräumt ist, auch zu dritt und zu viert.
 - Jeder zählt selbst mit. Die Augen sind erst nach der Runde zu sehen, einsehbar sind alle eigenen Stiche, vom Gegner nur der erste.
 - 66 Augen muss man beim Anspielen selbst melden, auch gleich mit einem Paar. Wert: 1 Punkt, gegen weniger als 33 Augen 2, gegen keinen Stich 3. Wer sich verzählt, schenkt dem Gegner 2 Punkte, ohne Stich 3.
 - Meldet sich niemand, gewinnt der letzte Stich: 1 Punkt, mit 66 Augen so viel wie gemeldet. Wer zugedreht hat, braucht auch dafür 66 Augen.

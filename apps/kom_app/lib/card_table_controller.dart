@@ -9,11 +9,18 @@ import 'widgets/playing_card.dart' show CardFigure;
 
 /// Karten, die ein Spieler zusammen auf den Tisch gelegt hat.
 class TablePlay {
-  const TablePlay(this.id, this.player, this.cards);
+  const TablePlay(this.id, this.player, this.cards, {this.meld});
   final int id;
   final int player;
   final List<Card> cards;
+
+  /// Mit dieser Karte wurde ein Paar angesagt.
+  final PairMeld? meld;
 }
+
+/// Ein angesagtes Paar: die andere Karte, die nur hergezeigt wird und auf der
+/// Hand bleibt, und die Augen dafür.
+typedef PairMeld = ({Card mate, int eyes});
 
 /// Was der Spieler gerade tun kann.
 enum TableStage {
@@ -214,8 +221,8 @@ abstract class CardTableController extends ChangeNotifier {
       _steps.add((Duration(milliseconds: ms), show));
 
   @protected
-  void addToPile(int player, List<Card> cards) {
-    pile.add(TablePlay(_nextPlayId++, player, cards));
+  void addToPile(int player, List<Card> cards, {PairMeld? meld}) {
+    pile.add(TablePlay(_nextPlayId++, player, cards, meld: meld));
     handSizes[player] -= cards.length;
   }
 
