@@ -876,14 +876,6 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "1.7.0"
-  wakelock_plus_tvos:
-    dependency: "direct main"
-    description:
-      name: wakelock_plus_tvos
-      sha256: "642bbbe2993dae33b0c8fe196731f96f010c1b7b10b297597c5d137928553468"
-      url: "https://pub.dev"
-    source: hosted
-    version: "0.0.2"
   web:
     dependency: transitive
     description:

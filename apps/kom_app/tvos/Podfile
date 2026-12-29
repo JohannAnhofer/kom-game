@@ -25,6 +25,13 @@ target 'Runner' do
       plugin_name = plugin['name']
       plugin_path = plugin['path']
       tvos_dir = File.join(plugin_path, 'tvos')
+      # wakelock_plus kann tvOS selbst, legt den Code aber unter „ios“ ab.
+      # Dort sucht flutter-tvos nicht.
+      if plugin_name == 'wakelock_plus' && !File.directory?(tvos_dir)
+        pod 'Flutter', :path => '.'
+        pod plugin_name, :path => File.join(plugin_path, 'ios')
+        next
+      end
       # Plugins that ship a Package.swift are resolved via Swift Package Manager
       # (see flutter-tvos's generated FlutterGeneratedPluginSwiftPackage). Skip
       # them here so they are never linked twice (SPM + CocoaPods).
@@ -40,6 +47,10 @@ post_install do |installer|
   installer.pods_project.targets.each do |target|
     target.build_configurations.each do |config|
       config.build_settings['TVOS_DEPLOYMENT_TARGET'] = '15.0'
+      if target.name == 'wakelock_plus'
+        config.build_settings['FRAMEWORK_SEARCH_PATHS'] = ['$(inherited)', '"${PODS_ROOT}/../Flutter"']
+        config.build_settings['OTHER_LDFLAGS'] = ['$(inherited)', '-framework', 'Flutter']
+      end
     end
   end
 end

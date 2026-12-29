@@ -15,16 +15,8 @@ Icon?
 profile
 xcuserdata
 **/.generated/
-Flutter/App.framework
-Flutter/Flutter.framework
-Flutter/Flutter.podspec
-Flutter/Generated.xcconfig
-Flutter/ephemeral/
-Flutter/app.flx
-Flutter/app.zip
-Flutter/flutter_assets/
-Flutter/native_assets/
-Flutter/flutter_export_environment.sh
+/Flutter/
+Podfile.lock
 ServiceDefinitions.json
 Runner/GeneratedPluginRegistrant.*
 

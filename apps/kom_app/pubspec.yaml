@@ -33,7 +33,6 @@ dependencies:
   shared_preferences_tvos: ^0.0.3
   vector_math: ^2.2.0
   wakelock_plus: ^1.8.2
-  wakelock_plus_tvos: ^0.0.2
   web_socket_channel: ^3.0.3
   whist_core:
     path: ../../packages/whist_core

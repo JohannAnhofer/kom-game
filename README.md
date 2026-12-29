@@ -95,7 +95,7 @@ Der Apple TV leitet den Tisch wie sonst das Handy des Gastgebers, spielt aber ni
 - **Nur Öffentliches:** Die Tischleitung schickt dem Fernseher den Stand eines Platzes, den es nicht gibt (`TableHost.watch`, Platz = Zahl der Spieler). Was nur einen Spieler angeht, ist darin gar nicht enthalten.
 - **Bedienung:** Spiel und Regeln wählen, Tisch eröffnen, starten und die nächste Runde gehen mit der Fernbedienung. Wer zuerst da war, kann dasselbe auf dem eigenen Gerät.
 - **Auf anderen Geräten:** Unter „Gemeinsam im WLAN“ macht „Nur den Tisch zeigen“ aus einem iPad oder Laptop denselben Tisch.
-- **Technik:** Flutter kennt kein tvOS, gebaut wird mit [flutter-tvos](https://github.com/fluttertv/flutter-tvos) (nur macOS). Das Projekt dafür liegt in `apps/kom_app/tvos`; dort macht `AppDelegate.swift` den Tisch über Bonjour sichtbar, weil es das Plugin `bonsoir` für tvOS nicht gibt.
+- **Technik:** Flutter kennt kein tvOS, gebaut wird mit [flutter-tvos](https://github.com/fluttertv/flutter-tvos) (nur macOS, mit Xcode und CocoaPods). Das Projekt dafür liegt in `apps/kom_app/tvos`; dort macht `AppDelegate.swift` den Tisch über Bonjour sichtbar, weil es das Plugin `bonsoir` für tvOS nicht gibt.
 
 ```sh
 git clone --branch v3.50.4-tvos.1.14.0 https://github.com/fluttertv/flutter-tvos.git
