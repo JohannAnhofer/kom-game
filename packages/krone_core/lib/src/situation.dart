@@ -19,6 +19,7 @@ class KroneSituation {
     this.risen = const {},
     this.shift = 0,
     this.dragonOnly = false,
+    this.barred = false,
     this.silenced = false,
     this.betrayed = false,
     this.mustBeat = false,
@@ -84,6 +85,7 @@ class KroneSituation {
       risen: cards('risen').toSet(),
       shift: json['shift']! as int,
       dragonOnly: json['dragonOnly']! as bool,
+      barred: json['barred'] as bool? ?? false,
       silenced: json['silenced']! as bool,
       betrayed: json['betrayed']! as bool,
       mustBeat: json['mustBeat']! as bool,
@@ -164,9 +166,12 @@ class KroneSituation {
   /// Um so viel sind alle Karten höher, unter 0 niedriger.
   final int shift;
 
-  /// Der Spieler ist gesperrt oder übersprungen: Nur Drache und Rebellin
-  /// helfen.
+  /// Der Spieler ist gesperrt oder übersprungen: Nur der Drache kann helfen.
   final bool dragonOnly;
+
+  /// Die Sperre kommt von einer Karte aus einem früheren Stich: Auch der
+  /// Drache hilft nicht.
+  final bool barred;
 
   /// Der Spieler kann keine Fähigkeiten nutzen, rein negative wirken trotzdem.
   final bool silenced;
@@ -258,6 +263,7 @@ class KroneSituation {
       'risen': ids(risen),
       'shift': shift,
       'dragonOnly': dragonOnly,
+      if (barred) 'barred': true,
       'silenced': silenced,
       'betrayed': betrayed,
       'mustBeat': mustBeat,
@@ -461,8 +467,8 @@ class KroneSituation {
         cards.where((c) => has(c, ability));
     bool isWild(Card c) => has(c, KroneAbility.juggler);
     final hasDragon = having(KroneAbility.dragon).isNotEmpty;
-    // Gesperrt darf man nur mit dem Drachen legen.
-    if (dragonOnly && !hasDragon) return;
+    // Gesperrt darf man höchstens mit dem Drachen legen.
+    if (barred || dragonOnly && !hasDragon) return;
     final beatsAll = hasDragon || having(KroneAbility.willOWisp).isNotEmpty;
 
     // Ohne eine Karte, die zählt, geht es nicht.

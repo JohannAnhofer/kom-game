@@ -268,7 +268,7 @@ Namen und Texte der Figuren stehen in `KroneAbility`, hier das Zusammenspiel:
 - Auf jeden Stich folgt eine Zwischenrunde. Eine Sperre von n Runden trifft n Stiche und n Zwischenrunden, ab dem nächsten Mal, wo der Spieler dran wäre. Mehrere Sperren zählen nicht zusammen.
 - Die Jägerin sperrt in der Runde nach dem Überspringen. Wer in einem Stich weder gelegt noch gepasst hat und nicht gesperrt ist, darf sie auch außer der Reihe legen, allein oder mit anderen Karten (`KroneRound.mayJumpIn`). Wer vor ihm dran gewesen wäre, ist dann übersprungen, weitere Spieler nicht. Damit ein Mensch dazu kommt, wartet die KI dann etwas länger (`kroneJumpTime`).
 - Beim Poltergeist kann man auch sich selbst als Ersten bestimmen.
-- Der Drache darf auch gesperrt gelegt werden und sticht Joker, aber nicht die Wächterin. Er beendet, was die anderen zuvor in diesem Stich bewirkt haben; Wirkungen aus früheren Stichen laufen weiter.
+- Der Drache sticht Joker, aber nicht die Wächterin. Gesperrt darf man ihn nur legen, wenn die sperrende Karte im selben Stich gelegt wurde (`KroneSituation.barred`); eine Sperre aus einem früheren Stich, von einer schon liegenden Karte oder von einem Ort hält er nicht auf. Er beendet, was die anderen zuvor in diesem Stich bewirkt haben; Wirkungen aus früheren Stichen laufen weiter.
 - Zuerst nimmt die Diebin Karten zurück, dann der Wiedergänger. Wer keine Karten mehr hat, bekommt keine mehr.
 - Fordern (Zöllner, Totenbeschwörer) darf nur, wer in der Zwischenrunde als Erster dran ist. Hat der Totenbeschwörer nach Tribut und Almosen einmal den Besitzer gewechselt, kann niemand mehr mit ihm fordern, als 2 geht er weiterhin.
 - Wer die Schmugglerin hat, gibt statt einer geforderten Karte eine beliebige andere, aber keine negative.

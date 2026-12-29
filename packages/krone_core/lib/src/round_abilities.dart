@@ -1523,17 +1523,29 @@ extension _Abilities on KroneRound {
     _swimmers.clear();
     final (hit, laid) = _undo(
       (owner, start) => owner != player && start == _stamp,
+      keeps: (e) => e.mark == KroneMark.locked && !_isBreakable(e, player),
     );
     if (any || hit) _events.add(KroneShattered(player));
     laid.forEach(_clear);
   }
 
+  /// Ob der Drache von [player] die Sperre [e] beendet: Die sperrende Karte
+  /// muss im selben Stich gelegt worden sein.
+  bool _isBreakable(Effect e, int player) =>
+      e.owner != player &&
+      e.start == _stamp &&
+      !e.isFixed &&
+      !_isPlace(e.source) &&
+      _trick.any((play) => play.cards.contains(e.source));
+
   /// Macht rückgängig, was mit [when] zusammenpasst: von wem es kommt und
   /// wann es begonnen hat. Ob etwas dabei war und welche Karten nicht mehr
-  /// liegen bleiben dürfen. Orte zählen nur mit [places].
+  /// liegen bleiben dürfen. Orte zählen nur mit [places]. Was [keeps] nennt,
+  /// bleibt.
   (bool, List<Laid>) _undo(
     bool Function(int owner, int start) when, {
     bool places = false,
+    bool Function(Effect e)? keeps,
   }) {
     var any = false;
     bool fresh(int owner, int start) {
@@ -1546,6 +1558,7 @@ extension _Abilities on KroneRound {
     _effects.removeWhere(
       (e) =>
           !e.isFixed &&
+          !(keeps?.call(e) ?? false) &&
           (places || !_isPlace(e.source)) &&
           fresh(e.owner, e.start),
     );

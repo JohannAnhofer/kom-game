@@ -556,7 +556,7 @@ void main() {
     expect(r.toMove, 2);
   });
 
-  test('Drache: beendet eine Sperre aus einem früheren Stich nicht', () {
+  test('Drache: hilft gegen eine Sperre aus einem früheren Stich nicht', () {
     KroneRound? long;
     for (var seed = 0; long == null || long.lockedFor(2) < 2; seed++) {
       long = newRound([
@@ -571,12 +571,10 @@ void main() {
         ..lay(0, cs('♠3'))
         ..pass(1);
     }
-    final left = long.lockedFor(2);
-    long.lay(2, [dragon]);
-    expect(long.lockedFor(2), left - 1);
-    expect(long.events.whereType<KroneShattered>(), isEmpty);
-    // Er gewinnt den Stich, ist aber weiter gesperrt.
-    expect(long.toMove, 3);
+    expect(long.situation(2).barred, isTrue);
+    expect(long.situation(2).readings([dragon]), isEmpty);
+    expect(long.toMove, isNot(2));
+    expect(long.hand(2), contains(dragon));
   });
 
   test('Drache: Die Zurücknahme der anderen fällt aus', () {

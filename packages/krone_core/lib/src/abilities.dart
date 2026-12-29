@@ -135,8 +135,8 @@ enum KroneAbility {
     KroneUse.acts,
     'Der Drache und die Joker, die du mit ihm legst, stechen auch Joker. Was '
         'die anderen in diesem Stich mit Fähigkeiten bewirkt haben, endet '
-        'sofort, nur ihre Orte bleiben. Du darfst ihn auch legen, wenn du '
-        'gesperrt bist.',
+        'sofort, nur ihre Orte bleiben. Gegen eine Sperre hilft er nur im '
+        'selben Stich wie die sperrende Karte.',
   ),
 
   // --- Pack 2 --------------------------------------------------------------

@@ -525,6 +525,24 @@ void main() {
       r.lay(3, [n('♥6')]);
       expect(r.uses[minotaur], 2);
     });
+
+    test('Der Drache hilft dagegen nicht, er lag schon vorher da', () {
+      final r = newRound([
+        [minotaur, ...cs('♠3 ♥3 ♦3 ♣3')],
+        [dragon, ...cs('♠4 ♥4')],
+        cs('♠5 ♥5 ♦5'),
+        cs('♠6 ♥6 ♦6'),
+      ]);
+      r.lay(0, [minotaur]);
+      while (r.question == null) {
+        r.pass(r.toMove!);
+      }
+      r.choose([1]);
+      r.answer(0, []);
+      r.lay(0, [n('♠3')]);
+      expect(r.situation(1).barred, isTrue);
+      expect(r.toMove, 2);
+    });
   });
 
   group('Hydra', () {

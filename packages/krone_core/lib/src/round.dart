@@ -590,6 +590,16 @@ class KroneRound {
       _isPetrified(player, KroneMark.locked) ||
       _has(player, KroneMark.locked) && !_isShielded(player);
 
+  /// Ob [player] so gesperrt ist, dass auch sein Drache nicht hilft: Der
+  /// beendet nur Sperren von Karten, die im laufenden Stich gelegt wurden.
+  bool _isBarred(int player) => _effects.any(
+        (e) =>
+            e.mark == KroneMark.locked &&
+            _applies(e, player) &&
+            (e.isRelentless || !_isShielded(player)) &&
+            !_isBreakable(e, player),
+      );
+
   /// Um so viel sind die Karten von [player] gerade höher.
   int _shift(int player) =>
       max(_amount(player, KroneMark.raised), _boonOf(player).$1) -
@@ -684,6 +694,7 @@ class KroneRound {
       treasureShift: max(0, up - raised),
       treasureMore: max(0, count - more),
       dragonOnly: _isLocked(player) || _isSkipped(player),
+      barred: _isBarred(player),
       silenced: _isSilenced(player),
       betrayed: _isBetrayed(player),
       mustBeat: toBeat != null &&
