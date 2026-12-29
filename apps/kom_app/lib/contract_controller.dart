@@ -12,9 +12,8 @@ class ContractController extends HostedTableController<ContractSnapshot> {
     super.onNextRound,
     super.onRoundEnd,
     super.pace,
+    super.watching,
   });
-
-  static const int human = CardTableController.human;
 
   /// Der abgespielte Stand der Runde.
   late ContractBoard board;
@@ -44,8 +43,10 @@ class ContractController extends HostedTableController<ContractSnapshot> {
   /// Zu viert spielen zwei Paare.
   bool get pairs => board.seats.pairs;
 
-  /// Die eigene Seite: 0 beim Alleinspieler, sonst 1.
-  int get ownSide => board.withDeclarer(human) ? 0 : 1;
+  /// Die eigene Seite: 0 beim Alleinspieler, sonst 1. Für Zuschauer die des
+  /// Alleinspielers oder zu viert die von Platz 0.
+  int get ownSide =>
+      watching && !pairs || board.withDeclarer(watching ? 0 : human) ? 0 : 1;
 
   bool get _yours => stage == TableStage.yourTurn;
 

@@ -140,7 +140,7 @@ String kroneAsk(
   core.KroneAbility.secretPassage => 'Welchen Ort von ${nameOf(question.to!)}?',
   core.KroneAbility.sphinx => 'Was soll gelten?',
   core.KroneAbility.privyCouncil when question.ask == core.KroneAsk.order =>
-    'Wer folgt ${question.to == KroneController.human ? 'dir' : nameOf(question.to!)}?',
+    'Wer folgt ${question.to == 0 ? 'dir' : nameOf(question.to!)}?',
   core.KroneAbility.privyCouncil => 'Erlaubst du das?',
   core.KroneAbility.phantom => 'Behältst du es?',
   core.KroneAbility.nameless => 'Behältst du das?',
@@ -358,7 +358,7 @@ class KroneQuestionPanel extends StatelessWidget {
     core.KroneAbility.runeShield => [
       '${game.nameOf(question.to!)} nutzt: ${question.cause!.label}',
       if (question.players.firstOrNull case final target?)
-        'gegen ${target == KroneController.human ? 'dich' : game.nameOf(target)}',
+        'gegen ${target == game.human ? 'dich' : game.nameOf(target)}',
     ].join(' '),
     core.KroneAbility.banSeal =>
       'Die anderen dürfen sie nicht ausspielen. Der Vierer-Würfel zeigt, wie '
@@ -588,9 +588,7 @@ class KroneQuestionPanel extends StatelessWidget {
 
   /// Was es bringt, den eigenen Ort auszubauen.
   String _upgrade() {
-    final place = question.on == KroneController.human
-        ? game.unbuiltPlace
-        : null;
+    final place = question.on == game.human ? game.unbuiltPlace : null;
     final ability = place == null ? null : game.situation.ownAbilityOf(place);
     return switch (ability) {
       core.KroneAbility.tiltyard =>
@@ -616,7 +614,7 @@ class KroneQuestionPanel extends StatelessWidget {
   /// Was aus dem jetzigen Ort wird, wenn man wechselt.
   String _move() {
     final next = question.ability!.label;
-    if (question.on != KroneController.human || game.hasRoom) {
+    if (question.on != game.human || game.hasRoom) {
       return 'Der aktive Ort ist dann: $next.';
     }
     if (game.openPlaces.length > 1) {
@@ -624,7 +622,7 @@ class KroneQuestionPanel extends StatelessWidget {
     }
     final old = game.openPlaces.single;
     final stays = game
-        .laidBy(KroneController.human)
+        .laidBy(game.human)
         .any(
           (c) =>
               game.isClosed(c) &&
@@ -720,7 +718,7 @@ class KroneQuestionPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final foreign = question.on != KroneController.human;
+    final foreign = question.on != game.human;
     final text = [
       _isDemand ? _demand(question.to!) : _hint(),
       if (game.mayDouble(question)) 'Verdoppelt durch die Schwarzmagierin.',

@@ -110,20 +110,25 @@ class WhistTable extends StatelessWidget {
     final message = game.message;
     if (message != null) return message;
     final p = game.active;
-    if (p == null || p == WhistController.human) return '';
+    if (p == null || p == game.human) return '';
     return '${game.nameOf(p)} ist dran';
   }
 
   SeatLook _seat(int player) {
     final name = game.nameOf(player);
-    final partner = player == WhistController.partner;
-    final role = partner ? 'Partner' : 'Gegner';
+    final partner = !game.watching && player == WhistController.partner;
+    final role = game.watching
+        ? 'mit ${game.nameOf((player + 2) % core.whistPlayers)}'
+        : partner
+        ? 'Partner'
+        : 'Gegner';
     final note = game.noteOf(player);
     final active = game.active == player;
     final deals = game.dealer == player;
     return SeatLook(
       name: name,
-      line: note ?? (deals ? '$role, gibt' : role),
+      // Neben einem Namen ist dafür kein Platz.
+      line: note ?? (deals && !game.watching ? '$role, gibt' : role),
       spoken: [
         name,
         role,
@@ -165,7 +170,10 @@ class _TricksCorner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Semantics(
-    label: 'Stiche: ihr ${game.tricks[0]}, Gegner ${game.tricks[1]}',
+    label: game.watching
+        ? 'Stiche: ${_pair(game, 0)} ${game.tricks[0]}, '
+              '${_pair(game, 1)} ${game.tricks[1]}'
+        : 'Stiche: ihr ${game.tricks[0]}, Gegner ${game.tricks[1]}',
     excludeSemantics: true,
     child: TableCorner(
       label: 'Stiche',
@@ -193,7 +201,10 @@ class _ResultPanel extends StatelessWidget {
         : game.tricks[0] > game.tricks[1];
     final prize = game.rules.rubber ? 'den Robber' : 'die Partie';
     final part = game.isGameOver ? 'Partie ${game.gameNumber}' : 'Die Runde';
+    final winners = _pair(game, won ? 0 : 1);
     final heading = switch ((over, won)) {
+      (true, _) when game.watching => '$winners gewinnen $prize',
+      (false, _) when game.watching => '$part geht an $winners',
       (true, true) => 'Ihr gewinnt $prize',
       (true, false) => 'Die Gegner gewinnen $prize',
       (false, true) => '$part geht an euch',
@@ -219,11 +230,13 @@ class _ResultPanel extends StatelessWidget {
   }
 }
 
+/// Die beiden Spieler des Paars [team].
+String _pair(WhistController game, int team) =>
+    '${game.nameOf(team)} und ${game.nameOf(team + 2)}';
+
 Widget _scores(WhistController game, {required bool withRound}) => WhistScores(
-  names: [
-    for (var team = 0; team < 2; team++)
-      '${game.nameOf(team)} und ${game.nameOf(team + 2)}',
-  ],
+  names: [for (var team = 0; team < 2; team++) _pair(game, team)],
+  own: game.human,
   tricks: withRound ? game.tricks : null,
   honours: withRound ? game.honourPoints : const [0, 0],
   scores: game.scores,
@@ -235,6 +248,7 @@ class WhistScores extends StatelessWidget {
   const WhistScores({
     super.key,
     required this.names,
+    required this.own,
     required this.tricks,
     this.honours = const [0, 0],
     required this.scores,
@@ -242,6 +256,9 @@ class WhistScores extends StatelessWidget {
   });
 
   final List<String> names;
+
+  /// Die hervorgehobene eigene Seite.
+  final int own;
 
   /// Stiche der gerade beendeten Runde, sonst `null`.
   final List<int>? tricks;
@@ -266,7 +283,7 @@ class WhistScores extends StatelessWidget {
     final points = tricks == null ? 0 : core.whistPoints(tricks) + honours;
     return Container(
       decoration: BoxDecoration(
-        color: side == 0 ? KomColors.brass.withValues(alpha: 0.18) : null,
+        color: side == own ? KomColors.brass.withValues(alpha: 0.18) : null,
         borderRadius: BorderRadius.circular(6),
       ),
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),

@@ -14,6 +14,7 @@ class LanController extends TableController implements HostedTable {
     this.onNextRound,
     required double Function() pace,
     super.quickSelect = TableController.always,
+    super.watching,
   }) : super(
          // Langsamer als der Gastgeber darf die Anzeige nicht laufen, sonst
          // hinkt sie immer weiter hinterher.
@@ -74,8 +75,7 @@ class LanController extends TableController implements HostedTable {
   List<Combination> get legalPlays => _received.legalPlays;
 
   @override
-  String nameOf(int player) =>
-      player == TableController.human ? 'Du' : _seats[player].name;
+  String nameOf(int player) => player == human ? 'Du' : _seats[player].name;
 
   @override
   String? noteOf(int player) => switch (_seats[player].status) {
@@ -153,7 +153,7 @@ class LanController extends TableController implements HostedTable {
       if (e is PlayedEvent) sizes[e.player] += e.combination.size;
     }
     handSizes = sizes;
-    dealtHandSize = sizes[TableController.human];
+    dealtHandSize = watching ? 0 : sizes[human];
   }
 
   /// Wer abgeben musste, sieht zuerst in Ruhe, was er dafür bekommen hat.
@@ -161,7 +161,7 @@ class LanController extends TableController implements HostedTable {
     final ex = table.exchange;
     if (_exchangeConfirmed ||
         ex == null ||
-        ex.from != TableController.human ||
+        ex.from != human ||
         ex.returned == null) {
       return false;
     }
@@ -203,7 +203,7 @@ class LanController extends TableController implements HostedTable {
         _showExchange(table);
       case MatchPhase.playing:
         active = table.toMove;
-        final yours = active == TableController.human;
+        final yours = active == human;
         stage = yours ? TableStage.yourTurn : TableStage.watching;
         if (yours || table.events.isNotEmpty) message = null;
       case MatchPhase.roundOver || MatchPhase.matchOver:
@@ -218,7 +218,7 @@ class LanController extends TableController implements HostedTable {
 
   void _showExchange(TableSnapshot table) {
     _syncHandSizes(table);
-    if (table.returning.contains(TableController.human)) {
+    if (table.returning.contains(human)) {
       stage = TableStage.returnCards;
       freshCards = table.exchange!.forced.toSet();
       message = null;

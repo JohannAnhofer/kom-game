@@ -1,14 +1,14 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:schnapsen_core/schnapsen_core.dart' as core;
 
-import '../card_table_controller.dart';
 import '../contract_controller.dart';
 import '../round_log.dart';
 import '../schnapsen_controller.dart';
 import 'playing_card.dart';
 import 'round_log_sheet.dart';
 
-const _human = CardTableController.human;
+/// Zuschauer bekommen kein Protokoll, gemeint ist immer der eigene Platz.
+const _human = 0;
 
 /// Zeigt das Protokoll einer Partie zu zweit.
 void showSchnapsenLog(BuildContext context, SchnapsenController game) =>

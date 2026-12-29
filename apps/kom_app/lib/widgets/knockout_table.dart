@@ -32,7 +32,7 @@ class KnockoutTable extends StatelessWidget {
   /// Hinweis über dem Tisch, z. B. wenn die Verbindung weg ist.
   final Widget? banner;
 
-  static const _human = KnockoutController.human;
+  int get _human => game.human;
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
@@ -53,18 +53,20 @@ class KnockoutTable extends StatelessWidget {
         highlighted: game.winning?.id,
         corners: [
           TrumpCorner(trump: game.board.trump),
-          Semantics(
-            label: 'Deine Stiche: ${game.board.tricks[_human]}',
-            excludeSemantics: true,
-            child: TableCorner(
-              label: 'Stiche',
-              child: Text(
-                '${game.board.tricks[_human]}',
-                textScaler: TextScaler.noScaling,
-                style: TableCorner.numbers,
+          // Zuschauer haben keine, und die der Spieler stehen an ihren Plätzen.
+          if (!game.watching)
+            Semantics(
+              label: 'Deine Stiche: ${game.board.tricks[_human]}',
+              excludeSemantics: true,
+              child: TableCorner(
+                label: 'Stiche',
+                child: Text(
+                  '${game.board.tricks[_human]}',
+                  textScaler: TextScaler.noScaling,
+                  style: TableCorner.numbers,
+                ),
               ),
             ),
-          ),
         ],
       ),
       panel: switch (game.stage) {
@@ -178,7 +180,7 @@ class _ResultPanel extends StatelessWidget {
   final KnockoutController game;
   final List<Widget> matchOverActions;
 
-  static const _human = KnockoutController.human;
+  int get _human => game.human;
 
   @override
   Widget build(BuildContext context) {
@@ -235,7 +237,7 @@ class _Standings extends StatelessWidget {
         if (game.isIn(p))
           Container(
             decoration: BoxDecoration(
-              color: p == KnockoutController.human
+              color: p == game.human
                   ? KomColors.brass.withValues(alpha: 0.18)
                   : null,
               borderRadius: BorderRadius.circular(6),

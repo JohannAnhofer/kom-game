@@ -43,7 +43,7 @@ class KroneTable extends StatelessWidget {
   /// Hinweis über dem Tisch, z. B. wenn die Verbindung weg ist.
   final Widget? banner;
 
-  static const _human = KroneController.human;
+  int get _human => game.human;
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
@@ -85,7 +85,10 @@ class KroneTable extends StatelessWidget {
   void _showLog(BuildContext context) =>
       showRoundLogs(context, game, 'Kingsrush', () => game.roundLogs);
 
-  bool get _hasEffects =>
+  /// Was auf einen selbst wirkt. Für Zuschauer steht alles beim Punktestand.
+  bool get _hasEffects => !game.watching && _hasOwnEffects;
+
+  bool get _hasOwnEffects =>
       game.bans.isNotEmpty ||
       game.lifted.isNotEmpty ||
       game.situation.betrayed ||
@@ -456,7 +459,7 @@ class _ExchangePanel extends StatelessWidget {
     final tribute = game.tribute;
     final alms = game.alms;
     final titles = game.titles!;
-    final receives = (tribute?.to ?? alms!.from) == KroneController.human;
+    final receives = (tribute?.to ?? alms!.from) == game.human;
     final partner = receives
         ? tribute?.from ?? alms!.to
         : tribute?.to ?? alms!.from;
@@ -464,7 +467,7 @@ class _ExchangePanel extends StatelessWidget {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        PanelHeading('Du bist ${titles[KroneController.human].label}'),
+        PanelHeading('Du bist ${titles[game.human].label}'),
         const SizedBox(height: 12),
         if (tribute != null)
           _row(
@@ -533,7 +536,7 @@ class _EffectPanel extends StatelessWidget {
       core.KroneAbility.secretSociety => '$by: ${game.nameOfCard(cast.card!)}',
       core.KroneAbility.echo || core.KroneAbility.blackCat =>
         '$by gegen '
-            '${cast.target == KroneController.human ? 'dich' : game.nameOf(cast.target!)}',
+            '${cast.target == game.human ? 'dich' : game.nameOf(cast.target!)}',
       core.KroneAbility.goldenScepter || core.KroneAbility.schemer =>
         '${game.nameOf(cast.target ?? cast.player)}: '
             '${game.nameOfCard(cast.card!)}',
@@ -616,14 +619,17 @@ class _EffectPanel extends StatelessWidget {
         'Wen trifft es?',
         game.nameOf(target!),
       ),
-      core.KroneCast(ability: core.KroneAbility.sphinx, :final value) => (
-        'Was trifft dich?',
-        switch (value) {
-          1 => 'Niedrigere Karten',
-          2 => 'Zwei Karten weniger',
-          _ => 'Keine Fähigkeiten',
-        },
-      ),
+      final core.KroneCast cast when cast.ability == core.KroneAbility.sphinx =>
+        (
+          cast.player == game.human
+              ? 'Was trifft dich?'
+              : 'Was trifft ${game.nameOf(cast.player)}?',
+          switch (cast.value) {
+            1 => 'Niedrigere Karten',
+            2 => 'Zwei Karten weniger',
+            _ => 'Keine Fähigkeiten',
+          },
+        ),
       core.KroneCast(ability: core.KroneAbility.secretSociety, :final roll) => (
         'Wie viele mehr?',
         'Bis zu ${core.kroneOneAsFive(roll)} mehr',
@@ -704,7 +710,7 @@ class _GiftsPanel extends StatelessWidget {
       PanelHeading(core.KroneAbility.cornucopia.label),
       const SizedBox(height: 6),
       Text(
-        'für ${gifts.player == KroneController.human ? 'dich' : game.nameOf(gifts.player)}',
+        'für ${gifts.player == game.human ? 'dich' : game.nameOf(gifts.player)}',
         style: const TextStyle(fontSize: 17),
       ),
       const SizedBox(height: 10),
@@ -805,9 +811,9 @@ class _AnnouncedPanel extends StatelessWidget {
         if (!beside) ...[picture, const SizedBox(height: 8)],
         Text(
           [
-            'von ${player == KroneController.human ? 'dir' : game.nameOf(player)}',
+            'von ${player == game.human ? 'dir' : game.nameOf(player)}',
             if (target != null && target != player)
-              'gegen ${target == KroneController.human ? 'dich' : game.nameOf(target)}',
+              'gegen ${target == game.human ? 'dich' : game.nameOf(target)}',
           ].join(' '),
           textAlign: TextAlign.center,
           style: const TextStyle(fontSize: 17),
@@ -894,7 +900,7 @@ class _DemandPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final gets = demand.to == KroneController.human;
+    final gets = demand.to == game.human;
     final other = game.nameOf(gets ? demand.from : demand.to);
     Widget side(String text, List<core.Card> cards) => Column(
       children: [
@@ -963,7 +969,7 @@ class _EffectsCorner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const human = KroneController.human;
+    final human = game.human;
     final stored = KroneController.inWords([
       for (final c in game.sortedHand)
         if (game.situation.stored.contains(c)) game.nameOfCard(c),
@@ -1067,8 +1073,9 @@ class _ResultPanel extends StatelessWidget {
     final over = game.stage == TableStage.matchOver;
     final leaders = game.leaders;
     final heading = switch (leaders) {
-      _ when !over => 'Du bist ${game.titles![KroneController.human].label}',
-      [KroneController.human] => 'Du gewinnst die Partie',
+      _ when !over && game.watching => 'Runde ${game.roundNumber} ist vorbei',
+      _ when !over => 'Du bist ${game.titles![game.human].label}',
+      [final p] when p == game.human => 'Du gewinnst die Partie',
       [final p] => '${game.nameOf(p)} gewinnt die Partie',
       _ => 'Unentschieden',
     };
@@ -1120,7 +1127,7 @@ class _ScoreTable extends StatelessWidget {
         for (final p in order)
           Container(
             decoration: BoxDecoration(
-              color: p == KroneController.human
+              color: p == game.human
                   ? KomColors.brass.withValues(alpha: 0.18)
                   : null,
               borderRadius: BorderRadius.circular(6),

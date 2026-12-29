@@ -110,9 +110,8 @@ class DuelTable extends StatelessWidget {
           : 'Kein ${suitName(led)}: trumpfen oder abwerfen';
     }
     if (game.message case final message?) return message;
-    return game.active == DuelController.opponent
-        ? '${game.nameOf(DuelController.opponent)} ist dran'
-        : '';
+    final p = game.active;
+    return p == null || p == game.human ? '' : '${game.nameOf(p)} ist dran';
   }
 
   SeatLook _seat(int player) {
@@ -131,6 +130,7 @@ class DuelTable extends StatelessWidget {
 
 Widget _scores(DuelController game, {required bool withRound}) => WhistScores(
   names: [for (var p = 0; p < core.duelPlayers; p++) game.nameOf(p)],
+  own: game.human,
   tricks: withRound ? game.board.tricks : null,
   scores: game.scores,
 );
@@ -172,7 +172,7 @@ class _TricksCorner extends StatelessWidget {
   Widget build(BuildContext context) {
     final [own, other] = game.board.tricks;
     return Semantics(
-      label: 'Stiche: du $own, ${game.nameOf(DuelController.opponent)} $other',
+      label: 'Stiche: ${game.nameOf(0)} $own, ${game.nameOf(1)} $other',
       excludeSemantics: true,
       child: TableCorner(
         label: 'Stiche',
@@ -200,8 +200,9 @@ class _ResultPanel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final over = game.stage == TableStage.matchOver;
-    final won = game.board.tricks[0] > game.board.tricks[1];
-    final other = game.nameOf(DuelController.opponent);
+    final winner = game.board.tricks[0] > game.board.tricks[1] ? 0 : 1;
+    final won = winner == game.human;
+    final other = game.nameOf(winner);
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [

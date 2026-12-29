@@ -28,6 +28,7 @@ class KroneController extends HostedTableController<KroneSnapshot> {
     super.onNextRound,
     super.onRoundEnd,
     super.pace,
+    super.watching,
     this.quickSelect = _always,
   }) {
     unawaited(
@@ -40,8 +41,6 @@ class KroneController extends HostedTableController<KroneSnapshot> {
   }
 
   static bool _always() => true;
-
-  static const int human = CardTableController.human;
 
   /// Ein Tipp wählt gleich alle passenden Karten einer Höhe.
   final bool Function() quickSelect;
@@ -179,7 +178,7 @@ class KroneController extends HostedTableController<KroneSnapshot> {
   /// drei Sekunden für den Runenschild.
   Duration get announceTime => scaled(Duration(milliseconds: _announceMs));
   int get _announceMs {
-    final usual = kroneShowTime(const KroneAnnounced(human, KroneAbility.spy));
+    final usual = kroneShowTime(const KroneAnnounced(0, KroneAbility.spy));
     final speed = scaled(usual).inMilliseconds / usual.inMilliseconds;
     return speed == 0 || speed > 1
         ? usual.inMilliseconds
@@ -639,11 +638,14 @@ class KroneController extends HostedTableController<KroneSnapshot> {
   @override
   void setUpRound(KroneSnapshot table) {
     handSizes = List.of(table.dealtSizes);
-    dealtHandSize = max(handSizes[human], table.hand.length);
+    dealtHandSize = max(_ownSize, table.hand.length);
   }
 
   @override
   void introduceRound(KroneSnapshot table) {}
+
+  /// Handkarten des Menschen, die gerade zu sehen sind.
+  int get _ownSize => watching ? 0 : handSizes[human];
 
   /// „Du beginnst“ oder „Resi beginnt“.
   String _does(int p, String you, String other) =>
@@ -680,6 +682,7 @@ class KroneController extends HostedTableController<KroneSnapshot> {
     () => RoundLog(
       roundNumber,
       nameOf,
+      human: human,
       openingTitle: 'Vor dem ersten Stich',
       onlyLastTrick: true,
     ),
@@ -1299,7 +1302,7 @@ class KroneController extends HostedTableController<KroneSnapshot> {
         );
       case KroneReseated(:final player, :final seating):
         addStep(time, () {
-          final at = seating.indexOf(human);
+          final at = seating.indexOf(watching ? 0 : human);
           _seating = [...seating.skip(at), ...seating.take(at)];
           _announce(
             '${_does(player, 'änderst', 'ändert')} die Reihenfolge der Spieler',
@@ -1384,7 +1387,7 @@ class KroneController extends HostedTableController<KroneSnapshot> {
           // Eine Karte geht für den Zöllner zurück.
           handSizes[from] -= event.count - 1;
           handSizes[to] += event.count - 1;
-          dealtHandSize = max(dealtHandSize, handSizes[human]);
+          dealtHandSize = max(dealtHandSize, _ownSize);
           final involved = event.involves(human);
           if (involved) {
             demand = event;
@@ -1601,7 +1604,7 @@ class KroneController extends HostedTableController<KroneSnapshot> {
     _removeFromPile(cards);
     handSizes[player] += cards.length;
     if (player != human) return;
-    dealtHandSize = max(dealtHandSize, handSizes[human]);
+    dealtHandSize = max(dealtHandSize, _ownSize);
     freshCards = cards.toSet();
   }
 
@@ -1610,9 +1613,7 @@ class KroneController extends HostedTableController<KroneSnapshot> {
     handSizes[gift.from] -= gift.count;
     handSizes[gift.to] += gift.count;
     if (!gift.involves(human)) return;
-    dealtHandSize = opening
-        ? handSizes[human]
-        : max(dealtHandSize, handSizes[human]);
+    dealtHandSize = opening ? _ownSize : max(dealtHandSize, _ownSize);
     if (gift.to == human) freshCards = gift.cards!.toSet();
   }
 

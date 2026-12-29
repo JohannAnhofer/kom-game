@@ -12,9 +12,9 @@ class WhistController extends HostedTableController<WhistSnapshot> {
     super.onNextRound,
     super.onRoundEnd,
     super.pace,
+    super.watching,
   });
 
-  static const int human = CardTableController.human;
   static const int partner = 2;
 
   /// Abgespielte Stiche des eigenen und des gegnerischen Paars.
@@ -130,11 +130,11 @@ class WhistController extends HostedTableController<WhistSnapshot> {
         addStep(800, () {
           active = null;
           tricks[p % 2]++;
-          message = switch (p) {
-            human => 'Dein Stich',
-            partner => 'Stich für euch durch ${nameOf(p)}',
-            _ => 'Stich für ${nameOf(p)}',
-          };
+          message = p == human
+              ? 'Dein Stich'
+              : p == partner && !watching
+              ? 'Stich für euch durch ${nameOf(p)}'
+              : 'Stich für ${nameOf(p)}';
           _remarkOnTrick(p);
         });
         addStep(480, () => sweepTo = p);

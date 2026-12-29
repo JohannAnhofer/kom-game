@@ -40,17 +40,23 @@ abstract interface class HostedTable implements CardTableController {
 }
 
 /// Was jeder Kartentisch der Oberfläche bietet, unabhängig vom Spiel. Der
-/// Mensch vor dem Gerät sitzt immer auf Platz 0.
+/// Mensch vor dem Gerät sitzt immer auf Platz 0, außer es zeigt nur den Tisch.
 ///
 /// Züge stehen sofort fest. Damit man ihnen folgen kann, werden sie als
 /// Schritte nacheinander abgespielt; [pile] und [handSizes] zeigen immer den
 /// schon abgespielten Stand.
 abstract class CardTableController extends ChangeNotifier {
-  CardTableController({required this.pace});
+  CardTableController({required this.pace, this.watching = false});
 
   static double normalPace() => 1;
 
-  static const int human = 0;
+  /// Das Gerät zeigt nur den Tisch, davor sitzt niemand. Dann hat auch Platz 0
+  /// einen Namen, und es gibt keine Hand.
+  final bool watching;
+
+  /// Platz des Menschen vor dem Gerät; einer, den es nicht gibt, wenn es nur
+  /// den Tisch zeigt.
+  int get human => watching ? -1 : 0;
 
   /// Faktor für alle Wartezeiten, 0 = ohne Wartezeit.
   final double Function() pace;

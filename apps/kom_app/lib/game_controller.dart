@@ -77,7 +77,7 @@ class GameController extends TableController {
   List<int>? get lastFinishOrder => match.lastFinishOrder;
 
   @override
-  List<Card> get hand => match.hand(TableController.human);
+  List<Card> get hand => match.hand(human);
 
   @override
   Combination? get currentCombination => round?.currentCombination;
@@ -90,19 +90,19 @@ class GameController extends TableController {
 
   @override
   void submitPlay(List<Card> cards) {
-    round!.play(TableController.human, cards);
+    round!.play(human, cards);
     _follow();
   }
 
   @override
   void submitPass() {
-    round!.pass(TableController.human);
+    round!.pass(human);
     _follow();
   }
 
   @override
   void submitReturn(List<Card> cards) {
-    match.returnCards(TableController.human, cards);
+    match.returnCards(human, cards);
     final ExchangeView(:from, :to, :forced) = exchange!;
     exchange = ExchangeView(
       from: from,
@@ -124,14 +124,12 @@ class GameController extends TableController {
   }
 
   @override
-  bool isBot(int player) => player != TableController.human;
+  bool isBot(int player) => player != human;
 
   @override
   void taunt(Taunt taunt) {
-    taunts.say(TableController.human, taunt);
-    final reply = replyToTaunt(taunt, [
-      ...othersThan(TableController.human),
-    ], _random);
+    taunts.say(human, taunt);
+    final reply = replyToTaunt(taunt, [...othersThan(human)], _random);
     if (reply == null) return;
     _replyTimer?.cancel();
     _replyTimer = Timer(
@@ -141,7 +139,6 @@ class GameController extends TableController {
   }
 
   void _startRound() {
-    const human = TableController.human;
     match.startNextRound();
     _seenEvents = 0;
     beginTalk(match.roundNumber);
@@ -224,7 +221,7 @@ class GameController extends TableController {
       return;
     }
     active = round!.toMove;
-    if (active == TableController.human) {
+    if (active == human) {
       stage = TableStage.yourTurn;
       message = null;
       notifyListeners();

@@ -16,6 +16,7 @@ abstract class HostedTableController<S> extends CardTableController
     this.onNextRound,
     this.onRoundEnd,
     super.pace = CardTableController.normalPace,
+    super.watching,
   }) {
     received = first;
     shown = first;
@@ -110,8 +111,7 @@ abstract class HostedTableController<S> extends CardTableController
   int get roundNumber => roundOf(received);
 
   @override
-  String nameOf(int player) =>
-      player == CardTableController.human ? 'Du' : _seats[player].name;
+  String nameOf(int player) => player == human ? 'Du' : _seats[player].name;
 
   @override
   String? noteOf(int player) => switch (_seats[player].status) {
@@ -189,9 +189,7 @@ abstract class HostedTableController<S> extends CardTableController
   @protected
   void awaitMove(int? player) {
     active = player;
-    stage = player == CardTableController.human
-        ? TableStage.yourTurn
-        : TableStage.watching;
+    stage = player == human ? TableStage.yourTurn : TableStage.watching;
   }
 
   @protected

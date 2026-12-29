@@ -69,7 +69,7 @@ class SoloTable extends StatelessWidget {
   /// Hinweis über dem Tisch, z. B. wenn die Verbindung weg ist.
   final Widget? banner;
 
-  static const _human = SoloController.human;
+  int get _human => game.human;
 
   /// Die Ansage ist vorbei, und es gibt ein Spiel.
   bool get _playing =>
@@ -103,7 +103,7 @@ class SoloTable extends StatelessWidget {
             TrumpCorner(trump: game.board.trump)
           else
             _TurnUpCorner(card: game.board.turnUp),
-          if (_playing) _GoalCorner(board: game.board),
+          if (_playing) _GoalCorner(game: game),
         ],
       ),
       panel: switch (game.stage) {
@@ -223,9 +223,9 @@ class SoloTable extends StatelessWidget {
     final note = game.noteOf(player);
     final active = game.active == player;
     final attacks = _playing && board.attacks(player);
-    final friend = _playing && board.together(player, _human);
+    final friend = _playing && !game.watching && board.together(player, _human);
     final role = !_playing
-        ? 'Mitspieler'
+        ? (game.watching ? '' : 'Mitspieler')
         : friend
         ? 'Partner'
         : 'Gegner';
@@ -285,14 +285,15 @@ class _TurnUpCorner extends StatelessWidget {
 
 /// Stiche des Spielers und wie viele er braucht.
 class _GoalCorner extends StatelessWidget {
-  const _GoalCorner({required this.board});
-  final core.SoloBoard board;
+  const _GoalCorner({required this.game});
+  final SoloController game;
 
   @override
   Widget build(BuildContext context) {
+    final board = game.board;
     final goal = board.contract!.goal;
     final tricks = board.attackTricks;
-    final own = board.attacks(SoloController.human);
+    final own = !game.watching && board.attacks(game.human);
     final whose = !own
         ? 'Stiche des Spielers'
         : board.partner == null
@@ -330,7 +331,7 @@ class _OpenHand extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final bidder = game.board.bidder!;
-    final own = bidder == SoloController.human;
+    final own = bidder == game.human;
     final cards = game.openHand;
     final name = game.nameOf(bidder);
     return Container(
@@ -433,7 +434,7 @@ class _ResultPanel extends StatelessWidget {
   final SoloController game;
   final List<Widget> matchOverActions;
 
-  static const _human = SoloController.human;
+  int get _human => game.human;
   static const _text = TextStyle(fontSize: 16);
 
   @override
@@ -536,7 +537,7 @@ class _Scores extends StatelessWidget {
         for (final (p, score) in game.scores.indexed)
           Container(
             decoration: BoxDecoration(
-              color: p == SoloController.human
+              color: p == game.human
                   ? KomColors.brass.withValues(alpha: 0.18)
                   : null,
               borderRadius: BorderRadius.circular(6),

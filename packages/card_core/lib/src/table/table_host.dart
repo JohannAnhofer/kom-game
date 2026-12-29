@@ -129,9 +129,8 @@ class TableHost {
   /// Niemand will an den Tisch zurück.
   bool get isAbandoned => _people.every((p) => p.left);
 
-  /// Zeigt den Tisch auf einem Gerät ohne eigenen Platz. Es sieht nur, was
-  /// alle sehen, und kann selbst nichts schicken: Wer den Tisch leitet, ruft
-  /// [start] und die anderen Tasten direkt auf.
+  /// Zeigt den Tisch auf dem Gerät, auf dem er läuft, ohne dass es mitspielt.
+  /// Es sieht nur, was alle sehen, und hat die Tasten des Gastgebers.
   void watch(TableLink link) {
     if (_closed) {
       link.close();
@@ -139,7 +138,11 @@ class TableHost {
     }
     _watchers.add(link);
     link.messages.listen(
-      (_) {},
+      (json) {
+        if (PlayerMessage.parse(json) case final HostCommand command) {
+          _command(command);
+        }
+      },
       onError: (Object _) {},
       onDone: () => _watchers.remove(link),
     );

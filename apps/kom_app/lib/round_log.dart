@@ -38,12 +38,16 @@ class RoundLog {
     this.openingTitle = 'Ansagen',
     this.closingTitle = 'Talon',
     this.onlyLastTrick = false,
+    this.human = 0,
   }) : title = title ?? 'Runde $round';
 
   /// Unterscheidet die Runden einer Partie.
   final int round;
   final String title;
   final String Function(int) nameOf;
+
+  /// Wer „du“ ist, siehe [CardTableController.human].
+  final int human;
 
   /// Was gespielt wird und wie es ausgegangen ist.
   String summary = '';
@@ -173,7 +177,7 @@ class RoundLog {
 
   /// „Du sagst“ oder „Resi sagt“.
   String does(int player, String you, String other) =>
-      '${nameOf(player)} ${player == CardTableController.human ? you : other}';
+      '${nameOf(player)} ${player == human ? you : other}';
 
   /// Deckt alle Stiche auf, für die [seen] gilt, und von den anderen den ersten.
   void reveal(bool Function(int winner) seen) {

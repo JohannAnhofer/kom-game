@@ -51,7 +51,8 @@ class SchnapsenTable extends StatelessWidget {
         corners: [
           _TalonCorner(board: game.board),
           TricksCorner(
-            own: game.board.taken[SchnapsenController.human],
+            closed: game.watching,
+            own: game.board.taken[0],
             other: game.board.taken[SchnapsenController.opponent],
             ownTitle: 'Deine Stiche',
             otherTitle:
@@ -163,9 +164,8 @@ class SchnapsenTable extends StatelessWidget {
           : 'Kein $suit, kein Trumpf: abwerfen';
     }
     if (game.message case final message?) return message;
-    return game.active == SchnapsenController.opponent
-        ? '${game.nameOf(SchnapsenController.opponent)} ist dran'
-        : '';
+    final p = game.active;
+    return p == null || p == game.human ? '' : '${game.nameOf(p)} ist dran';
   }
 
   SeatLook _seat(int player) {
@@ -286,8 +286,9 @@ class _ResultPanel extends StatelessWidget {
   Widget build(BuildContext context) {
     final over = game.stage == TableStage.matchOver;
     final result = game.result!;
-    final won = result.winner == SchnapsenController.human;
-    final other = game.nameOf(SchnapsenController.opponent);
+    final won = result.winner == game.human;
+    final other = game.nameOf(result.winner);
+    final loser = 1 - result.winner;
     final heading = switch ((over, won)) {
       (true, true) => 'Du gewinnst die Partie',
       (true, false) => '$other gewinnt die Partie',
@@ -309,7 +310,10 @@ class _ResultPanel extends StatelessWidget {
         if (over) ...[
           const SizedBox(height: 10),
           Text(
-            _bummerl(won ? other : 'dich', game.scores.contains(0)),
+            _bummerl(
+              loser == game.human ? 'dich' : game.nameOf(loser),
+              game.scores.contains(0),
+            ),
             textAlign: TextAlign.center,
             style: const TextStyle(fontSize: 16),
           ),
@@ -326,10 +330,10 @@ class _ResultPanel extends StatelessWidget {
   }
 
   String _reason(core.SchnapsenResult result) {
-    final won = result.winner == SchnapsenController.human;
-    final other = game.nameOf(SchnapsenController.opponent);
+    final loser = 1 - result.winner;
     final eyes = game.board.eyes(result.winner);
-    final loserEyes = game.board.eyes(1 - result.winner);
+    final loserEyes = game.board.eyes(loser);
+    String has(int p) => p == game.human ? 'Du hast' : '${game.nameOf(p)} hat';
     if (result.winner == game.board.closedBy &&
         result.ending != core.SchnapsenEnding.claimFailed) {
       // Gewertet wird der Stand beim Zudrehen, nicht der am Ende.
@@ -338,27 +342,23 @@ class _ResultPanel extends StatelessWidget {
         2 => 'noch keine 33 Augen',
         _ => 'schon 33 Augen',
       };
-      return won
-          ? 'Du hast $eyes Augen. Beim Zudrehen hatte $other $before.'
-          : '$other hat $eyes Augen. Beim Zudrehen hattest du $before.';
+      final had = loser == game.human
+          ? 'hattest du'
+          : 'hatte ${game.nameOf(loser)}';
+      return '${has(result.winner)} $eyes Augen. Beim Zudrehen $had $before.';
     }
     return switch (result.ending) {
       core.SchnapsenEnding.goal =>
-        won
-            ? 'Du hast 66 gemeldet und $eyes Augen'
-            : '$other hat 66 gemeldet und $eyes Augen',
+        '${has(result.winner)} 66 gemeldet und $eyes Augen',
       core.SchnapsenEnding.claimFailed =>
-        won
-            ? '$other hat 66 gemeldet, aber nur $loserEyes Augen'
-            : 'Du hast 66 gemeldet, aber nur $loserEyes Augen',
+        '${has(loser)} 66 gemeldet, aber nur $loserEyes Augen',
       core.SchnapsenEnding.lastTrick =>
-        won
+        result.winner == game.human
             ? 'Du machst den letzten Stich und hast $eyes Augen'
-            : '$other macht den letzten Stich und hat $eyes Augen',
+            : '${game.nameOf(result.winner)} macht den letzten Stich und hat '
+                  '$eyes Augen',
       core.SchnapsenEnding.closeFailed =>
-        won
-            ? '$other hat zugedreht und es nicht geschafft'
-            : 'Du hast zugedreht und es nicht geschafft',
+        '${has(loser)} zugedreht und es nicht geschafft',
     };
   }
 
@@ -382,7 +382,7 @@ class _ScoreTable extends StatelessWidget {
         for (var p = 0; p < core.schnapsenPlayers; p++)
           Container(
             decoration: BoxDecoration(
-              color: p == SchnapsenController.human
+              color: p == game.human
                   ? KomColors.brass.withValues(alpha: 0.18)
                   : null,
               borderRadius: BorderRadius.circular(6),
