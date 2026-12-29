@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import 'package:krone_core/krone_core.dart';
 import 'package:praesident_core/praesident_core.dart';
 import 'package:schnapsen_core/schnapsen_core.dart';
 import 'package:whist_core/whist_core.dart';
@@ -108,6 +109,17 @@ Future<ContractMove> thinkContractInBackground(
   return search.best;
 }
 
+/// Dasselbe für Kingsrush.
+Future<KroneMove> thinkKroneInBackground(KroneBot bot, KroneView view) async {
+  if (bot is! KroneHardBot) return bot.chooseMove(view);
+  if (canRunApart) {
+    return runApart(_searchKrone, (view, bot.deals, Random().nextInt(1 << 31)));
+  }
+  final search = KroneSearch(view, deals: bot.deals);
+  await _inSlices(() => search.isDone, search.step);
+  return search.best;
+}
+
 Future<void> _inSlices(bool Function() isDone, void Function() step) async {
   final total = Stopwatch()..start();
   while (!isDone() && total.elapsed < _timeLimit) {
@@ -171,6 +183,13 @@ SchnapsenMove _searchSchnapsen((SchnapsenView, int, int) job) {
 ContractMove _searchContract((ContractBot, ContractView, int) job) {
   final (bot, view, seed) = job;
   final search = bot.search(view, random: Random(seed));
+  _atOnce(() => search.isDone, search.step);
+  return search.best;
+}
+
+KroneMove _searchKrone((KroneView, int, int) job) {
+  final (view, deals, seed) = job;
+  final search = KroneSearch(view, deals: deals, random: Random(seed));
   _atOnce(() => search.isDone, search.step);
   return search.best;
 }

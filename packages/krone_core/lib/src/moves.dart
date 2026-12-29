@@ -1,6 +1,7 @@
 import 'package:card_core/card_core.dart';
 
 import 'match.dart';
+import 'round.dart';
 
 /// Ein Zug in Kingsrush.
 sealed class KroneMove {
@@ -8,6 +9,9 @@ sealed class KroneMove {
 
   /// Führt den Zug von Platz [seat] in [match] aus.
   void applyTo(KroneMatch match, int seat);
+
+  /// Dasselbe ohne Partie, zum Vorausdenken.
+  void tryOn(KroneRound round, int seat);
 }
 
 /// Karten legen. Mit Fähigkeiten können dieselben Karten Verschiedenes
@@ -69,6 +73,9 @@ class KronePlay extends KroneMove {
   void applyTo(KroneMatch match, int seat) => match.play(seat, this);
 
   @override
+  void tryOn(KroneRound round, int seat) => round.play(seat, this);
+
+  @override
   String toString() => '$cards als $size × ${rank.label}'
       '${copied == null ? '' : ' (Gestalt: $copied)'}'
       '${mimicked == null ? '' : ' (wie $mimicked)'}';
@@ -79,6 +86,9 @@ class KronePass extends KroneMove {
 
   @override
   void applyTo(KroneMatch match, int seat) => match.pass(seat);
+
+  @override
+  void tryOn(KroneRound round, int seat) => round.pass(seat);
 }
 
 /// Alle Karten der Höhe [rank] als Almosen geben.
@@ -88,6 +98,9 @@ class KroneGiveAlms extends KroneMove {
 
   @override
   void applyTo(KroneMatch match, int seat) => match.giveAlms(seat, rank);
+
+  @override
+  void tryOn(KroneRound round, int seat) => round.giveAlms(seat, rank);
 }
 
 /// Antwort auf eine `KroneQuestion`: die Nummern der gewählten Möglichkeiten.
@@ -98,4 +111,7 @@ class KroneAnswer extends KroneMove {
 
   @override
   void applyTo(KroneMatch match, int seat) => match.answer(seat, choices);
+
+  @override
+  void tryOn(KroneRound round, int seat) => round.answer(seat, choices);
 }

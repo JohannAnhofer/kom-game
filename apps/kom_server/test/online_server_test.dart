@@ -187,6 +187,7 @@ void main() {
         TableSetup.whist(WhistSetup(variant: v, level: BotLevel.hard)),
       for (final n in [2, 3, 4])
         TableSetup.schnapsen(SchnapsenSetup(players: n, level: BotLevel.hard)),
+      TableSetup.krone(KroneSetup(level: BotLevel.hard)),
     ]) {
       final anna = _Player(server, 'Anna')..plays = false;
       await anna.open(setup);

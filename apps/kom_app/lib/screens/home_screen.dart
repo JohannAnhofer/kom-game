@@ -460,7 +460,7 @@ class _KroneForm extends StatelessWidget {
         ),
         ChoiceRow<BotLevel>(
           label: 'Spielstärke',
-          values: KroneSetup.levels,
+          values: BotLevel.values,
           text: (l) => l.label,
           selected: setup.level,
           onChanged: (l) => settings.kroneSetup = setup.copyWith(level: l),

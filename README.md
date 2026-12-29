@@ -15,7 +15,7 @@ Konzept: siehe Projektdokument „Kartenspiel KoM – Erstes App-Konzept“.
 | `packages/praesident_core` | Präsident: Regeln, Rundenablauf, Kartentausch, Wertung und KI. |
 | `packages/whist_core` | Whist: das klassische Spiel zu viert (`Whist*`), das Spiel zu zweit mit Stapel (`Duel*`), Knock-out-Whist (`Knockout*`) und Solo-Whist (`Solo*`), je mit Wertung und KI. |
 | `packages/schnapsen_core` | Schnapsen: das Spiel zu zweit mit Talon und die Spiele zu dritt und zu viert mit Ansagen, je mit Wertung und KI. |
-| `packages/krone_core` | Kingsrush: Ablegen wie bei Präsident mit zehn verschiedenen Packs, Tribut, Almosen und Würfeln, mit Wertung und KI (bisher Leicht und Mittel). Fähigkeiten haben Bube, Dame, König und Joker aus allen zehn Packs (`abilities.dart`). |
+| `packages/krone_core` | Kingsrush: Ablegen wie bei Präsident mit zehn verschiedenen Packs, Tribut, Almosen und Würfeln, mit Wertung und KI. Die Stufe „Schwer“ schätzt Spielstände mit einem kleinen neuronalen Netz (`tool/README.md`). Fähigkeiten haben Bube, Dame, König und Joker aus allen zehn Packs (`abilities.dart`). |
 | `packages/kom_games` | Alle Spiele mit dem, was man vor einer Partie wählt (Spiel, Regeln, Spielstärke). Damit legen App und Server dieselben Partien an. |
 | `apps/kom_server` | Online-Server in reinem Dart: viele Tische zugleich, Beitritt mit Tischcode. |
 | `apps/kom_app` | Flutter-App (Android, iOS, Web): Spielauswahl, Kartentisch mit Animationen, gegen die KI in den Stufen Leicht, Mittel und Schwer oder gemeinsam im WLAN oder online. Einstellungen und Spielstand (nach jeder Runde) bleiben auf dem Gerät. |
@@ -51,7 +51,7 @@ dart run bin/simulate.dart 100 1 schwer mittel   # ebenso
 
 cd ../krone_core
 dart test
-dart run bin/simulate.dart 2000 1 mittel leicht 4   # Partien, Seed, Stufen, Spieler
+dart run bin/simulate.dart 100 1 schwer mittel 4 1,3   # Partien, Seed, Stufen, Spieler, Packs
 ```
 
 ## App starten
