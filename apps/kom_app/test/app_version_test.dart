@@ -26,6 +26,10 @@ void main() {
         ['<string>$appName</string>', '<string>$appName verbindet sich'],
       ),
       (
+        'tvos/Runner/Info.plist',
+        ['<string>$appName</string>', '<string>$appName verbindet sich'],
+      ),
+      (
         'web/index.html',
         [
           'apple-mobile-web-app-title" content="$appName"',

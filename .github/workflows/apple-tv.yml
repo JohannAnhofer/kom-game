@@ -1,0 +1,72 @@
+name: Apple TV
+
+# Baut die App für den Apple TV und eröffnet im Simulator einen Tisch.
+on:
+  pull_request:
+    paths:
+      - apps/kom_app/**
+      - packages/**
+      - .github/workflows/apple-tv.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  apple-tv:
+    runs-on: macos-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: apps/kom_app
+    env:
+      # Legt auch die Version von Flutter fest.
+      FLUTTER_TVOS: v3.50.4-tvos.1.14.0
+    steps:
+      - uses: actions/checkout@v4
+      - name: flutter-tvos holen
+        run: |
+          git clone --depth 1 --branch "$FLUTTER_TVOS" https://github.com/fluttertv/flutter-tvos.git "$RUNNER_TEMP/flutter-tvos"
+          echo "$RUNNER_TEMP/flutter-tvos/bin" >> "$GITHUB_PATH"
+          echo "$RUNNER_TEMP/flutter-tvos/flutter/bin" >> "$GITHUB_PATH"
+      - run: flutter-tvos precache
+      - run: flutter-tvos doctor -v
+      - run: flutter-tvos pub get
+      - run: dart run tool/build_browser_guest.dart
+      - name: Für das Gerät bauen, ohne Signatur
+        run: flutter-tvos build tvos --release --no-codesign
+      - name: Für den Simulator bauen
+        run: flutter-tvos build tvos --simulator --debug -t tool/tv_table.dart
+      - name: Tisch im Simulator eröffnen
+        run: |
+          app=$(find build/tvos -name '*.app' -path '*imulator*' -maxdepth 4 | head -1)
+          device=$(xcrun simctl list devices available -j | python3 -c "
+          import json, sys
+          for runtime, devices in json.load(sys.stdin)['devices'].items():
+              if 'tvOS' in runtime and devices:
+                  print(devices[0]['udid'])
+                  break
+          ")
+          echo "App: $app, Simulator: $device"
+          mkdir -p "$RUNNER_TEMP/bilder"
+          xcrun simctl boot "$device"
+          xcrun simctl bootstatus "$device" -b
+          xcrun simctl install "$device" "$app"
+          xcrun simctl launch --stdout="$RUNNER_TEMP/bilder/ausgabe.txt" --stderr="$RUNNER_TEMP/bilder/fehler.txt" "$device" at.anhofer.komApp
+          (dns-sd -B _kom-game._tcp local. > "$RUNNER_TEMP/bilder/bonjour.txt" 2>&1 & echo $! > "$RUNNER_TEMP/dns-sd.pid")
+          for i in $(seq 1 60); do
+            if curl -fsS --compressed -o "$RUNNER_TEMP/bilder/seite.html" http://127.0.0.1:47155/; then break; fi
+            sleep 3
+          done
+          sleep 8
+          xcrun simctl io "$device" screenshot "$RUNNER_TEMP/bilder/warteraum.png"
+          kill "$(cat "$RUNNER_TEMP/dns-sd.pid")" || true
+          cat "$RUNNER_TEMP/bilder/bonjour.txt"
+          grep -q "Cards of Magic" "$RUNNER_TEMP/bilder/seite.html"
+          grep -q "Apple TV" "$RUNNER_TEMP/bilder/bonjour.txt"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: apple-tv-simulator
+          path: ${{ runner.temp }}/bilder
+          retention-days: 14

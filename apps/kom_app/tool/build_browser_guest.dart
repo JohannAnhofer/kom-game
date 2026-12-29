@@ -3,7 +3,7 @@ import 'dart:io';
 import 'package:kom_app/lan/web_bundle.dart';
 
 /// Baut die Web-Version für Mitspieler ohne App und legt sie als Asset ab.
-/// Vor jedem Bauen der Android- oder iOS-App ausführen:
+/// Vor jedem Bauen für Android, iOS und Apple TV ausführen:
 ///
 ///     dart run tool/build_browser_guest.dart
 Future<void> main() async {

@@ -65,6 +65,14 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "7.2.0"
+  audioplayers_tvos:
+    dependency: "direct main"
+    description:
+      name: audioplayers_tvos
+      sha256: "24d9d404d53b9a0adcde2acbfdab3637670b830dd25e20fa31cb691e5735062a"
+      url: "https://pub.dev"
+    source: hosted
+    version: "0.0.2"
   audioplayers_web:
     dependency: transitive
     description:
@@ -703,6 +711,14 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "2.4.2"
+  shared_preferences_tvos:
+    dependency: "direct main"
+    description:
+      name: shared_preferences_tvos
+      sha256: "456aa4cdf04dbf84959b6a0834f8f2ec6460e116825e1e33cb12107c8f2ca239"
+      url: "https://pub.dev"
+    source: hosted
+    version: "0.0.3"
   shared_preferences_web:
     dependency: transitive
     description:
@@ -860,6 +876,14 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "1.7.0"
+  wakelock_plus_tvos:
+    dependency: "direct main"
+    description:
+      name: wakelock_plus_tvos
+      sha256: "642bbbe2993dae33b0c8fe196731f96f010c1b7b10b297597c5d137928553468"
+      url: "https://pub.dev"
+    source: hosted
+    version: "0.0.2"
   web:
     dependency: transitive
     description:

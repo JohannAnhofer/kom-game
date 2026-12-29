@@ -2,7 +2,9 @@ import 'dart:async';
 
 import 'package:bonsoir/bonsoir.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 
+import '../television.dart';
 import 'table_code.dart';
 
 const _serviceType = '_kom-game._tcp';
@@ -19,9 +21,21 @@ class FoundTable {
 class LanAnnouncement {
   BonsoirBroadcast? _broadcast;
 
+  /// Für den Apple TV gibt es das Plugin nicht, siehe AppDelegate.swift.
+  static const _television = MethodChannel('kom/announcement');
+
   /// Klappt das nicht, bleibt der Tischcode als Weg zum Beitreten.
   Future<void> start(String hostName, String address, int port) async {
     try {
+      if (isTelevision) {
+        await _television.invokeMethod<void>('start', {
+          'name': hostName,
+          'type': _serviceType,
+          'ip': address,
+          'port': port,
+        });
+        return;
+      }
       final broadcast = _broadcast = BonsoirBroadcast(
         service: BonsoirService(
           name: hostName,
@@ -41,6 +55,7 @@ class LanAnnouncement {
     final broadcast = _broadcast;
     _broadcast = null;
     try {
+      if (isTelevision) await _television.invokeMethod<void>('stop');
       await broadcast?.stop();
     } catch (e) {
       debugPrint('Ankündigung lässt sich nicht beenden: $e');

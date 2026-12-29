@@ -164,6 +164,53 @@ void main() {
     await _until(() => ben.game == null, 'Warteraum');
   });
 
+  test('der Fernseher leitet den Tisch und sieht keine Handkarten', () async {
+    final tv = LanSession.host(
+      name: 'Apple TV',
+      token: 'fernseher',
+      size: 4,
+      tableGame: _setup.tableGame,
+      pace: () => 0,
+      quickSelect: () => false,
+      port: 0,
+      hostPace: 0,
+      watching: true,
+    );
+    await _until(() => tv.serverPort != null, 'offener Tisch');
+    expect(tv.lobby!.people, isEmpty);
+    final anna = _join(tv.serverPort!, 'Anna');
+    final ben = _join(tv.serverPort!, 'Ben');
+    await _until(() => tv.lobby?.people.length == 2, 'Anna und Ben');
+    [anna, ben].forEach(_autoPlay);
+
+    final hands = <int>{};
+    tv.addListener(() => hands.add(tv.game?.hand.length ?? 0));
+    tv.command(HostAction.start);
+    final all = [tv, anna, ben];
+    await _until(
+      () => all.every((s) => s.game?.stage == TableStage.roundOver),
+      'Ende der ersten Runde',
+    );
+    tv.game!.nextRound();
+    await _until(
+      () => all.every((s) => s.game?.stage == TableStage.matchOver),
+      'Ende der Partie',
+    );
+    expect(hands, {0});
+    final names = [for (var p = 0; p < 4; p++) tv.game!.nameOf(p)];
+    expect(names, containsAll(['Anna', 'Ben']));
+    expect(names, isNot(contains('Du')));
+    expect(
+      _praesident(anna).scores.first,
+      _praesident(tv).scores[names.indexOf('Anna')],
+    );
+
+    tv.command(HostAction.lobby);
+    await _until(() => anna.game == null && tv.game == null, 'Warteraum');
+    tv.dispose();
+    await _until(() => anna.problem == LanProblem.closed, 'Tisch zu');
+  });
+
   test('zwei Geräte spielen Whist als Paar', () async {
     final host = _open(game: const WhistSetup().tableGame());
     await _until(() => host.serverPort != null, 'offener Tisch');

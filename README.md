@@ -18,7 +18,7 @@ Konzept: siehe Projektdokument „Kartenspiel KoM – Erstes App-Konzept“.
 | `packages/krone_core` | Kingsrush: Ablegen wie bei Präsident mit zehn verschiedenen Packs, Tribut, Almosen und Würfeln, mit Wertung und KI. Die Stufe „Schwer“ schätzt Spielstände mit einem kleinen neuronalen Netz (`tool/README.md`). Fähigkeiten haben Bube, Dame, König und Joker aus allen zehn Packs (`abilities.dart`). |
 | `packages/kom_games` | Alle Spiele mit dem, was man vor einer Partie wählt (Spiel, Regeln, Spielstärke). Damit legen App und Server dieselben Partien an. |
 | `apps/kom_server` | Online-Server in reinem Dart: viele Tische zugleich, Beitritt mit Tischcode. |
-| `apps/kom_app` | Flutter-App (Android, iOS, Web): Spielauswahl, Kartentisch mit Animationen, gegen die KI in den Stufen Leicht, Mittel und Schwer oder gemeinsam im WLAN oder online. Einstellungen und Spielstand (nach jeder Runde) bleiben auf dem Gerät. |
+| `apps/kom_app` | Flutter-App (Android, iOS, Web, Apple TV): Spielauswahl, Kartentisch mit Animationen, gegen die KI in den Stufen Leicht, Mittel und Schwer oder gemeinsam im WLAN oder online. Einstellungen und Spielstand (nach jeder Runde) bleiben auf dem Gerät. |
 | `art/kronenkampf` | Bilder und Zeichen der Figuren von Kingsrush, gezeichnet in Python, samt Skript, das sie in die App schreibt. |
 
 ### Ein weiteres Spiel einbauen
@@ -61,7 +61,7 @@ Voraussetzung: [Flutter](https://docs.flutter.dev/get-started/install).
 ```sh
 cd apps/kom_app
 flutter pub get
-dart run tool/build_browser_guest.dart   # Web-Version für Mitspieler ohne App, vor jedem Android- oder iOS-Build
+dart run tool/build_browser_guest.dart   # Web-Version für Mitspieler ohne App, vor jedem Build für Android, iOS und Apple TV
 flutter run              # auf angeschlossenem Handy oder Emulator
 flutter run -d chrome    # im Browser
 flutter test
@@ -87,6 +87,26 @@ Nur der Gastgeber kennt alle Karten und prüft jeden Zug; jedes Gerät bekommt n
 - **Sprüche:** Verschickt wird nur die Kennung eines Spruchs aus `Taunt`, nie freier Text. Der Gastgeber lässt je Person höchstens alle 2 Sekunden einen durch.
 
 Bei Änderungen an den Nachrichten in den `protocol.dart`-Dateien oder `snapshot.dart` die `tableProtocolVersion` erhöhen.
+
+## Tisch auf dem Apple TV
+
+Der Apple TV leitet den Tisch wie sonst das Handy des Gastgebers, spielt aber nicht mit: Er zeigt alle Spieler, die gelegten Karten, Ansagen und den Punktestand, aber keine Handkarten. Gespielt wird auf Handys, Tablets und Laptops im selben WLAN, mit der App oder über den QR-Code im Browser.
+
+- **Nur Öffentliches:** Die Tischleitung schickt dem Fernseher den Stand eines Platzes, den es nicht gibt (`TableHost.watch`, Platz = Zahl der Spieler). Was nur einen Spieler angeht, ist darin gar nicht enthalten.
+- **Bedienung:** Spiel und Regeln wählen, Tisch eröffnen, starten und die nächste Runde gehen mit der Fernbedienung. Wer zuerst da war, kann dasselbe auf dem eigenen Gerät.
+- **Auf anderen Geräten:** Unter „Gemeinsam im WLAN“ macht „Nur den Tisch zeigen“ aus einem iPad oder Laptop denselben Tisch.
+- **Technik:** Flutter kennt kein tvOS, gebaut wird mit [flutter-tvos](https://github.com/fluttertv/flutter-tvos) (nur macOS). Das Projekt dafür liegt in `apps/kom_app/tvos`; dort macht `AppDelegate.swift` den Tisch über Bonjour sichtbar, weil es das Plugin `bonsoir` für tvOS nicht gibt.
+
+```sh
+git clone --branch v3.50.4-tvos.1.14.0 https://github.com/fluttertv/flutter-tvos.git
+export PATH="$PWD/flutter-tvos/bin:$PATH"
+cd apps/kom_app
+dart run tool/build_browser_guest.dart     # sonst fehlt der QR-Code
+flutter-tvos devices
+flutter-tvos run -d <Gerät> --release      # braucht ein Team in Xcode, der Simulator nicht
+```
+
+Der Workflow `Apple TV` baut die App bei Änderungen, eröffnet im Simulator einen Tisch, ruft dessen Seite ab und legt Bilder davon ab.
 
 ## Online spielen
 
