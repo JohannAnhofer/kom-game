@@ -58,17 +58,24 @@ jobs:
           xcrun simctl bootstatus "$device" -b
           xcrun simctl install "$device" "$app"
           xcrun simctl launch --stdout="$RUNNER_TEMP/bilder/ausgabe.txt" --stderr="$RUNNER_TEMP/bilder/fehler.txt" "$device" at.anhofer.komApp
-          (dns-sd -B _kom-game._tcp local. > "$RUNNER_TEMP/bilder/bonjour.txt" 2>&1 & echo $! > "$RUNNER_TEMP/dns-sd.pid")
+          # Ohne Terminal hält dns-sd seine Ausgabe zurück und verliert sie, wenn
+          # es beendet wird. „script“ stellt ihm eines hin.
+          (script -q /dev/null dns-sd -B _kom-game._tcp local. > "$RUNNER_TEMP/bilder/bonjour.txt" 2>&1 < /dev/null & echo $! > "$RUNNER_TEMP/dns-sd.pid")
           for i in $(seq 1 60); do
             if curl -fsS --compressed -o "$RUNNER_TEMP/bilder/seite.html" http://127.0.0.1:47155/; then break; fi
             sleep 3
+          done
+          for i in $(seq 1 30); do
+            if grep -q "Apple TV" "$RUNNER_TEMP/bilder/bonjour.txt"; then break; fi
+            sleep 2
           done
           sleep 8
           xcrun simctl io "$device" screenshot "$RUNNER_TEMP/bilder/warteraum.png"
           kill "$(cat "$RUNNER_TEMP/dns-sd.pid")" || true
           cat "$RUNNER_TEMP/bilder/bonjour.txt"
-          grep -q "Cards of Magic" "$RUNNER_TEMP/bilder/seite.html"
-          grep -q "Apple TV" "$RUNNER_TEMP/bilder/bonjour.txt"
+          cat "$RUNNER_TEMP/bilder/ausgabe.txt" "$RUNNER_TEMP/bilder/fehler.txt" || true
+          grep -q "Cards of Magic" "$RUNNER_TEMP/bilder/seite.html" || { echo "::error::Die Seite für Mitspieler fehlt oder ist falsch"; head -c 500 "$RUNNER_TEMP/bilder/seite.html"; exit 1; }
+          grep -q "Apple TV" "$RUNNER_TEMP/bilder/bonjour.txt" || { echo "::error::Der Tisch ist im WLAN nicht angekündigt"; exit 1; }
       - uses: actions/upload-artifact@v4
         if: always()
         with:
