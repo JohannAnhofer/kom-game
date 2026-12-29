@@ -174,6 +174,7 @@ void main() {
         expect(tester.takeException(), isNull);
         await _shot(tester, '$tv-$name-0-warteraum');
 
+        if (isTelevision) expect(_chosen(), 'Partie starten');
         await tester.ensureVisible(find.text('Partie starten'));
         await tester.tap(find.text('Partie starten'));
         await tester.pump();

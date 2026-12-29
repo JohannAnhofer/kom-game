@@ -12,6 +12,11 @@ on:
 permissions:
   contents: read
 
+# Macs sind knapp, es zählt nur der neueste Stand.
+concurrency:
+  group: apple-tv-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   apple-tv:
     runs-on: macos-latest

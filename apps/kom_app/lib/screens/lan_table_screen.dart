@@ -664,17 +664,54 @@ class _OpenTable extends StatelessWidget {
         else
           list,
         const SizedBox(height: 10),
-        FilledButton(
+        _StartButton(
           onPressed: people.isEmpty
               ? null
               : () => session.command(core.HostAction.start),
-          child: Text(
-            people.isEmpty ? 'Warte auf Mitspieler' : 'Partie starten',
-          ),
         ),
       ],
     );
   }
+}
+
+/// Startet die Partie. Sobald jemand da ist, trifft die Fernbedienung diese
+/// Taste, damit niemand aus Versehen die Plätze verstellt.
+class _StartButton extends StatefulWidget {
+  const _StartButton({required this.onPressed});
+  final VoidCallback? onPressed;
+
+  @override
+  State<_StartButton> createState() => _StartButtonState();
+}
+
+class _StartButtonState extends State<_StartButton> {
+  final _focus = FocusNode();
+
+  @override
+  void didUpdateWidget(_StartButton old) {
+    super.didUpdateWidget(old);
+    if (isTelevision && old.onPressed == null && widget.onPressed != null) {
+      // Erst nach dem Aufbau lässt sich die Taste wählen.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _focus.requestFocus();
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _focus.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => FilledButton(
+    focusNode: _focus,
+    onPressed: widget.onPressed,
+    child: Text(
+      widget.onPressed == null ? 'Warte auf Mitspieler' : 'Partie starten',
+    ),
+  );
 }
 
 /// Wie alle im Raum an den Tisch kommen: QR-Code, Adresse und Tischcode.
