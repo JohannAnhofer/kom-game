@@ -642,9 +642,11 @@ class KroneRound {
   }
 
   /// Mit der Jägerin darf [player] auch legen, wenn jemand anderes am Zug ist,
-  /// solange er in diesem Stich weder gelegt noch gepasst hat.
+  /// solange er in diesem Stich weder gelegt noch gepasst hat. Wer den Stich
+  /// beginnt, lässt sich nicht überspringen.
   bool mayJumpIn(int player) =>
       toMove != null &&
+      _trick.isNotEmpty &&
       toMove != player &&
       question == null &&
       !awaitsAlms &&
@@ -681,6 +683,46 @@ class KroneRound {
   KroneSituation situation(int player) => _outlook(player, jumpsIn: false);
 
   KroneSituation _outlook(int player, {required bool jumpsIn}) {
+    final now = _limits(player, jumpsIn: jumpsIn);
+    if (!_hands[player].any(now.mayShatter)) return now;
+    bool ends(int owner, int start) => owner != player && start == _stamp;
+    final effects = _effects
+        .where(
+          (e) =>
+              e.mark == KroneMark.locked ||
+              e.isFixed ||
+              _isPlace(e.source) ||
+              !ends(e.owner, e.start),
+        )
+        .toList();
+    final stripped = {
+      for (final MapEntry(key: c, value: by) in _stripped.entries)
+        if (!ends(by.$1, by.$2)) c: by,
+    };
+    if (effects.length == _effects.length &&
+        stripped.length == _stripped.length) {
+      return now;
+    }
+    // Kurz so tun, als hätte der Drache alles schon beendet.
+    final (allEffects, allStripped) = (_effects.toList(), {..._stripped});
+    void put(List<Effect> effects, Map<Card, (int, int)> stripped) {
+      _effects
+        ..clear()
+        ..addAll(effects);
+      _stripped
+        ..clear()
+        ..addAll(stripped);
+    }
+
+    put(effects, stripped);
+    try {
+      return now..freed = _limits(player, jumpsIn: jumpsIn);
+    } finally {
+      put(allEffects, allStripped);
+    }
+  }
+
+  KroneSituation _limits(int player, {required bool jumpsIn}) {
     if (_quaking == player) {
       return _situation(
         player,
@@ -1272,7 +1314,7 @@ class KroneRound {
   void _lay(int player, KronePlay play) {
     _moves++;
     final beaten = toBeat;
-    final now = situation(player);
+    final now = situation(player).under(play);
     final earlier = {for (final e in _trick) e.player}..remove(player);
     if (_quaking == player) {
       final card =

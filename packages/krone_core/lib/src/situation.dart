@@ -47,6 +47,7 @@ class KroneSituation {
     this.stubborn,
     this.crowds = const {},
     this.sense,
+    this.freed,
   }) : toBeat = bare == null || toBeat == null
             ? toBeat
             : KronePlayed(
@@ -137,6 +138,11 @@ class KroneSituation {
       sense: switch (json['sense']) {
         null => null,
         final id => kroneDeck[id as int],
+      },
+      freed: switch (json['freed']) {
+        null => null,
+        final freed =>
+          KroneSituation.fromJson(freed as Map<String, Object?>, events),
       },
     );
   }
@@ -251,6 +257,35 @@ class KroneSituation {
   /// Der Siebte Sinn, wenn er in diesem Zug helfen kann.
   final Card? sense;
 
+  /// Was gilt, wenn der Drache mitgelegt wird: Was die anderen in diesem Stich
+  /// bewirkt haben, zählt dann nicht. `null`, wenn das nichts ändert.
+  KroneSituation? freed;
+
+  /// Was für [play] gilt.
+  KroneSituation under(KronePlay play) => switch (freed) {
+        final freed? when _shatters(play) => freed,
+        _ => this,
+      };
+
+  /// Ob mit [play] der Drache wirkt. Ist er selbst verboten oder ohne
+  /// Fähigkeit, hilft er nicht.
+  bool _shatters(KronePlay play) =>
+      !play.cards.any(kroneUntouchable) &&
+      play.cards.any(
+        (c) =>
+            mayShatter(c) &&
+            (abilityOf(c) != KroneAbility.doppelganger ||
+                play.mimicked != null &&
+                    kroneAbilityOf(play.mimicked!) == KroneAbility.dragon),
+      );
+
+  /// Ob [card] der Drache ist oder sein kann.
+  bool mayShatter(Card card) =>
+      !isBanned(card) &&
+      (abilitiesOf(card).contains(KroneAbility.dragon) ||
+          abilityOf(card) == KroneAbility.doppelganger &&
+              _mimicable.any((c) => kroneAbilityOf(c) == KroneAbility.dragon));
+
   Map<String, Object?> toJson() {
     List<int> ids(Iterable<Card> cards) => [for (final c in cards) c.id];
     List<List<int>> numbers(Map<Card, int> cards) => [
@@ -297,6 +332,7 @@ class KroneSituation {
       if (stubborn != null) 'stubborn': stubborn,
       if (crowds.isNotEmpty) 'crowds': numbers(crowds),
       if (sense != null) 'sense': sense!.id,
+      if (freed != null) 'freed': freed!.toJson(),
     };
   }
 
@@ -402,7 +438,20 @@ class KroneSituation {
 
   /// Alles, was genau die Karten [cards] jetzt bedeuten dürfen. Leer, wenn sie
   /// nicht gelegt werden dürfen.
-  List<KronePlay> readings(List<Card> cards) {
+  List<KronePlay> readings(List<Card> cards) => switch (freed) {
+        null => _readings(cards),
+        final freed => _merge(_readings(cards), freed._readings(cards)),
+      };
+
+  /// Mit dem Drachen gilt, was in [freed] geht, sonst [plays].
+  List<KronePlay> _merge(List<KronePlay> plays, List<KronePlay> freed) => [
+        for (final play in plays)
+          if (!_shatters(play)) play,
+        for (final play in freed)
+          if (_shatters(play)) play,
+      ];
+
+  List<KronePlay> _readings(List<Card> cards) {
     if (cards.isEmpty ||
         cards.toSet().length != cards.length ||
         cards.any(isBanned) ||
@@ -811,10 +860,18 @@ class KroneSituation {
 
   /// Eine Auswahl erlaubter Züge aus [hand]. Jede Karte, die sich überhaupt
   /// legen lässt, kommt in mindestens einem vor.
-  List<KronePlay> plays(List<Card> hand) => _plays(hand, first: false);
+  List<KronePlay> plays(List<Card> hand) => switch (freed) {
+        null => _plays(hand, first: false),
+        final freed => _merge(
+            _plays(hand, first: false),
+            freed._plays(hand, first: false),
+          ),
+      };
 
   /// Ob [plays] etwas findet.
-  bool canPlay(List<Card> hand) => _plays(hand, first: true).isNotEmpty;
+  bool canPlay(List<Card> hand) => freed == null
+      ? _plays(hand, first: true).isNotEmpty
+      : plays(hand).isNotEmpty;
 
   /// Mit [first] ist nach dem ersten erlaubten Zug Schluss.
   List<KronePlay> _plays(List<Card> hand, {required bool first}) {
@@ -831,7 +888,7 @@ class KroneSituation {
       final some = cards.toSet();
       return tried[_key(some)] ??= () {
         if (_isTooFew(some)) return false;
-        final all = readings(some.toList()..sort(_byRank));
+        final all = _readings(some.toList()..sort(_byRank));
         result.addAll(all);
         return all.isNotEmpty;
       }();

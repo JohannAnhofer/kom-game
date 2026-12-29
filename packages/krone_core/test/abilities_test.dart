@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:math';
 
 import 'package:krone_core/krone_core.dart';
@@ -228,20 +229,43 @@ void main() {
       expect(lockedOut(r), [1, 2]);
     });
 
-    test('geht auch zusammen mit anderen Karten und beim Ausspielen', () {
+    test('überspringt nicht den Startspieler', () {
+      final r = newRound([
+        cs('♠3 ♥3 ♦3'),
+        [huntress, ...cs('♠A ♠4')],
+        [shifter, ...cs('♥A ♥4')],
+        cs('♦4 ♣4 ♥5'),
+      ]);
+      expect((r.toMove, r.toBeat), (0, null));
+      expect([for (var p = 0; p < 4; p++) r.mayJumpIn(p)], everyElement(false));
+      expect(
+        () => r.play(1, KronePlay.plain([huntress])),
+        illegal,
+      );
+      // Auch nicht den, der den nächsten Stich beginnt.
+      playTrick(r, 0, c('♠3'));
+      expect((r.toMove, r.toBeat), (0, null));
+      expect([for (var p = 0; p < 4; p++) r.mayJumpIn(p)], everyElement(false));
+      r.lay(0, cs('♥3'));
+      expect([for (var p = 0; p < 4; p++) r.mayJumpIn(p)],
+          [false, false, true, true]);
+    });
+
+    test('geht auch zusammen mit anderen Karten', () {
       final r = newRound([
         cs('♠3 ♥3 ♦3'),
         cs('♠A ♥A ♠4'),
         [huntress, ...cs('♥D ♣D ♠5')],
         cs('♦4 ♣4 ♥5'),
-      ]);
-      expect((r.toMove, r.toBeat), (0, null));
+        cs('♠7 ♥7 ♦7'),
+      ])
+        ..lay(0, cs('♠3 ♥3'));
       final plays = r.outlook(2).plays(r.hand(2));
       expect(plays.every((p) => p.cards.contains(huntress)), isTrue);
       expect({for (final p in plays) ...p.cards}, {huntress, ...cs('♥D ♣D')});
       jump(r, 2, [huntress, ...cs('♥D')]);
       expect(skipped(r), [
-        [0, 1],
+        [1],
       ]);
       expect(r.events.whereType<KronePlayed>().last.size, 2);
       expect(r.question, isNull);
@@ -298,24 +322,36 @@ void main() {
         (c) => kroneAbilityOf(c) == KroneAbility.figurehead,
       );
       final r = newRound([
-        [figurehead, ...cs('♠3 ♥3 ♥A')],
-        cs('♠4 ♥4 ♠A'),
-        [huntress, ...cs('♠5 ♥5')],
-        cs('♠6 ♥6 ♦A'),
-      ]);
-      playTrick(r, 0, figurehead);
-      expect(r.toMove, 0);
-      jump(r, 2, [huntress]);
+        cs('♠3 ♥3 ♥A ♠7'),
+        [figurehead, ...cs('♠4 ♥4 ♠A')],
+        cs('♠5 ♥5 ♦A'),
+        [huntress, ...cs('♠6 ♥6')],
+      ])
+        ..lay(0, cs('♠3'))
+        ..lay(1, [figurehead]);
+      while (r.toBeat != null) {
+        r.pass(r.toMove!);
+      }
+      r
+        ..lay(1, cs('♠4'))
+        ..pass(2)
+        ..pass(3)
+        ..lay(0, cs('♥A'));
+      while (r.toBeat != null) {
+        r.pass(r.toMove!);
+      }
+      r.lay(0, cs('♥3'));
+      expect(r.toMove, 1);
+      jump(r, 3, [huntress]);
       expect(r.question!.ability, KroneAbility.figurehead);
-      r.answer(0, [0]);
+      r.answer(1, [0]);
       expect(skipped(r), [
-        [1],
+        [2],
       ]);
       expect(r.question, isNull);
-      expect(r.toMove, 3);
-      r.pass(3);
-      expect(r.toMove, 0);
-      expect(r.lockedFor(0), 0);
+      // Platz 0 kann nicht stechen.
+      expect(r.toMove, 1);
+      expect(r.lockedFor(1), 0);
     });
   });
 
@@ -575,6 +611,76 @@ void main() {
     expect(long.situation(2).readings([dragon]), isEmpty);
     expect(long.toMove, isNot(2));
     expect(long.hand(2), contains(dragon));
+  });
+
+  group('Drache mit einer verbotenen Karte', () {
+    final impostor = kroneDeck.firstWhere(
+      (c) => kroneAbilityOf(c) == KroneAbility.impostor,
+    );
+
+    /// Platz 0 legt drei Könige und verbietet mit dem Richter [banned].
+    KroneRound start(Card banned) => newRound([
+          [judge, impostor, ...cs('♠K ♠3')],
+          [dragon, shifter, ...cs('♥5 ♦5')],
+          [shifter, ...cs('♠4 ♥4')],
+          cs('♦4 ♣4 ♣5'),
+        ])
+          ..lay(0, [judge, impostor, ...cs('♠K')], size: 3)
+          ..choose([banned]);
+
+    test('Was in diesem Stich verboten wurde, darf er mitnehmen', () {
+      final r = start(shifter);
+      final now = r.situation(1);
+      expect(now.isBanned(shifter), isTrue);
+      expect(now.readings([shifter]), isEmpty);
+      final reading = now.readings([dragon, shifter]).firstWhere(
+        (p) => p.copied == impostor && p.size == 3,
+      );
+      expect(now.canPlay([dragon, shifter]), isTrue);
+      expect(now.plays(r.hand(1)).any(reading.means), isTrue);
+      // So kommt es auch bei den anderen Geräten an.
+      final sent = KroneSituation.fromJson(
+        jsonDecode(jsonEncode(now.toJson())) as Map<String, Object?>,
+        r.events,
+      );
+      expect(sent.allows(reading), isTrue);
+      expect(sent.readings([shifter]), isEmpty);
+
+      r.play(1, reading);
+      expect(r.events.whereType<KronePlayed>().last.size, 3);
+      expect(r.spent, contains(shifter));
+      expect(r.events.whereType<KroneShattered>().single.player, 1);
+      for (var p = 0; p < 4; p++) {
+        expect(r.bansFor(p), isEmpty);
+      }
+    });
+
+    test('nicht, wenn er selbst verboten ist', () {
+      final r = start(dragon);
+      expect(r.situation(1).freed, isNull);
+      expect(r.situation(1).readings([dragon, shifter]), isEmpty);
+    });
+
+    test('nicht nach einem Verbot aus einem früheren Stich', () {
+      KroneRound? r;
+      for (var seed = 0; r == null || r.bansFor(1).isEmpty; seed++) {
+        r = newRound([
+          [judge, ...cs('♠3 ♥3 ♦3')],
+          [dragon, shifter, ...cs('♥5 ♦5')],
+          cs('♠4 ♥4 ♠5'),
+          cs('♦4 ♣4 ♣5'),
+        ], seed: seed)
+          ..lay(0, [judge])
+          ..choose([shifter]);
+        while (r.toBeat != null) {
+          r.pass(r.toMove!);
+        }
+        r.lay(0, cs('♠3 ♥3'));
+      }
+      expect(r.toMove, 1);
+      expect(r.situation(1).readings([dragon, shifter]), isEmpty);
+      expect(r.situation(1).readings([dragon]), isEmpty);
+    });
   });
 
   test('Drache: Die Zurücknahme der anderen fällt aus', () {
