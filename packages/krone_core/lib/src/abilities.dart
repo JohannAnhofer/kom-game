@@ -137,7 +137,7 @@ enum KroneAbility {
     'Der Drache und die Joker, die du mit ihm legst, stechen auch Joker. Was '
         'die anderen in diesem Stich mit Fähigkeiten bewirkt haben, endet '
         'sofort, nur ihre Orte bleiben. Auch Karten, die in diesem Stich '
-        'verboten wurden, darfst du mit ihm legen. Gegen eine Sperre hilft er nur im '
+        'verboten wurden, darfst du mit ihm legen, sogar ihn selbst. Gegen eine Sperre hilft er nur im '
         'selben Stich wie die sperrende Karte.',
   ),
 

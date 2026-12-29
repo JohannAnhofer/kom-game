@@ -655,10 +655,40 @@ void main() {
       }
     });
 
-    test('nicht, wenn er selbst verboten ist', () {
+    test('Ist er selbst verboten, geht er in diesem Stich trotzdem', () {
       final r = start(dragon);
-      expect(r.situation(1).freed, isNull);
-      expect(r.situation(1).readings([dragon, shifter]), isEmpty);
+      final now = r.situation(1);
+      expect(now.isBanned(dragon), isTrue);
+      final reading = now.readings([dragon, shifter]).firstWhere(
+        (p) => p.copied == impostor && p.size == 3,
+      );
+      expect(now.plays(r.hand(1)).any(reading.means), isTrue);
+      r.play(1, reading);
+      expect(r.events.whereType<KroneShattered>().single.player, 1);
+      for (var p = 0; p < 4; p++) {
+        expect(r.bansFor(p), isEmpty);
+      }
+    });
+
+    test('Das Verbot gilt in den folgenden Stichen, wenn er nicht kam', () {
+      KroneRound? r;
+      for (var seed = 0; r == null || r.bansFor(1).isEmpty; seed++) {
+        r = newRound([
+          [judge, ...cs('♠3 ♥3 ♦3')],
+          [dragon, ...cs('♥5 ♦5')],
+          cs('♠4 ♥4 ♠5'),
+          cs('♦4 ♣4 ♣5'),
+        ], seed: seed)
+          ..lay(0, [judge])
+          ..choose([dragon]);
+        expect(r.situation(1).readings([dragon]), isNotEmpty);
+        while (r.toBeat != null) {
+          r.pass(r.toMove!);
+        }
+        r.lay(0, cs('♠3'));
+      }
+      expect(r.toMove, 1);
+      expect(r.situation(1).readings([dragon]), isEmpty);
     });
 
     test('nicht nach einem Verbot aus einem früheren Stich', () {

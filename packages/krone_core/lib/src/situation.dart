@@ -267,8 +267,7 @@ class KroneSituation {
         _ => this,
       };
 
-  /// Ob mit [play] der Drache wirkt. Ist er selbst verboten oder ohne
-  /// Fähigkeit, hilft er nicht.
+  /// Ob mit [play] der Drache wirkt. Ohne Fähigkeit hilft er nicht.
   bool _shatters(KronePlay play) =>
       !play.cards.any(kroneUntouchable) &&
       play.cards.any(
@@ -279,12 +278,12 @@ class KroneSituation {
                     kroneAbilityOf(play.mimicked!) == KroneAbility.dragon),
       );
 
-  /// Ob [card] der Drache ist oder sein kann.
+  /// Ob [card] der Drache ist oder sein kann. Auch ein Verbot, das ihn selbst
+  /// trifft, beendet er, wenn es aus diesem Stich ist.
   bool mayShatter(Card card) =>
-      !isBanned(card) &&
-      (abilitiesOf(card).contains(KroneAbility.dragon) ||
-          abilityOf(card) == KroneAbility.doppelganger &&
-              _mimicable.any((c) => kroneAbilityOf(c) == KroneAbility.dragon));
+      abilitiesOf(card).contains(KroneAbility.dragon) ||
+      abilityOf(card) == KroneAbility.doppelganger &&
+          _mimicable.any((c) => kroneAbilityOf(c) == KroneAbility.dragon);
 
   Map<String, Object?> toJson() {
     List<int> ids(Iterable<Card> cards) => [for (final c in cards) c.id];
