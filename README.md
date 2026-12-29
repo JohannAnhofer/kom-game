@@ -231,7 +231,7 @@ Auch als „German Whist“ bekannt.
 - Zudrehen geht vor dem Anspielen, solange mindestens zwei verdeckte Karten im Talon liegen. Die offene Trumpfkarte kommt dabei verdeckt auf den Talon, und niemand zieht mehr nach.
 - Wer König oder Dame anspielt und das Paar hat, sagt damit automatisch 20 oder 40 an. Das zählt mit dem ersten Stich. Alle am Tisch sehen dabei das ganze Paar mit den Augen, bis der Stich abgeräumt ist, auch zu dritt und zu viert.
 - Jeder zählt selbst mit. Die Augen sind erst nach der Runde zu sehen, einsehbar sind alle eigenen Stiche, vom Gegner nur der erste.
-- 66 Augen muss man beim Anspielen selbst melden, auch gleich mit einem Paar. Wert: 1 Punkt, gegen weniger als 33 Augen 2, gegen keinen Stich 3. Wer sich verzählt, schenkt dem Gegner 2 Punkte, ohne Stich 3.
+- 66 Augen muss man beim Anspielen selbst melden, auch gleich mit einem Paar: Dann ist die Runde aus, ohne dass der Gegner noch stechen kann. Wer mit mindestens einem Stich ein Paar ansagt, wird darum immer gefragt, ob er zugleich 66 meldet, egal wie viele Augen er hat. Wert: 1 Punkt, gegen weniger als 33 Augen 2, gegen keinen Stich 3. Wer sich verzählt, schenkt dem Gegner 2 Punkte, ohne Stich 3.
 - Meldet sich niemand, gewinnt der letzte Stich: 1 Punkt, mit 66 Augen so viel wie gemeldet. Wer zugedreht hat, braucht auch dafür 66 Augen.
 - Nach dem Zudrehen zählt der Stand des Gegners beim Zudrehen. Misslingt es, bekommt der Gegner 2 Punkte, ohne Stich beim Zudrehen 3.
 - Partie bis 7 Punkte. Der Verlierer bekommt ein Bummerl, ohne Punkt zwei.

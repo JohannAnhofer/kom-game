@@ -97,10 +97,11 @@ class SchnapsenTable extends StatelessWidget {
       );
     }
     if (game.confirmingClaim) {
-      return confirmActions(
-        '66 melden',
-        no: () => game.askToClaim(false),
-        yes: thump(game.claim),
+      return claimActions(
+        game.selectedMeld,
+        cancel: () => game.askToClaim(false),
+        onlyMeld: thump(game.onlyMeld),
+        claim: thump(game.claim),
       );
     }
     final claim = [

@@ -106,7 +106,23 @@ class SchnapsenController extends HostedTableController<SchnapsenSnapshot> {
     notifyListeners();
   }
 
+  /// Legt die gewählte Karte. Bei einer Ansage kommt vorher die Frage, ob damit
+  /// auch 66 gemeldet wird: Danach wäre schon der Gegner dran.
   void playSelected() {
+    if (selectedMeld > 0 && canClaim) {
+      askToClaim(true);
+    } else {
+      _playSelected();
+    }
+  }
+
+  /// Sagt das gewählte Paar an, ohne 66 zu melden.
+  void onlyMeld() {
+    confirmingClaim = false;
+    _playSelected();
+  }
+
+  void _playSelected() {
     if (!canSelect || selected.isEmpty) return;
     final card = selected.single;
     selected.clear();

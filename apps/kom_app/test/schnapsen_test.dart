@@ -55,6 +55,8 @@ Future<void> _playRound(WidgetTester tester, {void Function()? check}) async {
       await tester.pump();
       final meld = game.selectedMeld;
       await tester.tap(find.text(meld > 0 ? '$meld ansagen' : 'Legen'));
+      await tester.pump();
+      if (game.confirmingClaim) await tester.tap(find.text('Nur $meld'));
     }
     await tester.pump(const Duration(milliseconds: 100));
     check?.call();
@@ -383,6 +385,70 @@ void main() {
     game.dispose();
     await tester.pump(const Duration(seconds: 5));
   });
+
+  for (final claims in [true, false]) {
+    testWidgets('beim Ansagen gleich 66 melden: ${claims ? 'ja' : 'nein'}', (
+      tester,
+    ) async {
+      _setSize(tester, const Size(320, 568));
+      final table = _FixedTable(
+        [
+          _c(_h, core.Rank.ace),
+          _c(_h, core.Rank.queen),
+          _c(_h, core.Rank.king),
+          _c(_s, core.Rank.ace),
+          _c(_k, core.Rank.jack),
+        ],
+        [
+          _c(_s, core.Rank.ten),
+          _c(_h, core.Rank.ten),
+          _c(_s, core.Rank.king),
+          _c(_d, core.Rank.queen),
+          _c(_d, core.Rank.king),
+        ],
+        _c(_h, core.Rank.jack),
+      );
+      final game = table.game;
+      await table.show(tester);
+      for (final (own, other) in [
+        (_c(_s, core.Rank.ace), _c(_s, core.Rank.ten)),
+        (_c(_h, core.Rank.ace), _c(_s, core.Rank.king)),
+      ]) {
+        game
+          ..toggle(own)
+          ..toggle(own);
+        await _settle(tester);
+        table.act(1, core.SchnapsenMove.play(other));
+        await _settle(tester);
+      }
+      // 36 Augen aus zwei Stichen, mit dem Vierziger 76. Auch der zweite Tipp
+      // auf die Karte sagt an.
+      final queen = _c(_h, core.Rank.queen);
+      game
+        ..toggle(queen)
+        ..toggle(queen);
+      await tester.pump();
+      expect(find.text('40 ansagen und 66 melden?'), findsOneWidget);
+      expect(find.text('Nur 40'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      expect(game.hand, contains(queen));
+
+      await tester.tap(find.text(claims ? '66 melden' : 'Nur 40'));
+      await _settle(tester);
+      if (claims) {
+        // Der Gegner hätte mit dem Zehner stechen können.
+        expect(table.match.toMove, isNull);
+        expect(game.stage, TableStage.roundOver);
+        expect(find.text('Du hast 66 gemeldet und 76 Augen'), findsOneWidget);
+      } else {
+        expect(table.match.toMove, 1);
+        expect(game.pile.single.meld?.eyes, 40);
+      }
+      await tester.pumpWidget(const SizedBox());
+      game.dispose();
+      await tester.pump(const Duration(seconds: 5));
+    });
+  }
 
   for (final size in const [Size(320, 568), Size(844, 390)]) {
     testWidgets('$size: alle eigenen Stiche, vom Gegner nur der erste', (

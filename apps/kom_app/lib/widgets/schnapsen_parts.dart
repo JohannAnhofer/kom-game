@@ -5,16 +5,32 @@ import '../theme.dart';
 import 'playing_card.dart';
 import 'table_corner.dart';
 
-/// Rückfrage mit „Nein“ und [label], das Eigentliche steht im Hinweis daneben.
+/// Rückfrage, ob 66 gemeldet wird. Mit einem gewählten Paar für [meld] Augen
+/// geht es auch ohne Melden weiter.
+List<Widget> claimActions(
+  int meld, {
+  required VoidCallback cancel,
+  required VoidCallback onlyMeld,
+  required VoidCallback claim,
+}) => confirmActions(
+  '66 melden',
+  noLabel: meld > 0 ? 'Nur $meld' : 'Nein',
+  no: meld > 0 ? onlyMeld : cancel,
+  yes: claim,
+);
+
+/// Rückfrage mit [noLabel] und [label], das Eigentliche steht im Hinweis
+/// daneben.
 List<Widget> confirmActions(
   String label, {
+  String noLabel = 'Nein',
   required VoidCallback no,
   required VoidCallback yes,
 }) => [
   TextButton(
     style: TextButton.styleFrom(foregroundColor: KomColors.paper),
     onPressed: no,
-    child: const Text('Nein'),
+    child: Text(noLabel),
   ),
   const SizedBox(width: 4),
   FilledButton(onPressed: yes, child: Text(label)),
