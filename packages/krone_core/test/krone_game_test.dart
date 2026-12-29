@@ -23,7 +23,14 @@ void main() {
         for (var p = 0; p < 4; p++)
           if (match.round.hand(p).contains(huntress)) p,
       ].firstOrNull;
-      final waits = owner != null && owner != table.toMove;
+      // Wer den Stich beginnt, lässt sich nicht überspringen.
+      expect(table.hesitation((seat) => seat != owner), Duration.zero);
+      final leader = table.toMove!;
+      final low = match.round
+          .hand(leader)
+          .reduce((a, b) => a.rank.index <= b.rank.index ? a : b);
+      match.play(leader, KronePlay.plain([low]));
+      final waits = owner != null && owner != leader && owner != table.toMove;
       expect(
         table.hesitation((seat) => seat != owner),
         waits ? kroneJumpTime : Duration.zero,

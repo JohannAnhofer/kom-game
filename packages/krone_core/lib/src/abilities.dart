@@ -61,8 +61,9 @@ enum KroneAbility {
     'Überspringe beliebig viele Spieler direkt nach dir. Sie sind in diesem '
         'Stich nicht mehr dran und in der Runde darauf gesperrt. Solange du im '
         'Stich noch nichts gelegt und nicht gepasst hast, darfst du sie auch '
-        'legen, wenn jemand anderes dran ist. Dann überspringst du statt '
-        'dessen alle, die vor dir dran gewesen wären.',
+        'legen, wenn jemand anderes dran ist, außer der Stich hat noch gar '
+        'nicht begonnen. Dann überspringst du statt dessen alle, die vor dir '
+        'dran gewesen wären.',
     doubles: true,
   ),
   guard(
@@ -135,7 +136,8 @@ enum KroneAbility {
     KroneUse.acts,
     'Der Drache und die Joker, die du mit ihm legst, stechen auch Joker. Was '
         'die anderen in diesem Stich mit Fähigkeiten bewirkt haben, endet '
-        'sofort, nur ihre Orte bleiben. Gegen eine Sperre hilft er nur im '
+        'sofort, nur ihre Orte bleiben. Auch Karten, die in diesem Stich '
+        'verboten wurden, darfst du mit ihm legen, sogar ihn selbst. Gegen eine Sperre hilft er nur im '
         'selben Stich wie die sperrende Karte.',
   ),
 
