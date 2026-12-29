@@ -73,7 +73,7 @@ class GameTable extends StatelessWidget {
         return n == 1 ? 'Eine Karte über $over' : '$n gleiche über $over';
       default:
         final p = game.active;
-        if (p == null || p == TableController.human) return '';
+        if (p == null || p == game.human) return '';
         return '${game.nameOf(p)} ist dran';
     }
   }
@@ -147,8 +147,8 @@ class _ExchangePanel extends StatelessWidget {
     final settings = SettingsScope.of(context);
     final ex = game.exchange!;
     final titles = game.titles!;
-    final you = settings.titleLabel(titles[TableController.human]);
-    final receives = ex.to == TableController.human;
+    final you = settings.titleLabel(titles[game.human]);
+    final receives = ex.to == game.human;
     final partner = receives ? ex.from : ex.to;
     final who =
         '${game.nameOf(partner)} (${settings.titleLabel(titles[partner])})';
@@ -214,13 +214,14 @@ class _ResultPanel extends StatelessWidget {
   Widget build(BuildContext context) {
     final match = game;
     final over = game.stage == TableStage.matchOver;
-    final you = match.titles![TableController.human];
     final String heading;
     if (!over) {
-      heading = 'Du bist ${SettingsScope.of(context).titleLabel(you)}';
+      heading = game.watching
+          ? 'Runde ${game.roundNumber} ist vorbei'
+          : 'Du bist ${SettingsScope.of(context).titleLabel(match.titles![game.human])}';
     } else if (match.leaders.length > 1) {
       heading = 'Unentschieden';
-    } else if (match.leaders.single == TableController.human) {
+    } else if (match.leaders.single == game.human) {
       heading = 'Du gewinnst die Partie';
     } else {
       heading = '${game.nameOf(match.leaders.single)} gewinnt die Partie';
@@ -274,7 +275,7 @@ class _ScoreTable extends StatelessWidget {
         for (final p in order)
           Container(
             decoration: BoxDecoration(
-              color: p == TableController.human
+              color: p == game.human
                   ? KomColors.brass.withValues(alpha: 0.18)
                   : null,
               borderRadius: BorderRadius.circular(6),

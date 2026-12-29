@@ -5,8 +5,31 @@ import '../lan/lan_discovery.dart';
 import '../lan/lan_network.dart';
 import '../lan/lan_session.dart';
 import '../lan/table_code.dart';
+import '../television.dart';
 import '../widgets/join_form.dart';
 import 'lan_table_screen.dart';
+
+/// Eröffnet einen Tisch, den dieses Gerät nur für alle zeigt.
+void openSharedTable(BuildContext context) {
+  final settings = SettingsScope.of(context);
+  final setup = settings.tableSetup;
+  Navigator.of(context).push(
+    MaterialPageRoute<void>(
+      builder: (_) => LanTableScreen(
+        session: LanSession.host(
+          // So heißt der Tisch in der Liste der anderen.
+          name: isTelevision ? 'Apple TV' : 'allen',
+          token: settings.deviceToken,
+          tableGame: setup.game,
+          size: setup.size,
+          pace: () => settings.pace.factor,
+          quickSelect: () => settings.quickSelect,
+          watching: true,
+        ),
+      ),
+    ),
+  );
+}
 
 /// Gemeinsam im WLAN spielen: Tisch eröffnen oder einem beitreten.
 class LanScreen extends StatefulWidget {
@@ -128,6 +151,17 @@ class _LanScreenState extends State<LanScreen> {
                   FilledButton(
                     onPressed: _host,
                     child: const Text('Tisch eröffnen'),
+                  ),
+                  const SizedBox(height: 10),
+                  OutlinedButton(
+                    onPressed: () => openSharedTable(context),
+                    child: const Text('Nur den Tisch zeigen'),
+                  ),
+                  const SizedBox(height: 4),
+                  const Text(
+                    'Dann spielt dieses Gerät nicht mit, sondern liegt für '
+                    'alle in der Mitte. Handkarten zeigt es keine.',
+                    style: TextStyle(fontSize: 14),
                   ),
                 ],
                 const SectionTitle('Mitspielen'),

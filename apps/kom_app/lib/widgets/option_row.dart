@@ -1,6 +1,7 @@
 import 'package:collection/collection.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../television.dart';
 import '../theme.dart';
 
 /// Eine Auswahl aus wenigen Möglichkeiten unter ihrer Beschriftung.
@@ -115,10 +116,56 @@ class _Choices<T> extends StatelessWidget {
           ),
         for (final row in values.slices(perRow ?? values.length)) ...[
           const SizedBox(height: 6),
-          _segments(row),
+          isTelevision ? _buttons(row) : _segments(row),
         ],
       ],
     ),
+  );
+
+  /// Auf dem Fernseher einzelne Tasten: Dort muss man von Weitem sehen, welche
+  /// die Fernbedienung gerade trifft.
+  Widget _buttons(List<T> row) => Row(
+    spacing: 8,
+    children: [
+      for (final v in row)
+        Expanded(
+          child: Semantics(
+            selected: selected.contains(v),
+            child: _button(
+              chosen: selected.contains(v),
+              onPressed: () {
+                if (multiple || !selected.contains(v)) onTap(v);
+              },
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(text(v), maxLines: 1),
+              ),
+            ),
+          ),
+        ),
+    ],
+  );
+
+  /// Immer dieselbe Art Taste, damit sie beim Drücken gewählt bleibt.
+  static Widget _button({
+    required bool chosen,
+    required VoidCallback onPressed,
+    required Widget child,
+  }) => OutlinedButton(
+    style: ButtonStyle(
+      padding: const WidgetStatePropertyAll(
+        EdgeInsets.symmetric(horizontal: 6),
+      ),
+      minimumSize: const WidgetStatePropertyAll(Size(0, 44)),
+      backgroundColor: chosen
+          ? const WidgetStatePropertyAll(KomColors.brass)
+          : null,
+      foregroundColor: chosen
+          ? const WidgetStatePropertyAll(KomColors.ink)
+          : null,
+    ),
+    onPressed: onPressed,
+    child: child,
   );
 
   Widget _segments(List<T> row) {

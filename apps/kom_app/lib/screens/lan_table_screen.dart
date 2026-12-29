@@ -19,6 +19,7 @@ import '../knockout_controller.dart';
 import '../krone_controller.dart';
 import '../schnapsen_controller.dart';
 import '../solo_controller.dart';
+import '../television.dart';
 import '../theme.dart';
 import '../whist_controller.dart';
 import '../widgets/contract_table.dart';
@@ -127,7 +128,7 @@ class _LanTableScreenState extends State<LanTableScreen>
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
-            child: const Text('Weiterspielen'),
+            child: Text(_session.watching ? 'Offen lassen' : 'Weiterspielen'),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(context, true),
@@ -148,7 +149,7 @@ class _LanTableScreenState extends State<LanTableScreen>
       final game = _session.game;
       final problem = _session.problem;
       final lobby = _session.lobby;
-      final guests = (lobby?.people.length ?? 1) > 1;
+      final guests = (lobby?.people.length ?? 1) > (_session.watching ? 0 : 1);
       // Ohne Nachfrage nur weg, wenn dadurch niemand etwas verliert.
       final free =
           problem != null || game == null && !(_session.isHost && guests);
@@ -165,6 +166,10 @@ class _LanTableScreenState extends State<LanTableScreen>
           (_, final HostedTable g, _) => TableCodeScope(
             code: _session.code,
             child: _table(g),
+          ),
+          (_, _, final core.LobbyView l) when _session.watching => _OpenTable(
+            session: _session,
+            lobby: l,
           ),
           (_, _, final core.LobbyView l) => _LobbyBody(
             session: _session,
@@ -550,7 +555,226 @@ String _pair(core.LobbyView lobby) {
     null => 'die KI',
     final i => lobby.people[i].name,
   };
-  return 'Ein Paar sind ${lobby.people.first.name} und $partner.';
+  final first = lobby.people.firstOrNull;
+  if (first == null) return 'Wer sich gegenübersitzt, spielt zusammen.';
+  return 'Ein Paar sind ${first.name} und $partner.';
+}
+
+/// Warteraum auf einem Gerät, das nur den Tisch zeigt: groß genug, um den
+/// QR-Code vom Sofa aus zu scannen, und mit der Fernbedienung zu bedienen.
+class _OpenTable extends StatelessWidget {
+  const _OpenTable({required this.session, required this.lobby});
+
+  final LanSession session;
+  final core.LobbyView lobby;
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    // Auf dem Fernseher geht es mit der Fernbedienung zurück.
+    appBar: isTelevision ? null : AppBar(title: const Text('Tisch für alle')),
+    body: SafeArea(
+      child: LayoutBuilder(
+        builder: (context, box) {
+          final beside = box.maxWidth > box.maxHeight;
+          final invitation = _BigInvitation(
+            session: session,
+            qrSize: beside
+                ? (box.maxHeight - 210).clamp(120, 420)
+                : (box.maxWidth * 0.5).clamp(120, 420),
+          );
+          final table = _seats(scrolls: beside);
+          return Padding(
+            padding: const EdgeInsets.all(16),
+            child: beside
+                ? Row(
+                    children: [
+                      Expanded(child: Center(child: invitation)),
+                      const SizedBox(width: 24),
+                      Expanded(child: table),
+                    ],
+                  )
+                : SingleChildScrollView(
+                    child: Column(
+                      children: [invitation, const SizedBox(height: 16), table],
+                    ),
+                  ),
+          );
+        },
+      ),
+    ),
+  );
+
+  Widget _seats({required bool scrolls}) {
+    final people = lobby.people;
+    final free = lobby.size - people.length;
+    final list = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (final (i, p) in people.indexed)
+          _SeatRow(
+            icon: Icons.person,
+            name: p.name,
+            note: i == lobby.partner && lobby.hasPartners
+                ? 'mit ${people.first.name}'
+                : null,
+          ),
+        for (var i = 0; i < free; i++)
+          const _SeatRow(
+            icon: Icons.smart_toy_outlined,
+            name: 'Frei',
+            note: 'sonst KI',
+          ),
+        if (lobby.maxSize > lobby.minSize)
+          ChoiceRow<int>(
+            label: 'Plätze am Tisch',
+            values: [for (var n = lobby.minSize; n <= lobby.maxSize; n++) n],
+            text: (n) => '$n',
+            selected: lobby.size,
+            onChanged: (n) => session.command(core.HostAction.resize, n),
+          ),
+        if (lobby.hasPartners && people.length > 1)
+          ChoiceRow<int?>(
+            label: 'Partner von ${people.first.name}',
+            values: [
+              for (var i = 1; i < people.length; i++) i,
+              if (free > 0) null,
+            ],
+            text: (i) => i == null ? 'KI' : people[i].name,
+            selected: lobby.partner,
+            onChanged: (i) => session.command(core.HostAction.partner, i),
+          ),
+      ],
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: scrolls ? MainAxisSize.max : MainAxisSize.min,
+      children: [
+        Text(
+          _describe(lobby),
+          style: const TextStyle(
+            fontFamily: displayFont,
+            fontWeight: FontWeight.w600,
+            fontSize: 20,
+            height: 1.15,
+          ),
+        ),
+        const SizedBox(height: 8),
+        if (scrolls)
+          Expanded(child: SingleChildScrollView(child: list))
+        else
+          list,
+        const SizedBox(height: 10),
+        _StartButton(
+          onPressed: people.isEmpty
+              ? null
+              : () => session.command(core.HostAction.start),
+        ),
+      ],
+    );
+  }
+}
+
+/// Startet die Partie. Sobald jemand da ist, trifft die Fernbedienung diese
+/// Taste, damit niemand aus Versehen die Plätze verstellt.
+class _StartButton extends StatefulWidget {
+  const _StartButton({required this.onPressed});
+  final VoidCallback? onPressed;
+
+  @override
+  State<_StartButton> createState() => _StartButtonState();
+}
+
+class _StartButtonState extends State<_StartButton> {
+  final _focus = FocusNode();
+
+  @override
+  void didUpdateWidget(_StartButton old) {
+    super.didUpdateWidget(old);
+    if (isTelevision && old.onPressed == null && widget.onPressed != null) {
+      // Erst nach dem Aufbau lässt sich die Taste wählen.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _focus.requestFocus();
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _focus.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => FilledButton(
+    focusNode: _focus,
+    onPressed: widget.onPressed,
+    child: Text(
+      widget.onPressed == null ? 'Warte auf Mitspieler' : 'Partie starten',
+    ),
+  );
+}
+
+/// Wie alle im Raum an den Tisch kommen: QR-Code, Adresse und Tischcode.
+class _BigInvitation extends StatelessWidget {
+  const _BigInvitation({required this.session, required this.qrSize});
+
+  final LanSession session;
+  final double qrSize;
+
+  @override
+  Widget build(BuildContext context) {
+    if (session.noNetwork) {
+      return Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Text(
+            'Dieses Gerät ist in keinem Netzwerk. Verbinde es mit eurem WLAN.',
+            textAlign: TextAlign.center,
+            style: TextStyle(fontSize: 18),
+          ),
+          const SizedBox(height: 12),
+          OutlinedButton(
+            onPressed: session.refreshAddress,
+            child: const Text('Noch einmal prüfen'),
+          ),
+        ],
+      );
+    }
+    final url = session.browserUrl;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        const Text(
+          'Spielt mit!',
+          style: TextStyle(
+            fontFamily: displayFont,
+            fontWeight: FontWeight.w800,
+            fontSize: 34,
+            height: 1.1,
+          ),
+        ),
+        const SizedBox(height: 10),
+        if (url != null) ...[
+          ClipRRect(
+            borderRadius: BorderRadius.circular(12),
+            child: QrView(url, size: qrSize),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            url,
+            style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
+          ),
+          const SizedBox(height: 8),
+        ],
+        const Text(
+          'In der App unter „Gemeinsam im WLAN“ mit dem Code',
+          textAlign: TextAlign.center,
+          style: TextStyle(fontSize: 16),
+        ),
+        _TableCode(session.code),
+      ],
+    );
+  }
 }
 
 /// Der Tischcode, groß zum Vorlesen.

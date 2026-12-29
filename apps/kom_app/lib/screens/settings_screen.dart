@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../app_settings.dart';
 import '../app_version.dart';
+import '../television.dart';
 import '../theme.dart';
 import '../widgets/option_row.dart';
 
@@ -44,22 +45,25 @@ class SettingsScreen extends StatelessWidget {
                   selected: settings.pace,
                   onChanged: (p) => settings.pace = p,
                 ),
-                SwitchRow(
-                  label: 'Karten gemeinsam auswählen',
-                  hint: 'Präsident: ein Tipp wählt alle passenden Karten',
-                  value: settings.quickSelect,
-                  onChanged: (v) => settings.quickSelect = v,
-                ),
-                SwitchRow(
-                  label: 'Vibration',
-                  hint:
-                      'Kurz spürbar beim Auswählen und Legen (nur in der App)',
-                  value: settings.haptics,
-                  onChanged: (v) => settings.haptics = v,
-                ),
+                if (!isTelevision)
+                  SwitchRow(
+                    label: 'Karten gemeinsam auswählen',
+                    hint: 'Präsident: ein Tipp wählt alle passenden Karten',
+                    value: settings.quickSelect,
+                    onChanged: (v) => settings.quickSelect = v,
+                  ),
+                if (!isTelevision)
+                  SwitchRow(
+                    label: 'Vibration',
+                    hint: 'Kurz spürbar beim Auswählen und Legen (nur in der App)',
+                    value: settings.haptics,
+                    onChanged: (v) => settings.haptics = v,
+                  ),
                 SwitchRow(
                   label: 'Sprüche am Tisch',
-                  hint: 'Mitspieler sticheln und prahlen, du auch',
+                  hint: isTelevision
+                      ? 'Was die Spieler sagen, steht über dem Tisch'
+                      : 'Mitspieler sticheln und prahlen, du auch',
                   value: settings.taunts,
                   onChanged: (v) => settings.taunts = v,
                 ),

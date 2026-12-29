@@ -24,7 +24,8 @@ class WhistSnapshot {
     required this.toMove,
   });
 
-  /// Der Stand von [match] aus Sicht von Platz [seat].
+  /// Der Stand von [match] aus Sicht von Platz [seat], beim Platz hinter dem
+  /// letzten für Zuschauer.
   factory WhistSnapshot.of(WhistMatch match, List<SeatInfo> seats, int seat) {
     int turned(int p) => (p - seat + whistPlayers) % whistPlayers;
     return WhistSnapshot(
@@ -42,7 +43,7 @@ class WhistSnapshot {
       games: [match.games[seat % 2], match.games[1 - seat % 2]],
       dealer: turned(match.dealer),
       trumpCard: match.trumpCard,
-      hand: match.hand(seat),
+      hand: seat < whistPlayers ? match.hand(seat) : const [],
       events: [
         for (final e in match.events)
           switch (e) {

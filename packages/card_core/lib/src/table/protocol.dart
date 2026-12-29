@@ -91,10 +91,14 @@ class LobbyView {
         code: json['code'] as String?,
       );
 
-  /// Alle Menschen am Tisch, der Gastgeber zuerst.
+  /// Steht in [you], wenn der Empfänger keinen Platz hat.
+  static const watcher = -1;
+
+  /// Alle Menschen am Tisch, der Gastgeber zuerst. Nur für Zuschauer kann
+  /// niemand da sein.
   final List<SeatInfo> people;
 
-  /// Eigener Index in [people].
+  /// Eigener Index in [people] oder [watcher].
   final int you;
 
   /// Plätze insgesamt; freie übernimmt die KI.
@@ -118,8 +122,9 @@ class LobbyView {
   /// Code zum Beitreten; nur an Tischen auf dem Online-Server gesetzt.
   final String? code;
 
-  /// Der Gastgeber sitzt immer vorne.
-  bool get youLead => you == 0;
+  /// Der Gastgeber sitzt immer vorne. Den Tisch ohne eigenen Platz leitet das
+  /// Gerät, auf dem er läuft.
+  bool get youLead => you <= 0;
 
   Map<String, Object?> toJson() => {
         'people': [for (final s in people) s.toJson()],
@@ -207,7 +212,8 @@ class SnapshotMessage extends HostMessage {
 class SaidMessage extends HostMessage {
   const SaidMessage(this.seat, this.taunt);
 
-  /// Gedreht wie im Stand der Partie: 0 ist der Empfänger selbst.
+  /// Gedreht wie im Stand der Partie: 0 ist der Empfänger selbst, außer er
+  /// schaut nur zu.
   final int seat;
   final Taunt taunt;
 }

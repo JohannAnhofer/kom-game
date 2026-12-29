@@ -12,9 +12,9 @@ class DuelController extends HostedTableController<DuelSnapshot> {
     super.onNextRound,
     super.onRoundEnd,
     super.pace,
+    super.watching,
   });
 
-  static const int human = CardTableController.human;
   static const int opponent = 1;
 
   /// Der abgespielte Stand der Runde.
@@ -95,7 +95,7 @@ class DuelController extends HostedTableController<DuelSnapshot> {
   @override
   void setUpRound(DuelSnapshot table) {
     board = DuelBoard(table.trumpCard);
-    _hand = table.dealtHand;
+    _hand = watching ? const [] : table.dealtHand;
     dealtHandSize = whistTricks;
     handSizes = List.filled(duelPlayers, whistTricks);
   }
@@ -106,7 +106,7 @@ class DuelController extends HostedTableController<DuelSnapshot> {
     final trump = suitName(board.trump);
     message = table.dealer == human
         ? 'Du gibst, $trump ist Trumpf'
-        : '${nameOf(opponent)} gibt, $trump ist Trumpf';
+        : '${nameOf(table.dealer)} gibt, $trump ist Trumpf';
   }
 
   @override
@@ -151,12 +151,14 @@ class DuelController extends HostedTableController<DuelSnapshot> {
         });
       case DuelDrew(:final hidden):
         addStep(time, () {
-          final card = p == human ? board.open! : hidden!;
+          final card = p == human ? board.open : hidden;
           board.apply(event);
-          _hand = [..._hand, card];
-          freshCards = {card};
-          handSizes[human]++;
-          handSizes[opponent]++;
+          // Zuschauer sehen nicht, was jemand auf die Hand nimmt.
+          if (!watching) {
+            _hand = [..._hand, card!];
+            freshCards = {card};
+          }
+          handSizes = [for (final size in handSizes) size + 1];
           if (board.counts) message = 'Stapel leer: Ab jetzt zählen die Stiche';
         });
     }

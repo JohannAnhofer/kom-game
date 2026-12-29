@@ -10,11 +10,13 @@ export 'card_table_controller.dart';
 /// einem Gastgeber im WLAN. Auch [passed] und [places] zeigen immer den schon
 /// abgespielten Stand.
 abstract class TableController extends CardTableController {
-  TableController({required super.pace, required this.quickSelect});
+  TableController({
+    required super.pace,
+    required this.quickSelect,
+    super.watching,
+  });
 
   static bool always() => true;
-
-  static const int human = CardTableController.human;
 
   final bool Function() quickSelect;
 
@@ -180,6 +182,7 @@ abstract class TableController extends CardTableController {
       () => RoundLog(
         roundNumber,
         nameOf,
+        human: human,
         openingTitle: 'Dein Tausch',
         onlyLastTrick: true,
       ),

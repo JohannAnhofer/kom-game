@@ -33,7 +33,7 @@ class TauntButton extends StatelessWidget {
     listenable: game.taunts,
     builder: (context, _) => IconButton(
       tooltip: 'Spruch bringen',
-      onPressed: game.taunts.of(CardTableController.human) == null
+      onPressed: game.taunts.of(game.human) == null
           ? () => _choose(context)
           : null,
       icon: const Icon(Icons.chat_bubble_outline),
@@ -113,15 +113,16 @@ class TauntLayer extends StatelessWidget {
     child: LayoutBuilder(
       builder: (context, constraints) {
         final size = constraints.biggest;
-        final seats = TableView.seatCentres(size, game.playerCount - 1);
+        final seats = TableView.placesFor(game, size);
         return ListenableBuilder(
           listenable: game.taunts,
           builder: (context, _) => Stack(
             clipBehavior: Clip.none,
             children: [
-              _ownBubble(context, size),
-              for (final (i, seat) in seats.indexed)
-                _seatBubble(context, i + 1, seat, size),
+              if (!game.watching) _ownBubble(context, size),
+              for (final MapEntry(key: player, value: seat) in seats.entries)
+                if (player != game.human)
+                  _seatBubble(context, player, seat, size),
             ],
           ),
         );
@@ -137,7 +138,7 @@ class TauntLayer extends StatelessWidget {
     child: Center(
       child: _bubble(
         context,
-        CardTableController.human,
+        game.human,
         _Tail.centre,
         (size.width - 200).clamp(130, 260),
       ),

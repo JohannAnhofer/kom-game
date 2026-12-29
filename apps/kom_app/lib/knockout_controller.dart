@@ -12,9 +12,8 @@ class KnockoutController extends HostedTableController<KnockoutSnapshot> {
     super.onNextRound,
     super.onRoundEnd,
     super.pace,
+    super.watching,
   });
-
-  static const int human = CardTableController.human;
 
   /// Der abgespielte Stand der Runde.
   late KnockoutBoard board;
@@ -26,7 +25,7 @@ class KnockoutController extends HostedTableController<KnockoutSnapshot> {
   List<KnockoutStanding> get standing => received.standing;
 
   /// Ob [player] in dieser Runde mitspielt.
-  bool isIn(int player) => start.isIn(player);
+  bool isIn(int player) => player >= 0 && start.isIn(player);
 
   @override
   List<Card> get hand => received.hand;
@@ -209,5 +208,5 @@ class KnockoutController extends HostedTableController<KnockoutSnapshot> {
   @override
   Duration scaled(Duration d) =>
       // Ist der Mensch schon draußen, läuft der Rest der Partie schneller.
-      super.scaled(d) * (isIn(human) ? 1 : 0.4);
+      super.scaled(d) * (watching || isIn(human) ? 1 : 0.4);
 }

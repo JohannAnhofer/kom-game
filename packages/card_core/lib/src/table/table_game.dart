@@ -64,7 +64,9 @@ abstract class TableMatch {
   /// Berechnet den Zug der KI für [seat]; das Ergebnis führt ihn aus.
   Future<void Function()> think(int seat);
 
-  /// Was [seat] von der Partie sehen darf. [seats] ist nicht gedreht.
+  /// Was [seat] von der Partie sehen darf. [seats] ist nicht gedreht. Der Platz
+  /// hinter dem letzten gehört dem Zuschauer: Er sieht nur, was alle sehen, und
+  /// auch für ihn ist nichts gedreht.
   Map<String, Object?> view(int seat, List<SeatInfo> seats);
 }
 

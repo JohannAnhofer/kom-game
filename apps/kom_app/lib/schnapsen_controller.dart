@@ -12,9 +12,9 @@ class SchnapsenController extends HostedTableController<SchnapsenSnapshot> {
     super.onNextRound,
     super.onRoundEnd,
     super.pace,
+    super.watching,
   });
 
-  static const int human = CardTableController.human;
   static const int opponent = 1;
 
   /// Der abgespielte Stand der Runde.
@@ -155,7 +155,7 @@ class SchnapsenController extends HostedTableController<SchnapsenSnapshot> {
   @override
   void setUpRound(SchnapsenSnapshot table) {
     board = SchnapsenBoard(table.turnUp);
-    _hand = table.dealtHand;
+    _hand = watching ? const [] : table.dealtHand;
     confirmingClose = confirmingClaim = false;
     dealtHandSize = schnapsenHand;
     handSizes = List.filled(schnapsenPlayers, schnapsenHand);
@@ -164,9 +164,10 @@ class SchnapsenController extends HostedTableController<SchnapsenSnapshot> {
   @override
   void introduceRound(SchnapsenSnapshot table) {
     active = 1 - table.dealer;
-    message = table.dealer == human
-        ? 'Du gibst, ${nameOf(opponent)} spielt an'
-        : '${nameOf(opponent)} gibt, du spielst an';
+    final gives = _does(table.dealer, 'gibst', 'gibt');
+    message = active == human
+        ? '$gives, du spielst an'
+        : '$gives, ${nameOf(active!)} spielt an';
   }
 
   /// „Du sagst“ oder „Resi sagt“.

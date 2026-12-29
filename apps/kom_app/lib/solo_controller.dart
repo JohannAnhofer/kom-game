@@ -13,9 +13,8 @@ class SoloController extends HostedTableController<SoloSnapshot> {
     super.onNextRound,
     super.onRoundEnd,
     super.pace,
+    super.watching,
   });
-
-  static const int human = CardTableController.human;
 
   /// Der abgespielte Stand der Runde.
   late SoloBoard board;
@@ -204,7 +203,7 @@ class SoloController extends HostedTableController<SoloSnapshot> {
           active = null;
           message = p == human
               ? 'Dein Stich'
-              : board.together(p, human)
+              : !watching && board.together(p, human)
               ? 'Stich für euch durch ${nameOf(p)}'
               : 'Stich für ${nameOf(p)}';
           _remarkOnTrick(p);

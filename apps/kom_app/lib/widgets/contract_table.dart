@@ -115,6 +115,7 @@ class ContractTable extends StatelessWidget {
           // Im offenen Spiel liegt schon alles auf dem Tisch.
           if (!_open)
             TricksCorner(
+              closed: game.watching,
               own: game.board.taken[game.ownSide],
               other: game.board.taken[1 - game.ownSide],
               ownTitle: _alone(game.ownSide) ? 'Deine Stiche' : 'Eure Stiche',
@@ -300,7 +301,7 @@ class ContractTable extends StatelessWidget {
         if (call != core.Contract.normal.plain) {
           return '${game.nameOf(game.board.declarer)} sagt ${call.label}';
         }
-        return game.board.caller == ContractController.human
+        return game.board.caller == game.human
             ? 'Weiter heißt: normales Spiel'
             : 'Willst du etwas ansagen?';
       case core.ContractStep.discard:
@@ -311,7 +312,7 @@ class ContractTable extends StatelessWidget {
               : '${chosen.label} für ${chosen.value} Punkte';
         }
         // Sonst sucht man vergeblich nach der Taste zum Erhöhen.
-        return game.canRaise || !game.board.mayBid(ContractController.human)
+        return game.canRaise || !game.board.mayBid(game.human)
             ? 'Lege zwei Karten ab'
             : 'Lege zwei Karten ab, höher geht es nicht';
       case core.ContractStep.kontra:
@@ -324,9 +325,9 @@ class ContractTable extends StatelessWidget {
         break;
     }
     if (game.message case final message?) return message;
-    if (game.board.sitsOut(ContractController.human)) return 'Du setzt aus';
+    if (!game.watching && game.board.sitsOut(game.human)) return 'Du setzt aus';
     final p = game.active;
-    if (p == null || p == ContractController.human) return '';
+    if (p == null || p == game.human) return '';
     return '${game.nameOf(p)} ist dran';
   }
 
@@ -363,10 +364,16 @@ class ContractTable extends StatelessWidget {
     final active = game.active == player;
     final plays = _playing && player == board.declarer;
     // Zu dritt halten die beiden Gegner des Alleinspielers zusammen.
-    final partner = game.pairs
-        ? board.seats.together(player, ContractController.human)
-        : _playing && !plays && board.declarer != ContractController.human;
-    final role = partner
+    final partner = game.watching
+        ? false
+        : game.pairs
+        ? board.seats.together(player, game.human)
+        : _playing && !plays && board.declarer != game.human;
+    final role = game.watching && (game.pairs || !_playing)
+        ? game.pairs
+              ? 'mit ${game.nameOf((player + 2) % 4)}'
+              : ''
+        : partner
         ? 'Partner'
         : game.pairs || _playing
         ? 'Gegner'
@@ -559,9 +566,7 @@ class _ResultPanel extends StatelessWidget {
       core.Contract.trumpfringerl => 'das ${board.contract.label}',
       _ => 'den ${board.contract.label}',
     };
-    final verb = board.declarer == ContractController.human
-        ? 'schaffst'
-        : 'schafft';
+    final verb = board.declarer == game.human ? 'schaffst' : 'schafft';
     final talon = board.call.fromHand ? ' ohne Talon' : '';
     final not = board.result!.declarerWon ? '' : ' nicht';
     return '${game.nameOf(board.declarer)} $verb $what$talon$not';
@@ -571,8 +576,8 @@ class _ResultPanel extends StatelessWidget {
   String _proof(core.ContractLaidDown laid) {
     if (laid.holds) return 'Aufgelegt: nicht mehr zu verlieren';
     if (laid.beatenBy case (final p, final card)) {
-      final makes = p == ContractController.human ? 'machst' : 'macht';
-      return 'Aufgelegt, aber ${p == ContractController.human ? 'du' : game.nameOf(p)} '
+      final makes = p == game.human ? 'machst' : 'macht';
+      return 'Aufgelegt, aber ${p == game.human ? 'du' : game.nameOf(p)} '
           '$makes einen Stich mit ${cardName(card)}';
     }
     return 'Aufgelegt, aber es werden keine 66 Augen';
@@ -588,14 +593,16 @@ class _ResultPanel extends StatelessWidget {
     final board = game.board;
     if (!board.contract.melds || board.laidDown != null) return null;
     if (board.claimedBy case final p? when board.claimFailed) {
-      final claimed = p == ContractController.human
-          ? 'Du hast'
-          : '${game.nameOf(p)} hat';
+      final claimed = p == game.human ? 'Du hast' : '${game.nameOf(p)} hat';
       return '$claimed 66 gemeldet, aber es sind nur '
           '${board.eyes(board.sideOf(p))} Augen$_expired';
     }
     final own = game.ownSide;
-    final eyes = game.pairs
+    final eyes = game.pairs && game.watching
+        ? '${game.nameOf(0)} und ${game.nameOf(2)} haben ${board.eyes(own)} '
+              'Augen, ${game.nameOf(1)} und ${game.nameOf(3)} '
+              '${board.eyes(1 - own)}'
+        : game.pairs
         ? 'Ihr habt ${board.eyes(own)} Augen, die Gegner ${board.eyes(1 - own)}'
         : '${board.eyes(0)} Augen allein, ${board.eyes(1)} bei den Gegnern';
     return board.result!.lastTrick
@@ -629,16 +636,13 @@ class _ResultPanel extends StatelessWidget {
     final winners = _winners;
     if (winners.length > 1) {
       final names = [
-        for (final p in winners)
-          p == ContractController.human ? 'du' : game.nameOf(p),
+        for (final p in winners) p == game.human ? 'du' : game.nameOf(p),
       ];
-      final verb = winners.contains(ContractController.human)
-          ? 'gewinnt'
-          : 'gewinnen';
+      final verb = winners.contains(game.human) ? 'gewinnt' : 'gewinnen';
       final text = '${names.reversed.join(' und ')} $verb die Partie';
       return text[0].toUpperCase() + text.substring(1);
     }
-    return winners.single == ContractController.human
+    return winners.single == game.human
         ? 'Du gewinnst die Partie'
         : '${game.nameOf(winners.single)} gewinnt die Partie';
   }
@@ -648,10 +652,9 @@ class _ResultPanel extends StatelessWidget {
       for (var p = 0; p < game.scores.length; p++)
         if (!_winners.contains(p)) p,
     ];
-    String names(Iterable<int> players) => [
-      for (final p in players)
-        p == ContractController.human ? 'dich' : game.nameOf(p),
-    ].join(' und ');
+    String names(Iterable<int> players) =>
+        [for (final p in players) p == game.human ? 'dich' : game.nameOf(p)]
+            .join(' und ');
     final one = losers.where((p) => game.scores[p] > 0);
     final two = losers.where((p) => game.scores[p] == 0);
     return [
@@ -695,7 +698,7 @@ class _ScoreTable extends StatelessWidget {
         for (final (p, score) in game.scores.take(game.pairs ? 2 : 3).indexed)
           Container(
             decoration: BoxDecoration(
-              color: p == ContractController.human
+              color: p == game.human
                   ? KomColors.brass.withValues(alpha: 0.18)
                   : null,
               borderRadius: BorderRadius.circular(6),

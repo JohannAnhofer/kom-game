@@ -80,11 +80,13 @@ TableHost _host({
   int seed = 7,
   RuleSettings rules = const RuleSettings(rounds: 3),
   Duration grace = const Duration(seconds: 20),
+  Duration? hostGrace,
 }) {
   final host = TableHost(
     size: size,
     game: PraesidentGame(settings: rules, createBot: MediumBot.new),
     grace: grace,
+    hostGrace: hostGrace,
     pace: () => 0,
     random: Random(seed),
   );
@@ -376,5 +378,80 @@ void main() {
 
     host.close();
     await _until(() => a.closed && c.closed);
+  });
+
+  test('ein Tisch ohne eigenen Platz: Der Fernseher schaut nur zu', () async {
+    final host = _host(hostGrace: const Duration(milliseconds: 30));
+    final (hostEnd, screen) = localLinks();
+    LobbyView? lobby;
+    SnapshotMessage? table;
+    final heard = <(int, Taunt)>[];
+    var closed = false;
+    screen.messages.listen((json) {
+      switch (HostMessage.parse(json)) {
+        case LobbyMessage(lobby: final l):
+          lobby = l;
+          table = null;
+        case final SnapshotMessage m:
+          table = m;
+        case SaidMessage(:final seat, :final taunt):
+          heard.add((seat, taunt));
+        case RejectedMessage():
+          fail('abgelehnt');
+        case ClosedMessage():
+          closed = true;
+      }
+    });
+    host.watch(hostEnd);
+    await _until(() => lobby != null);
+    expect(lobby!.people, isEmpty);
+    expect(lobby!.you, LobbyView.watcher);
+    expect(lobby!.youLead, isTrue);
+    // Ohne Gäste geht es nicht los.
+    host.start();
+    expect(host.isPlaying, isFalse);
+
+    // Der erste Gast darf auch starten. Geht er, wird sein Platz frei.
+    final anna = _Guest(host, 'Anna');
+    final ben = _Guest(host, 'Ben');
+    await _until(() => ben.lobby?.people.length == 2);
+    expect(anna.lobby!.youLead, isTrue);
+    anna.link.close();
+    await _until(() => lobby!.people.length == 1);
+    expect(ben.lobby!.youLead, isTrue);
+    final cora = _Guest(host, 'Cora');
+    await _until(() => lobby!.people.length == 2);
+
+    ben.send(const HostCommand(HostAction.start));
+    await _until(() => cora.table != null && table != null);
+    TableSnapshot shown() => TableSnapshot.fromJson(table!.body);
+    expect(table!.youLead, isTrue);
+    expect(shown().hand, isEmpty);
+    // Für den Fernseher ist nichts gedreht.
+    expect(shown().seats.map((s) => s.name).take(2), ['Ben', 'Cora']);
+    cora.send(const TauntMessage(Taunt.oma));
+    await _until(() => heard.isNotEmpty);
+    expect(heard.first, (1, Taunt.oma));
+
+    // Auch ohne den ersten Gast geht es weiter, und danach wird aufgeräumt.
+    ben.send(const LeaveMessage());
+    for (var round = 1; round <= 3; round++) {
+      await _until(
+        () =>
+            shown().roundNumber == round &&
+            shown().phase != MatchPhase.playing &&
+            shown().phase != MatchPhase.exchange,
+      );
+      expect(shown().exchange, isNull);
+      host.nextRound();
+    }
+    cora.link.close();
+    await _until(() => host.isDeserted);
+    host.backToLobby();
+    await _until(() => table == null);
+    expect(lobby!.people, isEmpty);
+
+    host.close();
+    await _until(() => closed);
   });
 }

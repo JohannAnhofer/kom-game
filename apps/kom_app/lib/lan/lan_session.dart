@@ -60,7 +60,8 @@ enum LanProblem {
 /// Server. Dort ist auch der Gastgeber nur verbunden, und seine Rolle kann
 /// auf andere übergehen, siehe [leads].
 class LanSession extends ChangeNotifier {
-  /// Eröffnet einen Tisch auf diesem Gerät.
+  /// Eröffnet einen Tisch auf diesem Gerät. Mit [watching] spielt es selbst
+  /// nicht mit, sondern zeigt den Tisch für alle, z. B. auf dem Fernseher.
   LanSession.host({
     required this.name,
     required this.token,
@@ -72,6 +73,7 @@ class LanSession extends ChangeNotifier {
     Duration grace = const Duration(seconds: 20),
     double hostPace = 1,
     this.loadWeb = _loadWebBundle,
+    this.watching = false,
   }) : _address = null,
        _setup = null,
        isOnline = false,
@@ -81,9 +83,11 @@ class LanSession extends ChangeNotifier {
          game: tableGame,
          grace: grace,
          pace: (() => hostPace),
+         // Wer zuerst da war, hat auch die Tasten des Gastgebers.
+         hostGrace: watching ? const Duration(minutes: 1) : null,
        ) {
     final (hostEnd, playerEnd) = localLinks();
-    host!.connect(hostEnd);
+    watching ? host!.watch(hostEnd) : host!.connect(hostEnd);
     _attach(playerEnd);
     unawaited(_openServer());
   }
@@ -101,6 +105,7 @@ class LanSession extends ChangeNotifier {
        _setup = null,
        isOnline = false,
        loadWeb = _loadWebBundle,
+       watching = false,
        host = null {
     unawaited(_connect());
   }
@@ -118,6 +123,7 @@ class LanSession extends ChangeNotifier {
        _port = 0,
        isOnline = true,
        loadWeb = _loadWebBundle,
+       watching = false,
        host = null {
     unawaited(_connect());
   }
@@ -136,6 +142,7 @@ class LanSession extends ChangeNotifier {
        _port = 0,
        isOnline = true,
        loadWeb = _loadWebBundle,
+       watching = false,
        host = null {
     unawaited(_connect());
   }
@@ -148,6 +155,9 @@ class LanSession extends ChangeNotifier {
   /// Nur gesetzt, wenn der Tisch auf diesem Gerät läuft.
   final TableHost? host;
   bool get isHost => host != null;
+
+  /// Dieses Gerät hat keinen Platz am Tisch und sieht keine Handkarten.
+  final bool watching;
 
   /// Ob der Tisch auf dem Online-Server steht.
   final bool isOnline;
@@ -242,7 +252,7 @@ class LanSession extends ChangeNotifier {
     await _announcement.stop();
     if (address != null && !_done) {
       await _announcement.start(
-        lobby?.people.first.name ?? name,
+        watching ? name : lobby?.people.first.name ?? name,
         address,
         server.port,
       );
@@ -326,7 +336,7 @@ class LanSession extends ChangeNotifier {
         _tryAgain();
       },
     );
-    link.send(HelloMessage(name: name, token: token).toJson());
+    if (!watching) link.send(HelloMessage(name: name, token: token).toJson());
   }
 
   void _tryAgain() {
@@ -406,6 +416,7 @@ class LanSession extends ChangeNotifier {
         first: parseMessage(() => TableSnapshot.fromJson(body)),
         send: send,
         onNextRound: nextRound,
+        watching: watching,
         pace: pace,
         quickSelect: quickSelect,
       ),
@@ -413,24 +424,28 @@ class LanSession extends ChangeNotifier {
         first: DuelSnapshot.fromJson(body),
         send: send,
         onNextRound: nextRound,
+        watching: watching,
         pace: () => min(1, pace()),
       ),
       GameKind.whist when id == KnockoutGame.gameId => KnockoutController(
         first: KnockoutSnapshot.fromJson(body),
         send: send,
         onNextRound: nextRound,
+        watching: watching,
         pace: () => min(1, pace()),
       ),
       GameKind.whist when id == SoloGame.gameId => SoloController(
         first: SoloSnapshot.fromJson(body),
         send: send,
         onNextRound: nextRound,
+        watching: watching,
         pace: () => min(1, pace()),
       ),
       GameKind.whist => WhistController(
         first: WhistSnapshot.fromJson(body),
         send: send,
         onNextRound: nextRound,
+        watching: watching,
         // Langsamer als der Gastgeber darf die Anzeige nicht laufen.
         pace: () => min(1, pace()),
       ),
@@ -438,18 +453,21 @@ class LanSession extends ChangeNotifier {
         first: ContractSnapshot.fromJson(body),
         send: send,
         onNextRound: nextRound,
+        watching: watching,
         pace: () => min(1, pace()),
       ),
       GameKind.schnapsen => SchnapsenController(
         first: SchnapsenSnapshot.fromJson(body),
         send: send,
         onNextRound: nextRound,
+        watching: watching,
         pace: () => min(1, pace()),
       ),
       GameKind.krone => KroneController(
         first: KroneSnapshot.fromJson(body),
         send: send,
         onNextRound: nextRound,
+        watching: watching,
         pace: () => min(1, pace()),
         quickSelect: quickSelect,
       ),

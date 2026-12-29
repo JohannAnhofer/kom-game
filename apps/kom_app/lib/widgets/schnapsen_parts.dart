@@ -48,6 +48,7 @@ class TricksCorner extends StatelessWidget {
     required this.other,
     required this.ownTitle,
     required this.otherTitle,
+    this.closed = false,
   });
 
   /// Die Karten jedes Stichs.
@@ -56,6 +57,9 @@ class TricksCorner extends StatelessWidget {
 
   final String ownTitle;
   final String otherTitle;
+
+  /// Zuschauer sehen nur, wie viele es sind.
+  final bool closed;
 
   @override
   Widget build(BuildContext context) {
@@ -74,15 +78,16 @@ class TricksCorner extends StatelessWidget {
       ),
     );
     return Semantics(
-      button: true,
-      label:
-          'Stiche: eigene ${own.length}, Gegenseite ${other.length}. '
-          'Stiche ansehen',
-      onTap: open,
+      button: !closed,
+      label: closed
+          ? 'Stiche: ${own.length} zu ${other.length}'
+          : 'Stiche: eigene ${own.length}, Gegenseite ${other.length}. '
+                'Stiche ansehen',
+      onTap: closed ? null : open,
       excludeSemantics: true,
       child: TableCorner(
         label: 'Stiche',
-        onTap: open,
+        onTap: closed ? null : open,
         child: Text(
           '${own.length} : ${other.length}',
           textScaler: TextScaler.noScaling,

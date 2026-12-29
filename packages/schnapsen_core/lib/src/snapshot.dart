@@ -21,21 +21,23 @@ class SchnapsenSnapshot {
     this.talon,
   });
 
-  /// Der Stand von [match] aus Sicht von Platz [seat].
+  /// Der Stand von [match] aus Sicht von Platz [seat], beim Platz hinter dem
+  /// letzten für Zuschauer.
   factory SchnapsenSnapshot.of(
     SchnapsenMatch match,
     List<SeatInfo> seats,
     int seat,
   ) {
     int turned(int p) => (p - seat) % schnapsenPlayers;
+    final own = seat % schnapsenPlayers;
     return SchnapsenSnapshot(
-      seats: [seats[seat], seats[1 - seat]],
+      seats: [seats[own], seats[1 - own]],
       roundNumber: match.roundNumber,
       phase: match.phase,
-      scores: [match.scores[seat], match.scores[1 - seat]],
+      scores: [match.scores[own], match.scores[1 - own]],
       dealer: turned(match.dealer),
       turnUp: match.turnUp,
-      hand: match.hand(seat),
+      hand: seat < schnapsenPlayers ? match.hand(seat) : const [],
       events: [
         for (final e in match.eventsFor(seat))
           switch (e) {
