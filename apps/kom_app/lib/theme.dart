@@ -30,7 +30,9 @@ enum Cloth {
 const displayFont = 'Rokkitt';
 const textFont = 'Cabin';
 
-ThemeData komTheme(Cloth cloth) {
+/// Aussehen der App. Auf dem Fernseher ([television]) ist die gewählte Taste
+/// deutlich hell umrandet, weil nur sie sich drücken lässt.
+ThemeData komTheme(Cloth cloth, {bool television = false}) {
   final scheme =
       ColorScheme.fromSeed(
         seedColor: cloth.light,
@@ -56,7 +58,30 @@ ThemeData komTheme(Cloth cloth) {
   const buttonShape = RoundedRectangleBorder(
     borderRadius: BorderRadius.all(Radius.circular(10)),
   );
+  WidgetStateProperty<BorderSide?>? chosen(BorderSide? side) => television
+      ? WidgetStateProperty.resolveWith(
+          (states) => states.contains(WidgetState.focused)
+              ? const BorderSide(color: Colors.white, width: 4)
+              : side,
+        )
+      : side == null
+      ? null
+      : WidgetStatePropertyAll(side);
+  final glow = television
+      ? const WidgetStatePropertyAll(Color(0x66FFFFFF))
+      : null;
   return base.copyWith(
+    focusColor: television ? const Color(0x55FFFFFF) : null,
+    textButtonTheme: television
+        ? TextButtonThemeData(
+            style: ButtonStyle(side: chosen(null), overlayColor: glow),
+          )
+        : null,
+    iconButtonTheme: television
+        ? IconButtonThemeData(
+            style: ButtonStyle(side: chosen(null), overlayColor: glow),
+          )
+        : null,
     appBarTheme: const AppBarTheme(
       backgroundColor: KomColors.room,
       foregroundColor: KomColors.paper,
@@ -72,16 +97,15 @@ ThemeData komTheme(Cloth cloth) {
         minimumSize: const Size(96, 48),
         textStyle: buttonText,
         shape: buttonShape,
-      ),
+      ).copyWith(side: chosen(null)),
     ),
     outlinedButtonTheme: OutlinedButtonThemeData(
       style: OutlinedButton.styleFrom(
         minimumSize: const Size(96, 48),
         foregroundColor: KomColors.paper,
-        side: const BorderSide(color: Color(0x99FDFCF7)),
         textStyle: buttonText,
         shape: buttonShape,
-      ),
+      ).copyWith(side: chosen(const BorderSide(color: Color(0x99FDFCF7)))),
     ),
   );
 }

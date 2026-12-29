@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../app_settings.dart';
 import '../card_table_controller.dart';
 import '../screens/settings_screen.dart';
+import '../television.dart';
 import '../theme.dart';
 import 'hand_view.dart';
 import 'table_code.dart';
@@ -95,11 +96,156 @@ class TableScaffold extends StatelessWidget {
     child: Scaffold(
       body: SafeArea(
         child: LayoutBuilder(
-          builder: (context, box) => _layout(context, box.biggest),
+          builder: (context, box) => game.watching
+              ? _watching(context, box.biggest)
+              : _layout(context, box.biggest),
         ),
       ),
     ),
   );
+
+  Widget _tableArea(bool taunts) => Stack(
+    clipBehavior: Clip.none,
+    children: [
+      Positioned.fill(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 6),
+          child: table,
+        ),
+      ),
+      if (panel case final panel?) Positioned.fill(child: panel),
+      // Auch über der Wertung: Da wird am liebsten gestichelt.
+      if (taunts)
+        Positioned.fill(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 6),
+            child: TauntLayer(game: game),
+          ),
+        ),
+    ],
+  );
+
+  /// Für ein Gerät, das nur den Tisch zeigt: keine Hand und keine Tasten zum
+  /// Spielen, dafür steht der Punktestand immer daneben.
+  Widget _watching(BuildContext context, Size size) {
+    final area = _tableArea(SettingsScope.of(context).taunts);
+    final over =
+        game.stage == TableStage.roundOver ||
+        game.stage == TableStage.matchOver;
+    final buttons = [
+      if (over)
+        for (final action in actions)
+          if (action is ButtonStyleButton && action is! LogButton) action,
+    ];
+    final beside = size.width > size.height;
+    final heading = Row(
+      children: [
+        // Auf dem Fernseher gibt es dafür eine Taste auf der Fernbedienung.
+        if (!isTelevision)
+          IconButton(
+            tooltip: 'Tisch schließen',
+            onPressed: () => Navigator.of(context).maybePop(),
+            icon: const Icon(Icons.arrow_back),
+          ),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  title,
+                  maxLines: 1,
+                  style: const TextStyle(
+                    fontFamily: displayFont,
+                    fontWeight: FontWeight.w600,
+                    fontSize: 20,
+                  ),
+                ),
+              ),
+              if (TableCodeScope.of(context) case final code?)
+                SmallTableCode(code),
+            ],
+          ),
+        ),
+      ],
+    );
+    final now = Semantics(
+      liveRegion: true,
+      child: Text(
+        prompt,
+        maxLines: 4,
+        overflow: TextOverflow.ellipsis,
+        style: const TextStyle(
+          fontSize: 18,
+          height: 1.15,
+          fontWeight: FontWeight.w700,
+          color: KomColors.brass,
+        ),
+      ),
+    );
+    final standing = SingleChildScrollView(child: scores);
+    if (!beside) {
+      return Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(4, 4, 14, 4),
+            child: heading,
+          ),
+          ?banner,
+          Expanded(flex: 3, child: area),
+          Padding(padding: const EdgeInsets.all(10), child: now),
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 14),
+              child: standing,
+            ),
+          ),
+          ...buttons,
+          const SizedBox(height: 8),
+        ],
+      );
+    }
+    return Row(
+      children: [
+        Expanded(
+          child: Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: Column(
+              children: [
+                ?banner,
+                Expanded(child: area),
+              ],
+            ),
+          ),
+        ),
+        SizedBox(
+          width: (size.width * 0.28).clamp(200, 300),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(4, 10, 10, 10),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                heading,
+                const SizedBox(height: 10),
+                Expanded(child: standing),
+                const SizedBox(height: 10),
+                // Bleibt gleich hoch, damit der Punktestand nicht springt.
+                SizedBox(
+                  height: 86,
+                  child: Align(alignment: Alignment.bottomLeft, child: now),
+                ),
+                for (final button in buttons) ...[
+                  const SizedBox(height: 10),
+                  button,
+                ],
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
 
   Widget _layout(BuildContext context, Size size) {
     final taunts = SettingsScope.of(context).taunts;
@@ -116,28 +262,7 @@ class TableScaffold extends StatelessWidget {
           ),
         ),
         ?banner,
-        Expanded(
-          child: Stack(
-            clipBehavior: Clip.none,
-            children: [
-              Positioned.fill(
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 6),
-                  child: table,
-                ),
-              ),
-              if (panel case final panel?) Positioned.fill(child: panel),
-              // Auch über der Wertung: Da wird am liebsten gestichelt.
-              if (taunts)
-                Positioned.fill(
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 6),
-                    child: TauntLayer(game: game),
-                  ),
-                ),
-            ],
-          ),
-        ),
+        Expanded(child: _tableArea(taunts)),
         _ActionBar(
           prompt: prompt,
           highlighted: game.stage == TableStage.yourTurn,

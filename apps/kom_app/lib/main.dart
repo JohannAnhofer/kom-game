@@ -7,8 +7,11 @@ import 'app_version.dart';
 import 'lan/browser_guest.dart';
 import 'screens/browser_guest_screen.dart';
 import 'screens/home_screen.dart';
+import 'screens/television_screen.dart';
+import 'television.dart';
 import 'theme.dart';
 import 'widgets/playing_card.dart';
+import 'widgets/remote_focus.dart';
 import 'widgets/screen_scale.dart';
 
 Future<void> main() async {
@@ -25,7 +28,10 @@ Future<void> main() async {
     final view = WidgetsBinding.instance.platformDispatcher.implicitView;
     if (view == null) return;
     final ratio = view.devicePixelRatio;
-    prepareCards(ratio * scaleForScreen(view.physicalSize / ratio));
+    prepareCards(
+      ratio *
+          scaleForScreen(view.physicalSize / ratio, television: isTelevision),
+    );
   });
 }
 
@@ -42,10 +48,18 @@ class KomApp extends StatelessWidget {
         builder: (context) => MaterialApp(
           title: appName,
           debugShowCheckedModeBanner: false,
-          theme: komTheme(SettingsScope.of(context).cloth),
-          builder: (_, child) => ScreenScale(child: child!),
+          theme: komTheme(
+            SettingsScope.of(context).cloth,
+            television: isTelevision,
+          ),
+          builder: (_, child) => ScreenScale(
+            television: isTelevision,
+            child: isTelevision ? RemoteFocus(child: child!) : child!,
+          ),
           home: isBrowserGuest
               ? const BrowserGuestScreen()
+              : isTelevision
+              ? const TelevisionScreen()
               : const HomeScreen(),
         ),
       ),

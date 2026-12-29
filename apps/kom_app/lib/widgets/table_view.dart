@@ -56,23 +56,22 @@ class TableView extends StatelessWidget {
     return LayoutBuilder(
       builder: (context, constraints) {
         final size = constraints.biggest;
-        final seats = seatCentres(size, game.playerCount - 1);
-        // Spieler 0 sitzt unten vor dem Tisch.
-        final places = {
-          for (final (i, player) in game.seating.indexed)
-            player: i == 0
-                ? Offset(size.width / 2, size.height + 40)
-                : seats[i - 1],
-        };
+        final places = placesFor(game, size);
+        // Beim Zuschauen sitzt auch unten jemand am Tisch.
+        final inner = game.watching
+            ? Size(size.width, size.height - SeatView.height - 6)
+            : size;
         final sideSeats = size.height > size.width * 0.7;
         final centre = Offset(
           size.width / 2,
-          size.height / 2 + (sideSeats ? 24 : 34),
+          game.watching
+              ? size.height / 2
+              : size.height / 2 + (sideSeats ? 24 : 34),
         );
         final wide = size.width - (sideSeats ? 170 : 230);
         final rows = switch (rowLength) {
           null => null,
-          final length => _Rows.fit(size, length, {
+          final length => _Rows.fit(inner, length, {
             for (final p in game.seating) _side(p): places[p]!,
           }),
         };
@@ -129,13 +128,13 @@ class TableView extends StatelessWidget {
                               ? _ringOffset(
                                   play.player,
                                   game.playerCount,
-                                  size,
+                                  inner,
                                   centre,
                                   cardWidth,
                                 )
                               : _apartOffset(
                                   _side(play.player),
-                                  size,
+                                  inner,
                                   centre,
                                   cardWidth,
                                 ))
@@ -150,7 +149,7 @@ class TableView extends StatelessWidget {
                     ? Offset(0, -stackStep)
                     : Offset(-cardWidth * 0.42, 0),
               ),
-            for (var p = 1; p < game.playerCount; p++)
+            for (var p = game.watching ? 0 : 1; p < game.playerCount; p++)
               AnimatedPositioned(
                 key: ValueKey('Platz $p'),
                 duration: motion(context, 700),
@@ -256,6 +255,23 @@ class TableView extends StatelessWidget {
 
   /// Breite der Anzeigen in den unteren Ecken samt Rand.
   static const _cornerWidth = 100.0;
+
+  /// Wo jeder Spieler sitzt. Der eigene Platz ist unten vor dem Tisch; beim
+  /// Zuschauen sitzt dort jemand wie die anderen am Rand.
+  static Map<int, Offset> placesFor(CardTableController game, Size size) {
+    final seats = seatCentres(size, game.playerCount - 1);
+    return {
+      for (final (i, player) in game.seating.indexed)
+        player: i > 0
+            ? seats[i - 1]
+            : Offset(
+                size.width / 2,
+                game.watching
+                    ? size.height - SeatView.height / 2 - 2
+                    : size.height + 40,
+              ),
+    };
+  }
 
   /// Verteilt [count] Gegner im Uhrzeigersinn: links hinauf, oben entlang,
   /// rechts hinunter.

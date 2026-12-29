@@ -158,7 +158,7 @@ class HomeScreen extends StatelessWidget {
                     ),
                     const SizedBox(height: 16),
                   ],
-                  _SetupForm(settings: settings),
+                  SetupForm(settings: settings),
                   const SizedBox(height: 12),
                   if (resume == null)
                     FilledButton(
@@ -287,9 +287,13 @@ class KomIntro extends StatelessWidget {
   }
 }
 
-class _SetupForm extends StatelessWidget {
-  const _SetupForm({required this.settings});
+/// Spiel und Regeln der nächsten Partie.
+class SetupForm extends StatelessWidget {
+  const SetupForm({super.key, required this.settings, this.watching = false});
   final AppSettings settings;
+
+  /// Das Gerät spielt nicht mit: Es zählt, wie viele am Tisch sitzen.
+  final bool watching;
 
   @override
   Widget build(BuildContext context) {
@@ -310,7 +314,10 @@ class _SetupForm extends StatelessWidget {
               onChanged: (g) => settings.game = g,
             ),
             switch (settings.game) {
-              GameKind.praesident => _PraesidentForm(settings: settings),
+              GameKind.praesident => _PraesidentForm(
+                settings: settings,
+                watching: watching,
+              ),
               GameKind.whist => _WhistForm(settings: settings),
               GameKind.schnapsen => _SchnapsenForm(settings: settings),
               GameKind.krone => _KroneForm(settings: settings),
@@ -490,8 +497,9 @@ class _KroneForm extends StatelessWidget {
 }
 
 class _PraesidentForm extends StatelessWidget {
-  const _PraesidentForm({required this.settings});
+  const _PraesidentForm({required this.settings, required this.watching});
   final AppSettings settings;
+  final bool watching;
 
   @override
   Widget build(BuildContext context) {
@@ -504,12 +512,12 @@ class _PraesidentForm extends StatelessWidget {
     return Column(
       children: [
         ChoiceRow<int>(
-          label: 'Gegner',
+          label: watching ? 'Spieler' : 'Gegner',
           values: [
             for (var n = GameSetup.minPlayers; n <= GameSetup.maxPlayers; n++)
               n - 1,
           ],
-          text: (n) => '$n',
+          text: (n) => watching ? '${n + 1}' : '$n',
           selected: setup.players - 1,
           onChanged: (n) => change(
             setup.copyWith(

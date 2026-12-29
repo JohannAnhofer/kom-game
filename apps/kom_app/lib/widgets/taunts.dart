@@ -113,15 +113,16 @@ class TauntLayer extends StatelessWidget {
     child: LayoutBuilder(
       builder: (context, constraints) {
         final size = constraints.biggest;
-        final seats = TableView.seatCentres(size, game.playerCount - 1);
+        final seats = TableView.placesFor(game, size);
         return ListenableBuilder(
           listenable: game.taunts,
           builder: (context, _) => Stack(
             clipBehavior: Clip.none,
             children: [
-              _ownBubble(context, size),
-              for (final (i, seat) in seats.indexed)
-                _seatBubble(context, i + 1, seat, size),
+              if (!game.watching) _ownBubble(context, size),
+              for (final MapEntry(key: player, value: seat) in seats.entries)
+                if (player != game.human)
+                  _seatBubble(context, player, seat, size),
             ],
           ),
         );
