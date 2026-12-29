@@ -139,6 +139,12 @@ class TableView extends StatelessWidget {
                                   cardWidth,
                                 ))
                     : centre,
+                mateOffset: _mateOffset(
+                  _side(play.player),
+                  inner,
+                  centre,
+                  cardWidth,
+                ),
                 highlighted: play.id == highlighted,
                 sweepTo: places[game.sweepTo],
                 cardWidth: cardWidth,
@@ -174,6 +180,29 @@ class TableView extends StatelessWidget {
     _ => player,
   };
 
+  /// Abstand der Karten oben und unten von der Mitte, wenn sie im Kreuz
+  /// liegen; `null`, wenn der Tisch dafür zu niedrig ist.
+  static double? _crossHeight(Size size, Offset centre, double cardWidth) {
+    final cardHeight = cardWidth * cardAspect;
+    final up = centre.dy - cardHeight / 2 - (SeatView.height + 6);
+    final down = size.height - centre.dy - cardHeight / 2 - 8;
+    final dy = min(min(up, down), cardHeight * 0.52);
+    return dy < cardHeight * 0.4 ? null : dy;
+  }
+
+  /// Wie weit bei einer Ansage die zweite Karte des Paars unter der gelegten
+  /// hervorschaut. Rang und Farbe stehen oben links. Links und rechts am Tisch
+  /// ist neben der Karte kein Platz, dort schaut sie oben heraus.
+  static Offset _mateOffset(
+    int side,
+    Size size,
+    Offset centre,
+    double cardWidth,
+  ) => side.isOdd && _crossHeight(size, centre, cardWidth) != null
+      // Links etwas zur Mitte, weg vom Platz am Rand.
+      ? Offset(side == 1 ? cardWidth * 0.1 : 0, -cardWidth * 0.66)
+      : Offset(-cardWidth * 0.46, 0);
+
   /// Platz der Karte an der Tischseite [side] rund um die Mitte des Tisches.
   static Offset _apartOffset(
     int side,
@@ -181,11 +210,8 @@ class TableView extends StatelessWidget {
     Offset centre,
     double cardWidth,
   ) {
-    final cardHeight = cardWidth * cardAspect;
-    final up = centre.dy - cardHeight / 2 - (SeatView.height + 6);
-    final down = size.height - centre.dy - cardHeight / 2 - 8;
-    final dy = min(min(up, down), cardHeight * 0.52);
-    if (dy < cardHeight * 0.4) {
+    final dy = _crossHeight(size, centre, cardWidth);
+    if (dy == null) {
       // Zu niedrig für ein Kreuz: alle vier nebeneinander.
       const order = [2, 0, 1, 3];
       return Offset((order[side] - 1.5) * cardWidth * 1.1, 0);
@@ -200,11 +226,17 @@ class TableView extends StatelessWidget {
 
   /// Die gelegten Karten mit ihrer Nummer im Stich, die unterste zuerst. Auf
   /// dem Ring überlappen sie sich; von links nach rechts gemalt bleibt der
-  /// Wert links oben immer zu sehen.
+  /// Wert links oben immer zu sehen. Ein angesagtes Paar liegt aus demselben
+  /// Grund über den anderen Karten.
   Iterable<(int, TablePlay)> get _paintOrder {
     final plays = game.pile.indexed;
     final count = game.playerCount;
-    if (!apart || count <= 4) return plays;
+    if (!apart || count <= 4) {
+      return [
+        ...plays.where((p) => p.$2.meld == null),
+        ...plays.where((p) => p.$2.meld != null),
+      ];
+    }
     return plays.toList()..sort(
       (a, b) =>
           _across(a.$2.player, count).compareTo(_across(b.$2.player, count)),
@@ -490,6 +522,7 @@ class _PlayOnTable extends StatelessWidget {
     required this.settled,
     required this.from,
     required this.centre,
+    required this.mateOffset,
     required this.highlighted,
     required this.sweepTo,
     required this.cardWidth,
@@ -507,6 +540,9 @@ class _PlayOnTable extends StatelessWidget {
   final bool settled;
   final Offset from;
   final Offset centre;
+
+  /// Versatz der hergezeigten Karte bei einer Ansage.
+  final Offset mateOffset;
   final bool highlighted;
   final Offset? sweepTo;
   final double cardWidth;
@@ -552,13 +588,29 @@ class _PlayOnTable extends StatelessWidget {
         ),
       ),
       child: Semantics(
-        label: 'Gelegt: ${play.cards.map(cardName).join(', ')}',
+        label: [
+          'Gelegt: ${play.cards.map(cardName).join(', ')}',
+          if (play.meld case (:final mate, :final eyes))
+            '$eyes angesagt mit ${cardName(mate)}',
+        ].join(', '),
         excludeSemantics: true,
         child: SizedBox(
           width: width,
           height: height,
           child: Stack(
+            clipBehavior: Clip.none,
             children: [
+              if (play.meld case (:final mate, eyes: _))
+                Positioned(
+                  left: mateOffset.dx,
+                  top: mateOffset.dy,
+                  // Sie gehört nicht zum Stich und geht zurück auf die Hand.
+                  child: AnimatedOpacity(
+                    opacity: target == null ? 1 : 0,
+                    duration: motion(context, 120),
+                    child: PlayingCard(card: mate, width: cardWidth),
+                  ),
+                ),
               for (final (i, c) in play.cards.indexed)
                 Positioned(
                   left: i * step,
@@ -570,10 +622,45 @@ class _PlayOnTable extends StatelessWidget {
                     figure: figureOf(c),
                   ),
                 ),
+              if (play.meld case (mate: _, :final eyes))
+                Positioned(
+                  right: cardWidth * 0.06,
+                  top: cardWidth * 0.06,
+                  child: _MeldBadge(eyes, cardWidth),
+                ),
             ],
           ),
         ),
       ),
     );
   }
+}
+
+/// Die angesagten Augen auf der gelegten Karte: 20 oder 40.
+class _MeldBadge extends StatelessWidget {
+  const _MeldBadge(this.eyes, this.cardWidth);
+  final int eyes;
+  final double cardWidth;
+
+  @override
+  Widget build(BuildContext context) => DecoratedBox(
+    decoration: BoxDecoration(
+      color: KomColors.brass,
+      borderRadius: BorderRadius.circular(cardWidth * 0.1),
+      border: Border.all(color: KomColors.ink, width: 0.8),
+    ),
+    child: Padding(
+      padding: EdgeInsets.symmetric(horizontal: cardWidth * 0.06),
+      child: Text(
+        '$eyes',
+        textScaler: TextScaler.noScaling,
+        style: TextStyle(
+          color: KomColors.ink,
+          fontSize: cardWidth * 0.32,
+          fontWeight: FontWeight.w700,
+          height: 1.2,
+        ),
+      ),
+    ),
+  );
 }

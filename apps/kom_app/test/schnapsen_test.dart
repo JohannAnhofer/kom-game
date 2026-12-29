@@ -168,10 +168,13 @@ void main() {
               tester.getRect(find.byWidget(e.widget)),
             for (final play in game.pile)
               tester.getRect(
-                find.descendant(
-                  of: find.byKey(ValueKey(play.id)),
-                  matching: find.byType(PlayingCard),
-                ),
+                // Bei einer Ansage liegt die hergezeigte Karte darunter.
+                find
+                    .descendant(
+                      of: find.byKey(ValueKey(play.id)),
+                      matching: find.byType(PlayingCard),
+                    )
+                    .last,
               ),
           ];
           for (final (i, a) in things.indexed) {
