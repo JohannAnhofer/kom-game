@@ -145,8 +145,24 @@ class ContractController extends HostedTableController<ContractSnapshot> {
     notifyListeners();
   }
 
-  /// Führt den Zug mit den gewählten Karten aus.
+  /// Führt den Zug mit den gewählten Karten aus. Bei einer Ansage kommt vorher
+  /// die Frage, ob damit auch 66 gemeldet wird: Danach wären schon die anderen
+  /// dran.
   void confirm() {
+    if (selectedMeld > 0 && canClaim) {
+      askToClaim(true);
+    } else {
+      _confirm();
+    }
+  }
+
+  /// Sagt das gewählte Paar an, ohne 66 zu melden.
+  void onlyMeld() {
+    confirmingClaim = false;
+    _confirm();
+  }
+
+  void _confirm() {
     if (!canConfirm) return;
     final cards = selected.toList();
     _submit(switch (task!) {

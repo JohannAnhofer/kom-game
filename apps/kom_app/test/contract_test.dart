@@ -71,6 +71,8 @@ Future<void> _playRound(WidgetTester tester, {void Function()? check}) async {
         await tester.pump();
         final meld = game.selectedMeld;
         await tester.tap(find.text(meld > 0 ? '$meld ansagen' : 'Legen'));
+        await tester.pump();
+        if (game.confirmingClaim) await tester.tap(find.text('Nur $meld'));
       case core.ContractStep.done || null:
         // Beim Ansagen rechnen die Computergegner in echter Zeit.
         await tester.runAsync(
@@ -628,9 +630,10 @@ void main() {
     await play(_c(_h, core.Rank.ten));
     game.toggle(_c(_h, core.Rank.king));
     await tester.pump();
-    await tester.tap(find.text('66'));
+    await tester.tap(find.text('40 ansagen'));
     await tester.pump();
     expect(find.text('40 ansagen und 66 melden?'), findsOneWidget);
+    expect(find.text('Nur 40'), findsOneWidget);
     await tester.tap(find.text('66 melden'));
     await table.settle(tester);
     expect(

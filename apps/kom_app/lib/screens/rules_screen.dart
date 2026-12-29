@@ -402,8 +402,10 @@ class RulesScreen extends StatelessWidget {
     (
       '66 melden',
       'Zähl selbst mit, das Spiel zeigt die Augen erst nach der Runde. Glaubst '
-          'du, 66 zu haben, tippe beim Anspielen auf „66“. Das geht auch '
-          'zusammen mit einem Paar. Hast du dich verzählt, bekommt der Gegner '
+          'du, 66 zu haben, tippe beim Anspielen auf „66“. Erreichst du sie '
+          'mit einem Zwanziger oder Vierziger, melde sie gleich beim Ansagen, '
+          'dann ist die Runde aus, ohne dass der Gegner noch stechen kann. '
+          'Hast du dich verzählt, bekommt der Gegner '
           '2 Punkte, ohne Stich 3. Meldet sich niemand, läuft die Runde bis '
           'zum letzten Stich.',
     ),
@@ -545,7 +547,8 @@ class RulesScreen extends StatelessWidget {
   static const _claiming =
       'Die Augen bleiben wie zu zweit verdeckt. Einsehbar sind alle Stiche der '
       'eigenen Seite, von der anderen nur der erste. Im normalen Spiel und beim Schnapser meldest du 66 Augen '
-      'beim Anspielen selbst. Hast du dich im normalen Spiel verzählt, bekommt '
+      'beim Anspielen selbst, mit einem Zwanziger oder Vierziger gleich beim '
+      'Ansagen. Hast du dich im normalen Spiel verzählt, bekommt '
       'die andere Seite 2 Punkte, ohne Stich 3. Ein Schnapser ist dann '
       'verloren. Dort zählt ein Vierziger oder Zwanziger nur, solange du nicht '
       'mehr Stiche hast, als damit erlaubt sind, und lässt sich später nicht '
