@@ -1,7 +1,7 @@
 # Cards of Magic
 
 Kartenspiele für Android und iOS: Präsident mit Rommé-Karten (je Päckchen 52 Karten + 3 Joker), Whist zu viert, zu zweit, als Knock-out-Whist und als Solo-Whist, Schnapsen zu zweit, zu dritt und zu viert und Kingsrush mit bis zu zehn Packs und Würfeln.
-Gespielt wird gegen KI-Gegner, lokal am Tisch (WLAN, später Bluetooth) oder online.
+Gespielt wird gegen KI-Gegner, lokal am Tisch (WLAN, zwischen iPhones und iPads auch Bluetooth) oder online.
 
 Repository, Pakete und Bundle-ID tragen weiter das frühere Kürzel `kom`. Den Namen der App legt `appName` in `apps/kom_app/lib/app_version.dart` fest; ein Test nennt jede weitere Stelle, an der er stehen muss.
 

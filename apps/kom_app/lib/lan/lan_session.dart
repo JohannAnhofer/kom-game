@@ -11,6 +11,7 @@ import 'package:praesident_core/praesident_core.dart';
 import 'package:schnapsen_core/schnapsen_core.dart';
 import 'package:whist_core/whist_core.dart';
 
+import '../bluetooth/bluetooth.dart';
 import '../card_table_controller.dart';
 import '../contract_controller.dart';
 import '../duel_controller.dart';
@@ -55,12 +56,15 @@ enum LanProblem {
   crowded,
 }
 
+/// Worüber die Geräte am gemeinsamen Tisch verbunden sind.
+enum TableRoute { wifi, bluetooth, online }
+
 /// Die eigene Teilnahme an einem gemeinsamen Tisch: hält die Verbindung und
 /// reicht Stände an die Oberfläche weiter.
 ///
-/// Im WLAN läuft der Tisch auf dem Gerät des Gastgebers, online auf dem
-/// Server. Dort ist auch der Gastgeber nur verbunden, und seine Rolle kann
-/// auf andere übergehen, siehe [leads].
+/// Im WLAN und über Bluetooth läuft der Tisch auf dem Gerät des Gastgebers,
+/// online auf dem Server. Dort ist auch der Gastgeber nur verbunden, und seine
+/// Rolle kann auf andere übergehen, siehe [leads].
 class LanSession extends ChangeNotifier {
   /// Eröffnet einen Tisch auf diesem Gerät. Mit [watching] spielt es selbst
   /// nicht mit, sondern zeigt den Tisch für alle, z. B. auf dem Fernseher.
@@ -77,9 +81,11 @@ class LanSession extends ChangeNotifier {
     double hostPace = 1,
     this.loadWeb = _loadWebBundle,
     this.watching = false,
+    this._bluetooth,
   }) : _address = null,
        _setup = null,
-       isOnline = false,
+       _tableId = null,
+       route = _bluetooth == null ? TableRoute.wifi : TableRoute.bluetooth,
        joinTimeout = Duration.zero,
        host = TableHost(
          size: size,
@@ -107,7 +113,29 @@ class LanSession extends ChangeNotifier {
     this.joinTimeout = const Duration(seconds: 12),
   }) : _address = Uri(scheme: 'ws', host: address, port: _port),
        _setup = null,
-       isOnline = false,
+       _tableId = null,
+       _bluetooth = null,
+       route = TableRoute.wifi,
+       loadWeb = _loadWebBundle,
+       watching = false,
+       host = null {
+    unawaited(_connect());
+  }
+
+  /// Setzt sich über Bluetooth an den Tisch mit der Kennung [tableId].
+  LanSession.joinBluetooth({
+    required this.name,
+    required this.token,
+    this.picture,
+    required String this._tableId,
+    required this.pace,
+    required this.quickSelect,
+    required Bluetooth this._bluetooth,
+    this.joinTimeout = const Duration(seconds: 20),
+  }) : _address = null,
+       _setup = null,
+       _port = 0,
+       route = TableRoute.bluetooth,
        loadWeb = _loadWebBundle,
        watching = false,
        host = null {
@@ -126,7 +154,9 @@ class LanSession extends ChangeNotifier {
     this.joinTimeout = const Duration(seconds: 20),
   }) : _address = server,
        _port = 0,
-       isOnline = true,
+       _tableId = null,
+       _bluetooth = null,
+       route = TableRoute.online,
        loadWeb = _loadWebBundle,
        watching = false,
        host = null {
@@ -146,7 +176,9 @@ class LanSession extends ChangeNotifier {
   }) : _address = server,
        _setup = null,
        _port = 0,
-       isOnline = true,
+       _tableId = null,
+       _bluetooth = null,
+       route = TableRoute.online,
        loadWeb = _loadWebBundle,
        watching = false,
        host = null {
@@ -168,8 +200,16 @@ class LanSession extends ChangeNotifier {
   /// Dieses Gerät hat keinen Platz am Tisch und sieht keine Handkarten.
   final bool watching;
 
+  final TableRoute route;
+
   /// Ob der Tisch auf dem Online-Server steht.
-  final bool isOnline;
+  bool get isOnline => route == TableRoute.online;
+
+  /// Nur gesetzt, wenn dieser Tisch über Bluetooth läuft.
+  final Bluetooth? _bluetooth;
+
+  /// Der Tisch eines anderen, an den wir uns über Bluetooth setzen.
+  final String? _tableId;
 
   /// Der Online-Server; `null` im WLAN.
   Uri? get server => isOnline ? _address : null;
@@ -177,8 +217,8 @@ class LanSession extends ChangeNotifier {
   /// Ob dieser Spieler gerade der Gastgeber ist und die Partie startet.
   bool leads = false;
 
-  /// Wohin verbunden wird: im WLAN das Gerät des Gastgebers, sonst der
-  /// Online-Server.
+  /// Wohin verbunden wird: im WLAN das Gerät des Gastgebers, online der
+  /// Server.
   final Uri? _address;
 
   /// Die Partie für einen Online-Tisch, den dieses Gerät eröffnet.
@@ -225,6 +265,9 @@ class LanSession extends ChangeNotifier {
   bool _disposed = false;
   bool _opening = false;
 
+  /// Der eigene Tisch wird gerade über Bluetooth angeboten.
+  bool _offered = false;
+
   bool get _done => _disposed || problem != null;
 
   /// Port, unter dem der eigene Tisch erreichbar ist (für Tests).
@@ -235,6 +278,21 @@ class LanSession extends ChangeNotifier {
   Future<void> _openServer() async {
     if (_opening || _done) return;
     _opening = true;
+    final bluetooth = _bluetooth;
+    if (bluetooth != null) {
+      final again = _offered;
+      _offered = true;
+      try {
+        await bluetooth.open(name, host!.connect);
+      } on Exception catch (e) {
+        debugPrint('Tisch lässt sich nicht anbieten: $e');
+        // Stand er schon, geht es weiter, sobald Bluetooth wieder an ist.
+        if (!again) _fail(LanProblem.portBusy);
+      } finally {
+        _opening = false;
+      }
+      return;
+    }
     try {
       _web ??= await loadWeb();
       _server = await LanServer.open(host!.connect, port: _port, web: _web);
@@ -283,6 +341,10 @@ class LanSession extends ChangeNotifier {
       if (reconnecting) unawaited(_connect());
       return;
     }
+    if (_bluetooth != null) {
+      await _openServer();
+      return;
+    }
     final old = _server;
     if (old == null) return;
     _server = null;
@@ -316,10 +378,16 @@ class LanSession extends ChangeNotifier {
     _retry?.cancel();
     _connecting = true;
     try {
-      final link = await connectTo(
-        _target,
-        timeout: Duration(seconds: isOnline ? 10 : 4),
-      );
+      final link = await switch (_bluetooth) {
+        final bluetooth? => bluetooth.join(
+          _tableId!,
+          timeout: const Duration(seconds: 8),
+        ),
+        null => connectTo(
+          _target,
+          timeout: Duration(seconds: isOnline ? 10 : 4),
+        ),
+      };
       if (_done) {
         link.close();
         return;
@@ -520,6 +588,9 @@ class LanSession extends ChangeNotifier {
     host?.close();
     link?.close();
     unawaited(_server?.close());
+    if (_offered) _bluetooth!.close(host!.connect);
+    _offered = false;
+    if (_connecting) _bluetooth?.stopJoining();
     unawaited(_announcement.stop());
   }
 
