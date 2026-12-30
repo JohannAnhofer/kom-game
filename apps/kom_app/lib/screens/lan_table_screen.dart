@@ -25,6 +25,7 @@ import '../whist_controller.dart';
 import '../widgets/contract_table.dart';
 import '../widgets/game_table.dart';
 import '../widgets/option_row.dart';
+import '../widgets/player_picture.dart';
 import '../widgets/qr_view.dart';
 import '../widgets/duel_table.dart';
 import '../widgets/knockout_table.dart';
@@ -158,25 +159,28 @@ class _LanTableScreenState extends State<LanTableScreen>
         onPopInvokedWithResult: (popped, _) {
           if (!popped) _confirmLeave();
         },
-        child: switch ((problem, game, lobby)) {
-          (final LanProblem p, _, _) => _ProblemView(
-            problem: p,
-            online: _session.isOnline,
-          ),
-          (_, final HostedTable g, _) => TableCodeScope(
-            code: _session.code,
-            child: _table(g),
-          ),
-          (_, _, final core.LobbyView l) when _session.watching => _OpenTable(
-            session: _session,
-            lobby: l,
-          ),
-          (_, _, final core.LobbyView l) => _LobbyBody(
-            session: _session,
-            lobby: l,
-          ),
-          _ => _Connecting(online: _session.isOnline),
-        },
+        child: PhotoScope(
+          photos: _session.photos,
+          child: switch ((problem, game, lobby)) {
+            (final LanProblem p, _, _) => _ProblemView(
+              problem: p,
+              online: _session.isOnline,
+            ),
+            (_, final HostedTable g, _) => TableCodeScope(
+              code: _session.code,
+              child: _table(g),
+            ),
+            (_, _, final core.LobbyView l) when _session.watching => _OpenTable(
+              session: _session,
+              lobby: l,
+            ),
+            (_, _, final core.LobbyView l) => _LobbyBody(
+              session: _session,
+              lobby: l,
+            ),
+            _ => _Connecting(online: _session.isOnline),
+          },
+        ),
       );
     },
   );
@@ -432,7 +436,7 @@ class _LobbyBody extends StatelessWidget {
                         _Invitation(session: session),
                       for (final (i, p) in lobby.people.indexed)
                         _SeatRow(
-                          icon: Icons.person,
+                          person: p,
                           name: p.name,
                           note: i == lobby.you
                               ? 'du'
@@ -443,11 +447,7 @@ class _LobbyBody extends StatelessWidget {
                               : null,
                         ),
                       for (var i = 0; i < free; i++)
-                        const _SeatRow(
-                          icon: Icons.smart_toy_outlined,
-                          name: 'Frei',
-                          note: 'sonst KI',
-                        ),
+                        const _SeatRow(name: 'Frei', note: 'sonst KI'),
                       const SizedBox(height: 12),
                       if (leads && lobby.maxSize > lobby.minSize)
                         ChoiceRow<int>(
@@ -612,18 +612,14 @@ class _OpenTable extends StatelessWidget {
       children: [
         for (final (i, p) in people.indexed)
           _SeatRow(
-            icon: Icons.person,
+            person: p,
             name: p.name,
             note: i == lobby.partner && lobby.hasPartners
                 ? 'mit ${people.first.name}'
                 : null,
           ),
         for (var i = 0; i < free; i++)
-          const _SeatRow(
-            icon: Icons.smart_toy_outlined,
-            name: 'Frei',
-            note: 'sonst KI',
-          ),
+          const _SeatRow(name: 'Frei', note: 'sonst KI'),
         if (lobby.maxSize > lobby.minSize)
           ChoiceRow<int>(
             label: 'Plätze am Tisch',
@@ -886,18 +882,28 @@ class _Invitation extends StatelessWidget {
 }
 
 class _SeatRow extends StatelessWidget {
-  const _SeatRow({required this.icon, required this.name, this.note});
+  const _SeatRow({this.person, required this.name, this.note});
 
-  final IconData icon;
+  /// `null` bei einem freien Platz.
+  final core.SeatInfo? person;
   final String name;
   final String? note;
 
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.symmetric(vertical: 7),
+    padding: const EdgeInsets.symmetric(vertical: 3),
     child: Row(
       children: [
-        Icon(icon, size: 22),
+        SizedBox.square(
+          dimension: 34,
+          child: person == null
+              ? const Icon(Icons.smart_toy_outlined, size: 24)
+              : PlayerPicture(
+                  image: PhotoScope.find(context, person!.picture),
+                  name: name,
+                  size: 34,
+                ),
+        ),
         const SizedBox(width: 12),
         Expanded(
           child: Text(

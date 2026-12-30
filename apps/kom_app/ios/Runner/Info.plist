@@ -30,6 +30,10 @@
 	<array>
 		<string>_kom-game._tcp</string>
 	</array>
+	<key>NSCameraUsageDescription</key>
+	<string>Mit der Kamera machst du ein Foto von dir, das deine Mitspieler am Tisch sehen.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Aus deinen Fotos suchst du ein Bild aus, das deine Mitspieler am Tisch sehen.</string>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>Cards of Magic verbindet sich mit den Geräten deiner Mitspieler im selben WLAN.</string>
 	<key>UIApplicationSceneManifest</key>

@@ -4,6 +4,7 @@ import 'package:schnapsen_core/schnapsen_core.dart' as core;
 import '../card_table_controller.dart';
 import '../contract_controller.dart';
 import '../theme.dart';
+import 'player_picture.dart';
 import 'playing_card.dart';
 import 'schnapsen_log.dart';
 import 'schnapsen_parts.dart';
@@ -697,46 +698,36 @@ class _ScoreTable extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         for (final (p, score) in game.scores.take(game.pairs ? 2 : 3).indexed)
-          Container(
-            decoration: BoxDecoration(
-              color: p == game.human
-                  ? KomColors.brass.withValues(alpha: 0.18)
-                  : null,
-              borderRadius: BorderRadius.circular(6),
-            ),
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    game.pairs
-                        ? '${game.nameOf(p)} und ${game.nameOf(p + 2)}'
-                        : game.nameOf(p),
-                    style: const TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w700,
-                    ),
+          ScoreRow(
+            game: game,
+            players: game.pairs ? [p, p + 2] : [p],
+            padding: 6,
+            children: [
+              Expanded(
+                child: Text(
+                  game.pairs
+                      ? '${game.nameOf(p)} und ${game.nameOf(p + 2)}'
+                      : game.nameOf(p),
+                  style: const TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
-                if (result != null &&
-                    board.withDeclarer(p) == result.declarerWon)
-                  Text(
-                    '+${result.points}',
-                    style: const TextStyle(
-                      fontSize: 16,
-                      color: KomColors.brass,
-                    ),
-                  ),
-                SizedBox(
-                  width: 62,
-                  child: Text(
-                    '$score Pkt.',
-                    textAlign: TextAlign.right,
-                    style: const TextStyle(fontSize: 16),
-                  ),
+              ),
+              if (result != null && board.withDeclarer(p) == result.declarerWon)
+                Text(
+                  '+${result.points}',
+                  style: const TextStyle(fontSize: 16, color: KomColors.brass),
                 ),
-              ],
-            ),
+              SizedBox(
+                width: 62,
+                child: Text(
+                  '$score Pkt.',
+                  textAlign: TextAlign.right,
+                  style: const TextStyle(fontSize: 16),
+                ),
+              ),
+            ],
           ),
       ],
     );

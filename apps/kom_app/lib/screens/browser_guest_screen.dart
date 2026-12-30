@@ -5,6 +5,7 @@ import '../lan/lan_session.dart';
 import '../theme.dart';
 import 'home_screen.dart';
 import 'lan_table_screen.dart';
+import 'picture_screen.dart';
 
 /// Startseite für Mitspieler ohne App: Der Browser hat diese Seite vom Handy
 /// des Gastgebers geladen und tritt genau dessen Tisch bei.
@@ -48,6 +49,7 @@ class _BrowserGuestScreenState extends State<BrowserGuestScreen> {
     final session = LanSession.join(
       name: settings.playerName,
       token: settings.deviceToken,
+      picture: settings.playerPicture,
       address: host.host,
       port: host.port,
       pace: () => settings.pace.factor,
@@ -85,19 +87,28 @@ class _BrowserGuestScreenState extends State<BrowserGuestScreen> {
                       subtitle: 'Mitspielen am Tisch im WLAN',
                     ),
                     const SizedBox(height: 28),
-                    TextField(
-                      controller: _name,
-                      textCapitalization: TextCapitalization.words,
-                      autocorrect: false,
-                      textInputAction: TextInputAction.go,
-                      onSubmitted: (_) => _join(),
-                      decoration: InputDecoration(
-                        labelText: 'Dein Name',
-                        errorText: _error,
-                        filled: true,
-                        fillColor: KomColors.room.withValues(alpha: 0.72),
-                        border: const OutlineInputBorder(),
-                      ),
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(
+                          child: TextField(
+                            controller: _name,
+                            textCapitalization: TextCapitalization.words,
+                            autocorrect: false,
+                            textInputAction: TextInputAction.go,
+                            onSubmitted: (_) => _join(),
+                            decoration: InputDecoration(
+                              labelText: 'Dein Name',
+                              errorText: _error,
+                              filled: true,
+                              fillColor: KomColors.room.withValues(alpha: 0.72),
+                              border: const OutlineInputBorder(),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 14),
+                        const OwnPictureButton(),
+                      ],
                     ),
                     const SizedBox(height: 14),
                     FilledButton(

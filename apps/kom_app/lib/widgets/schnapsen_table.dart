@@ -5,6 +5,7 @@ import '../card_table_controller.dart';
 import '../schnapsen_controller.dart';
 import '../theme.dart';
 import 'motion.dart';
+import 'player_picture.dart';
 import 'playing_card.dart';
 import 'schnapsen_log.dart';
 import 'schnapsen_parts.dart';
@@ -381,54 +382,45 @@ class _ScoreTable extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         for (var p = 0; p < core.schnapsenPlayers; p++)
-          Container(
-            decoration: BoxDecoration(
-              color: p == game.human
-                  ? KomColors.brass.withValues(alpha: 0.18)
-                  : null,
-              borderRadius: BorderRadius.circular(6),
-            ),
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        game.nameOf(p),
-                        style: const TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w700,
-                        ),
+          ScoreRow(
+            game: game,
+            players: [p],
+            padding: 6,
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      game.nameOf(p),
+                      style: const TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
                       ),
-                      if (withRound)
-                        Text(
-                          '${game.board.eyes(p)} Augen, '
-                          '${_tricks(game.board.tricks[p])}',
-                          style: const TextStyle(fontSize: 15),
-                        ),
-                    ],
-                  ),
-                ),
-                if (result != null && result.winner == p)
-                  Text(
-                    '+${result.points}',
-                    style: const TextStyle(
-                      fontSize: 16,
-                      color: KomColors.brass,
                     ),
-                  ),
-                SizedBox(
-                  width: 62,
-                  child: Text(
-                    '${game.scores[p]} Pkt.',
-                    textAlign: TextAlign.right,
-                    style: const TextStyle(fontSize: 16),
-                  ),
+                    if (withRound)
+                      Text(
+                        '${game.board.eyes(p)} Augen, '
+                        '${_tricks(game.board.tricks[p])}',
+                        style: const TextStyle(fontSize: 15),
+                      ),
+                  ],
                 ),
-              ],
-            ),
+              ),
+              if (result != null && result.winner == p)
+                Text(
+                  '+${result.points}',
+                  style: const TextStyle(fontSize: 16, color: KomColors.brass),
+                ),
+              SizedBox(
+                width: 62,
+                child: Text(
+                  '${game.scores[p]} Pkt.',
+                  textAlign: TextAlign.right,
+                  style: const TextStyle(fontSize: 16),
+                ),
+              ),
+            ],
           ),
       ],
     );

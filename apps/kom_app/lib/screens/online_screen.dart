@@ -18,6 +18,7 @@ void _joinTable(BuildContext context, Uri server, String code) {
     LanSession.joinOnline(
       name: settings.playerName,
       token: settings.deviceToken,
+      picture: settings.playerPicture,
       server: server,
       code: code,
       pace: () => settings.pace.factor,
@@ -97,6 +98,7 @@ class _OnlineScreenState extends State<OnlineScreen> {
       LanSession.openOnline(
         name: settings.playerName,
         token: settings.deviceToken,
+        picture: settings.playerPicture,
         server: widget.server,
         setup: settings.tableSetup,
         pace: () => settings.pace.factor,

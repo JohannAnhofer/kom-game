@@ -8,6 +8,7 @@ library;
 export 'src/cards.dart';
 export 'src/table/codes.dart';
 export 'src/table/link.dart';
+export 'src/table/pictures.dart';
 export 'src/table/protocol.dart';
 export 'src/table/table_game.dart';
 export 'src/table/table_host.dart';

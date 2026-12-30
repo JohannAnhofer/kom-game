@@ -5,6 +5,7 @@ import '../app_version.dart';
 import '../television.dart';
 import '../theme.dart';
 import '../widgets/option_row.dart';
+import 'picture_screen.dart';
 
 /// Einstellungen zu Aussehen und Bedienung. Änderungen gelten sofort, auch
 /// in einer laufenden Partie.
@@ -23,6 +24,22 @@ class SettingsScreen extends StatelessWidget {
             child: ListView(
               padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
               children: [
+                if (!isTelevision) ...[
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text(
+                      'Dein Bild',
+                      style: TextStyle(fontSize: 16),
+                    ),
+                    subtitle: const Text(
+                      'Foto oder Figur, für dich und deine Mitspieler',
+                      style: TextStyle(fontSize: 14),
+                    ),
+                    trailing: const OwnPictureButton(size: 48),
+                    onTap: () => openPictureScreen(context),
+                  ),
+                  const SizedBox(height: 12),
+                ],
                 const Text('Tischtuch', style: TextStyle(fontSize: 16)),
                 const SizedBox(height: 8),
                 Row(

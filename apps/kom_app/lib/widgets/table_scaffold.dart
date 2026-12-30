@@ -9,6 +9,7 @@ import '../television.dart';
 import '../theme.dart';
 import 'card_sound_effects.dart';
 import 'hand_view.dart';
+import 'player_picture.dart';
 import 'table_code.dart';
 import 'taunt_sound.dart';
 import 'taunts.dart';
@@ -64,28 +65,31 @@ class TableScaffold extends StatelessWidget {
   /// Taste dafür.
   final VoidCallback? onLog;
 
-  void _showScores(BuildContext context) => showModalBottomSheet<void>(
-    context: context,
+  void _showScores(BuildContext table) => showModalBottomSheet<void>(
+    context: table,
     backgroundColor: KomColors.room,
-    builder: (context) => SafeArea(
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const PanelHeading('Punktestand'),
-            const SizedBox(height: 8),
-            scores,
-            if (onLog case final onLog?) ...[
-              const SizedBox(height: 14),
-              LogButton(
-                onPressed: () {
-                  Navigator.of(context).pop();
-                  onLog();
-                },
-              ),
+    builder: (context) => PhotoScope.carry(
+      table,
+      SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const PanelHeading('Punktestand'),
+              const SizedBox(height: 8),
+              scores,
+              if (onLog case final onLog?) ...[
+                const SizedBox(height: 14),
+                LogButton(
+                  onPressed: () {
+                    Navigator.of(context).pop();
+                    onLog();
+                  },
+                ),
+              ],
             ],
-          ],
+          ),
         ),
       ),
     ),

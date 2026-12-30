@@ -4,6 +4,7 @@ import 'dart:math';
 import 'package:clock/clock.dart';
 
 import 'link.dart';
+import 'pictures.dart';
 import 'protocol.dart';
 import 'table_game.dart';
 import 'taunts.dart';
@@ -27,6 +28,13 @@ class _Person {
   /// War zu lange weg: die KI spielt, bis die Verbindung wieder steht.
   bool replaced = false;
 
+  /// Eine Figur oder die Kennung von [photo].
+  String? picture;
+  String? photo;
+
+  /// Hat auf der jetzigen Verbindung schon ein Bild geschickt.
+  bool introduced = false;
+
   /// Wann der letzte Spruch kam, nach der Uhr des Tisches.
   Duration? lastTaunt;
 }
@@ -46,6 +54,7 @@ class TableHost {
     this.pace = normalPace,
     this.hostGrace,
     this.code,
+    this.reservedFace,
     Random? random,
   })  : _size = size,
         _game = game,
@@ -83,6 +92,9 @@ class TableHost {
   /// Code des Tisches auf dem Online-Server.
   final String? code;
 
+  /// Diese Figur bekommt die KI nicht, weil jemand auf diesem Gerät sie hat.
+  final String? reservedFace;
+
   /// Faktor für die Pausen zwischen KI-Zügen, 0 = ohne Pause.
   final double Function() pace;
   final Random _random;
@@ -101,6 +113,13 @@ class TableHost {
 
   /// Wer während der Partie wo sitzt; `null` ist die KI.
   List<_Person?> _seats = const [];
+
+  /// Die Figuren der KI, nach Plätzen.
+  List<String> _faces = const [];
+  int _photoCount = 0;
+
+  /// Welche Fotos schon über eine Leitung gegangen sind.
+  final Expando<Set<String>> _sentPhotos = Expando();
 
   /// Wunschpartner des Gastgebers; `null` heißt: der erste Gast.
   _Person? _partner;
@@ -201,6 +220,7 @@ class TableHost {
       final old = known.link;
       known
         ..link = link
+        ..introduced = false
         ..left = false
         ..replaced = false;
       old
@@ -255,6 +275,10 @@ class TableHost {
       if (identical(person, _people.first)) _command(message);
       return;
     }
+    if (message is PictureMessage) {
+      _introduce(person, message.picture);
+      return;
+    }
     final match = _match;
     if (match == null) return;
     final seat = _seats.indexOf(person);
@@ -275,6 +299,30 @@ class TableHost {
       // Dieser Zug ist gerade nicht an der Reihe.
     }
     _changed();
+  }
+
+  // --- Bilder --------------------------------------------------------------
+
+  void _introduce(_Person person, String picture) {
+    if (person.introduced || !isPicture(picture)) return;
+    person.introduced = true;
+    // Nach einer Neuverbindung kommt meist dasselbe noch einmal.
+    if (picture == (person.photo ?? person.picture)) return;
+    final photo = isPhoto(picture) ? picture : null;
+    person
+      ..photo = photo
+      ..picture = photo == null ? picture : 'photo${++_photoCount}';
+    _changed();
+  }
+
+  /// Schickt [link] die Fotos, auf die der nächste Stand verweist.
+  void _sendPhotos(TableLink link) {
+    final sent = _sentPhotos[link] ??= {};
+    for (final person in _people) {
+      if (person.photo case final photo? when sent.add(person.picture!)) {
+        link.send(PhotoMessage(person.picture!, photo).toJson());
+      }
+    }
   }
 
   // --- Sprüche -------------------------------------------------------------
@@ -412,6 +460,16 @@ class TableHost {
     _names = [
       for (final p in _seats) p?.name ?? (botNames..moveNext()).current,
     ];
+    // Nicht aus [_random]: Die Karten hängen nicht von den Bildern ab.
+    _faces = drawFaces(
+      _size,
+      Random(),
+      taken: {
+        if (reservedFace case final face?) face,
+        for (final p in _people)
+          if (p.picture case final picture?) picture,
+      },
+    );
     _match = _game.begin(_size, _random);
     _beginRound();
   }
@@ -478,6 +536,10 @@ class TableHost {
                     : _isAway(s)
                         ? SeatStatus.away
                         : SeatStatus.present,
+            picture: switch (_seats[s]) {
+              null => _faces[s],
+              final person => person.picture,
+            },
           ),
       ];
 
@@ -498,7 +560,10 @@ class TableHost {
     _noteEvents(match);
     final infos = _seatInfos();
     for (final (seat, person) in _seats.indexed) {
-      person?.link?.send(
+      final link = person?.link;
+      if (link == null) continue;
+      _sendPhotos(link);
+      link.send(
         SnapshotMessage(
           _game.id,
           match.view(seat, infos),
@@ -507,6 +572,7 @@ class TableHost {
       );
     }
     for (final link in _watchers) {
+      _sendPhotos(link);
       link.send(
         SnapshotMessage(_game.id, match.view(_size, infos), youLead: true)
             .toJson(),
@@ -523,24 +589,31 @@ class TableHost {
         SeatInfo(
           p.name,
           p.link == null ? SeatStatus.away : SeatStatus.present,
+          picture: p.picture,
         ),
     ];
-    void send(TableLink? link, int you) => link?.send(
-          LobbyMessage(
-            LobbyView(
-              people: people,
-              you: you,
-              size: _size,
-              game: _game.id,
-              rules: _game.rules,
-              partner: partner == null ? null : _people.indexOf(partner),
-              minSize: _game.minSize,
-              maxSize: _game.maxSize,
-              hasPartners: _game.hasPartners,
-              code: code,
-            ),
-          ).toJson(),
-        );
+    void send(TableLink? link, int you) {
+      if (link == null) return;
+      _sendPhotos(link);
+      link.send(
+        LobbyMessage(
+          LobbyView(
+            people: people,
+            you: you,
+            size: _size,
+            game: _game.id,
+            rules: _game.rules,
+            partner: partner == null ? null : _people.indexOf(partner),
+            minSize: _game.minSize,
+            maxSize: _game.maxSize,
+            hasPartners: _game.hasPartners,
+            takesPictures: true,
+            code: code,
+          ),
+        ).toJson(),
+      );
+    }
+
     for (final (i, person) in _people.indexed) {
       send(person.link, i);
     }

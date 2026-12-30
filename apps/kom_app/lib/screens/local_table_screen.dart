@@ -60,6 +60,7 @@ class _LocalTableScreenState extends State<LocalTableScreen> {
       size: widget.size,
       game: game,
       pace: pace,
+      reservedFace: settings.playerPicture,
     );
     final (hostEnd, playerEnd) = core.localLinks();
     playerEnd.messages.listen((json) {

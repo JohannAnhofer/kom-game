@@ -1,4 +1,5 @@
 import '../cards.dart';
+import 'pictures.dart';
 import 'table_game.dart';
 import 'taunts.dart';
 
@@ -47,17 +48,26 @@ enum SeatStatus {
 
 /// Ein Platz aus Sicht der Mitspieler.
 class SeatInfo {
-  const SeatInfo(this.name, this.status);
+  const SeatInfo(this.name, this.status, {this.picture});
 
   factory SeatInfo.fromJson(Map<String, Object?> json) => SeatInfo(
         json['name']! as String,
         SeatStatus.values.byName(json['status']! as String),
+        picture: json['picture'] as String?,
       );
 
   final String name;
   final SeatStatus status;
 
-  Map<String, Object?> toJson() => {'name': name, 'status': status.name};
+  /// Eine Figur aus [playerFaces] oder [PhotoMessage.id] eines Fotos, sonst
+  /// `null`.
+  final String? picture;
+
+  Map<String, Object?> toJson() => {
+        'name': name,
+        'status': status.name,
+        if (picture case final picture?) 'picture': picture,
+      };
 }
 
 /// Der Tisch vor der Partie.
@@ -72,6 +82,7 @@ class LobbyView {
     required this.minSize,
     required this.maxSize,
     required this.hasPartners,
+    this.takesPictures = false,
     this.code,
   });
 
@@ -88,6 +99,7 @@ class LobbyView {
         minSize: json['minSize']! as int,
         maxSize: json['maxSize']! as int,
         hasPartners: json['hasPartners']! as bool,
+        takesPictures: json['takesPictures'] as bool? ?? false,
         code: json['code'] as String?,
       );
 
@@ -119,6 +131,10 @@ class LobbyView {
   /// Ob je zwei Plätze zusammenspielen.
   final bool hasPartners;
 
+  /// Ob die Tischleitung eine [PictureMessage] versteht. Vor Version 0.36 der
+  /// App kannte sie das nicht, und der Server warf jeden mit einem Foto hinaus.
+  final bool takesPictures;
+
   /// Code zum Beitreten; nur an Tischen auf dem Online-Server gesetzt.
   final String? code;
 
@@ -136,6 +152,7 @@ class LobbyView {
         'minSize': minSize,
         'maxSize': maxSize,
         'hasPartners': hasPartners,
+        'takesPictures': takesPictures,
         'code': code,
       };
 }
@@ -161,6 +178,11 @@ sealed class HostMessage {
               json['seat']! as int,
               Taunt.values.byName(json['taunt']! as String),
             ),
+          'photo' => switch (json['data']) {
+              final String data when isPhoto(data) =>
+                PhotoMessage(json['id']! as String, data),
+              _ => throw const FormatException('kein Foto'),
+            },
           'closed' => const ClosedMessage(),
           final other => throw FormatException('unbekannte Nachricht: $other'),
         };
@@ -182,6 +204,11 @@ sealed class HostMessage {
             'type': 'said',
             'seat': seat,
             'taunt': taunt.name,
+          },
+        PhotoMessage(:final id, :final data) => {
+            'type': 'photo',
+            'id': id,
+            'data': data,
           },
         ClosedMessage() => {'type': 'closed'},
       };
@@ -218,6 +245,16 @@ class SaidMessage extends HostMessage {
   final Taunt taunt;
 }
 
+/// Das Foto eines Mitspielers. Kommt einmal je Verbindung und vor dem ersten
+/// Stand, in dem [SeatInfo.picture] darauf verweist.
+class PhotoMessage extends HostMessage {
+  const PhotoMessage(this.id, this.data);
+  final String id;
+
+  /// Siehe [isPhoto].
+  final String data;
+}
+
 /// Der Gastgeber hat den Tisch geschlossen.
 class ClosedMessage extends HostMessage {
   const ClosedMessage();
@@ -250,6 +287,7 @@ sealed class PlayerMessage {
               HostAction.values.byName(json['action']! as String),
               json['value'] as int?,
             ),
+          'picture' => PictureMessage(json['picture']! as String),
           'leave' => const LeaveMessage(),
           final other => throw FormatException('unbekannte Nachricht: $other'),
         };
@@ -274,6 +312,10 @@ sealed class PlayerMessage {
             'type': 'host',
             'action': action.name,
             'value': value,
+          },
+        PictureMessage(:final picture) => {
+            'type': 'picture',
+            'picture': picture,
           },
         LeaveMessage() => {'type': 'leave'},
       };
@@ -332,6 +374,15 @@ class HostCommand extends PlayerMessage {
   const HostCommand(this.action, [this.value]);
   final HostAction action;
   final int? value;
+}
+
+/// Das eigene Bild für alle am Tisch. Zählt nur einmal je Verbindung und erst,
+/// wenn die Tischleitung mit [LobbyView.takesPictures] danach fragt.
+class PictureMessage extends PlayerMessage {
+  const PictureMessage(this.picture);
+
+  /// Siehe [isPicture].
+  final String picture;
 }
 
 class LeaveMessage extends PlayerMessage {

@@ -4,6 +4,7 @@ import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart' show ImageProvider;
 import 'package:kom_games/kom_games.dart';
 import 'package:krone_core/krone_core.dart';
 import 'package:praesident_core/praesident_core.dart';
@@ -15,6 +16,7 @@ import '../contract_controller.dart';
 import '../duel_controller.dart';
 import '../knockout_controller.dart';
 import '../krone_controller.dart';
+import '../player_photo.dart';
 import '../schnapsen_controller.dart';
 import '../solo_controller.dart';
 import 'lan_controller.dart';
@@ -65,6 +67,7 @@ class LanSession extends ChangeNotifier {
   LanSession.host({
     required this.name,
     required this.token,
+    this.picture,
     required TableGame tableGame,
     required int size,
     required this.pace,
@@ -96,6 +99,7 @@ class LanSession extends ChangeNotifier {
   LanSession.join({
     required this.name,
     required this.token,
+    this.picture,
     required String address,
     required this.pace,
     required this.quickSelect,
@@ -114,6 +118,7 @@ class LanSession extends ChangeNotifier {
   LanSession.openOnline({
     required this.name,
     required this.token,
+    this.picture,
     required Uri server,
     required TableSetup this._setup,
     required this.pace,
@@ -132,6 +137,7 @@ class LanSession extends ChangeNotifier {
   LanSession.joinOnline({
     required this.name,
     required this.token,
+    this.picture,
     required Uri server,
     required String this.code,
     required this.pace,
@@ -149,6 +155,9 @@ class LanSession extends ChangeNotifier {
 
   final String name;
   final String token;
+
+  /// Das eigene Bild für die anderen, siehe [isPicture].
+  final String? picture;
   final double Function() pace;
   final bool Function() quickSelect;
 
@@ -182,6 +191,9 @@ class LanSession extends ChangeNotifier {
 
   LobbyView? lobby;
 
+  /// Fotos am Tisch nach ihrer Kennung, bei jedem neuen eine neue Liste.
+  Map<String, ImageProvider> photos = const {};
+
   /// Die laufende Partie; `null` im Warteraum.
   HostedTable? game;
 
@@ -204,6 +216,9 @@ class LanSession extends ChangeNotifier {
   WebBundle? _web;
 
   TableLink? _link;
+
+  /// Über diese Leitung ist das eigene Bild schon hinausgegangen.
+  TableLink? _introducedOn;
   LanServer? _server;
   final _announcement = LanAnnouncement();
   Timer? _retry;
@@ -362,6 +377,7 @@ class LanSession extends ChangeNotifier {
         leads = l.youLead;
         // Ab jetzt führt jede neue Verbindung an genau diesen Tisch.
         if (isOnline) code = l.code;
+        _introduce(l);
         _endGame();
       case SnapshotMessage(game: final id, :final body, :final youLead):
         reconnecting = false;
@@ -377,6 +393,8 @@ class LanSession extends ChangeNotifier {
           }
           game = _createTable(kind, id, body);
         }
+      case PhotoMessage(:final id, :final data):
+        photos = {...photos, id: ?imageOfPicture(data)};
       case SaidMessage(:final seat, :final taunt):
         game?.taunts.say(seat, taunt);
         return;
@@ -395,6 +413,13 @@ class LanSession extends ChangeNotifier {
         return;
     }
     notifyListeners();
+  }
+
+  void _introduce(LobbyView lobby) {
+    final own = picture;
+    if (own == null || !lobby.takesPictures || _introducedOn == _link) return;
+    _introducedOn = _link;
+    if (!watching) _link?.send(PictureMessage(own).toJson());
   }
 
   /// Eine Taste des Gastgebers.

@@ -1,7 +1,7 @@
 name: kom_app
 description: "Cards of Magic: Präsident mit Rommé-Karten gegen die KI oder gemeinsam im WLAN oder online."
 publish_to: 'none'
-version: 0.35.0+70
+version: 0.36.0+71
 
 environment:
   sdk: ^3.14.3
@@ -16,6 +16,8 @@ dependencies:
   collection: ^1.19.1
   flutter:
     sdk: flutter
+  image: ^4.15.1
+  image_picker: ^1.2.4
   material_ui: ^1.1.0
   kom_games:
     path: ../../packages/kom_games
@@ -45,6 +47,7 @@ dev_dependencies:
   kom_server:
     path: ../kom_server
   share_plus_platform_interface: ^7.2.0
+  image_picker_platform_interface: ^2.11.2
 
 flutter:
   uses-material-design: true
@@ -69,5 +72,6 @@ flutter:
     - assets/browser/
     - assets/figures/
     - assets/logo/
+    - assets/players/
     - assets/sounds/
     - assets/taunts/

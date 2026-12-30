@@ -4,9 +4,9 @@ import 'dart:io';
 
 import 'package:card_core/card_core.dart';
 
-/// Größte Nachricht, die ein Spieler schicken darf. Die längsten Züge
-/// brauchen nur einen Bruchteil davon.
-const int maxPlayerMessage = 4 * 1024;
+/// Größte Nachricht, die ein Spieler schicken darf: sein Foto. Die längsten
+/// Züge brauchen nur einen Bruchteil davon.
+const int maxPlayerMessage = maxPhotoLength + 1024;
 
 /// Die Verbindung zu einem Gerät übers Internet.
 ///

@@ -4,6 +4,7 @@ import 'package:whist_core/whist_core.dart' as core;
 import '../card_table_controller.dart';
 import '../knockout_controller.dart';
 import '../theme.dart';
+import 'player_picture.dart';
 import 'playing_card.dart';
 import 'seat_view.dart';
 import 'table_corner.dart';
@@ -235,38 +236,32 @@ class _Standings extends StatelessWidget {
     children: [
       for (var p = 0; p < game.playerCount; p++)
         if (game.isIn(p))
-          Container(
-            decoration: BoxDecoration(
-              color: p == game.human
-                  ? KomColors.brass.withValues(alpha: 0.18)
-                  : null,
-              borderRadius: BorderRadius.circular(6),
-            ),
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    game.nameOf(p),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ),
-                Text(
-                  _state(p),
-                  style: TextStyle(
+          ScoreRow(
+            game: game,
+            players: [p],
+            padding: 4,
+            children: [
+              Expanded(
+                child: Text(
+                  game.nameOf(p),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
                     fontSize: 16,
-                    color: _isOut(p)
-                        ? KomColors.paper.withValues(alpha: 0.7)
-                        : null,
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
-              ],
-            ),
+              ),
+              Text(
+                _state(p),
+                style: TextStyle(
+                  fontSize: 16,
+                  color: _isOut(p)
+                      ? KomColors.paper.withValues(alpha: 0.7)
+                      : null,
+                ),
+              ),
+            ],
           ),
     ],
   );

@@ -9,6 +9,7 @@ import '../theme.dart';
 import 'die_view.dart';
 import 'krone_figures.dart';
 import 'krone_question.dart';
+import 'player_picture.dart';
 import 'playing_card.dart';
 import 'round_log_sheet.dart';
 import 'seat_view.dart';
@@ -1125,48 +1126,41 @@ class _ScoreTable extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         for (final p in order)
-          Container(
-            decoration: BoxDecoration(
-              color: p == game.human
-                  ? KomColors.brass.withValues(alpha: 0.18)
-                  : null,
-              borderRadius: BorderRadius.circular(6),
-            ),
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-            child: Row(
-              children: [
-                SizedBox(
-                  width: 84,
-                  child: Text(
-                    game.nameOf(p),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: style.copyWith(fontWeight: FontWeight.w700),
-                  ),
+          ScoreRow(
+            game: game,
+            players: [p],
+            children: [
+              SizedBox(
+                width: 84,
+                child: Text(
+                  game.nameOf(p),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: style.copyWith(fontWeight: FontWeight.w700),
                 ),
-                Expanded(
-                  child: Text(
-                    titles?[p].label ?? '',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: style,
-                  ),
+              ),
+              Expanded(
+                child: Text(
+                  titles?[p].label ?? '',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: style,
                 ),
-                if (!byScore && titles![p].points > 0)
-                  Text(
-                    '+${titles[p].points}',
-                    style: style.copyWith(color: KomColors.brass),
-                  ),
-                SizedBox(
-                  width: 58,
-                  child: Text(
-                    '${scores[p]} Pkt.',
-                    textAlign: TextAlign.right,
-                    style: style,
-                  ),
+              ),
+              if (!byScore && titles![p].points > 0)
+                Text(
+                  '+${titles[p].points}',
+                  style: style.copyWith(color: KomColors.brass),
                 ),
-              ],
-            ),
+              SizedBox(
+                width: 58,
+                child: Text(
+                  '${scores[p]} Pkt.',
+                  textAlign: TextAlign.right,
+                  style: style,
+                ),
+              ),
+            ],
           ),
       ],
     );

@@ -5,6 +5,7 @@ import 'package:whist_core/whist_core.dart' as core;
 import '../card_table_controller.dart';
 import '../solo_controller.dart';
 import '../theme.dart';
+import 'player_picture.dart';
 import 'playing_card.dart';
 import 'seat_view.dart';
 import 'table_corner.dart';
@@ -535,45 +536,39 @@ class _Scores extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         for (final (p, score) in game.scores.indexed)
-          Container(
-            decoration: BoxDecoration(
-              color: p == game.human
-                  ? KomColors.brass.withValues(alpha: 0.18)
-                  : null,
-              borderRadius: BorderRadius.circular(6),
-            ),
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    game.nameOf(p),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w700,
-                    ),
+          ScoreRow(
+            game: game,
+            players: [p],
+            padding: 4,
+            children: [
+              Expanded(
+                child: Text(
+                  game.nameOf(p),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
-                if (withRound)
-                  Text(
-                    signed(points[p]),
-                    style: TextStyle(
-                      fontSize: 16,
-                      color: points[p] > 0 ? KomColors.brass : null,
-                    ),
-                  ),
-                SizedBox(
-                  width: 72,
-                  child: Text(
-                    '${score < 0 ? '−${-score}' : score} Pkt.',
-                    textAlign: TextAlign.right,
-                    style: const TextStyle(fontSize: 16),
+              ),
+              if (withRound)
+                Text(
+                  signed(points[p]),
+                  style: TextStyle(
+                    fontSize: 16,
+                    color: points[p] > 0 ? KomColors.brass : null,
                   ),
                 ),
-              ],
-            ),
+              SizedBox(
+                width: 72,
+                child: Text(
+                  '${score < 0 ? '−${-score}' : score} Pkt.',
+                  textAlign: TextAlign.right,
+                  style: const TextStyle(fontSize: 16),
+                ),
+              ),
+            ],
           ),
       ],
     );
