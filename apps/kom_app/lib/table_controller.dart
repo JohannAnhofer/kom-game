@@ -214,10 +214,17 @@ abstract class TableController extends CardTableController {
   /// Zeit zum Austeilen und Umschauen, bevor [leader] anspielt.
   @protected
   void announceLeader(int leader) {
+    // Nach dem Tausch sind die Karten längst ausgeteilt.
+    final exchanged = switch (stage) {
+      TableStage.exchanging ||
+      TableStage.returnCards ||
+      TableStage.exchangeResult => true,
+      _ => false,
+    };
     stage = TableStage.watching;
     active = leader;
     message = leader == human ? null : '${nameOf(leader)} spielt an';
-    addStep(700, () {});
+    addDealSteps(shuffle: !exchanged);
   }
 
   /// Spielt [events] ab und ruft danach [onPlayedOut] auf.

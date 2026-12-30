@@ -5,6 +5,14 @@ import '../card_table_controller.dart';
 import '../taunt_board.dart';
 import '../taunt_voice.dart';
 
+/// Ob die App zu sehen ist. Aus der Hosentasche soll nichts zu hören sein.
+bool get isInForeground => switch (WidgetsBinding.instance.lifecycleState) {
+  AppLifecycleState.hidden ||
+  AppLifecycleState.paused ||
+  AppLifecycleState.detached => false,
+  _ => true,
+};
+
 /// Spricht jeden Spruch, der am Tisch neu erscheint.
 class TauntSound extends StatefulWidget {
   const TauntSound({super.key, required this.game, required this.child});
@@ -61,18 +69,9 @@ class _TauntSoundState extends State<TauntSound> {
       final shown = widget.game.taunts.of(p);
       final isNew = shown != null && !identical(shown, _last[p]);
       _last[p] = shown;
-      if (isNew && _audible && _inForeground) tauntVoice.say(shown.taunt);
+      if (isNew && _audible && isInForeground) tauntVoice.say(shown.taunt);
     }
   }
-
-  /// Aus der Hosentasche soll niemand sticheln.
-  static bool get _inForeground =>
-      switch (WidgetsBinding.instance.lifecycleState) {
-        AppLifecycleState.hidden ||
-        AppLifecycleState.paused ||
-        AppLifecycleState.detached => false,
-        _ => true,
-      };
 
   @override
   Widget build(BuildContext context) => widget.child;

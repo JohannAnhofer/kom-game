@@ -1,5 +1,6 @@
 import 'package:schnapsen_core/schnapsen_core.dart';
 
+import 'card_sounds.dart' show CardSound;
 import 'card_table_controller.dart';
 import 'hosted_table_controller.dart';
 import 'schnapsen_controller.dart' show pairMeld;
@@ -308,7 +309,9 @@ class ContractController extends HostedTableController<ContractSnapshot> {
         addStep(time, () {
           board.apply(event);
           active = p;
+          // Erst jetzt bekommen alle den Rest ihrer Karten.
           _hand = [...received.dealt];
+          makeSound(CardSound.deal);
           final name = suitName(suit);
           message = turned == null
               ? _does(p, 'rufst $name', 'ruft $name')
@@ -344,6 +347,7 @@ class ContractController extends HostedTableController<ContractSnapshot> {
             _hand = [..._hand, ...cards];
             freshCards = cards.toSet();
           }
+          makeSound(CardSound.draw);
           message = _playsContract;
         });
       case ContractDiscarded(:final cards):
@@ -351,6 +355,7 @@ class ContractController extends HostedTableController<ContractSnapshot> {
           board.apply(event);
           freshCards = const {};
           message = null;
+          makeSound(CardSound.play);
           if (p != human || cards == null) return;
           _hand = [
             for (final c in _hand)

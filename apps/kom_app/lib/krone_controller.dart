@@ -4,6 +4,7 @@ import 'dart:math';
 import 'package:krone_core/krone_core.dart';
 import 'package:material_ui/material_ui.dart' show Icons;
 
+import 'card_sounds.dart' show CardSound;
 import 'card_table_controller.dart';
 import 'hosted_table_controller.dart';
 import 'round_log.dart';
@@ -1004,7 +1005,7 @@ class KroneController extends HostedTableController<KroneSnapshot> {
           ),
           '${_does(player, 'verkürzt', 'verkürzt')} mit der Eilbotin alle '
           'Zeiten',
-          () => handSizes[player] -= cards.length,
+          () => _putAway(player, cards),
         );
       case KroneDiscarded(:final player, :final ability, :final cards):
         final both = ability == KroneAbility.reaper && cards.length > 1;
@@ -1014,7 +1015,7 @@ class KroneController extends HostedTableController<KroneSnapshot> {
           time,
           KroneReveal(ability.label, what, cards),
           '$what ${inWords([for (final c in cards) nameOfCard(c)])}',
-          () => handSizes[player] -= cards.length,
+          () => _putAway(player, cards),
         );
       case KroneHanded(:final from, :final to, :final count, :final ability):
         final gives =
@@ -1387,6 +1388,7 @@ class KroneController extends HostedTableController<KroneSnapshot> {
           // Eine Karte geht für den Zöllner zurück.
           handSizes[from] -= event.count - 1;
           handSizes[to] += event.count - 1;
+          makeSound(CardSound.draw);
           dealtHandSize = max(dealtHandSize, _ownSize);
           final involved = event.involves(human);
           if (involved) {
@@ -1603,15 +1605,23 @@ class KroneController extends HostedTableController<KroneSnapshot> {
   void _takeFromPile(int player, List<Card> cards) {
     _removeFromPile(cards);
     handSizes[player] += cards.length;
+    makeSound(CardSound.draw);
     if (player != human) return;
     dealtHandSize = max(dealtHandSize, _ownSize);
     freshCards = cards.toSet();
+  }
+
+  /// [player] legt [cards] ab, ohne sie auszuspielen.
+  void _putAway(int player, List<Card> cards) {
+    handSizes[player] -= cards.length;
+    makeSound(CardSound.play);
   }
 
   /// Bucht die Karten von [gift] um.
   void _hand(KroneGift gift) {
     handSizes[gift.from] -= gift.count;
     handSizes[gift.to] += gift.count;
+    makeSound(CardSound.draw);
     if (!gift.involves(human)) return;
     dealtHandSize = opening ? _ownSize : max(dealtHandSize, _ownSize);
     if (gift.to == human) freshCards = gift.cards!.toSet();

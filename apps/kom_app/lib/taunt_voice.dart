@@ -70,9 +70,9 @@ AudioPlayer? _webPlayer;
 
 /// Musik aus anderen Apps läuft weiter, und auf dem iPhone gilt der
 /// Stummschalter.
-final _context = AudioContext(
-  android: const AudioContextAndroid(
-    contentType: AndroidContentType.speech,
+AudioContext gameAudioContext(AndroidContentType content) => AudioContext(
+  android: AudioContextAndroid(
+    contentType: content,
     usageType: AndroidUsageType.game,
     audioFocus: AndroidAudioFocus.none,
   ),
@@ -99,7 +99,7 @@ Future<void> _playRecording(Taunt taunt) async {
     // `Future<AudioEvent>`, und ein leeres `onTimeout` bricht zur Laufzeit ab.
     final finished = player.onPlayerComplete.first;
     await Future.wait([
-      player.play(source, ctx: _context),
+      player.play(source, ctx: gameAudioContext(AndroidContentType.speech)),
       finished,
     ], eagerError: true).timeout(const Duration(seconds: 6));
   } finally {

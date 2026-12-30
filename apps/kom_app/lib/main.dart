@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'app_settings.dart';
 import 'app_version.dart';
+import 'card_sounds.dart';
 import 'lan/browser_guest.dart';
 import 'screens/browser_guest_screen.dart';
 import 'screens/home_screen.dart';
@@ -21,10 +22,13 @@ Future<void> main() async {
       final text = await rootBundle.loadString('fonts/$font-OFL.txt');
       yield LicenseEntryWithLineBreaks([font], text);
     }
+    final sounds = await rootBundle.loadString('assets/sounds/LICENSE.txt');
+    yield LicenseEntryWithLineBreaks(['Kartengeräusche'], sounds);
   });
   runApp(KomApp(settings: await AppSettings.load()));
   // Erst wenn die Startseite steht, dann merkt man davon nichts.
   WidgetsBinding.instance.addPostFrameCallback((_) {
+    cardSounds.prepare();
     final view = WidgetsBinding.instance.platformDispatcher.implicitView;
     if (view == null) return;
     final ratio = view.devicePixelRatio;

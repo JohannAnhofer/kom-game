@@ -91,7 +91,7 @@ class HandLayout {
 }
 
 /// Die eigene Hand, gruppiert und gefächert.
-class HandView extends StatelessWidget {
+class HandView extends StatefulWidget {
   const HandView({
     super.key,
     required this.game,
@@ -109,7 +109,40 @@ class HandView extends StatelessWidget {
   /// Langer Druck auf eine Karte mit Figur.
   final void Function(core.Card)? onInspect;
 
-  VoidCallback? _inspect(core.Card card) => switch (onInspect) {
+  @override
+  State<HandView> createState() => _HandViewState();
+}
+
+class _HandViewState extends State<HandView> {
+  CardTableController get game => widget.game;
+  HandLayout get layout => widget.layout;
+  double get height => widget.height;
+  void Function(core.Card) get onTap => widget.onTap;
+
+  int? _round;
+
+  /// Die Karten werden erst noch gemischt.
+  bool _shuffling = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _noteRound();
+  }
+
+  @override
+  void didUpdateWidget(HandView old) {
+    super.didUpdateWidget(old);
+    _noteRound();
+  }
+
+  /// Nur wer am Beginn der Runde ausgeteilt bekommt, wartet auf das Mischen.
+  void _noteRound() {
+    _shuffling = game.isDealing && game.roundNumber != _round;
+    _round = game.roundNumber;
+  }
+
+  VoidCallback? _inspect(core.Card card) => switch (widget.onInspect) {
     final inspect? when game.figureOf(card) != null => () => inspect(card),
     _ => null,
   };
@@ -143,6 +176,7 @@ class HandView extends StatelessWidget {
                   (game.selected.contains(c) ? HandLayout.liftHeight : 0),
               child: _DealtCard(
                 order: i / hand.length,
+                afterShuffle: _shuffling,
                 child: Semantics(
                   button: canSelect,
                   selected: game.selected.contains(c),
@@ -176,25 +210,50 @@ class HandView extends StatelessWidget {
 }
 
 /// Lässt eine neu ausgeteilte Karte vom Tisch in die Hand gleiten.
-class _DealtCard extends StatelessWidget {
-  const _DealtCard({required this.order, required this.child});
+class _DealtCard extends StatefulWidget {
+  const _DealtCard({
+    required this.order,
+    required this.afterShuffle,
+    required this.child,
+  });
 
   /// 0 = erste Karte, 1 = letzte Karte.
   final double order;
+
+  /// Die Karte kommt erst nach dem Mischen.
+  final bool afterShuffle;
   final Widget child;
 
   @override
-  Widget build(BuildContext context) {
-    final start = order * 0.6;
-    return TweenAnimationBuilder<double>(
-      tween: Tween(begin: 1, end: 0),
-      duration: motion(context, 650),
-      curve: Interval(start, start + 0.4, curve: Curves.easeOutCubic),
-      builder: (_, t, child) => Transform.translate(
-        offset: Offset(0, -160 * t),
-        child: t == 0 ? child : Opacity(opacity: 1 - t, child: child),
-      ),
-      child: child,
+  State<_DealtCard> createState() => _DealtCardState();
+}
+
+class _DealtCardState extends State<_DealtCard> {
+  static const _dealMs = 650;
+
+  // Gilt für den ganzen Weg, auch wenn sich die Hand inzwischen ändert.
+  late final int _waitMs = widget.afterShuffle
+      ? core.tableShuffleTime.inMilliseconds
+      : 0;
+  late final Curve _curve = () {
+    final start = _waitMs + widget.order * 0.6 * _dealMs;
+    final total = _waitMs + _dealMs;
+    return Interval(
+      start / total,
+      (start + 0.4 * _dealMs) / total,
+      curve: Curves.easeOutCubic,
     );
-  }
+  }();
+
+  @override
+  Widget build(BuildContext context) => TweenAnimationBuilder<double>(
+    tween: Tween(begin: 1, end: 0),
+    duration: motion(context, _waitMs + _dealMs),
+    curve: _curve,
+    builder: (_, t, child) => Transform.translate(
+      offset: Offset(0, -160 * t),
+      child: t == 0 ? child : Opacity(opacity: 1 - t, child: child),
+    ),
+    child: widget.child,
+  );
 }

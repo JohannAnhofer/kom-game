@@ -7,6 +7,7 @@ import '../card_table_controller.dart';
 import '../screens/settings_screen.dart';
 import '../television.dart';
 import '../theme.dart';
+import 'card_sound_effects.dart';
 import 'hand_view.dart';
 import 'table_code.dart';
 import 'taunt_sound.dart';
@@ -93,12 +94,15 @@ class TableScaffold extends StatelessWidget {
   @override
   Widget build(BuildContext context) => TauntSound(
     game: game,
-    child: Scaffold(
-      body: SafeArea(
-        child: LayoutBuilder(
-          builder: (context, box) => game.watching
-              ? _watching(context, box.biggest)
-              : _layout(context, box.biggest),
+    child: CardSoundEffects(
+      game: game,
+      child: Scaffold(
+        body: SafeArea(
+          child: LayoutBuilder(
+            builder: (context, box) => game.watching
+                ? _watching(context, box.biggest)
+                : _layout(context, box.biggest),
+          ),
         ),
       ),
     ),

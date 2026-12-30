@@ -28,6 +28,7 @@ class AppSettings extends ChangeNotifier {
     _politeTitles = _bool('politeTitles', false);
     _quickSelect = _bool('quickSelect', true);
     _haptics = _bool('haptics', true);
+    _cardSounds = _bool('cardSounds', true);
     _taunts = _bool('taunts', true);
     _tauntVoice = _bool('tauntVoice', true);
     _playerName = switch (_prefs.get('playerName')) {
@@ -75,6 +76,11 @@ class AppSettings extends ChangeNotifier {
   late bool _haptics;
   bool get haptics => _haptics;
   set haptics(bool v) => _store('haptics', _haptics = v);
+
+  /// Mischen, Austeilen, Ausspielen und Einsammeln hören.
+  late bool _cardSounds;
+  bool get cardSounds => _cardSounds;
+  set cardSounds(bool v) => _store('cardSounds', _cardSounds = v);
 
   /// Sprüche der Mitspieler zeigen und selbst welche bringen.
   late bool _taunts;
