@@ -168,6 +168,10 @@ class ContractBoard {
   /// Die Farbe des Rufers, auch wenn ein Spiel ohne Trumpf läuft.
   Suit? calledSuit;
 
+  /// Hat der Rufer aufgeschlagen, liegt diese Karte offen vor ihm, bis die
+  /// erste Karte ausgespielt wird. Sie gehört zu seiner Hand.
+  Card? turnedUp;
+
   /// Das geltende Spiel. Ohne Ansage ist es das normale des Rufers.
   ContractCall call = Contract.normal.plain;
   Contract get contract => call.contract;
@@ -323,8 +327,9 @@ class ContractBoard {
   void apply(ContractEvent event) {
     final p = event.player;
     switch (event) {
-      case ContractTrumpNamed(:final suit):
+      case ContractTrumpNamed(:final suit, :final turned):
         calledSuit = suit;
+        turnedUp = turned;
         step = ContractStep.bid;
       case ContractBid(call: final c):
         bids[p] = c;
@@ -381,6 +386,7 @@ class ContractBoard {
       case ContractLaidDown():
         laidDown = event;
       case ContractPlayed(:final meld):
+        turnedUp = null;
         trick.add(event);
         if (meld > 0) _melds[sideOf(p)].add(meld);
         _turn = _next(p);

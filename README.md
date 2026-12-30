@@ -253,7 +253,7 @@ Auch als „German Whist“ bekannt.
 
 ## Regeln Schnapsen zu dritt (Stand 27.12.2026)
 
-- Einer spielt allein gegen zwei. Links vom Geber sitzt der Rufer. Er bestimmt aus seinen ersten drei Karten den Trumpf oder schlägt auf, dann entscheidet seine vierte Karte.
+- Einer spielt allein gegen zwei. Links vom Geber sitzt der Rufer. Er bestimmt aus seinen ersten drei Karten den Trumpf oder schlägt auf, dann entscheidet seine vierte Karte. Sie liegt offen vor ihm, bis die erste Karte ausgespielt wird, auch wenn ein Spiel ohne Trumpf gilt oder er sie abgelegt hat.
 - Je 6 Karten, 2 im Talon. Der Alleinspieler nimmt den Talon und legt 2 beliebige Karten ab; sie zählen für niemanden.
 - Vor dem Ablegen darf er sein angesagtes Spiel noch auf ein höheres erhöhen, das normale Spiel nicht. Überbieten kann das niemand mehr, gespritzt wird erst danach.
 - Jedes Spiel geht auch von der Hand: Der Talon bleibt liegen, es zählt 1 Punkt mehr und überbietet dasselbe Spiel mit Talon. Das normale Spiel sagt so nur der Rufer an.
