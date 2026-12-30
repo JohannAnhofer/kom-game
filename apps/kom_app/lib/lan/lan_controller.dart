@@ -78,6 +78,9 @@ class LanController extends TableController implements HostedTable {
   String nameOf(int player) => player == human ? 'Du' : _seats[player].name;
 
   @override
+  String? pictureOf(int player) => _seats[player].picture;
+
+  @override
   String? noteOf(int player) => switch (_seats[player].status) {
     SeatStatus.away => 'offline',
     SeatStatus.replaced => 'KI spielt',

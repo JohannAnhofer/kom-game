@@ -147,6 +147,9 @@ abstract class CardTableController extends ChangeNotifier {
 
   String nameOf(int player);
 
+  /// Das Bild eines Mitspielers, siehe [SeatInfo.picture].
+  String? pictureOf(int player);
+
   /// Zusatz unter dem Namen, z. B. wenn die Verbindung weg ist.
   String? noteOf(int player) => null;
 

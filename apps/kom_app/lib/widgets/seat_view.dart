@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../theme.dart';
 import 'card_symbols.dart';
 import 'motion.dart';
+import 'player_picture.dart';
 
 /// Was an einem Platz zu sehen ist. Das Spiel legt fest, was davon es nutzt.
 class SeatLook {
@@ -54,13 +55,16 @@ class SeatLook {
 
 /// Ein Mitspieler am Tischrand: Spielmarke mit Schärpe, Kartenzahl und Name.
 class SeatView extends StatelessWidget {
-  const SeatView(this.look, {super.key});
+  const SeatView(this.look, {super.key, this.image});
 
   static const width = 84.0;
   static const height = 80.0;
   static const _disc = 46.0;
 
   final SeatLook look;
+
+  /// Bild des Spielers; ohne steht der Anfangsbuchstabe auf der Marke.
+  final ImageProvider? image;
 
   @override
   Widget build(BuildContext context) {
@@ -80,8 +84,17 @@ class SeatView extends StatelessWidget {
               duration: motion(context, 200),
               opacity: passed || look.out || place != null ? 0.55 : 1,
               child: CustomPaint(
-                size: const Size.square(_disc),
-                painter: _DiscPainter(look),
+                painter: const _ShadowPainter(),
+                foregroundPainter: _DiscPainter(look, pictured: image != null),
+                child: PlayerPicture(
+                  image: image,
+                  // Neben der Schärpe rückt der Buchstabe zur Seite.
+                  name: name,
+                  size: _disc,
+                  letterShift: look.sash.isEmpty
+                      ? Offset.zero
+                      : const Offset(-5, -5),
+                ),
               ),
             ),
             if (place != null)
@@ -167,24 +180,36 @@ class SeatView extends StatelessWidget {
       );
 }
 
+/// Der Schatten unter der Spielmarke.
+class _ShadowPainter extends CustomPainter {
+  const _ShadowPainter();
+
+  @override
+  void paint(Canvas canvas, Size size) => canvas.drawCircle(
+    size.center(const Offset(0, 2)),
+    size.width / 2,
+    Paint()
+      ..color = const Color(0x66000000)
+      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 3),
+  );
+
+  @override
+  bool shouldRepaint(_ShadowPainter old) => false;
+}
+
+/// Schärpe, Rand und Krone über dem Bild.
 class _DiscPainter extends CustomPainter {
-  _DiscPainter(this.look);
+  _DiscPainter(this.look, {required this.pictured});
 
   final SeatLook look;
+
+  /// Die Schärpe liegt dann weiter außen und lässt das Gesicht frei.
+  final bool pictured;
 
   @override
   void paint(Canvas canvas, Size size) {
     final centre = size.center(Offset.zero);
     final radius = size.width / 2;
-    canvas.drawCircle(
-      centre + const Offset(0, 2),
-      radius,
-      Paint()
-        ..color = const Color(0x66000000)
-        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 3),
-    );
-    canvas.drawCircle(centre, radius, Paint()..color = const Color(0xFFE9DDC8));
-
     // Schärpe quer über die Marke.
     final stripes = look.sash;
     canvas
@@ -194,33 +219,16 @@ class _DiscPainter extends CustomPainter {
       )
       ..translate(centre.dx, centre.dy)
       ..rotate(-0.75);
-    const stripe = 5.0;
+    final stripe = pictured ? 4.0 : 5.0;
+    final edge = radius * (pictured ? 0.52 : 0.42);
     for (final (i, color) in stripes.indexed) {
       canvas.drawRect(
-        Rect.fromLTWH(-radius, radius * 0.42 + i * stripe, 2 * radius, stripe),
+        Rect.fromLTWH(-radius, edge + i * stripe, 2 * radius, stripe),
         Paint()..color = color,
       );
     }
     canvas.restore();
 
-    final text = TextPainter(
-      text: TextSpan(
-        text: look.name[0],
-        style: const TextStyle(
-          fontFamily: displayFont,
-          fontWeight: FontWeight.w800,
-          fontSize: 25,
-          height: 1,
-          color: KomColors.ink,
-        ),
-      ),
-      textDirection: TextDirection.ltr,
-    )..layout();
-    final shift = stripes.isEmpty ? Offset.zero : const Offset(-5, -5);
-    text.paint(
-      canvas,
-      centre + shift - Offset(text.width / 2, text.height / 2 - 1),
-    );
     if (look.crown) {
       canvas.drawPath(
         crownPath(
@@ -245,7 +253,7 @@ class _DiscPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_DiscPainter old) =>
-      old.look.name[0] != look.name[0] ||
+      old.pictured != pictured ||
       !listEquals(old.look.sash, look.sash) ||
       old.look.crown != look.crown ||
       old.look.active != look.active;

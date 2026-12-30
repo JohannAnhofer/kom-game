@@ -129,8 +129,11 @@ class DuelTable extends StatelessWidget {
 }
 
 Widget _scores(DuelController game, {required bool withRound}) => WhistScores(
-  names: [for (var p = 0; p < core.duelPlayers; p++) game.nameOf(p)],
-  own: game.human,
+  game: game,
+  sides: const [
+    [0],
+    [1],
+  ],
   tricks: withRound ? game.board.tricks : null,
   scores: game.scores,
 );

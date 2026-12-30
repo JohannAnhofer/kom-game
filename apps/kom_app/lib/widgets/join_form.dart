@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../screens/picture_screen.dart';
 import '../theme.dart';
 
 /// Überschrift eines Abschnitts auf den Seiten zum Beitreten.
@@ -21,7 +22,7 @@ class SectionTitle extends StatelessWidget {
   );
 }
 
-/// Eingabe des Namens, den die anderen am Tisch sehen.
+/// Name und Bild, wie die anderen am Tisch sie sehen.
 class NameField extends StatelessWidget {
   const NameField({super.key, required this.controller, this.error});
 
@@ -29,7 +30,16 @@ class NameField extends StatelessWidget {
   final String? error;
 
   @override
-  Widget build(BuildContext context) => TextField(
+  Widget build(BuildContext context) => Row(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Expanded(child: _field),
+      const SizedBox(width: 14),
+      const OwnPictureButton(),
+    ],
+  );
+
+  Widget get _field => TextField(
     controller: controller,
     textCapitalization: TextCapitalization.words,
     autocorrect: false,

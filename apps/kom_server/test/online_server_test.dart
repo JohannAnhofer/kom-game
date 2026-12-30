@@ -40,6 +40,7 @@ class _Player {
   TableSnapshot? table;
   bool leads = false;
   Rejection? rejected;
+  final List<String> photos = [];
   bool ended = false;
   bool _dropped = false;
 
@@ -76,6 +77,8 @@ class _Player {
         if (plays) _act();
       case RejectedMessage(:final reason):
         rejected = reason;
+      case PhotoMessage(:final data):
+        photos.add(data);
       case SaidMessage() || ClosedMessage():
         break;
     }
@@ -293,6 +296,20 @@ void main() {
     expect(server.tableCount, 1);
     cleo.send(const LeaveMessage());
     await _until(() => server.tableCount == 0, 'leerer Tisch');
+  });
+
+  test('das größte erlaubte Foto kommt bei den anderen an', () async {
+    final server = await _open(const ServerLimits());
+    final [anna, ben] = await _seated(server, ['Anna', 'Ben']);
+    final photo = base64Encode([
+      0xFF, 0xD8, 0xFF, //
+      ...List.filled(maxPhotoLength * 3 ~/ 4 - 3, 5),
+    ]);
+    expect(photo, hasLength(maxPhotoLength));
+    anna.send(PictureMessage(photo));
+    await _until(() => ben.photos.isNotEmpty, 'Foto');
+    expect(ben.photos.single, photo);
+    expect(anna.ended, isFalse);
   });
 
   test('Störer fliegen hinaus', () async {

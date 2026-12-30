@@ -46,6 +46,8 @@ class _Guest {
           rejected = reason;
         case SaidMessage(:final seat, :final taunt):
           heard.add((seat, taunt));
+        case PhotoMessage():
+          break;
         case ClosedMessage():
           closed = true;
       }
@@ -396,6 +398,8 @@ void main() {
           table = m;
         case SaidMessage(:final seat, :final taunt):
           heard.add((seat, taunt));
+        case PhotoMessage():
+          break;
         case RejectedMessage():
           fail('abgelehnt');
         case ClosedMessage():

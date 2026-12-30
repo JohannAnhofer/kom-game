@@ -17,6 +17,7 @@ class GameController extends TableController {
     super.quickSelect = TableController.always,
     this.think = thinkInBackground,
     this.onRoundSaved,
+    String? ownPicture,
   }) : _random = random ?? Random() {
     match =
         resumeFrom?.toMatch(_random) ??
@@ -28,6 +29,7 @@ class GameController extends TableController {
     bots = [
       for (var p = 0; p < setup.players; p++) setup.level.create(_random),
     ];
+    _faces = drawFaces(setup.players, Random(), taken: {?ownPicture});
     _startRound();
   }
 
@@ -51,6 +53,7 @@ class GameController extends TableController {
 
   late final Match match;
   late final List<Bot> bots;
+  late final List<String> _faces;
 
   Timer? _botTimer;
   Timer? _replyTimer;
@@ -87,6 +90,9 @@ class GameController extends TableController {
 
   @override
   String nameOf(int player) => _names[player];
+
+  @override
+  String? pictureOf(int player) => player == human ? null : _faces[player];
 
   @override
   void submitPlay(List<Card> cards) {

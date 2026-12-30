@@ -7,6 +7,7 @@ import '../app_settings.dart';
 import '../card_table_controller.dart';
 import '../theme.dart';
 import 'motion.dart';
+import 'player_picture.dart';
 import 'playing_card.dart';
 import 'seat_view.dart';
 
@@ -99,6 +100,7 @@ class TableView extends StatelessWidget {
           clipBehavior: Clip.none,
           children: [
             Positioned.fill(child: CustomPaint(painter: _TablePainter(cloth))),
+            if (!game.watching) _ownPicture(context),
             for (final (i, corner) in corners.indexed)
               Positioned(
                 left: i == 0 ? 34 : null,
@@ -162,11 +164,35 @@ class TableView extends StatelessWidget {
                 curve: Curves.easeInOut,
                 left: places[p]!.dx - SeatView.width / 2,
                 top: places[p]!.dy - SeatView.height / 2,
-                child: SeatView(seatLook(p)),
+                child: SeatView(
+                  seatLook(p),
+                  image: pictureOfPlayer(context, game, p),
+                ),
               ),
           ],
         );
       },
+    );
+  }
+
+  /// Das eigene Bild unten auf dem Rand. Die Karten liegen darüber.
+  Widget _ownPicture(BuildContext context) {
+    final image = pictureOfPlayer(context, game, game.human);
+    if (image == null) return const SizedBox.shrink();
+    return Positioned(
+      left: 0,
+      right: 0,
+      bottom: 0,
+      child: Center(
+        child: PlayerPicture(
+          image: image,
+          name: '',
+          size: 34,
+          ring: game.active == game.human
+              ? KomColors.brass
+              : KomColors.railDark,
+        ),
+      ),
     );
   }
 

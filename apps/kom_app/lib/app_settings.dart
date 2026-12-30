@@ -6,6 +6,7 @@ import 'package:kom_games/kom_games.dart';
 import 'package:praesident_core/praesident_core.dart' as core;
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'player_photo.dart';
 import 'theme.dart';
 
 /// Tempo von Animationen und KI-Zügen.
@@ -35,6 +36,11 @@ class AppSettings extends ChangeNotifier {
       final String name => core.cleanName(name),
       _ => '',
     };
+    _playerPicture = switch (_prefs.get('playerPicture')) {
+      final String picture when core.isPicture(picture) => picture,
+      _ => null,
+    };
+    ownImage = imageOfPicture(_playerPicture);
     _onlineTable = _json('onlineTable', _OnlineTable.fromJson);
     _setup = _json('setup', GameSetup.fromJson) ?? const GameSetup();
     _savedGame = _json('savedGame', SavedGame.fromJson);
@@ -97,6 +103,18 @@ class AppSettings extends ChangeNotifier {
   String get playerName => _playerName;
   set playerName(String v) =>
       _store('playerName', _playerName = core.cleanName(v));
+
+  /// Das eigene Bild: eine Figur oder ein Foto, siehe [core.isPicture].
+  String? _playerPicture;
+  String? get playerPicture => _playerPicture;
+  set playerPicture(String? v) {
+    _playerPicture = v;
+    ownImage = imageOfPicture(v);
+    _store('playerPicture', v);
+  }
+
+  /// [playerPicture] zum Anzeigen.
+  ImageProvider? ownImage;
 
   /// Zufällige Kennung dieses Geräts für den gemeinsamen Tisch. Nur die
   /// Tischleitung bekommt sie, damit man nach einem Abbruch seinen Platz

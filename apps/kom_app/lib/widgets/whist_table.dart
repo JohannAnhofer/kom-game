@@ -4,6 +4,7 @@ import 'package:whist_core/whist_core.dart' as core;
 import '../card_table_controller.dart';
 import '../theme.dart';
 import '../whist_controller.dart';
+import 'player_picture.dart';
 import 'playing_card.dart';
 import 'seat_view.dart';
 import 'table_corner.dart';
@@ -235,8 +236,11 @@ String _pair(WhistController game, int team) =>
     '${game.nameOf(team)} und ${game.nameOf(team + 2)}';
 
 Widget _scores(WhistController game, {required bool withRound}) => WhistScores(
-  names: [for (var team = 0; team < 2; team++) _pair(game, team)],
-  own: game.human,
+  game: game,
+  sides: const [
+    [0, 2],
+    [1, 3],
+  ],
   tricks: withRound ? game.tricks : null,
   honours: withRound ? game.honourPoints : const [0, 0],
   scores: game.scores,
@@ -247,18 +251,18 @@ Widget _scores(WhistController game, {required bool withRound}) => WhistScores(
 class WhistScores extends StatelessWidget {
   const WhistScores({
     super.key,
-    required this.names,
-    required this.own,
+    required this.game,
+    required this.sides,
     required this.tricks,
     this.honours = const [0, 0],
     required this.scores,
     this.games,
   });
 
-  final List<String> names;
+  final CardTableController game;
 
-  /// Die hervorgehobene eigene Seite.
-  final int own;
+  /// Wer auf den beiden Seiten spielt.
+  final List<List<int>> sides;
 
   /// Stiche der gerade beendeten Runde, sonst `null`.
   final List<int>? tricks;
@@ -274,68 +278,65 @@ class WhistScores extends StatelessWidget {
   Widget build(BuildContext context) => Column(
     mainAxisSize: MainAxisSize.min,
     children: [
-      for (final (side, name) in names.indexed) _row(side, name, tricks?[side]),
+      for (var side = 0; side < sides.length; side++)
+        _row(side, sides[side].map(game.nameOf).join(' und '), tricks?[side]),
     ],
   );
 
   Widget _row(int side, String name, int? tricks) {
     final honours = this.honours[side];
     final points = tricks == null ? 0 : core.whistPoints(tricks) + honours;
-    return Container(
-      decoration: BoxDecoration(
-        color: side == own ? KomColors.brass.withValues(alpha: 0.18) : null,
-        borderRadius: BorderRadius.circular(6),
-      ),
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-      child: Row(
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  name,
-                  style: const TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w700,
-                  ),
+    return ScoreRow(
+      game: game,
+      players: sides[side],
+      padding: 6,
+      children: [
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                name,
+                style: const TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w700,
                 ),
-                if (tricks != null)
-                  Text(
-                    [
-                      tricks == 1 ? '1 Stich' : '$tricks Stiche',
-                      if (honours > 0) '$honours für Honneurs',
-                    ].join(', '),
-                    style: const TextStyle(fontSize: 15),
-                  ),
-              ],
-            ),
-          ),
-          if (points > 0)
-            Text(
-              '+$points',
-              style: const TextStyle(fontSize: 16, color: KomColors.brass),
-            ),
-          SizedBox(
-            width: games == null ? 62 : 78,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
+              ),
+              if (tricks != null)
                 Text(
-                  '${scores[side]} Pkt.',
-                  style: const TextStyle(fontSize: 16),
+                  [
+                    tricks == 1 ? '1 Stich' : '$tricks Stiche',
+                    if (honours > 0) '$honours für Honneurs',
+                  ].join(', '),
+                  style: const TextStyle(fontSize: 15),
                 ),
-                if (games?[side] case final won?)
-                  Text(
-                    won == 1 ? '1 Partie' : '$won Partien',
-                    maxLines: 1,
-                    style: const TextStyle(fontSize: 15),
-                  ),
-              ],
-            ),
+            ],
           ),
-        ],
-      ),
+        ),
+        if (points > 0)
+          Text(
+            '+$points',
+            style: const TextStyle(fontSize: 16, color: KomColors.brass),
+          ),
+        SizedBox(
+          width: games == null ? 62 : 78,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Text(
+                '${scores[side]} Pkt.',
+                style: const TextStyle(fontSize: 16),
+              ),
+              if (games?[side] case final won?)
+                Text(
+                  won == 1 ? '1 Partie' : '$won Partien',
+                  maxLines: 1,
+                  style: const TextStyle(fontSize: 15),
+                ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 }

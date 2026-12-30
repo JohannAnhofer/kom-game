@@ -4,6 +4,7 @@ import 'package:praesident_core/praesident_core.dart' as core;
 import '../app_settings.dart';
 import '../table_controller.dart';
 import '../theme.dart';
+import 'player_picture.dart';
 import 'playing_card.dart';
 import 'round_log_sheet.dart';
 import 'seat_view.dart';
@@ -273,52 +274,42 @@ class _ScoreTable extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         for (final p in order)
-          Container(
-            decoration: BoxDecoration(
-              color: p == game.human
-                  ? KomColors.brass.withValues(alpha: 0.18)
-                  : null,
-              borderRadius: BorderRadius.circular(6),
-            ),
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-            child: Row(
-              children: [
-                SizedBox(
-                  width: 96,
-                  child: Text(
-                    game.nameOf(p),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w700,
-                    ),
+          ScoreRow(
+            game: game,
+            players: [p],
+            children: [
+              SizedBox(
+                width: 96,
+                child: Text(
+                  game.nameOf(p),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
-                Expanded(
-                  child: Text(
-                    titles == null ? '' : settings.titleLabel(titles[p]),
-                    style: const TextStyle(fontSize: 16),
-                  ),
+              ),
+              Expanded(
+                child: Text(
+                  titles == null ? '' : settings.titleLabel(titles[p]),
+                  style: const TextStyle(fontSize: 16),
                 ),
-                if (!byScore && titles![p].points > 0)
-                  Text(
-                    '+${titles[p].points}',
-                    style: const TextStyle(
-                      fontSize: 16,
-                      color: KomColors.brass,
-                    ),
-                  ),
-                SizedBox(
-                  width: 58,
-                  child: Text(
-                    match.scores[p] == 1 ? '1 Pkt.' : '${match.scores[p]} Pkt.',
-                    textAlign: TextAlign.right,
-                    style: const TextStyle(fontSize: 16),
-                  ),
+              ),
+              if (!byScore && titles![p].points > 0)
+                Text(
+                  '+${titles[p].points}',
+                  style: const TextStyle(fontSize: 16, color: KomColors.brass),
                 ),
-              ],
-            ),
+              SizedBox(
+                width: 58,
+                child: Text(
+                  match.scores[p] == 1 ? '1 Pkt.' : '${match.scores[p]} Pkt.',
+                  textAlign: TextAlign.right,
+                  style: const TextStyle(fontSize: 16),
+                ),
+              ),
+            ],
           ),
       ],
     );

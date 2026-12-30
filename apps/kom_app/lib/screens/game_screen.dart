@@ -46,6 +46,7 @@ class _GameScreenState extends State<GameScreen> {
       pace: () => settings.pace.factor,
       quickSelect: () => settings.quickSelect,
       onRoundSaved: (saved) => settings.savedGame = saved,
+      ownPicture: settings.playerPicture,
     );
   }
 

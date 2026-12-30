@@ -93,6 +93,7 @@ class _LanScreenState extends State<LanScreen> {
       LanSession.host(
         name: settings.playerName,
         token: settings.deviceToken,
+        picture: settings.playerPicture,
         tableGame: setup.game,
         size: setup.size,
         pace: () => settings.pace.factor,
@@ -108,6 +109,7 @@ class _LanScreenState extends State<LanScreen> {
       LanSession.join(
         name: settings.playerName,
         token: settings.deviceToken,
+        picture: settings.playerPicture,
         address: address,
         port: port,
         pace: () => settings.pace.factor,

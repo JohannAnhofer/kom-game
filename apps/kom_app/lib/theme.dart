@@ -8,6 +8,9 @@ abstract final class KomColors {
   static const railDark = Color(0xFF452719);
   static const brass = Color(0xFFE9B949);
   static const paper = Color(0xFFFDFCF7);
+
+  /// Spielmarke eines Platzes ohne Bild.
+  static const seat = Color(0xFFE9DDC8);
   static const ink = Color(0xFF1D2433);
   static const red = Color(0xFFC1272D);
   static const plum = Color(0xFF6B2C6F);
