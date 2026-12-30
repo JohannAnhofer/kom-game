@@ -183,7 +183,7 @@ class _LanTableScreenState extends State<LanTableScreen>
           child: switch ((problem, game, lobby)) {
             (final LanProblem p, _, _) => _ProblemView(
               problem: p,
-              online: _session.isOnline,
+              route: _session.route,
             ),
             (_, final HostedTable g, _) => TableCodeScope(
               code: _session.code,
@@ -197,7 +197,7 @@ class _LanTableScreenState extends State<LanTableScreen>
               session: _session,
               lobby: l,
             ),
-            _ => _Connecting(online: _session.isOnline),
+            _ => _Connecting(route: _session.route),
           },
         ),
       );
@@ -303,12 +303,12 @@ class _ReconnectBanner extends StatelessWidget {
 }
 
 class _Connecting extends StatelessWidget {
-  const _Connecting({required this.online});
-  final bool online;
+  const _Connecting({required this.route});
+  final TableRoute route;
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: Text(_title(online))),
+    appBar: AppBar(title: Text(_title(route))),
     body: Center(
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -325,23 +325,40 @@ class _Connecting extends StatelessWidget {
   );
 }
 
-String _title(bool online) => online
-    ? tr('Online spielen', 'Play online')
-    : tr('Gemeinsam im WLAN', 'Play together on Wi-Fi');
+String _title(TableRoute route) => switch (route) {
+  TableRoute.wifi => tr('Gemeinsam im WLAN', 'Play together on Wi-Fi'),
+  TableRoute.bluetooth => tr(
+    'Gemeinsam über Bluetooth',
+    'Play together over Bluetooth',
+  ),
+  TableRoute.online => tr('Online spielen', 'Play online'),
+};
 
 class _ProblemView extends StatelessWidget {
-  const _ProblemView({required this.problem, required this.online});
+  const _ProblemView({required this.problem, required this.route});
   final LanProblem problem;
-  final bool online;
+  final TableRoute route;
 
   @override
   Widget build(BuildContext context) {
+    final online = route == TableRoute.online;
+    final bluetooth = route == TableRoute.bluetooth;
     final (title, text) = switch (problem) {
       LanProblem.unreachable when online => (
         tr('Server nicht erreichbar', 'Server not reachable'),
         tr(
           'Prüfe deine Internetverbindung und versuche es noch einmal.',
           'Check your internet connection and try again.',
+        ),
+      ),
+      LanProblem.unreachable when bluetooth => (
+        tr('Tisch nicht erreichbar', 'Table not reachable'),
+        tr(
+          'Prüfe, ob Bluetooth auf beiden Geräten an ist, und geht näher '
+              'zusammen. Beim Gastgeber muss der Tisch offen am Bildschirm '
+              'sein.',
+          'Check that Bluetooth is on for both devices and move closer '
+              'together. The host must have the table open on the screen.',
         ),
       ),
       LanProblem.unreachable => (
@@ -353,6 +370,15 @@ class _ProblemView extends StatelessWidget {
           'Check that both devices are on the same Wi-Fi and that “$appName” '
               'may access the local network in the settings. Guest networks '
               'often keep devices apart.',
+        ),
+      ),
+      LanProblem.portBusy when bluetooth => (
+        tr('Tisch lässt sich nicht eröffnen', 'The table cannot be opened'),
+        tr(
+          'Prüfe, ob Bluetooth an ist und „$appName“ es in den Einstellungen '
+              'benutzen darf.',
+          'Check that Bluetooth is on and that “$appName” may use it in the '
+              'settings.',
         ),
       ),
       LanProblem.portBusy => (
@@ -438,7 +464,7 @@ class _ProblemView extends StatelessWidget {
       ),
     };
     return Scaffold(
-      appBar: AppBar(title: Text(_title(online))),
+      appBar: AppBar(title: Text(_title(route))),
       body: Center(
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(28),
@@ -514,6 +540,9 @@ class _LobbyBody extends StatelessWidget {
                     children: [
                       if (session.isOnline)
                         _OnlineInvitation(code: session.code!)
+                      else if (session.isHost &&
+                          session.route == TableRoute.bluetooth)
+                        const _BluetoothInvitation()
                       else if (session.isHost)
                         _Invitation(session: session),
                       for (final (i, p) in lobby.people.indexed)
@@ -978,6 +1007,27 @@ class _OnlineInvitation extends StatelessWidget {
       ),
       const SizedBox(height: 6),
       _TableCode(code),
+    ],
+  );
+}
+
+/// Zeigt dem Gastgeber, wie andere über Bluetooth an seinen Tisch kommen.
+class _BluetoothInvitation extends StatelessWidget {
+  const _BluetoothInvitation();
+
+  @override
+  Widget build(BuildContext context) => _InvitationFrame(
+    children: [
+      Text(
+        tr(
+          'Die anderen öffnen in der Nähe „Gemeinsam über Bluetooth“ und '
+              'tippen deinen Tisch an. Lass die App dabei offen.',
+          'The others open “Play together over Bluetooth” nearby and tap your '
+              'table. Keep the app open meanwhile.',
+        ),
+        textAlign: TextAlign.center,
+        style: const TextStyle(fontSize: 16),
+      ),
     ],
   );
 }

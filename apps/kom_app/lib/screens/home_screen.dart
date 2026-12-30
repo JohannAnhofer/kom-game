@@ -9,10 +9,12 @@ import 'package:whist_core/whist_core.dart'
 
 import '../app_settings.dart';
 import '../app_version.dart';
+import '../bluetooth/bluetooth.dart';
 import '../lan/lan_network.dart';
 import '../lan/online_server.dart';
 import '../theme.dart';
 import '../widgets/option_row.dart';
+import 'bluetooth_screen.dart';
 import 'game_screen.dart';
 import 'krone_screen.dart';
 import 'lan_screen.dart';
@@ -209,6 +211,19 @@ class HomeScreen extends StatelessWidget {
                       icon: const Icon(Icons.wifi),
                       label: Text(
                         tr('Gemeinsam im WLAN', 'Play together on Wi-Fi'),
+                      ),
+                    ),
+                  ],
+                  if (canUseBluetooth) ...[
+                    const SizedBox(height: 10),
+                    OutlinedButton.icon(
+                      onPressed: () => _open(context, const BluetoothScreen()),
+                      icon: const Icon(Icons.bluetooth),
+                      label: Text(
+                        tr(
+                          'Gemeinsam über Bluetooth',
+                          'Play together over Bluetooth',
+                        ),
                       ),
                     ),
                   ],

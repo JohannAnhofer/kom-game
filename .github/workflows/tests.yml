@@ -77,3 +77,18 @@ jobs:
           name: kom-debug-apk
           path: apps/kom_app/build/app/outputs/flutter-apk/app-debug.apk
           retention-days: 14
+
+  # Prüft, dass sich die App für iPhone und iPad bauen lässt.
+  ios:
+    runs-on: macos-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: apps/kom_app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+      - run: flutter pub get
+      - run: flutter build ios --release --no-codesign

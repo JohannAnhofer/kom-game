@@ -30,6 +30,8 @@
 	<array>
 		<string>_kom-game._tcp</string>
 	</array>
+	<key>NSBluetoothAlwaysUsageDescription</key>
+	<string>Cards of Magic verbindet sich über Bluetooth mit den Geräten deiner Mitspieler in der Nähe.</string>
 	<key>NSCameraUsageDescription</key>
 	<string>Mit der Kamera machst du ein Foto von dir, das deine Mitspieler am Tisch sehen.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
