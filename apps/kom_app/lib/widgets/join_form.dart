@@ -1,3 +1,4 @@
+import 'package:card_core/card_core.dart' show tr;
 import 'package:material_ui/material_ui.dart';
 
 import '../screens/picture_screen.dart';
@@ -45,7 +46,7 @@ class NameField extends StatelessWidget {
     autocorrect: false,
     textInputAction: TextInputAction.done,
     decoration: InputDecoration(
-      labelText: 'Dein Name',
+      labelText: tr('Dein Name', 'Your name'),
       errorText: error,
       border: const OutlineInputBorder(),
     ),

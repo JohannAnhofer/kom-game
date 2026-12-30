@@ -1,3 +1,4 @@
+import 'package:card_core/card_core.dart' show tr;
 import 'package:material_ui/material_ui.dart';
 import 'package:schnapsen_core/schnapsen_core.dart' as core;
 
@@ -13,8 +14,8 @@ List<Widget> claimActions(
   required VoidCallback onlyMeld,
   required VoidCallback claim,
 }) => confirmActions(
-  '66 melden',
-  noLabel: meld > 0 ? 'Nur $meld' : 'Nein',
+  tr('66 melden', 'Claim 66'),
+  noLabel: meld > 0 ? tr('Nur $meld', 'Only $meld') : tr('Nein', 'No'),
   no: meld > 0 ? onlyMeld : cancel,
   yes: claim,
 );
@@ -23,14 +24,14 @@ List<Widget> claimActions(
 /// daneben.
 List<Widget> confirmActions(
   String label, {
-  String noLabel = 'Nein',
+  String? noLabel,
   required VoidCallback no,
   required VoidCallback yes,
 }) => [
   TextButton(
     style: TextButton.styleFrom(foregroundColor: KomColors.paper),
     onPressed: no,
-    child: Text(noLabel),
+    child: Text(noLabel ?? tr('Nein', 'No')),
   ),
   const SizedBox(width: 4),
   FilledButton(onPressed: yes, child: Text(label)),
@@ -50,7 +51,7 @@ class ClaimButton extends StatelessWidget {
         minimumSize: const Size(48, 40),
       ),
       onPressed: onPressed,
-      child: const Text('66', semanticsLabel: '66 melden'),
+      child: Text('66', semanticsLabel: tr('66 melden', 'Claim 66')),
     ),
   );
 }
@@ -96,13 +97,19 @@ class TricksCorner extends StatelessWidget {
     return Semantics(
       button: !closed,
       label: closed
-          ? 'Stiche: ${own.length} zu ${other.length}'
-          : 'Stiche: eigene ${own.length}, Gegenseite ${other.length}. '
-                'Stiche ansehen',
+          ? tr(
+              'Stiche: ${own.length} zu ${other.length}',
+              'Tricks: ${own.length} to ${other.length}',
+            )
+          : tr(
+              'Stiche: eigene ${own.length}, Gegenseite ${other.length}. '
+                  'Stiche ansehen',
+              'Tricks: own ${own.length}, other side ${other.length}. View tricks',
+            ),
       onTap: closed ? null : open,
       excludeSemantics: true,
       child: TableCorner(
-        label: 'Stiche',
+        label: tr('Stiche', 'Tricks'),
         onTap: closed ? null : open,
         child: Text(
           '${own.length} : ${other.length}',
@@ -142,8 +149,11 @@ class _TricksSheet extends StatelessWidget {
             _title(otherTitle),
             _tricks([?first]),
             const SizedBox(height: 14),
-            const Text(
-              'Weitere Stiche der Gegenseite liegen verdeckt.',
+            Text(
+              tr(
+                'Weitere Stiche der Gegenseite liegen verdeckt.',
+                'Further tricks of the other side are face down.',
+              ),
               textAlign: TextAlign.center,
               style: TextStyle(fontSize: 16),
             ),
@@ -163,7 +173,7 @@ class _TricksSheet extends StatelessWidget {
   );
 
   static Widget _tricks(List<List<core.Card>> tricks) => tricks.isEmpty
-      ? const Text('kein Stich', style: TextStyle(fontSize: 16))
+      ? Text(tr('kein Stich', 'no trick'), style: TextStyle(fontSize: 16))
       : Wrap(
           alignment: WrapAlignment.center,
           spacing: 14,

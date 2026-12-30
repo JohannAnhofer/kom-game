@@ -1,6 +1,7 @@
 import 'dart:math';
 
 import 'package:card_core/card_core.dart' as core;
+import 'package:card_core/card_core.dart' show tr;
 import 'package:material_ui/material_ui.dart';
 import 'package:share_plus/share_plus.dart';
 
@@ -81,18 +82,20 @@ class _LogSheetState extends State<_LogSheet> {
             child: Row(
               children: [
                 IconButton(
-                  tooltip: 'Vorige Runde',
+                  tooltip: tr('Vorige Runde', 'Previous round'),
                   onPressed: go(at - 1),
                   icon: const Icon(Icons.chevron_left),
                 ),
                 Expanded(
                   child: FittedBox(
                     fit: BoxFit.scaleDown,
-                    child: PanelHeading('Protokoll ${log.title}'),
+                    child: PanelHeading(
+                      tr('Protokoll ${log.title}', 'Log ${log.title}'),
+                    ),
                   ),
                 ),
                 IconButton(
-                  tooltip: 'Folgende Runde',
+                  tooltip: tr('Folgende Runde', 'Next round'),
                   onPressed: go(at + 1),
                   icon: const Icon(Icons.chevron_right),
                 ),
@@ -200,7 +203,7 @@ class _ShareButtonsState extends State<_ShareButtons> {
 
   @override
   Widget build(BuildContext context) {
-    final title = 'Protokoll ${widget.name}';
+    final title = tr('Protokoll ${widget.name}', 'Log ${widget.name}');
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
       child: Column(
@@ -210,16 +213,19 @@ class _ShareButtonsState extends State<_ShareButtons> {
             spacing: 8,
             runSpacing: 4,
             children: [
-              _button('Als PDF teilen', [
+              _button(tr('Als PDF teilen', 'Share as PDF'), [
                 widget.log,
               ], '$title ${widget.log.title}'),
               if (widget.rounds.length > 1)
-                _button('Alle Runden', widget.rounds, title),
+                _button(tr('Alle Runden', 'All rounds'), widget.rounds, title),
             ],
           ),
           if (_failed)
-            const Text(
-              'Das Teilen hat nicht geklappt. Versuch es noch einmal.',
+            Text(
+              tr(
+                'Das Teilen hat nicht geklappt. Versuch es noch einmal.',
+                'Sharing did not work. Please try again.',
+              ),
               textAlign: TextAlign.center,
               style: _text,
             ),
@@ -247,11 +253,14 @@ class _LogPage extends StatelessWidget {
         _Title(log.openingTitle),
         for (final line in log.opening) _LineView(line, log),
       ],
-      const _Title('Gespielte Karten'),
-      if (log.course.isEmpty) const Text('Noch keine', style: _text),
+      _Title(tr('Gespielte Karten', 'Cards played')),
+      if (log.course.isEmpty) Text(tr('Noch keine', 'None yet'), style: _text),
       if (log.hidesOlder)
-        const Text(
-          'Ältere Stiche bleiben bis zum Ende der Runde verdeckt.',
+        Text(
+          tr(
+            'Ältere Stiche bleiben bis zum Ende der Runde verdeckt.',
+            'Older tricks stay hidden until the end of the round.',
+          ),
           style: _text,
         ),
       for (final row in log.rows)
@@ -359,10 +368,12 @@ class _TrickView extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('$number. Stich', style: _text),
+                    Text(tr('$number. Stich', 'Trick $number'), style: _text),
                     if (winner != null || !log.isOver)
                       Text(
-                        winner == null ? 'offen' : log.nameOf(winner),
+                        winner == null
+                            ? tr('offen', 'open')
+                            : log.nameOf(winner),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
@@ -394,8 +405,11 @@ class _TrickView extends StatelessWidget {
                           ],
                         ),
                       )
-                    : const Text(
-                        'verdeckt bis zum Ende der Runde',
+                    : Text(
+                        tr(
+                          'verdeckt bis zum Ende der Runde',
+                          'hidden until the end of the round',
+                        ),
                         style: _text,
                       ),
               ),

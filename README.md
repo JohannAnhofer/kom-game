@@ -27,6 +27,15 @@ Konzept: siehe Projektdokument „Kartenspiel KoM – Erstes App-Konzept“.
 2. In der App ein Controller (`HostedTableController`), ein Tisch auf Basis von `TableScaffold` und `TableView` und ein Bildschirm auf Basis von `LocalTableScreen`.
 3. Eintrag in `GameKind` (`packages/kom_games`). Der Compiler zeigt danach jede Stelle, an der das neue Spiel noch fehlt.
 
+### Sprachen
+
+Die App spricht Deutsch und Englisch. Ohne eigene Wahl gilt die Sprache des Geräts, sonst Englisch; umschalten lässt sich in den Einstellungen, auch mitten in einer Partie.
+
+- Jeder sichtbare Text steht als `tr('Deutsch', 'English')` dort im Code, wo er gebraucht wird (`packages/card_core/lib/src/language.dart`). Das Ergebnis nicht in `static final` oder auf oberster Ebene aufheben, sonst bleibt es nach dem Umschalten stehen.
+- Eine weitere Sprache kommt in `Language` dazu und bekommt in `tr` einen eigenen Parameter. Der Compiler zeigt danach jede Stelle, an der sie noch fehlt. Außerdem: `InfoPlist.strings` unter `ios` und `tvos` und der Ladetext in `web/index.html`.
+- Am gemeinsamen Tisch hat jedes Gerät seine eigene Sprache. Über das Netz gehen deshalb nur Kennungen, nie fertige Texte.
+- Beim Schnapsen behalten die Ansagen (Bettler, Gang, Bauernschnapser …) auch auf Englisch ihren Namen. Die Aufnahmen der Sprüche gibt es nur auf Deutsch.
+
 ## Spielkern testen
 
 Voraussetzung: [Dart SDK](https://dart.dev/get-dart) 3.6 oder neuer (oder Flutter, das Dart mitbringt).

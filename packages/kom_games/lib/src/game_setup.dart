@@ -9,13 +9,15 @@ import 'bot_thinking.dart';
 
 /// Die Spiele der App. Ein neues Spiel bekommt hier einen Eintrag.
 enum GameKind {
-  praesident('Präsident'),
-  whist('Whist'),
-  schnapsen('Schnapsen'),
-  krone('Kingsrush');
+  praesident('Präsident', 'President'),
+  whist('Whist', 'Whist'),
+  schnapsen('Schnapsen', 'Schnapsen'),
+  krone('Kingsrush', 'Kingsrush');
 
-  const GameKind(this.label);
-  final String label;
+  const GameKind(this._german, this._english);
+  final String _german;
+  final String _english;
+  String get label => tr(_german, _english);
 
   /// Kennung aus den Nachrichten der Tischleitung.
   static GameKind? byId(String id) => switch (id) {
@@ -34,12 +36,14 @@ enum GameKind {
 
 /// Stärke der KI-Gegner.
 enum BotLevel {
-  easy('Leicht'),
-  medium('Mittel'),
-  hard('Schwer');
+  easy('Leicht', 'Easy'),
+  medium('Mittel', 'Medium'),
+  hard('Schwer', 'Hard');
 
-  const BotLevel(this.label);
-  final String label;
+  const BotLevel(this._german, this._english);
+  final String _german;
+  final String _english;
+  String get label => tr(_german, _english);
 
   Bot create(Random random) => switch (this) {
     BotLevel.easy => EasyBot(random: random),
@@ -194,13 +198,15 @@ class SavedGame {
 
 /// Die Spielarten von Whist.
 enum WhistVariant {
-  classic('Klassisch'),
-  duel('Zu zweit'),
-  knockout('Knock-out'),
-  solo('Solo');
+  classic('Klassisch', 'Classic'),
+  duel('Zu zweit', 'Two players'),
+  knockout('Knock-out', 'Knockout'),
+  solo('Solo', 'Solo');
 
-  const WhistVariant(this.label);
-  final String label;
+  const WhistVariant(this._german, this._english);
+  final String _german;
+  final String _english;
+  String get label => tr(_german, _english);
 }
 
 /// Was vor einer Partie Whist gewählt wird.
@@ -249,10 +255,22 @@ class WhistSetup {
   };
 
   String get title => switch (variant) {
-    WhistVariant.classic => 'Klassisches Whist zu viert',
-    WhistVariant.duel => 'Whist zu zweit mit Stapel',
-    WhistVariant.knockout => 'Knock-out-Whist mit $players Spielern',
-    WhistVariant.solo => 'Solo-Whist mit Ansagen',
+    WhistVariant.classic => tr(
+      'Klassisches Whist zu viert',
+      'Classic whist for four',
+    ),
+    WhistVariant.duel => tr(
+      'Whist zu zweit mit Stapel',
+      'Whist for two with a stock',
+    ),
+    WhistVariant.knockout => tr(
+      'Knock-out-Whist mit $players Spielern',
+      'Knockout whist with $players players',
+    ),
+    WhistVariant.solo => tr(
+      'Solo-Whist mit Ansagen',
+      'Solo whist with bidding',
+    ),
   };
 
   /// Das Spiel für die Tischleitung, auf Wunsch ab dem Stand [resumeFrom].
@@ -359,15 +377,23 @@ class SavedWhist {
 
   /// Womit es weitergeht: der Runde oder beim Robber der Partie.
   String get next => setup.variant == WhistVariant.classic && setup.rules.rubber
-      ? 'Partie ${games[0] + games[1] + 1}'
-      : 'Runde ${completedRounds + 1}';
+      ? tr(
+          'Partie ${games[0] + games[1] + 1}',
+          'Game ${games[0] + games[1] + 1}',
+        )
+      : tr('Runde ${completedRounds + 1}', 'Round ${completedRounds + 1}');
 
   /// Wie es steht, in wenigen Worten.
   String get summary => switch (knockout) {
-    final k? => 'noch ${k.standing.where((s) => s.isIn).length} Spieler',
-    null when setup.variant == WhistVariant.solo =>
+    final k? => tr(
+      'noch ${k.standing.where((s) => s.isIn).length} Spieler',
+      '${k.standing.where((s) => s.isIn).length} players left',
+    ),
+    null when setup.variant == WhistVariant.solo => tr(
       'du hast ${signed(scores.first)}',
-    null => 'Stand ${scores.join(' : ')}',
+      'you have ${signed(scores.first)}',
+    ),
+    null => tr('Stand ${scores.join(' : ')}', 'Score ${scores.join(' : ')}'),
   };
 
   WhistMatch toMatch(Random random) => WhistMatch.resume(

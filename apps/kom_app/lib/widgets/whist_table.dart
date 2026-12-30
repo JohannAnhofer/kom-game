@@ -1,3 +1,4 @@
+import 'package:card_core/card_core.dart' show tr;
 import 'package:material_ui/material_ui.dart';
 import 'package:whist_core/whist_core.dart' as core;
 
@@ -38,9 +39,12 @@ class WhistTable extends StatelessWidget {
     listenable: game,
     builder: (context, _) => TableScaffold(
       game: game,
-      title:
-          '${game.rules.rubber ? 'Partie ${game.gameNumber}' : 'Runde ${game.roundNumber}'}, '
-          'bis ${game.rules.target} Punkte',
+      title: tr(
+        '${game.rules.rubber ? 'Partie ${game.gameNumber}' : 'Runde ${game.roundNumber}'}, '
+            'bis ${game.rules.target} Punkte',
+        '${game.rules.rubber ? 'Game ${game.gameNumber}' : 'Round ${game.roundNumber}'}, '
+            'up to ${game.rules.target} points',
+      ),
       banner: banner,
       table: TableView(
         // Neue Partie, neuer Tisch.
@@ -77,7 +81,11 @@ class WhistTable extends StatelessWidget {
         const SizedBox(width: 6),
         FilledButton(
           onPressed: game.nextRound,
-          child: Text(game.isGameOver ? 'Nächste Partie' : 'Nächste Runde'),
+          child: Text(
+            game.isGameOver
+                ? tr('Nächste Partie', 'Next game')
+                : tr('Nächste Runde', 'Next round'),
+          ),
         ),
       ],
     ],
@@ -89,7 +97,7 @@ class WhistTable extends StatelessWidget {
                 thumpHaptic(context);
                 game.playSelected();
               },
-        child: const Text('Legen'),
+        child: Text(tr('Legen', 'Play')),
       ),
     ],
   };
@@ -100,42 +108,55 @@ class WhistTable extends StatelessWidget {
   String get _prompt {
     if (game.stage == TableStage.roundOver) return nextRoundHint ?? '';
     if (game.stage == TableStage.yourTurn) {
-      if (game.selected.isNotEmpty) return 'Noch einmal tippen zum Legen';
+      if (game.selected.isNotEmpty) {
+        return tr('Noch einmal tippen zum Legen', 'Tap again to play');
+      }
       final led = game.led;
-      if (led == null) return 'Du spielst an';
+      if (led == null) return tr('Du spielst an', 'You lead');
       final follows = game.hand.any((c) => c.suit == led);
       return follows
-          ? 'Bediene ${suitName(led)}'
-          : 'Kein ${suitName(led)}: trumpfen oder abwerfen';
+          ? tr(
+              'Bediene ${suitName(led)}',
+              'Follow suit: ${suitName(led).toLowerCase()}',
+            )
+          : tr(
+              'Kein ${suitName(led)}: trumpfen oder abwerfen',
+              'No ${suitName(led).toLowerCase()}: trump or discard',
+            );
     }
     final message = game.message;
     if (message != null) return message;
     final p = game.active;
     if (p == null || p == game.human) return '';
-    return '${game.nameOf(p)} ist dran';
+    return tr('${game.nameOf(p)} ist dran', "It's ${game.nameOf(p)}'s turn");
   }
 
   SeatLook _seat(int player) {
     final name = game.nameOf(player);
     final partner = !game.watching && player == WhistController.partner;
     final role = game.watching
-        ? 'mit ${game.nameOf((player + 2) % core.whistPlayers)}'
+        ? tr(
+            'mit ${game.nameOf((player + 2) % core.whistPlayers)}',
+            'with ${game.nameOf((player + 2) % core.whistPlayers)}',
+          )
         : partner
-        ? 'Partner'
-        : 'Gegner';
+        ? tr('Partner', 'partner')
+        : tr('Gegner', 'opponent');
     final note = game.noteOf(player);
     final active = game.active == player;
     final deals = game.dealer == player;
     return SeatLook(
       name: name,
       // Neben einem Namen ist dafür kein Platz.
-      line: note ?? (deals && !game.watching ? '$role, gibt' : role),
+      line:
+          note ??
+          (deals && !game.watching ? tr('$role, gibt', '$role, dealer') : role),
       spoken: [
         name,
         role,
-        if (deals) 'gibt',
+        if (deals) tr('gibt', 'dealer'),
         ?note,
-        if (active) 'ist dran',
+        if (active) tr('ist dran', 'to play'),
       ].join(', '),
       active: active,
       sash: partner
@@ -153,11 +174,17 @@ class _TrumpCorner extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Semantics(
     label: game.trumpTaken
-        ? 'Trumpf: ${suitName(game.trump)}'
-        : 'Trumpfkarte: ${cardName(game.trumpCard)}',
+        ? tr(
+            'Trumpf: ${suitName(game.trump)}',
+            'Trumps: ${suitName(game.trump)}',
+          )
+        : tr(
+            'Trumpfkarte: ${cardName(game.trumpCard)}',
+            'Trump card: ${cardName(game.trumpCard)}',
+          ),
     excludeSemantics: true,
     child: TableCorner(
-      label: 'Trumpf',
+      label: tr('Trumpf', 'Trumps'),
       child: game.trumpTaken
           ? SuitIcon(game.trump)
           : PlayingCard(card: game.trumpCard, width: 34),
@@ -172,12 +199,19 @@ class _TricksCorner extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Semantics(
     label: game.watching
-        ? 'Stiche: ${_pair(game, 0)} ${game.tricks[0]}, '
-              '${_pair(game, 1)} ${game.tricks[1]}'
-        : 'Stiche: ihr ${game.tricks[0]}, Gegner ${game.tricks[1]}',
+        ? tr(
+            'Stiche: ${_pair(game, 0)} ${game.tricks[0]}, '
+                '${_pair(game, 1)} ${game.tricks[1]}',
+            'Tricks: ${_pair(game, 0)} ${game.tricks[0]}, ${_pair(game, 1)} '
+                '${game.tricks[1]}',
+          )
+        : tr(
+            'Stiche: ihr ${game.tricks[0]}, Gegner ${game.tricks[1]}',
+            'Tricks: you ${game.tricks[0]}, opponents ${game.tricks[1]}',
+          ),
     excludeSemantics: true,
     child: TableCorner(
-      label: 'Stiche',
+      label: tr('Stiche', 'Tricks'),
       child: Text(
         '${game.tricks[0]} : ${game.tricks[1]}',
         textScaler: TextScaler.noScaling,
@@ -200,16 +234,32 @@ class _ResultPanel extends StatelessWidget {
     final won = game.isGameOver
         ? game.scores[0] > game.scores[1]
         : game.tricks[0] > game.tricks[1];
-    final prize = game.rules.rubber ? 'den Robber' : 'die Partie';
-    final part = game.isGameOver ? 'Partie ${game.gameNumber}' : 'Die Runde';
+    final prize = game.rules.rubber
+        ? tr('den Robber', 'the rubber')
+        : tr('die Partie', 'the game');
+    final part = game.isGameOver
+        ? tr('Partie ${game.gameNumber}', 'Game ${game.gameNumber}')
+        : tr('Die Runde', 'The round');
     final winners = _pair(game, won ? 0 : 1);
     final heading = switch ((over, won)) {
-      (true, _) when game.watching => '$winners gewinnen $prize',
-      (false, _) when game.watching => '$part geht an $winners',
-      (true, true) => 'Ihr gewinnt $prize',
-      (true, false) => 'Die Gegner gewinnen $prize',
-      (false, true) => '$part geht an euch',
-      (false, false) => '$part geht an die Gegner',
+      (true, _) when game.watching => tr(
+        '$winners gewinnen $prize',
+        '$winners win $prize',
+      ),
+      (false, _) when game.watching => tr(
+        '$part geht an $winners',
+        '$part goes to $winners',
+      ),
+      (true, true) => tr('Ihr gewinnt $prize', 'You win $prize'),
+      (true, false) => tr(
+        'Die Gegner gewinnen $prize',
+        'The opponents win $prize',
+      ),
+      (false, true) => tr('$part geht an euch', '$part goes to your side'),
+      (false, false) => tr(
+        '$part geht an die Gegner',
+        '$part goes to the opponents',
+      ),
     };
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -232,8 +282,10 @@ class _ResultPanel extends StatelessWidget {
 }
 
 /// Die beiden Spieler des Paars [team].
-String _pair(WhistController game, int team) =>
-    '${game.nameOf(team)} und ${game.nameOf(team + 2)}';
+String _pair(WhistController game, int team) => tr(
+  '${game.nameOf(team)} und ${game.nameOf(team + 2)}',
+  '${game.nameOf(team)} and ${game.nameOf(team + 2)}',
+);
 
 Widget _scores(WhistController game, {required bool withRound}) => WhistScores(
   game: game,
@@ -279,7 +331,11 @@ class WhistScores extends StatelessWidget {
     mainAxisSize: MainAxisSize.min,
     children: [
       for (var side = 0; side < sides.length; side++)
-        _row(side, sides[side].map(game.nameOf).join(' und '), tricks?[side]),
+        _row(
+          side,
+          sides[side].map(game.nameOf).join(tr(' und ', ' and ')),
+          tricks?[side],
+        ),
     ],
   );
 
@@ -305,8 +361,11 @@ class WhistScores extends StatelessWidget {
               if (tricks != null)
                 Text(
                   [
-                    tricks == 1 ? '1 Stich' : '$tricks Stiche',
-                    if (honours > 0) '$honours für Honneurs',
+                    tricks == 1
+                        ? tr('1 Stich', '1 trick')
+                        : tr('$tricks Stiche', '$tricks tricks'),
+                    if (honours > 0)
+                      tr('$honours für Honneurs', '$honours for honours'),
                   ].join(', '),
                   style: const TextStyle(fontSize: 15),
                 ),
@@ -324,12 +383,14 @@ class WhistScores extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
               Text(
-                '${scores[side]} Pkt.',
+                tr('${scores[side]} Pkt.', '${scores[side]} pts'),
                 style: const TextStyle(fontSize: 16),
               ),
               if (games?[side] case final won?)
                 Text(
-                  won == 1 ? '1 Partie' : '$won Partien',
+                  won == 1
+                      ? tr('1 Partie', '1 game')
+                      : tr('$won Partien', '$won games'),
                   maxLines: 1,
                   style: const TextStyle(fontSize: 15),
                 ),

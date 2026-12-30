@@ -1,4 +1,5 @@
 import 'package:card_core/card_core.dart' as core;
+import 'package:card_core/card_core.dart' show tr;
 import 'package:material_ui/material_ui.dart';
 
 import '../app_settings.dart';
@@ -90,7 +91,9 @@ class _LocalTableScreenState extends State<LocalTableScreen> {
       }
     });
     host.connect(hostEnd);
-    playerEnd.send(const core.HelloMessage(name: 'Du', token: 'du').toJson());
+    playerEnd.send(
+      core.HelloMessage(name: tr('Du', 'You'), token: 'du').toJson(),
+    );
   }
 
   void _playAgain() {
@@ -136,9 +139,12 @@ class _LocalTableScreenState extends State<LocalTableScreen> {
         child: widget.buildTable(game, [
           OutlinedButton(
             onPressed: () => Navigator.of(context).pop(),
-            child: const Text('Zum Start'),
+            child: Text(tr('Zum Start', 'Back to start')),
           ),
-          FilledButton(onPressed: _playAgain, child: const Text('Neue Partie')),
+          FilledButton(
+            onPressed: _playAgain,
+            child: Text(tr('Neue Partie', 'New game')),
+          ),
         ]),
       ),
     );

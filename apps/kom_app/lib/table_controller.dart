@@ -183,7 +183,7 @@ abstract class TableController extends CardTableController {
         roundNumber,
         nameOf,
         human: human,
-        openingTitle: 'Dein Tausch',
+        openingTitle: tr('Dein Tausch', 'Your exchange'),
         onlyLastTrick: true,
       ),
     );
@@ -191,9 +191,23 @@ abstract class TableController extends CardTableController {
     log.opening.clear();
     if (exchange case final ex?) {
       log.opening.addAll([
-        (log.does(ex.from, 'gibst ab', 'gibt ab'), ex.forced),
+        (
+          log.does(
+            ex.from,
+            tr('gibst ab', 'give away'),
+            tr('gibt ab', 'gives away'),
+          ),
+          ex.forced,
+        ),
         if (ex.returned case final returned?)
-          (log.does(ex.to, 'gibst zurück', 'gibt zurück'), returned),
+          (
+            log.does(
+              ex.to,
+              tr('gibst zurück', 'give back'),
+              tr('gibt zurück', 'gives back'),
+            ),
+            returned,
+          ),
       ]);
     }
     return log;
@@ -223,7 +237,9 @@ abstract class TableController extends CardTableController {
     };
     stage = TableStage.watching;
     active = leader;
-    message = leader == human ? null : '${nameOf(leader)} spielt an';
+    message = leader == human
+        ? null
+        : tr('${nameOf(leader)} spielt an', '${nameOf(leader)} leads');
     addDealSteps(shuffle: !exchanged);
   }
 
@@ -258,8 +274,10 @@ abstract class TableController extends CardTableController {
         addStep(automatic ? 380 : 480, () {
           active = p;
           passed.add(p);
-          _course.sitOut(p, 'Gepasst');
-          if (p == human && automatic) message = 'Du hast nichts Höheres';
+          _course.sitOut(p, tr('Gepasst', 'Passed'));
+          if (p == human && automatic) {
+            message = tr('Du hast nichts Höheres', 'You have nothing higher');
+          }
           if (!automatic) {
             remark(TauntOccasion.scaredOff, [pile.last.player]);
           }
@@ -269,8 +287,8 @@ abstract class TableController extends CardTableController {
         addStep(480, () {
           sweepTo = p;
           message = p == human
-              ? 'Der Stich gehört dir'
-              : 'Stich für ${nameOf(p)}';
+              ? tr('Der Stich gehört dir', 'The trick is yours')
+              : tr('Stich für ${nameOf(p)}', 'Trick for ${nameOf(p)}');
           _course.win(p);
           remark(TauntOccasion.trickWon, [p]);
         });
@@ -284,7 +302,12 @@ abstract class TableController extends CardTableController {
         addStep(500, () {
           places[p] = place;
           _course.finish(p, place);
-          if (p == human) message = 'Du bist fertig: Platz ${place + 1}';
+          if (p == human) {
+            message = tr(
+              'Du bist fertig: Platz ${place + 1}',
+              'You are finished: place ${place + 1}',
+            );
+          }
           _remarkOnFinish(p, place);
         });
     }

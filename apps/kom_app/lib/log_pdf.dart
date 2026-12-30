@@ -1,6 +1,7 @@
 import 'dart:ui' as ui;
 
 import 'package:card_core/card_core.dart' as core;
+import 'package:card_core/card_core.dart' show tr;
 import 'package:collection/collection.dart';
 import 'package:flutter/services.dart';
 import 'package:pdf/pdf.dart';
@@ -32,48 +33,61 @@ Future<Uint8List> roundLogPdf({
     await pictures.add(log);
   }
   String two(int n) => '$n'.padLeft(2, '0');
-  final date =
-      '${two(time.day)}.${two(time.month)}.${time.year}, '
-      '${two(time.hour)}:${two(time.minute)} Uhr';
+  final date = tr(
+    '${two(time.day)}.${two(time.month)}.${time.year}, '
+        '${two(time.hour)}:${two(time.minute)} Uhr',
+    '${time.year}-${two(time.month)}-${two(time.day)}, '
+        '${two(time.hour)}:${two(time.minute)}',
+  );
   final page = _LogPages(pictures, display);
-  final pdf = Document(title: 'Protokoll $game', creator: 'Cards of Magic')
-    ..addPage(
-      MultiPage(
-        pageTheme: PageTheme(
-          pageFormat: PdfPageFormat.a4,
-          margin: const EdgeInsets.symmetric(horizontal: 48, vertical: 42),
-          theme: ThemeData.withFont(base: text, bold: bold).copyWith(
-            defaultTextStyle: TextStyle(
-              font: text,
-              fontNormal: text,
-              fontBold: bold,
-              fontSize: 11,
-              color: _ink,
+  final pdf =
+      Document(
+        title: tr('Protokoll $game', 'Log $game'),
+        creator: 'Cards of Magic',
+      )..addPage(
+        MultiPage(
+          pageTheme: PageTheme(
+            pageFormat: PdfPageFormat.a4,
+            margin: const EdgeInsets.symmetric(horizontal: 48, vertical: 42),
+            theme: ThemeData.withFont(base: text, bold: bold).copyWith(
+              defaultTextStyle: TextStyle(
+                font: text,
+                fontNormal: text,
+                fontBold: bold,
+                fontSize: 11,
+                color: _ink,
+              ),
             ),
           ),
-        ),
-        // Lange Partien haben viele Seiten.
-        maxPages: 1000,
-        footer: (context) => Container(
-          alignment: Alignment.centerRight,
-          margin: const EdgeInsets.only(top: 10),
-          child: Text(
-            '$game, Seite ${context.pageNumber} von ${context.pagesCount}',
-            style: const TextStyle(fontSize: 9, color: _faint),
+          // Lange Partien haben viele Seiten.
+          maxPages: 1000,
+          footer: (context) => Container(
+            alignment: Alignment.centerRight,
+            margin: const EdgeInsets.only(top: 10),
+            child: Text(
+              tr(
+                '$game, Seite ${context.pageNumber} von ${context.pagesCount}',
+                '$game, page ${context.pageNumber} of ${context.pagesCount}',
+              ),
+              style: const TextStyle(fontSize: 9, color: _faint),
+            ),
           ),
+          build: (context) => [
+            Text(tr('Protokoll $game', 'Log $game'), style: page.heading(24)),
+            SizedBox(height: 4),
+            Text(
+              tr(
+                'Cards of Magic, $date. '
+                    '„Du“ ist ${you.isEmpty ? 'die Person, die das Protokoll geteilt hat' : you}.',
+                'Cards of Magic, $date. “You” is '
+                    '${you.isEmpty ? 'the person who shared this log' : you}.',
+              ),
+              style: const TextStyle(color: _faint),
+            ),
+            for (final log in rounds) ...page.round(log),
+          ],
         ),
-        build: (context) => [
-          Text('Protokoll $game', style: page.heading(24)),
-          SizedBox(height: 4),
-          Text(
-            'Cards of Magic, $date. '
-            '„Du“ ist ${you.isEmpty ? 'die Person, die das Protokoll geteilt hat' : you}.',
-            style: const TextStyle(color: _faint),
-          ),
-          for (final log in rounds) ...page.round(log),
-        ],
-      ),
-    );
+      );
   return pdf.save();
 }
 
@@ -166,10 +180,15 @@ class _LogPages {
       ..._title(log.openingTitle),
       for (final line in log.opening) _line(line, log),
     ],
-    ..._title('Gespielte Karten'),
-    if (log.course.isEmpty) Text('Noch keine'),
+    ..._title(tr('Gespielte Karten', 'Cards played')),
+    if (log.course.isEmpty) Text(tr('Noch keine', 'None yet')),
     if (log.hidesOlder)
-      Text('Ältere Stiche sind bis zum Ende der Runde verdeckt.'),
+      Text(
+        tr(
+          'Ältere Stiche sind bis zum Ende der Runde verdeckt.',
+          'Older tricks stay hidden until the end of the round.',
+        ),
+      ),
     for (final row in log.rows)
       if (row case (final int number, final LogTrick trick))
         ..._trick(number, trick, log)
@@ -228,7 +247,11 @@ class _LogPages {
           ),
     ];
     final notes = [
-      if (!visible) 'verdeckt bis zum Ende der Runde',
+      if (!visible)
+        tr(
+          'verdeckt bis zum Ende der Runde',
+          'hidden until the end of the round',
+        ),
       if (visible)
         for (final MapEntry(key: reason, value: players) in trick.idle.entries)
           '$reason: ${players.map(log.nameOf).join(', ')}',
@@ -263,10 +286,12 @@ class _LogPages {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             SizedBox(height: 8),
-                            Text('$number. Stich'),
+                            Text(tr('$number. Stich', 'Trick $number')),
                             if (winner != null || !log.isOver)
                               Text(
-                                winner == null ? 'offen' : log.nameOf(winner),
+                                winner == null
+                                    ? tr('offen', 'open')
+                                    : log.nameOf(winner),
                                 maxLines: 1,
                                 style: TextStyle(fontWeight: FontWeight.bold),
                               ),

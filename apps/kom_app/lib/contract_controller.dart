@@ -277,8 +277,8 @@ class ContractController extends HostedTableController<ContractSnapshot> {
     active = table.caller;
     message = _does(
       table.caller,
-      'bestimmst den Trumpf',
-      'bestimmt den Trumpf',
+      tr('bestimmst den Trumpf', 'name trumps'),
+      tr('bestimmt den Trumpf', 'names trumps'),
     );
   }
 
@@ -287,18 +287,22 @@ class ContractController extends HostedTableController<ContractSnapshot> {
     final what = switch (board.call) {
       ContractCall(contract: Contract.normal, :final fromHand) =>
         pairs
-            ? 'normal'
+            ? tr('normal', 'a normal game')
             : fromHand
-            ? 'allein ohne Talon'
-            : 'allein',
+            ? tr('allein ohne Talon', 'alone without talon')
+            : tr('allein', 'alone'),
       final call => call.label,
     };
-    return _does(board.declarer, 'spielst $what', 'spielt $what');
+    return _does(
+      board.declarer,
+      tr('spielst $what', 'play $what'),
+      tr('spielt $what', 'plays $what'),
+    );
   }
 
   /// „Du sagst“ oder „Resi sagt“.
   String _does(int player, String you, String other) =>
-      player == human ? 'Du $you' : '${nameOf(player)} $other';
+      player == human ? tr('Du $you', 'You $you') : '${nameOf(player)} $other';
 
   @override
   void enqueue(ContractEvent event) {
@@ -314,8 +318,16 @@ class ContractController extends HostedTableController<ContractSnapshot> {
           makeSound(CardSound.deal);
           final name = suitName(suit);
           message = turned == null
-              ? _does(p, 'rufst $name', 'ruft $name')
-              : _does(p, 'schlägst auf: $name', 'schlägt auf: $name');
+              ? _does(
+                  p,
+                  tr('rufst $name', 'call $name'),
+                  tr('ruft $name', 'calls $name'),
+                )
+              : _does(
+                  p,
+                  tr('schlägst auf: $name', 'turn up: $name'),
+                  tr('schlägt auf: $name', 'turns up: $name'),
+                );
         });
       case ContractBid(:final call):
         addStep(time, () {
@@ -325,15 +337,15 @@ class ContractController extends HostedTableController<ContractSnapshot> {
           if (raises) {
             message = _does(
               p,
-              'erhöhst auf ${call!.label}',
-              'erhöht auf ${call.label}',
+              tr('erhöhst auf ${call!.label}', 'raise to ${call.label}'),
+              tr('erhöht auf ${call.label}', 'raises to ${call.label}'),
             );
             return;
           }
           // Mit Talon sagt das erst, wer ihn nimmt.
           message = switch (board.step) {
-            ContractStep.bid ||
-            ContractStep.discard => '${nameOf(p)}: ${call?.label ?? 'weiter'}',
+            ContractStep.bid || ContractStep.discard =>
+              '${nameOf(p)}: ${call?.label ?? tr('weiter', 'pass')}',
             _ => _playsContract,
           };
           _remarkOnResult();
@@ -368,15 +380,25 @@ class ContractController extends HostedTableController<ContractSnapshot> {
           active = p;
           if (!said) return;
           final what = board.factor == 2
-              ? 'spritzt: doppelt'
-              : 'spritzt zurück: vierfach';
+              ? tr(
+                  'spritzt: doppelt',
+                  '${p == human ? 'double' : 'doubles'}: counts ×2',
+                )
+              : tr(
+                  'spritzt zurück: vierfach',
+                  '${p == human ? 'redouble' : 'redoubles'}: counts ×4',
+                );
           message = '${nameOf(p)} $what';
         });
       case ContractClaimed():
         addStep(time, () {
           board.apply(event);
           active = p;
-          message = _does(p, 'meldest 66', 'meldet 66');
+          message = _does(
+            p,
+            tr('meldest 66', 'claim 66'),
+            tr('meldet 66', 'claims 66'),
+          );
           _remarkOnResult();
         });
       case ContractLaidDown(:final hands):
@@ -387,7 +409,7 @@ class ContractController extends HostedTableController<ContractSnapshot> {
           // Die offenen Karten kommen an die Stelle des angefangenen Stichs.
           pile.clear();
           addToPile(p, schnapsenSorted(hands[p]));
-          message = '${nameOf(p)}: Aufgelegt!';
+          message = tr('${nameOf(p)}: Aufgelegt!', '${nameOf(p)}: laid down!');
           _remarkOnResult();
         });
       case ContractPlayed(:final card, :final meld):
@@ -399,7 +421,11 @@ class ContractController extends HostedTableController<ContractSnapshot> {
           addToPile(p, [card], meld: pairMeld(card, meld));
           message = meld == 0
               ? null
-              : _does(p, 'sagst $meld an', 'sagt $meld an');
+              : _does(
+                  p,
+                  tr('sagst $meld an', 'declare $meld'),
+                  tr('sagt $meld an', 'declares $meld'),
+                );
           notePlay([card]);
           if (meld > 0) {
             remark(TauntOccasion.melded, [p]);
@@ -418,10 +444,13 @@ class ContractController extends HostedTableController<ContractSnapshot> {
           final helps = pairs && board.contract == Contract.normal;
           final partner = (p + 2) % 4;
           message = p == human
-              ? 'Dein Stich'
+              ? tr('Dein Stich', 'Your trick')
               : helps && partner == human
-              ? 'Stich für euch durch ${nameOf(p)}'
-              : 'Stich für ${nameOf(p)}';
+              ? tr(
+                  'Stich für euch durch ${nameOf(p)}',
+                  'Trick for you both, won by ${nameOf(p)}',
+                )
+              : tr('Stich für ${nameOf(p)}', 'Trick for ${nameOf(p)}');
           if (board.result == null) {
             remark(TauntOccasion.trickWon, [p]);
             if (helps) remark(TauntOccasion.partnerTrick, [partner]);

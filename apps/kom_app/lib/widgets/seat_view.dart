@@ -1,3 +1,4 @@
+import 'package:card_core/card_core.dart' show tr;
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -15,7 +16,7 @@ class SeatLook {
     this.active = false,
     this.cards,
     this.passed = false,
-    this.passedText = 'passt',
+    this.passedText,
     this.out = false,
     this.place,
     this.sash = const [],
@@ -37,7 +38,7 @@ class SeatLook {
   final bool passed;
 
   /// Steht am Platz, wenn [passed] gilt.
-  final String passedText;
+  final String? passedText;
 
   /// Spielt nicht mehr mit.
   final bool out;
@@ -131,7 +132,7 @@ class SeatView extends StatelessWidget {
                 scale: passed && place == null ? 1 : 0,
                 duration: motion(context, 160),
                 curve: Curves.easeOutBack,
-                child: _Badge(text: look.passedText),
+                child: _Badge(text: look.passedText ?? tr('passt', 'passes')),
               ),
             ),
             Positioned(

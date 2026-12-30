@@ -1,3 +1,4 @@
+import 'package:card_core/card_core.dart' show tr;
 import 'package:kom_games/kom_games.dart';
 import 'package:krone_core/krone_core.dart'
     show KroneRules, kroneMaxPlayers, kroneMinPlayers, kronePackCount;
@@ -41,16 +42,21 @@ class HomeScreen extends StatelessWidget {
       final sure = await showDialog<bool>(
         context: context,
         builder: (context) => AlertDialog(
-          title: const Text('Neue Partie beginnen?'),
-          content: const Text('Die angefangene Partie geht dabei verloren.'),
+          title: Text(tr('Neue Partie beginnen?', 'Start a new game?')),
+          content: Text(
+            tr(
+              'Die angefangene Partie geht dabei verloren.',
+              'The game in progress will be lost.',
+            ),
+          ),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(context, false),
-              child: const Text('Abbrechen'),
+              child: Text(tr('Abbrechen', 'Cancel')),
             ),
             FilledButton(
               onPressed: () => Navigator.pop(context, true),
-              child: const Text('Neue Partie'),
+              child: Text(tr('Neue Partie', 'New game')),
             ),
           ],
         ),
@@ -81,31 +87,46 @@ class HomeScreen extends StatelessWidget {
         final saved = settings.savedGame;
         if (saved == null) return null;
         return (
-          'Fortsetzen: Runde ${saved.completedRounds + 1} '
-              'von ${saved.setup.settings.rounds}',
+          tr(
+            'Fortsetzen: Runde ${saved.completedRounds + 1} '
+                'von ${saved.setup.settings.rounds}',
+            'Continue: round ${saved.completedRounds + 1} of '
+                '${saved.setup.settings.rounds}',
+          ),
           GameScreen(setup: saved.setup, resumeFrom: saved),
         );
       case GameKind.whist:
         final saved = settings.savedWhist;
         if (saved == null) return null;
         return (
-          'Fortsetzen: ${saved.next}, ${saved.summary}',
+          tr(
+            'Fortsetzen: ${saved.next}, ${saved.summary}',
+            'Continue: ${saved.next}, ${saved.summary}',
+          ),
           WhistScreen(setup: saved.setup, resumeFrom: saved),
         );
       case GameKind.schnapsen:
         final saved = settings.savedSchnapsen;
         if (saved == null) return null;
         return (
-          'Fortsetzen: Runde ${saved.completedRounds + 1}, '
-              'Stand ${saved.standing}',
+          tr(
+            'Fortsetzen: Runde ${saved.completedRounds + 1}, '
+                'Stand ${saved.standing}',
+            'Continue: round ${saved.completedRounds + 1}, score '
+                '${saved.standing}',
+          ),
           SchnapsenScreen(setup: saved.setup, resumeFrom: saved),
         );
       case GameKind.krone:
         final saved = settings.savedKrone;
         if (saved == null) return null;
         return (
-          'Fortsetzen: Runde ${saved.completedRounds + 1} '
-              'von ${saved.setup.rules.rounds}',
+          tr(
+            'Fortsetzen: Runde ${saved.completedRounds + 1} '
+                'von ${saved.setup.rules.rounds}',
+            'Continue: round ${saved.completedRounds + 1} of '
+                '${saved.setup.rules.rounds}',
+          ),
           KroneScreen(setup: saved.setup, resumeFrom: saved),
         );
     }
@@ -134,16 +155,27 @@ class HomeScreen extends StatelessWidget {
                 // Hochkant auf dem Tablet ist die Spielauswahl sonst zu lang.
                 compact: box.maxHeight < (box.maxWidth > 600 ? 1000 : 700),
                 subtitle: switch (settings.game) {
-                  GameKind.praesident => 'Präsident mit Rommé-Karten',
+                  GameKind.praesident => tr(
+                    'Präsident mit Rommé-Karten',
+                    'President with rummy cards',
+                  ),
                   GameKind.whist => settings.whistSetup.title,
                   GameKind.schnapsen =>
                     switch (settings.schnapsenSetup.players) {
-                      2 => 'Schnapsen zu zweit',
-                      3 => 'Schnapsen zu dritt mit Ansagen',
-                      _ => 'Bauernschnapsen zu viert',
+                      2 => tr('Schnapsen zu zweit', 'Schnapsen for two'),
+                      3 => tr(
+                        'Schnapsen zu dritt mit Ansagen',
+                        'Schnapsen for three with bidding',
+                      ),
+                      _ => tr(
+                        'Bauernschnapsen zu viert',
+                        'Bauernschnapsen for four',
+                      ),
                     },
-                  GameKind.krone =>
+                  GameKind.krone => tr(
                     '${GameKind.krone.label}: Der Kampf um die Krone',
+                    '${GameKind.krone.label}: The Battle for the Crown',
+                  ),
                 },
               );
               final form = Column(
@@ -163,19 +195,21 @@ class HomeScreen extends StatelessWidget {
                   if (resume == null)
                     FilledButton(
                       onPressed: () => _newGame(context, settings),
-                      child: const Text('Neue Partie'),
+                      child: Text(tr('Neue Partie', 'New game')),
                     )
                   else
                     OutlinedButton(
                       onPressed: () => _newGame(context, settings),
-                      child: const Text('Neue Partie'),
+                      child: Text(tr('Neue Partie', 'New game')),
                     ),
                   if (canHost || canJoin) ...[
                     const SizedBox(height: 10),
                     OutlinedButton.icon(
                       onPressed: () => _open(context, const LanScreen()),
                       icon: const Icon(Icons.wifi),
-                      label: const Text('Gemeinsam im WLAN'),
+                      label: Text(
+                        tr('Gemeinsam im WLAN', 'Play together on Wi-Fi'),
+                      ),
                     ),
                   ],
                   if (onlineServer case final server?) ...[
@@ -184,7 +218,7 @@ class HomeScreen extends StatelessWidget {
                       onPressed: () =>
                           _open(context, OnlineScreen(server: server)),
                       icon: const Icon(Icons.public),
-                      label: const Text('Online spielen'),
+                      label: Text(tr('Online spielen', 'Play online')),
                     ),
                   ],
                   const SizedBox(height: 8),
@@ -197,14 +231,14 @@ class HomeScreen extends StatelessWidget {
                         ),
                         onPressed: () =>
                             _open(context, RulesScreen(game: settings.game)),
-                        child: const Text('Spielregeln'),
+                        child: Text(tr('Spielregeln', 'Rules')),
                       ),
                       TextButton(
                         style: TextButton.styleFrom(
                           foregroundColor: KomColors.paper,
                         ),
                         onPressed: () => _open(context, const SettingsScreen()),
-                        child: const Text('Einstellungen'),
+                        child: Text(tr('Einstellungen', 'Settings')),
                       ),
                     ],
                   ),
@@ -306,7 +340,7 @@ class SetupForm extends StatelessWidget {
         child: Column(
           children: [
             ChoiceRow<GameKind>(
-              label: 'Spiel',
+              label: tr('Spiel', 'Game'),
               values: GameKind.values,
               text: (g) => g.label,
               perRow: 2,
@@ -339,14 +373,14 @@ class _WhistForm extends StatelessWidget {
     return Column(
       children: [
         ChoiceRow<WhistVariant>(
-          label: 'Variante',
+          label: tr('Variante', 'Variant'),
           values: WhistVariant.values,
           text: (v) => v.label,
           selected: setup.variant,
           onChanged: (v) => settings.whistSetup = setup.copyWith(variant: v),
         ),
         ChoiceRow<BotLevel>(
-          label: 'Spielstärke',
+          label: tr('Spielstärke', 'Difficulty'),
           values: BotLevel.values,
           text: (l) => l.label,
           selected: setup.level,
@@ -354,7 +388,7 @@ class _WhistForm extends StatelessWidget {
         ),
         switch (setup.variant) {
           WhistVariant.knockout => ChoiceRow<int>(
-            label: 'Spieler',
+            label: tr('Spieler', 'Players'),
             values: [
               for (var n = knockoutMinPlayers; n <= knockoutMaxPlayers; n++) n,
             ],
@@ -364,7 +398,7 @@ class _WhistForm extends StatelessWidget {
                 settings.whistSetup = setup.copyWith(knockoutPlayers: n),
           ),
           WhistVariant.solo => ChoiceRow<int>(
-            label: 'Runden',
+            label: tr('Runden', 'Rounds'),
             values: SoloRules.lengths,
             text: (n) => '$n',
             selected: setup.soloRules.rounds,
@@ -373,7 +407,7 @@ class _WhistForm extends StatelessWidget {
             ),
           ),
           WhistVariant.classic || WhistVariant.duel => ChoiceRow<int>(
-            label: 'Punkte zum Sieg',
+            label: tr('Punkte zum Sieg', 'Points to win'),
             values: WhistRules.targets,
             text: (n) => '$n',
             selected: setup.rules.target,
@@ -384,8 +418,11 @@ class _WhistForm extends StatelessWidget {
         },
         if (setup.variant == WhistVariant.classic)
           SwitchRow(
-            label: 'Honneurs',
-            hint: 'Punkte für Ass, König, Dame und Bube in Trumpf',
+            label: tr('Honneurs', 'Honours'),
+            hint: tr(
+              'Punkte für Ass, König, Dame und Bube in Trumpf',
+              'Points for ace, king, queen and jack of trumps',
+            ),
             value: setup.rules.honours,
             onChanged: (on) => settings.whistSetup = setup.copyWith(
               rules: setup.rules.copyWith(honours: on),
@@ -393,8 +430,11 @@ class _WhistForm extends StatelessWidget {
           ),
         if (setup.variant == WhistVariant.classic)
           SwitchRow(
-            label: 'Robber',
-            hint: 'Zwei gewonnene Partien entscheiden',
+            label: tr('Robber', 'Rubber'),
+            hint: tr(
+              'Zwei gewonnene Partien entscheiden',
+              'Two games won decide',
+            ),
             value: setup.rules.rubber,
             onChanged: (on) => settings.whistSetup = setup.copyWith(
               rules: setup.rules.copyWith(rubber: on),
@@ -416,7 +456,7 @@ class _SchnapsenForm extends StatelessWidget {
     return Column(
       children: [
         ChoiceRow<int>(
-          label: 'Spieler',
+          label: tr('Spieler', 'Players'),
           values: [
             for (
               var n = SchnapsenSetup.minPlayers;
@@ -431,7 +471,7 @@ class _SchnapsenForm extends StatelessWidget {
               settings.schnapsenSetup = setup.copyWith(players: n),
         ),
         ChoiceRow<BotLevel>(
-          label: 'Spielstärke',
+          label: tr('Spielstärke', 'Difficulty'),
           values: BotLevel.values,
           text: (l) => l.label,
           selected: setup.level,
@@ -459,31 +499,34 @@ class _KroneForm extends StatelessWidget {
     return Column(
       children: [
         ChoiceRow<int>(
-          label: 'Spieler',
+          label: tr('Spieler', 'Players'),
           values: [for (var n = kroneMinPlayers; n <= kroneMaxPlayers; n++) n],
           text: (n) => '$n',
           selected: setup.players,
           onChanged: (n) => settings.kroneSetup = setup.copyWith(players: n),
         ),
         ChoiceRow<BotLevel>(
-          label: 'Spielstärke',
+          label: tr('Spielstärke', 'Difficulty'),
           values: BotLevel.values,
           text: (l) => l.label,
           selected: setup.level,
           onChanged: (l) => settings.kroneSetup = setup.copyWith(level: l),
         ),
         ChoiceRow<int>(
-          label: 'Runden',
+          label: tr('Runden', 'Rounds'),
           values: KroneRules.lengths,
           text: (n) => '$n',
           selected: setup.rules.rounds,
           onChanged: (n) => changeRules(setup.rules.copyWith(rounds: n)),
         ),
         MultiChoiceRow<int>(
-          label: 'Packs zu 55 Karten',
+          label: tr('Packs zu 55 Karten', 'Packs of 55 cards'),
           hint: cards > _roomyHand
-              ? 'Etwa $cards Karten für jeden. Auf dem Handy wird das eng.'
-              : 'Etwa $cards Karten für jeden',
+              ? tr(
+                  'Etwa $cards Karten für jeden. Auf dem Handy wird das eng.',
+                  'About $cards cards each. That gets tight on a phone.',
+                )
+              : tr('Etwa $cards Karten für jeden', 'About $cards cards each'),
           values: [for (var n = 1; n <= kronePackCount; n++) n],
           text: (n) => '$n',
           perRow: 5,
@@ -512,7 +555,9 @@ class _PraesidentForm extends StatelessWidget {
     return Column(
       children: [
         ChoiceRow<int>(
-          label: watching ? 'Spieler' : 'Gegner',
+          label: watching
+              ? tr('Spieler', 'Players')
+              : tr('Gegner', 'Opponents'),
           values: [
             for (var n = GameSetup.minPlayers; n <= GameSetup.maxPlayers; n++)
               n - 1,
@@ -529,7 +574,7 @@ class _PraesidentForm extends StatelessWidget {
           ),
         ),
         ChoiceRow<BotLevel>(
-          label: 'Spielstärke',
+          label: tr('Spielstärke', 'Difficulty'),
           values: BotLevel.values,
           text: (l) => l.label,
           selected: setup.level,
@@ -539,38 +584,51 @@ class _PraesidentForm extends StatelessWidget {
           data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
           child: ExpansionTile(
             tilePadding: EdgeInsets.zero,
-            title: const Text('Regeln der Partie'),
+            title: Text(tr('Regeln der Partie', 'Game rules')),
             subtitle: Text(
-              '${rules.rounds == 1 ? '1 Runde' : '${rules.rounds} Runden'}'
-              ' mit ${rules.packs} Päckchen',
+              tr(
+                '${rules.rounds == 1 ? '1 Runde' : '${rules.rounds} Runden'}'
+                    ' mit ${rules.packs} Päckchen',
+                '${rules.rounds == 1 ? '1 round' : '${rules.rounds} rounds'} with '
+                    '${rules.packs} ${rules.packs == 1 ? 'pack' : 'packs'}',
+              ),
             ),
             children: [
               StepperRow(
-                label: 'Runden',
+                label: tr('Runden', 'Rounds'),
                 value: rules.rounds,
                 min: 1,
                 max: GameSetup.maxRounds,
                 onChanged: (v) => changeRules(rules.copyWith(rounds: v)),
               ),
               StepperRow(
-                label: 'Päckchen zu 55 Karten',
-                hint:
-                    'etwa ${rules.packs * core.cardsPerPack ~/ setup.players}'
-                    ' Karten für jeden',
+                label: tr('Päckchen zu 55 Karten', 'Packs of 55 cards'),
+                hint: tr(
+                  'etwa ${rules.packs * core.cardsPerPack ~/ setup.players}'
+                      ' Karten für jeden',
+                  'about ${rules.packs * core.cardsPerPack ~/ setup.players} cards '
+                      'each',
+                ),
                 value: rules.packs,
                 min: 1,
                 max: GameSetup.maxPacks,
                 onChanged: (v) => changeRules(rules.copyWith(packs: v)),
               ),
               SwitchRow(
-                label: 'Joker als Platzhalter',
-                hint: 'Zum Beispiel: 9, 9 und Joker sind drei Neunen',
+                label: tr('Joker als Platzhalter', 'Jokers are wild'),
+                hint: tr(
+                  'Zum Beispiel: 9, 9 und Joker sind drei Neunen',
+                  'For example: 9, 9 and joker make three nines',
+                ),
                 value: rules.jokersAreWild,
                 onChanged: (v) => changeRules(rules.copyWith(jokersAreWild: v)),
               ),
               SwitchRow(
-                label: 'Jeder nur einmal',
-                hint: 'Der Stich endet, wenn jeder gelegt oder gepasst hat',
+                label: tr('Jeder nur einmal', 'One turn each'),
+                hint: tr(
+                  'Der Stich endet, wenn jeder gelegt oder gepasst hat',
+                  'The trick ends once everyone has played or passed',
+                ),
                 value: rules.oneTurnPerTrick,
                 onChanged: (v) =>
                     changeRules(rules.copyWith(oneTurnPerTrick: v)),
@@ -578,8 +636,11 @@ class _PraesidentForm extends StatelessWidget {
               // Kommt jeder nur einmal dran, gibt es kein Wiedereinsteigen.
               if (!rules.oneTurnPerTrick)
                 SwitchRow(
-                  label: 'Wiedereinsteigen',
-                  hint: 'Wer gepasst hat, darf im selben Stich wieder legen',
+                  label: tr('Wiedereinsteigen', 'Re-enter'),
+                  hint: tr(
+                    'Wer gepasst hat, darf im selben Stich wieder legen',
+                    'After passing you may play again in the same trick',
+                  ),
                   value: !rules.passIsFinal,
                   onChanged: (v) =>
                       changeRules(rules.copyWith(passIsFinal: !v)),

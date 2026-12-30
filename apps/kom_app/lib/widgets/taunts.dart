@@ -1,6 +1,6 @@
 import 'dart:math';
 
-import 'package:card_core/card_core.dart' show Taunt, tauntMenu;
+import 'package:card_core/card_core.dart' show Taunt, tauntMenu, tr;
 import 'package:material_ui/material_ui.dart';
 
 import '../card_table_controller.dart';
@@ -32,7 +32,7 @@ class TauntButton extends StatelessWidget {
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: game.taunts,
     builder: (context, _) => IconButton(
-      tooltip: 'Spruch bringen',
+      tooltip: tr('Spruch bringen', 'Say something'),
       onPressed: game.taunts.of(game.human) == null
           ? () => _choose(context)
           : null,

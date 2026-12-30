@@ -288,7 +288,7 @@ void main() {
     await _tapText(tester, 'Spielregeln');
     await tester.pumpAndSettle();
     await tester.scrollUntilVisible(find.text('Gnadenkarte'), 200);
-    await tester.pageBack();
+    await goBack(tester);
     await tester.pumpAndSettle();
     await _tapText(tester, 'Fortsetzen: Runde 3, noch 2 Spieler');
     await tester.pump(const Duration(milliseconds: 100));

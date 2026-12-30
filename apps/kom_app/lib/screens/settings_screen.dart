@@ -1,3 +1,4 @@
+import 'package:card_core/card_core.dart' show Language, tr;
 import 'package:material_ui/material_ui.dart';
 
 import '../app_settings.dart';
@@ -16,7 +17,7 @@ class SettingsScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final settings = SettingsScope.of(context);
     return Scaffold(
-      appBar: AppBar(title: const Text('Einstellungen')),
+      appBar: AppBar(title: Text(tr('Einstellungen', 'Settings'))),
       body: SafeArea(
         child: Center(
           child: ConstrainedBox(
@@ -24,15 +25,25 @@ class SettingsScreen extends StatelessWidget {
             child: ListView(
               padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
               children: [
+                ChoiceRow<Language>(
+                  label: tr('Sprache', 'Language'),
+                  values: Language.values,
+                  text: (l) => l.label,
+                  selected: settings.language,
+                  onChanged: (l) => settings.language = l,
+                ),
                 if (!isTelevision) ...[
                   ListTile(
                     contentPadding: EdgeInsets.zero,
-                    title: const Text(
-                      'Dein Bild',
+                    title: Text(
+                      tr('Dein Bild', 'Your picture'),
                       style: TextStyle(fontSize: 16),
                     ),
-                    subtitle: const Text(
-                      'Foto oder Figur, für dich und deine Mitspieler',
+                    subtitle: Text(
+                      tr(
+                        'Foto oder Figur, für dich und deine Mitspieler',
+                        'Photo or character, for you and the other players',
+                      ),
                       style: TextStyle(fontSize: 14),
                     ),
                     trailing: const OwnPictureButton(size: 48),
@@ -40,7 +51,10 @@ class SettingsScreen extends StatelessWidget {
                   ),
                   const SizedBox(height: 12),
                 ],
-                const Text('Tischtuch', style: TextStyle(fontSize: 16)),
+                Text(
+                  tr('Tischtuch', 'Tablecloth'),
+                  style: TextStyle(fontSize: 16),
+                ),
                 const SizedBox(height: 8),
                 Row(
                   children: [
@@ -56,7 +70,7 @@ class SettingsScreen extends StatelessWidget {
                 ),
                 const SizedBox(height: 8),
                 ChoiceRow<Pace>(
-                  label: 'Spieltempo',
+                  label: tr('Spieltempo', 'Game speed'),
                   values: Pace.values,
                   text: (p) => p.label,
                   selected: settings.pace,
@@ -64,42 +78,66 @@ class SettingsScreen extends StatelessWidget {
                 ),
                 if (!isTelevision)
                   SwitchRow(
-                    label: 'Karten gemeinsam auswählen',
-                    hint: 'Präsident: ein Tipp wählt alle passenden Karten',
+                    label: tr(
+                      'Karten gemeinsam auswählen',
+                      'Select cards together',
+                    ),
+                    hint: tr(
+                      'Präsident: ein Tipp wählt alle passenden Karten',
+                      'President: one tap selects all matching cards',
+                    ),
                     value: settings.quickSelect,
                     onChanged: (v) => settings.quickSelect = v,
                   ),
                 if (!isTelevision)
                   SwitchRow(
                     label: 'Vibration',
-                    hint: 'Kurz spürbar beim Auswählen und Legen (nur in der App)',
+                    hint: tr(
+                      'Kurz spürbar beim Auswählen und Legen (nur in der App)',
+                      'Short buzz when selecting and playing (app only)',
+                    ),
                     value: settings.haptics,
                     onChanged: (v) => settings.haptics = v,
                   ),
                 SwitchRow(
-                  label: 'Kartengeräusche',
-                  hint: 'Mischen, austeilen, ausspielen und einsammeln',
+                  label: tr('Kartengeräusche', 'Card sounds'),
+                  hint: tr(
+                    'Mischen, austeilen, ausspielen und einsammeln',
+                    'Shuffling, dealing, playing and collecting',
+                  ),
                   value: settings.cardSounds,
                   onChanged: (v) => settings.cardSounds = v,
                 ),
                 SwitchRow(
-                  label: 'Sprüche am Tisch',
+                  label: tr('Sprüche am Tisch', 'Table talk'),
                   hint: isTelevision
-                      ? 'Was die Spieler sagen, steht über dem Tisch'
-                      : 'Mitspieler sticheln und prahlen, du auch',
+                      ? tr(
+                          'Was die Spieler sagen, steht über dem Tisch',
+                          'What the players say is shown above the table',
+                        )
+                      : tr(
+                          'Mitspieler sticheln und prahlen, du auch',
+                          'Players tease and boast, and so can you',
+                        ),
                   value: settings.taunts,
                   onChanged: (v) => settings.taunts = v,
                 ),
                 if (settings.taunts)
                   SwitchRow(
-                    label: 'Sprüche hören',
-                    hint: 'Die Sprüche aus der Auswahl werden gesprochen',
+                    label: tr('Sprüche hören', 'Hear the table talk'),
+                    hint: tr(
+                      'Die Sprüche aus der Auswahl werden gesprochen',
+                      'The lines from the menu are spoken (in German)',
+                    ),
                     value: settings.tauntVoice,
                     onChanged: (v) => settings.tauntVoice = v,
                   ),
                 SwitchRow(
-                  label: 'Höfliche Titel',
-                  hint: 'Präsident: „Bettler“ statt „Arschloch“',
+                  label: tr('Höfliche Titel', 'Polite titles'),
+                  hint: tr(
+                    'Präsident: „Bettler“ statt „Arschloch“',
+                    'President: “Beggar” instead of “Asshole”',
+                  ),
                   value: settings.politeTitles,
                   onChanged: (v) => settings.politeTitles = v,
                 ),
@@ -111,7 +149,7 @@ class SettingsScreen extends StatelessWidget {
                       context: context,
                       applicationName: appName,
                     ),
-                    child: const Text('Lizenzen'),
+                    child: Text(tr('Lizenzen', 'Licences')),
                   ),
                 ),
               ],

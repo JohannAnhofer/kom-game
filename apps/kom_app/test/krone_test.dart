@@ -3177,7 +3177,7 @@ void main() {
     await _tapText(tester, 'Spielregeln');
     await tester.pumpAndSettle();
     await tester.scrollUntilVisible(find.text('Drache (Joker, Pack 1)'), 400);
-    await tester.pageBack();
+    await goBack(tester);
     await tester.pumpAndSettle();
     await tester.pumpWidget(const SizedBox());
 

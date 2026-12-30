@@ -46,7 +46,7 @@ enum Contract {
       wholeSuit: true);
 
   const Contract(
-    this.label,
+    this._name,
     this.points,
     this.goal,
     this.bidder, {
@@ -54,7 +54,9 @@ enum Contract {
     this.wholeSuit = false,
   });
 
-  final String label;
+  /// Die Spiele heißen auch auf Englisch so, übersetzt kennt sie niemand.
+  String get label => this == normal ? tr(_name, 'Normal game') : _name;
+  final String _name;
 
   /// Wert für Sieg und Niederlage; beim normalen Spiel zählt der Verlauf.
   final int points;
@@ -156,8 +158,9 @@ class ContractCall {
   /// Bestimmt die Reihenfolge der Ansagen.
   int get value => contract.points + bonus;
 
-  String get label =>
-      fromHand ? '${contract.label} ohne Talon' : contract.label;
+  String get label => fromHand
+      ? tr('${contract.label} ohne Talon', '${contract.label} without talon')
+      : contract.label;
 
   @override
   bool operator ==(Object other) =>

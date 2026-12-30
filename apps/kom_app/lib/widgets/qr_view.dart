@@ -1,3 +1,4 @@
+import 'package:card_core/card_core.dart' show tr;
 import 'package:material_ui/material_ui.dart';
 import 'package:qr/qr.dart';
 
@@ -13,7 +14,7 @@ class QrView extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Semantics(
     image: true,
-    label: 'QR-Code für $data',
+    label: tr('QR-Code für $data', 'QR code for $data'),
     child: CustomPaint(size: Size.square(size), painter: _QrPainter(data)),
   );
 }

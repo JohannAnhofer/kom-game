@@ -1,3 +1,4 @@
+import 'package:card_core/card_core.dart' show tr;
 import 'package:material_ui/material_ui.dart';
 import 'package:praesident_core/praesident_core.dart' as core;
 
@@ -39,7 +40,10 @@ class GameTable extends StatelessWidget {
       final settings = SettingsScope.of(context);
       return TableScaffold(
         game: game,
-        title: 'Runde ${game.roundNumber} von ${game.rules.rounds}',
+        title: tr(
+          'Runde ${game.roundNumber} von ${game.rules.rounds}',
+          'Round ${game.roundNumber} of ${game.rules.rounds}',
+        ),
         banner: banner,
         table: TableView(
           // Neue Partie, neuer Tisch.
@@ -56,8 +60,12 @@ class GameTable extends StatelessWidget {
     },
   );
 
-  void _showLog(BuildContext context) =>
-      showRoundLogs(context, game, 'Präsident', () => game.roundLogs);
+  void _showLog(BuildContext context) => showRoundLogs(
+    context,
+    game,
+    tr('Präsident', 'President'),
+    () => game.roundLogs,
+  );
 
   String get _prompt {
     final message = game.message;
@@ -65,17 +73,24 @@ class GameTable extends StatelessWidget {
     switch (game.stage) {
       case TableStage.returnCards:
         final n = game.returnCount;
-        return n == 1 ? 'Wähle eine Karte' : 'Wähle $n Karten';
+        return n == 1
+            ? tr('Wähle eine Karte', 'Choose a card')
+            : tr('Wähle $n Karten', 'Choose $n cards');
       case TableStage.yourTurn:
         final current = game.currentCombination;
-        if (current == null) return 'Du spielst an';
+        if (current == null) return tr('Du spielst an', 'You lead');
         final n = current.size;
         final over = rankName(current.rank);
-        return n == 1 ? 'Eine Karte über $over' : '$n gleiche über $over';
+        return n == 1
+            ? tr('Eine Karte über $over', 'One card above $over')
+            : tr('$n gleiche über $over', '$n of a kind above $over');
       default:
         final p = game.active;
         if (p == null || p == game.human) return '';
-        return '${game.nameOf(p)} ist dran';
+        return tr(
+          '${game.nameOf(p)} ist dran',
+          "It's ${game.nameOf(p)}'s turn",
+        );
     }
   }
 
@@ -85,13 +100,13 @@ class GameTable extends StatelessWidget {
         onPressed: game.selected.length == game.returnCount
             ? game.returnSelected
             : null,
-        child: const Text('Zurückgeben'),
+        child: Text(tr('Zurückgeben', 'Give back')),
       ),
     ],
     TableStage.exchangeResult => [
       FilledButton(
         onPressed: game.confirmExchange,
-        child: const Text('Weiter'),
+        child: Text(tr('Weiter', 'Continue')),
       ),
     ],
     TableStage.roundOver ||
@@ -104,7 +119,7 @@ class GameTable extends StatelessWidget {
                 game.pass();
               }
             : null,
-        child: const Text('Passen'),
+        child: Text(tr('Passen', 'Pass')),
       ),
       const SizedBox(width: 10),
       FilledButton(
@@ -114,7 +129,7 @@ class GameTable extends StatelessWidget {
                 game.playSelected();
               }
             : null,
-        child: const Text('Legen'),
+        child: Text(tr('Legen', 'Play')),
       ),
     ],
   };
@@ -156,26 +171,32 @@ class _ExchangePanel extends StatelessWidget {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        PanelHeading('Du bist $you'),
+        PanelHeading(tr('Du bist $you', 'You are $you')),
         const SizedBox(height: 12),
         if (receives) ...[
-          _row('$who gibt dir:', ex.forced),
+          _row(tr('$who gibt dir:', '$who gives you:'), ex.forced),
           const SizedBox(height: 12),
           Text(
             ex.count == 1
-                ? 'Gib eine beliebige Karte zurück.'
-                : 'Gib ${ex.count} beliebige Karten zurück.',
+                ? tr('Gib eine beliebige Karte zurück.', 'Give back any card.')
+                : tr(
+                    'Gib ${ex.count} beliebige Karten zurück.',
+                    'Give back any ${ex.count} cards.',
+                  ),
             textAlign: TextAlign.center,
             style: const TextStyle(fontSize: 16),
           ),
         ] else ...[
-          _row('Du gibst ab an $who:', ex.forced),
+          _row(tr('Du gibst ab an $who:', 'You give to $who:'), ex.forced),
           const SizedBox(height: 12),
           if (ex.returned case final returned?)
-            _row('Dafür bekommst du:', returned)
+            _row(tr('Dafür bekommst du:', 'In return you get:'), returned)
           else
             Text(
-              '${game.nameOf(partner)} sucht gerade aus, was du dafür bekommst.',
+              tr(
+                '${game.nameOf(partner)} sucht gerade aus, was du dafür bekommst.',
+                '${game.nameOf(partner)} is choosing what you get in return.',
+              ),
               textAlign: TextAlign.center,
               style: const TextStyle(fontSize: 16),
             ),
@@ -218,14 +239,24 @@ class _ResultPanel extends StatelessWidget {
     final String heading;
     if (!over) {
       heading = game.watching
-          ? 'Runde ${game.roundNumber} ist vorbei'
-          : 'Du bist ${SettingsScope.of(context).titleLabel(match.titles![game.human])}';
+          ? tr(
+              'Runde ${game.roundNumber} ist vorbei',
+              'Round ${game.roundNumber} is over',
+            )
+          : tr(
+              'Du bist ${SettingsScope.of(context).titleLabel(match.titles![game.human])}',
+              'You are '
+                  '${SettingsScope.of(context).titleLabel(match.titles![game.human])}',
+            );
     } else if (match.leaders.length > 1) {
-      heading = 'Unentschieden';
+      heading = tr('Unentschieden', 'Draw');
     } else if (match.leaders.single == game.human) {
-      heading = 'Du gewinnst die Partie';
+      heading = tr('Du gewinnst die Partie', 'You win the game');
     } else {
-      heading = '${game.nameOf(match.leaders.single)} gewinnt die Partie';
+      heading = tr(
+        '${game.nameOf(match.leaders.single)} gewinnt die Partie',
+        '${game.nameOf(match.leaders.single)} wins the game',
+      );
     }
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -304,7 +335,9 @@ class _ScoreTable extends StatelessWidget {
               SizedBox(
                 width: 58,
                 child: Text(
-                  match.scores[p] == 1 ? '1 Pkt.' : '${match.scores[p]} Pkt.',
+                  match.scores[p] == 1
+                      ? tr('1 Pkt.', '1 pt')
+                      : tr('${match.scores[p]} Pkt.', '${match.scores[p]} pts'),
                   textAlign: TextAlign.right,
                   style: const TextStyle(fontSize: 16),
                 ),
@@ -333,15 +366,20 @@ SeatLook praesidentSeat(
   final note = game.noteOf(player);
   return SeatLook(
     name: name,
-    line: note ?? (titleText.isEmpty ? '$score Pkt.' : titleText),
+    line:
+        note ??
+        (titleText.isEmpty ? tr('$score Pkt.', '$score pts') : titleText),
     spoken: [
       name,
       if (titleText.isNotEmpty) titleText,
       ?note,
-      '$score Punkte',
-      if (place != null) 'fertig auf Platz ${place + 1}' else '$cards Karten',
-      if (passed) 'passt',
-      if (active) 'ist dran',
+      tr('$score Punkte', '$score points'),
+      if (place != null)
+        tr('fertig auf Platz ${place + 1}', 'finished in place ${place + 1}')
+      else
+        tr('$cards Karten', '$cards cards'),
+      if (passed) tr('passt', 'passes'),
+      if (active) tr('ist dran', 'to play'),
     ].join(', '),
     active: active,
     cards: cards,

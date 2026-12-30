@@ -1,3 +1,4 @@
+import 'package:card_core/card_core.dart' show tr;
 import 'package:material_ui/material_ui.dart';
 import 'package:schnapsen_core/schnapsen_core.dart' as core;
 
@@ -40,7 +41,10 @@ class SchnapsenTable extends StatelessWidget {
     listenable: game,
     builder: (context, _) => TableScaffold(
       game: game,
-      title: 'Runde ${game.roundNumber}, Stand ${game.scores.join(' : ')}',
+      title: tr(
+        'Runde ${game.roundNumber}, Stand ${game.scores.join(' : ')}',
+        'Round ${game.roundNumber}, score ${game.scores.join(' : ')}',
+      ),
       banner: banner,
       table: TableView(
         // Neue Partie, neuer Tisch.
@@ -55,10 +59,12 @@ class SchnapsenTable extends StatelessWidget {
             closed: game.watching,
             own: game.board.taken[0],
             other: game.board.taken[SchnapsenController.opponent],
-            ownTitle: 'Deine Stiche',
-            otherTitle:
-                'Erster Stich von '
-                '${game.nameOf(SchnapsenController.opponent)}',
+            ownTitle: tr('Deine Stiche', 'Your tricks'),
+            otherTitle: tr(
+              'Erster Stich von '
+                  '${game.nameOf(SchnapsenController.opponent)}',
+              "${game.nameOf(SchnapsenController.opponent)}'s first trick",
+            ),
           ),
         ],
       ),
@@ -92,7 +98,7 @@ class SchnapsenTable extends StatelessWidget {
     }
     if (game.confirmingClose) {
       return confirmActions(
-        'Zudrehen',
+        tr('Zudrehen', 'Close talon'),
         no: () => game.askToClose(false),
         yes: thump(game.close),
       );
@@ -114,7 +120,7 @@ class SchnapsenTable extends StatelessWidget {
           ...claim,
           OutlinedButton(
             onPressed: thump(game.swap),
-            child: const Text('Tauschen'),
+            child: Text(tr('Tauschen', 'Swap')),
           ),
         ];
       }
@@ -123,7 +129,7 @@ class SchnapsenTable extends StatelessWidget {
           ...claim,
           OutlinedButton(
             onPressed: () => game.askToClose(true),
-            child: const Text('Zudrehen'),
+            child: Text(tr('Zudrehen', 'Close talon')),
           ),
         ];
       }
@@ -133,41 +139,62 @@ class SchnapsenTable extends StatelessWidget {
       ...claim,
       FilledButton(
         onPressed: game.selected.isEmpty ? null : thump(game.playSelected),
-        child: Text(meld > 0 ? '$meld ansagen' : 'Legen'),
+        child: Text(
+          meld > 0 ? tr('$meld ansagen', 'Declare $meld') : tr('Legen', 'Play'),
+        ),
       ),
     ];
   }
 
   String get _prompt {
     if (game.stage == TableStage.yourTurn) {
-      if (game.confirmingClose) return 'Talon wirklich zudrehen?';
+      if (game.confirmingClose) {
+        return tr('Talon wirklich zudrehen?', 'Really close the talon?');
+      }
       if (game.confirmingClaim) {
         final meld = game.selectedMeld;
-        return meld > 0 ? '$meld ansagen und 66 melden?' : 'Hast du 66 Augen?';
+        return meld > 0
+            ? tr('$meld ansagen und 66 melden?', 'Declare $meld and claim 66?')
+            : tr('Hast du 66 Augen?', 'Do you have 66 card points?');
       }
-      if (game.selected.isNotEmpty) return 'Noch einmal tippen zum Legen';
+      if (game.selected.isNotEmpty) {
+        return tr('Noch einmal tippen zum Legen', 'Tap again to play');
+      }
       final led = game.led;
       if (led == null) {
         // Neben drei Tasten ist wenig Platz.
         return game.canSwap && !game.canClaim
-            ? 'Du spielst an oder tauschst den Buben'
-            : 'Du spielst an';
+            ? tr(
+                'Du spielst an oder tauschst den Buben',
+                'You lead or swap the jack',
+              )
+            : tr('Du spielst an', 'You lead');
       }
-      if (!game.board.strict) return 'Stechen oder abwerfen';
+      if (!game.board.strict) {
+        return tr('Stechen oder abwerfen', 'Beat or discard');
+      }
       final suit = suitName(led.suit);
       final card = game.playableCards.first;
       if (card.suit == led.suit) {
         return core.schnapsenBeats(card, led, game.board.trump)
-            ? 'Stich mit $suit'
-            : 'Bediene $suit';
+            ? tr('Stich mit $suit', 'Beat with ${suit.toLowerCase()}')
+            : tr('Bediene $suit', 'Follow suit: ${suit.toLowerCase()}');
       }
       return card.suit == game.board.trump
-          ? 'Kein $suit: Du musst trumpfen'
-          : 'Kein $suit, kein Trumpf: abwerfen';
+          ? tr(
+              'Kein $suit: Du musst trumpfen',
+              'No ${suit.toLowerCase()}: you have to trump',
+            )
+          : tr(
+              'Kein $suit, kein Trumpf: abwerfen',
+              'No ${suit.toLowerCase()}, no trump: discard',
+            );
     }
     if (game.message case final message?) return message;
     final p = game.active;
-    return p == null || p == game.human ? '' : '${game.nameOf(p)} ist dran';
+    return p == null || p == game.human
+        ? ''
+        : tr('${game.nameOf(p)} ist dran', "It's ${game.nameOf(p)}'s turn");
   }
 
   SeatLook _seat(int player) {
@@ -177,12 +204,12 @@ class SchnapsenTable extends StatelessWidget {
     final deals = game.dealer == player;
     return SeatLook(
       name: name,
-      line: note ?? (deals ? 'gibt' : 'Vorhand'),
+      line: note ?? (deals ? tr('gibt', 'dealer') : tr('Vorhand', 'leads')),
       spoken: [
         name,
-        deals ? 'gibt' : 'Vorhand',
+        deals ? tr('gibt', 'dealer') : tr('Vorhand', 'leads'),
         ?note,
-        if (active) 'ist dran',
+        if (active) tr('ist dran', 'to play'),
       ].join(', '),
       active: active,
     );
@@ -202,18 +229,28 @@ class _TalonCorner extends StatelessWidget {
     final trump = suitName(board.trump);
     if (board.talon == 0) {
       return _corner(
-        label: 'Trumpf',
-        spoken: 'Talon leer, Trumpf ist $trump',
+        label: tr('Trumpf', 'Trumps'),
+        spoken: tr(
+          'Talon leer, Trumpf ist $trump',
+          'Talon empty, trumps are $trump',
+        ),
         child: SuitIcon(board.trump),
       );
     }
     final closed = board.closedBy != null;
     return _corner(
-      label: closed ? 'Zugedreht' : 'Talon: ${board.talon}',
+      label: closed ? tr('Zugedreht', 'Closed') : 'Talon: ${board.talon}',
       spoken: closed
-          ? 'Talon zugedreht, Trumpf ist $trump'
-          : 'Talon mit ${board.talon} Karten, '
-                'Trumpfkarte: ${cardName(board.trumpCard)}',
+          ? tr(
+              'Talon zugedreht, Trumpf ist $trump',
+              'Talon closed, trumps are $trump',
+            )
+          : tr(
+              'Talon mit ${board.talon} Karten, '
+                  'Trumpfkarte: ${cardName(board.trumpCard)}',
+              'Talon with ${board.talon} cards, trump card: '
+                  '${cardName(board.trumpCard)}',
+            ),
       child: TweenAnimationBuilder<double>(
         tween: Tween(end: closed ? 1 : 0),
         duration: motion(context, 600),
@@ -292,10 +329,13 @@ class _ResultPanel extends StatelessWidget {
     final other = game.nameOf(result.winner);
     final loser = 1 - result.winner;
     final heading = switch ((over, won)) {
-      (true, true) => 'Du gewinnst die Partie',
-      (true, false) => '$other gewinnt die Partie',
-      (false, true) => 'Die Runde geht an dich',
-      (false, false) => 'Die Runde geht an $other',
+      (true, true) => tr('Du gewinnst die Partie', 'You win the game'),
+      (true, false) => tr('$other gewinnt die Partie', '$other wins the game'),
+      (false, true) => tr('Die Runde geht an dich', 'The round goes to you'),
+      (false, false) => tr(
+        'Die Runde geht an $other',
+        'The round goes to $other',
+      ),
     };
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -313,7 +353,7 @@ class _ResultPanel extends StatelessWidget {
           const SizedBox(height: 10),
           Text(
             _bummerl(
-              loser == game.human ? 'dich' : game.nameOf(loser),
+              loser == game.human ? tr('dich', 'you') : game.nameOf(loser),
               game.scores.contains(0),
             ),
             textAlign: TextAlign.center,
@@ -335,37 +375,60 @@ class _ResultPanel extends StatelessWidget {
     final loser = 1 - result.winner;
     final eyes = game.board.eyes(result.winner);
     final loserEyes = game.board.eyes(loser);
-    String has(int p) => p == game.human ? 'Du hast' : '${game.nameOf(p)} hat';
+    String has(int p) => p == game.human
+        ? tr('Du hast', 'You have')
+        : tr('${game.nameOf(p)} hat', '${game.nameOf(p)} has');
     if (result.winner == game.board.closedBy &&
         result.ending != core.SchnapsenEnding.claimFailed) {
       // Gewertet wird der Stand beim Zudrehen, nicht der am Ende.
       final before = switch (result.points) {
-        3 => 'noch keinen Stich',
-        2 => 'noch keine 33 Augen',
-        _ => 'schon 33 Augen',
+        3 => tr('noch keinen Stich', 'no trick yet'),
+        2 => tr('noch keine 33 Augen', 'fewer than 33 card points'),
+        _ => tr('schon 33 Augen', 'already 33 card points'),
       };
       final had = loser == game.human
-          ? 'hattest du'
-          : 'hatte ${game.nameOf(loser)}';
-      return '${has(result.winner)} $eyes Augen. Beim Zudrehen $had $before.';
+          ? tr('hattest du', 'you had')
+          : tr('hatte ${game.nameOf(loser)}', '${game.nameOf(loser)} had');
+      return tr(
+        '${has(result.winner)} $eyes Augen. Beim Zudrehen $had $before.',
+        '${has(result.winner)} $eyes card points. When the talon was '
+            'closed, $had $before.',
+      );
     }
     return switch (result.ending) {
-      core.SchnapsenEnding.goal =>
+      core.SchnapsenEnding.goal => tr(
         '${has(result.winner)} 66 gemeldet und $eyes Augen',
-      core.SchnapsenEnding.claimFailed =>
+        '${has(result.winner)} claimed 66 with $eyes card points',
+      ),
+      core.SchnapsenEnding.claimFailed => tr(
         '${has(loser)} 66 gemeldet, aber nur $loserEyes Augen',
+        '${has(loser)} claimed 66 with only $loserEyes card points',
+      ),
       core.SchnapsenEnding.lastTrick =>
         result.winner == game.human
-            ? 'Du machst den letzten Stich und hast $eyes Augen'
-            : '${game.nameOf(result.winner)} macht den letzten Stich und hat '
-                  '$eyes Augen',
-      core.SchnapsenEnding.closeFailed =>
+            ? tr(
+                'Du machst den letzten Stich und hast $eyes Augen',
+                'You take the last trick and have $eyes card points',
+              )
+            : tr(
+                '${game.nameOf(result.winner)} macht den letzten Stich und hat '
+                    '$eyes Augen',
+                '${game.nameOf(result.winner)} takes the last trick and has $eyes '
+                    'card points',
+              ),
+      core.SchnapsenEnding.closeFailed => tr(
         '${has(loser)} zugedreht und es nicht geschafft',
+        '${has(loser)} closed the talon and not made it',
+      ),
     };
   }
 
-  static String _bummerl(String loser, bool toNil) =>
-      toNil ? 'Schneider! Zwei Bummerl für $loser' : 'Ein Bummerl für $loser';
+  static String _bummerl(String loser, bool toNil) => toNil
+      ? tr(
+          'Schneider! Zwei Bummerl für $loser',
+          'Schneider! Two bummerls for $loser',
+        )
+      : tr('Ein Bummerl für $loser', 'A bummerl for $loser');
 }
 
 /// Beide Spieler mit Punkten, nach einer Runde auch mit Augen und Stichen.
@@ -400,8 +463,12 @@ class _ScoreTable extends StatelessWidget {
                     ),
                     if (withRound)
                       Text(
-                        '${game.board.eyes(p)} Augen, '
-                        '${_tricks(game.board.tricks[p])}',
+                        tr(
+                          '${game.board.eyes(p)} Augen, '
+                              '${_tricks(game.board.tricks[p])}',
+                          '${game.board.eyes(p)} card points, '
+                              '${_tricks(game.board.tricks[p])}',
+                        ),
                         style: const TextStyle(fontSize: 15),
                       ),
                   ],
@@ -415,7 +482,7 @@ class _ScoreTable extends StatelessWidget {
               SizedBox(
                 width: 62,
                 child: Text(
-                  '${game.scores[p]} Pkt.',
+                  tr('${game.scores[p]} Pkt.', '${game.scores[p]} pts'),
                   textAlign: TextAlign.right,
                   style: const TextStyle(fontSize: 16),
                 ),
@@ -427,8 +494,8 @@ class _ScoreTable extends StatelessWidget {
   }
 
   static String _tricks(int count) => switch (count) {
-    0 => 'kein Stich',
-    1 => '1 Stich',
-    _ => '$count Stiche',
+    0 => tr('kein Stich', 'no trick'),
+    1 => tr('1 Stich', '1 trick'),
+    _ => tr('$count Stiche', '$count tricks'),
   };
 }

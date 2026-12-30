@@ -358,7 +358,7 @@ void main() {
     await _tapText(tester, 'Spielregeln');
     await tester.pumpAndSettle();
     await tester.scrollUntilVisible(find.text('Schlemm: 6 Punkte'), 200);
-    await tester.pageBack();
+    await goBack(tester);
     await tester.pumpAndSettle();
     await _tapText(tester, 'Fortsetzen: Runde 3, du hast −2');
     await tester.pump(const Duration(milliseconds: 100));

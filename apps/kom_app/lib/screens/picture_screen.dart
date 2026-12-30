@@ -1,7 +1,7 @@
 import 'dart:math';
 import 'dart:ui' as ui;
 
-import 'package:card_core/card_core.dart' show playerFaces;
+import 'package:card_core/card_core.dart' show playerFaces, tr;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
@@ -23,7 +23,9 @@ class OwnPictureButton extends StatelessWidget {
     final image = settings.ownImage;
     return Semantics(
       button: true,
-      label: image == null ? 'Eigenes Bild wählen' : 'Eigenes Bild ändern',
+      label: image == null
+          ? tr('Eigenes Bild wählen', 'Choose your picture')
+          : tr('Eigenes Bild ändern', 'Change your picture'),
       excludeSemantics: true,
       onTap: () => openPictureScreen(context),
       child: InkResponse(
@@ -123,15 +125,26 @@ class _PictureScreenState extends State<PictureScreen> {
   void _complain(Object error) {
     if (!mounted) return;
     final text = switch (error) {
-      PlatformException(code: 'camera_access_denied') =>
+      PlatformException(code: 'camera_access_denied') => tr(
         'Kein Zugriff auf die Kamera. Du kannst ihn in den Einstellungen '
             'deines Geräts erlauben.',
-      PlatformException(code: 'photo_access_denied') =>
+        "No access to the camera. You can allow it in your device's "
+            'settings.',
+      ),
+      PlatformException(code: 'photo_access_denied') => tr(
         'Kein Zugriff auf die Fotos. Du kannst ihn in den Einstellungen '
             'deines Geräts erlauben.',
-      PlatformException(code: 'no_available_camera') =>
+        "No access to the photos. You can allow it in your device's "
+            'settings.',
+      ),
+      PlatformException(code: 'no_available_camera') => tr(
         'Dieses Gerät hat keine Kamera.',
-      _ => 'Das Foto lässt sich nicht öffnen. Versuche es mit einem anderen.',
+        'This device has no camera.',
+      ),
+      _ => tr(
+        'Das Foto lässt sich nicht öffnen. Versuche es mit einem anderen.',
+        'The photo cannot be opened. Try another one.',
+      ),
     };
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
@@ -143,7 +156,7 @@ class _PictureScreenState extends State<PictureScreen> {
     final settings = SettingsScope.of(context);
     final image = settings.ownImage;
     return Scaffold(
-      appBar: AppBar(title: const Text('Dein Bild')),
+      appBar: AppBar(title: Text(tr('Dein Bild', 'Your picture'))),
       body: SafeArea(
         child: Center(
           child: ConstrainedBox(
@@ -171,8 +184,11 @@ class _PictureScreenState extends State<PictureScreen> {
                         ),
                 ),
                 const SizedBox(height: 12),
-                const Text(
-                  'Am gemeinsamen Tisch sehen es alle Mitspieler.',
+                Text(
+                  tr(
+                    'Am gemeinsamen Tisch sehen es alle Mitspieler.',
+                    'At a shared table, all players can see it.',
+                  ),
                   textAlign: TextAlign.center,
                   style: TextStyle(fontSize: 16),
                 ),
@@ -187,7 +203,7 @@ class _PictureScreenState extends State<PictureScreen> {
                               ? null
                               : () => _take(ImageSource.camera),
                           icon: const Icon(Icons.photo_camera_outlined),
-                          label: const Text('Kamera'),
+                          label: Text(tr('Kamera', 'Camera')),
                         ),
                       ),
                     Expanded(
@@ -196,13 +212,16 @@ class _PictureScreenState extends State<PictureScreen> {
                             ? null
                             : () => _take(ImageSource.gallery),
                         icon: const Icon(Icons.photo_library_outlined),
-                        label: const Text('Fotos'),
+                        label: Text(tr('Fotos', 'Photos')),
                       ),
                     ),
                   ],
                 ),
                 const SizedBox(height: 20),
-                const Text('Oder eine Figur', style: TextStyle(fontSize: 16)),
+                Text(
+                  tr('Oder eine Figur', 'Or a character'),
+                  style: TextStyle(fontSize: 16),
+                ),
                 const SizedBox(height: 10),
                 GridView.extent(
                   shrinkWrap: true,
@@ -224,7 +243,9 @@ class _PictureScreenState extends State<PictureScreen> {
                   Center(
                     child: TextButton(
                       onPressed: () => settings.playerPicture = null,
-                      child: const Text('Ohne Bild spielen'),
+                      child: Text(
+                        tr('Ohne Bild spielen', 'Play without a picture'),
+                      ),
                     ),
                   ),
                 ],
@@ -238,31 +259,31 @@ class _PictureScreenState extends State<PictureScreen> {
 }
 
 /// Wie die Figuren heißen, für Vorleseprogramme.
-const _faceNames = {
-  'fox': 'Fuchs mit Monokel',
-  'owl': 'Müde Eule',
-  'dachshund': 'Dackel mit Hut',
-  'cat': 'Katze mit Sonnenbrille',
-  'frog': 'Froschkönig',
-  'pig': 'Schwein mit Kochmütze',
-  'chicken': 'Verrücktes Huhn',
-  'cow': 'Kuh mit Blume',
-  'bear': 'Schlafender Bär',
-  'rabbit': 'Hase',
-  'penguin': 'Pinguin mit Fliege',
-  'octopus': 'Krake mit Zylinder',
-  'robot': 'Roboter',
-  'alien': 'Außerirdischer',
-  'cactus': 'Kaktus mit Schnurrbart',
-  'egg': 'Spiegelei',
-  'pretzel': 'Brezel',
-  'unicorn': 'Einhorn',
+Map<String, String> get _faceNames => {
+  'fox': tr('Fuchs mit Monokel', 'Fox with a monocle'),
+  'owl': tr('Müde Eule', 'Tired owl'),
+  'dachshund': tr('Dackel mit Hut', 'Dachshund with a hat'),
+  'cat': tr('Katze mit Sonnenbrille', 'Cat with sunglasses'),
+  'frog': tr('Froschkönig', 'Frog prince'),
+  'pig': tr('Schwein mit Kochmütze', "Pig with a chef's hat"),
+  'chicken': tr('Verrücktes Huhn', 'Crazy chicken'),
+  'cow': tr('Kuh mit Blume', 'Cow with a flower'),
+  'bear': tr('Schlafender Bär', 'Sleeping bear'),
+  'rabbit': tr('Hase', 'Rabbit'),
+  'penguin': tr('Pinguin mit Fliege', 'Penguin with a bow tie'),
+  'octopus': tr('Krake mit Zylinder', 'Octopus with a top hat'),
+  'robot': tr('Roboter', 'Robot'),
+  'alien': tr('Außerirdischer', 'Alien'),
+  'cactus': tr('Kaktus mit Schnurrbart', 'Cactus with a moustache'),
+  'egg': tr('Spiegelei', 'Fried egg'),
+  'pretzel': tr('Brezel', 'Pretzel'),
+  'unicorn': tr('Einhorn', 'Unicorn'),
   'dino': 'Dino',
-  'hedgehog': 'Igel mit Apfel',
-  'monkey': 'Affe mit Kopfhörern',
-  'raccoon': 'Waschbär mit Spielkarte',
-  'moose': 'Elch mit Lichterkette',
-  'monster': 'Zotteliges Monster',
+  'hedgehog': tr('Igel mit Apfel', 'Hedgehog with an apple'),
+  'monkey': tr('Affe mit Kopfhörern', 'Monkey with headphones'),
+  'raccoon': tr('Waschbär mit Spielkarte', 'Raccoon with a playing card'),
+  'moose': tr('Elch mit Lichterkette', 'Moose with fairy lights'),
+  'monster': tr('Zotteliges Monster', 'Shaggy monster'),
   'avocado': 'Avocado',
 };
 
@@ -361,7 +382,7 @@ class _CutScreenState extends State<_CutScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Ausschnitt wählen')),
+    appBar: AppBar(title: Text(tr('Ausschnitt wählen', 'Choose the section'))),
     body: SafeArea(
       child: Padding(
         padding: const EdgeInsets.fromLTRB(20, 4, 20, 16),
@@ -377,15 +398,18 @@ class _CutScreenState extends State<_CutScreen> {
               ),
             ),
             const SizedBox(height: 10),
-            const Text(
-              'Verschiebe das Foto und zieh es mit zwei Fingern größer',
+            Text(
+              tr(
+                'Verschiebe das Foto und zieh es mit zwei Fingern größer',
+                'Move the photo and pinch to zoom',
+              ),
               textAlign: TextAlign.center,
               style: TextStyle(fontSize: 16),
             ),
             const SizedBox(height: 12),
             FilledButton(
               onPressed: _busy ? null : _done,
-              child: const Text('Übernehmen'),
+              child: Text(tr('Übernehmen', 'Apply')),
             ),
           ],
         ),

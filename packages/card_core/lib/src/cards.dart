@@ -1,28 +1,32 @@
 import 'dart:math';
 
+import 'language.dart';
+
 /// Rang einer Karte, aufsteigend nach Spielstärke sortiert.
 ///
 /// Bei Präsident ist die 2 die zweithöchste Karte, der Joker die höchste.
 enum Rank {
-  three('3'),
-  four('4'),
-  five('5'),
-  six('6'),
-  seven('7'),
-  eight('8'),
-  nine('9'),
-  ten('10'),
-  jack('B'),
-  queen('D'),
-  king('K'),
-  ace('A'),
-  two('2'),
-  joker('Joker');
+  three('3', '3'),
+  four('4', '4'),
+  five('5', '5'),
+  six('6', '6'),
+  seven('7', '7'),
+  eight('8', '8'),
+  nine('9', '9'),
+  ten('10', '10'),
+  jack('B', 'J'),
+  queen('D', 'Q'),
+  king('K', 'K'),
+  ace('A', 'A'),
+  two('2', '2'),
+  joker('Joker', 'Joker');
 
-  const Rank(this.label);
+  const Rank(this._german, this._english);
 
-  /// Kurzbezeichnung für Anzeige und Logs (deutsche Bildkarten: B, D, K).
-  final String label;
+  /// Kurzbezeichnung für Anzeige und Logs (deutsche Bildkarten: B, D, K, englische: J, Q, K).
+  final String _german;
+  final String _english;
+  String get label => tr(_german, _english);
 
   /// Spielstärke; höher schlägt niedriger.
   int get strength => index;

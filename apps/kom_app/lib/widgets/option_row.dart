@@ -1,3 +1,4 @@
+import 'package:card_core/card_core.dart' show tr;
 import 'package:collection/collection.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -247,7 +248,7 @@ class StepperRow extends StatelessWidget {
           ),
         ),
         IconButton(
-          tooltip: '$label: weniger',
+          tooltip: tr('$label: weniger', '$label: fewer'),
           onPressed: value > min ? () => onChanged(value - 1) : null,
           icon: const Icon(Icons.remove),
         ),
@@ -260,7 +261,7 @@ class StepperRow extends StatelessWidget {
           ),
         ),
         IconButton(
-          tooltip: '$label: mehr',
+          tooltip: tr('$label: mehr', '$label: more'),
           onPressed: value < max ? () => onChanged(value + 1) : null,
           icon: const Icon(Icons.add),
         ),

@@ -1,6 +1,7 @@
 import 'dart:math';
 
 import 'package:card_core/card_core.dart' as core;
+import 'package:card_core/card_core.dart' show tr;
 import 'package:material_ui/material_ui.dart';
 
 import '../app_settings.dart';
@@ -159,7 +160,7 @@ class TableView extends StatelessWidget {
               ),
             for (var p = game.watching ? 0 : 1; p < game.playerCount; p++)
               AnimatedPositioned(
-                key: ValueKey('Platz $p'),
+                key: ValueKey(tr('Platz $p', 'Place $p')),
                 duration: motion(context, 700),
                 curve: Curves.easeInOut,
                 left: places[p]!.dx - SeatView.width / 2,
@@ -615,9 +616,15 @@ class _PlayOnTable extends StatelessWidget {
       ),
       child: Semantics(
         label: [
-          'Gelegt: ${play.cards.map(cardName).join(', ')}',
+          tr(
+            'Gelegt: ${play.cards.map(cardName).join(', ')}',
+            'Played: ${play.cards.map(cardName).join(', ')}',
+          ),
           if (play.meld case (:final mate, :final eyes))
-            '$eyes angesagt mit ${cardName(mate)}',
+            tr(
+              '$eyes angesagt mit ${cardName(mate)}',
+              '$eyes declared with ${cardName(mate)}',
+            ),
         ].join(', '),
         excludeSemantics: true,
         child: SizedBox(

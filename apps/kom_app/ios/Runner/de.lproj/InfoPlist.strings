@@ -1,0 +1,3 @@
+NSCameraUsageDescription = "Mit der Kamera machst du ein Foto von dir, das deine Mitspieler am Tisch sehen.";
+NSPhotoLibraryUsageDescription = "Aus deinen Fotos suchst du ein Bild aus, das deine Mitspieler am Tisch sehen.";
+NSLocalNetworkUsageDescription = "Cards of Magic verbindet sich mit den Geräten deiner Mitspieler im selben WLAN.";

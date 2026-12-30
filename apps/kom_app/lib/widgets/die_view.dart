@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import 'package:card_core/card_core.dart' show tr;
 import 'package:krone_core/krone_core.dart' show Die;
 import 'package:material_ui/material_ui.dart';
 import 'package:vector_math/vector_math_64.dart' show Matrix3, Vector3;
@@ -77,7 +78,10 @@ class _DieViewState extends State<DieView> with SingleTickerProviderStateMixin {
 
   @override
   Widget build(BuildContext context) => Semantics(
-    label: 'Würfel mit ${widget.die.sides} Seiten: ${widget.value}',
+    label: tr(
+      'Würfel mit ${widget.die.sides} Seiten: ${widget.value}',
+      'Die with ${widget.die.sides} sides: ${widget.value}',
+    ),
     child: AnimatedBuilder(
       animation: _roll,
       builder: (context, _) {

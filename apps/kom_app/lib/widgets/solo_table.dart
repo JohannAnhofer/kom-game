@@ -1,3 +1,4 @@
+import 'package:card_core/card_core.dart' show tr;
 import 'package:kom_games/kom_games.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:whist_core/whist_core.dart' as core;
@@ -15,38 +16,64 @@ import 'whist_log.dart';
 
 /// Wie eine Ansage heißt.
 String soloName(core.SoloCall call) => switch (call) {
-  core.SoloCall.pass => 'Passe',
-  core.SoloCall.prop => 'Vorschlag',
-  core.SoloCall.cop => 'Mitgehen',
+  core.SoloCall.pass => tr('Passe', 'Pass'),
+  core.SoloCall.prop => tr('Vorschlag', 'Proposal'),
+  core.SoloCall.cop => tr('Mitgehen', 'Accept'),
   core.SoloCall.solo => 'Solo',
   core.SoloCall.misere => 'Misère',
-  core.SoloCall.abundance => 'Abondance',
-  core.SoloCall.abundanceTurned => 'Abondance in Trumpf',
-  core.SoloCall.openMisere => 'Offene Misère',
-  core.SoloCall.slam => 'Schlemm',
+  core.SoloCall.abundance => tr('Abondance', 'Abundance'),
+  core.SoloCall.abundanceTurned => tr(
+    'Abondance in Trumpf',
+    'Abundance in trumps',
+  ),
+  core.SoloCall.openMisere => tr('Offene Misère', 'Open misère'),
+  core.SoloCall.slam => tr('Schlemm', 'Slam'),
 };
 
 /// Was für [call] zu tun ist.
 String soloHint(core.SoloCall call) => switch (call) {
-  core.SoloCall.pass => 'In dieser Runde nichts ansagen.',
-  core.SoloCall.prop =>
+  core.SoloCall.pass => tr(
+    'In dieser Runde nichts ansagen.',
+    'Bid nothing in this round.',
+  ),
+  core.SoloCall.prop => tr(
     'Acht Stiche zusammen mit dem, der mitgeht. Die aufgedeckte Farbe ist '
         'Trumpf.',
-  core.SoloCall.cop =>
+    'Eight tricks together with whoever accepts. The turned-up suit is '
+        'trumps.',
+  ),
+  core.SoloCall.cop => tr(
     'Zusammen acht Stiche machen. Die aufgedeckte Farbe ist Trumpf.',
-  core.SoloCall.solo =>
+    'Take eight tricks together. The turned-up suit is trumps.',
+  ),
+  core.SoloCall.solo => tr(
     'Allein fünf Stiche machen. Die aufgedeckte Farbe ist Trumpf.',
-  core.SoloCall.misere => 'Ohne Trumpf keinen einzigen Stich machen.',
-  core.SoloCall.abundance =>
+    'Take five tricks alone. The turned-up suit is trumps.',
+  ),
+  core.SoloCall.misere => tr(
+    'Ohne Trumpf keinen einzigen Stich machen.',
+    'Without trumps, take not a single trick.',
+  ),
+  core.SoloCall.abundance => tr(
     'Allein neun Stiche machen. Den Trumpf wählst du danach, aber nicht die '
         'aufgedeckte Farbe.',
-  core.SoloCall.abundanceTurned =>
+    'Take nine tricks alone. You choose trumps afterwards, but not the '
+        'turned-up suit.',
+  ),
+  core.SoloCall.abundanceTurned => tr(
     'Allein neun Stiche machen. Die aufgedeckte Farbe ist Trumpf.',
-  core.SoloCall.openMisere =>
+    'Take nine tricks alone. The turned-up suit is trumps.',
+  ),
+  core.SoloCall.openMisere => tr(
     'Ohne Trumpf keinen einzigen Stich machen. Nach dem ersten Stich liegt '
         'die Hand offen auf dem Tisch.',
-  core.SoloCall.slam =>
+    'Without trumps, take not a single trick. After the first trick '
+        'the hand lies face up on the table.',
+  ),
+  core.SoloCall.slam => tr(
     'Ohne Trumpf allein alle 13 Stiche machen und selbst ausspielen.',
+    'Without trumps, take all 13 tricks alone and lead yourself.',
+  ),
 };
 
 /// Die Spielfläche einer Partie Solo-Whist.
@@ -79,7 +106,10 @@ class SoloTable extends StatelessWidget {
   /// „Solo: Resi“ oder „Vorschlag: Du und Resi“.
   String get _running {
     final core.SoloBoard(:contract, :bidder, :partner) = game.board;
-    final names = [bidder!, ?partner].map(game.nameOf).join(' und ');
+    final names = [
+      bidder!,
+      ?partner,
+    ].map(game.nameOf).join(tr(' und ', ' and '));
     return '${soloName(contract!)}: $names';
   }
 
@@ -90,7 +120,10 @@ class SoloTable extends StatelessWidget {
       game: game,
       title: _playing
           ? _running
-          : 'Runde ${game.countedRound} von ${game.rules.rounds}',
+          : tr(
+              'Runde ${game.countedRound} von ${game.rules.rounds}',
+              'Round ${game.countedRound} of ${game.rules.rounds}',
+            ),
       banner: _banner,
       table: TableView(
         // Neue Partie, neuer Tisch.
@@ -148,7 +181,7 @@ class SoloTable extends StatelessWidget {
           const SizedBox(width: 6),
           FilledButton(
             onPressed: game.nextRound,
-            child: const Text('Nächste Runde'),
+            child: Text(tr('Nächste Runde', 'Next round')),
           ),
         ],
       ];
@@ -159,9 +192,9 @@ class SoloTable extends StatelessWidget {
         FilledButton(
           onPressed: thump(game.call),
           child: Text(switch (game.chosen) {
-            null => 'Passen',
-            core.SoloCall.cop => 'Mitgehen',
-            _ => 'Ansagen',
+            null => tr('Passen', 'Pass'),
+            core.SoloCall.cop => tr('Mitgehen', 'Accept'),
+            _ => tr('Ansagen', 'Bid'),
           }),
         ),
       ];
@@ -180,7 +213,7 @@ class SoloTable extends StatelessWidget {
       if (_playing)
         FilledButton(
           onPressed: game.selected.isEmpty ? null : thump(game.playSelected),
-          child: const Text('Legen'),
+          child: Text(tr('Legen', 'Play')),
         ),
     ];
   }
@@ -191,31 +224,52 @@ class SoloTable extends StatelessWidget {
       final board = game.board;
       if (game.chosen case final chosen?) return soloName(chosen);
       if (board.contract case final contract?) {
-        if (board.bidder == _human) return 'Niemand geht mit';
+        if (board.bidder == _human) {
+          return tr('Niemand geht mit', 'Nobody accepts');
+        }
         final partner = board.partner;
-        final who = [board.bidder!, ?partner].map(game.nameOf).join(' und ');
+        final who = [
+          board.bidder!,
+          ?partner,
+        ].map(game.nameOf).join(tr(' und ', ' and '));
         return '$who: ${soloName(contract)}';
       }
-      return 'Willst du etwas ansagen?';
+      return tr('Willst du etwas ansagen?', 'Do you want to bid?');
     }
-    if (game.canNameTrump) return 'Wähle deinen Trumpf';
+    if (game.canNameTrump) {
+      return tr('Wähle deinen Trumpf', 'Choose your trumps');
+    }
     if (game.canSelect) {
-      if (game.selected.isNotEmpty) return 'Noch einmal tippen zum Legen';
+      if (game.selected.isNotEmpty) {
+        return tr('Noch einmal tippen zum Legen', 'Tap again to play');
+      }
       final led = game.board.led;
-      if (led == null) return 'Du spielst an';
+      if (led == null) return tr('Du spielst an', 'You lead');
       if (game.hand.any((c) => c.suit == led)) {
-        return 'Bediene ${suitName(led)}';
+        return tr(
+          'Bediene ${suitName(led)}',
+          'Follow suit: ${suitName(led).toLowerCase()}',
+        );
       }
       return game.board.trump == core.Suit.none
-          ? 'Kein ${suitName(led)}: abwerfen'
-          : 'Kein ${suitName(led)}: trumpfen oder abwerfen';
+          ? tr(
+              'Kein ${suitName(led)}: abwerfen',
+              'No ${suitName(led).toLowerCase()}: discard',
+            )
+          : tr(
+              'Kein ${suitName(led)}: trumpfen oder abwerfen',
+              'No ${suitName(led).toLowerCase()}: trump or discard',
+            );
     }
     if (game.message case final message?) return message;
     final p = game.active;
     if (p == null || p == _human) return '';
     return game.board.step == core.SoloStep.nameTrump
-        ? '${game.nameOf(p)} bestimmt den Trumpf'
-        : '${game.nameOf(p)} ist dran';
+        ? tr(
+            '${game.nameOf(p)} bestimmt den Trumpf',
+            '${game.nameOf(p)} is choosing trumps',
+          )
+        : tr('${game.nameOf(p)} ist dran', "It's ${game.nameOf(p)}'s turn");
   }
 
   SeatLook _seat(int player) {
@@ -226,26 +280,26 @@ class SoloTable extends StatelessWidget {
     final attacks = _playing && board.attacks(player);
     final friend = _playing && !game.watching && board.together(player, _human);
     final role = !_playing
-        ? (game.watching ? '' : 'Mitspieler')
+        ? (game.watching ? '' : tr('Mitspieler', 'player'))
         : friend
-        ? 'Partner'
-        : 'Gegner';
+        ? tr('Partner', 'partner')
+        : tr('Gegner', 'opponent');
     final String line;
     if (_playing) {
       line = !attacks || friend
           ? role
           : board.partner == null
-          ? 'spielt allein'
+          ? tr('spielt allein', 'plays alone')
           : player == board.bidder
-          ? 'Vorschlag'
-          : 'geht mit';
+          ? tr('Vorschlag', 'proposal')
+          : tr('geht mit', 'accepts');
     } else {
       line = switch (board.calls[player]) {
-        null => player == game.dealer ? 'gibt' : role,
-        core.SoloCall.pass => 'passt',
-        core.SoloCall.cop => 'geht mit',
+        null => player == game.dealer ? tr('gibt', 'dealer') : role,
+        core.SoloCall.pass => tr('passt', 'passes'),
+        core.SoloCall.cop => tr('geht mit', 'accepts'),
         // Der volle Name passt nicht unter die Spielmarke.
-        core.SoloCall.abundanceTurned => 'Abondance +',
+        core.SoloCall.abundanceTurned => tr('Abondance +', 'Abundance +'),
         final call => soloName(call),
       };
     }
@@ -257,7 +311,7 @@ class SoloTable extends StatelessWidget {
         if (_playing && line != role) role,
         line,
         ?note,
-        if (active) 'ist dran',
+        if (active) tr('ist dran', 'to play'),
       ].join(', '),
       active: active,
       crown: attacks,
@@ -275,10 +329,10 @@ class _TurnUpCorner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Semantics(
-    label: 'Aufgedeckt: ${cardName(card)}',
+    label: tr('Aufgedeckt: ${cardName(card)}', 'Turned up: ${cardName(card)}'),
     excludeSemantics: true,
     child: TableCorner(
-      label: 'Trumpf',
+      label: tr('Trumpf', 'Trumps'),
       child: PlayingCard(card: card, width: 34),
     ),
   );
@@ -296,17 +350,20 @@ class _GoalCorner extends StatelessWidget {
     final tricks = board.attackTricks;
     final own = !game.watching && board.attacks(game.human);
     final whose = !own
-        ? 'Stiche des Spielers'
+        ? tr('Stiche des Spielers', "Declarer's tricks")
         : board.partner == null
-        ? 'Deine Stiche'
-        : 'Eure Stiche';
+        ? tr('Deine Stiche', 'Your tricks')
+        : tr('Eure Stiche', "Your side's tricks");
     return Semantics(
       label: goal == 0
-          ? '$whose: $tricks, erlaubt ist keiner'
-          : '$whose: $tricks von $goal',
+          ? tr(
+              '$whose: $tricks, erlaubt ist keiner',
+              '$whose: $tricks, none allowed',
+            )
+          : tr('$whose: $tricks von $goal', '$whose: $tricks of $goal'),
       excludeSemantics: true,
       child: TableCorner(
-        label: 'Stiche',
+        label: tr('Stiche', 'Tricks'),
         child: Text(
           goal == 0 ? '$tricks' : '$tricks / $goal',
           textScaler: TextScaler.noScaling,
@@ -349,14 +406,23 @@ class _OpenHand extends StatelessWidget {
         child: cards == null || own
             ? Text(
                 cards != null
-                    ? 'Deine Hand liegt offen'
+                    ? tr('Deine Hand liegt offen', 'Your hand is face up')
                     : own
-                    ? 'Deine Hand liegt nach dem ersten Stich offen'
-                    : 'Die Hand von $name liegt nach dem ersten Stich offen',
+                    ? tr(
+                        'Deine Hand liegt nach dem ersten Stich offen',
+                        'Your hand will be face up after the first trick',
+                      )
+                    : tr(
+                        'Die Hand von $name liegt nach dem ersten Stich offen',
+                        "$name's hand will be face up after the first trick",
+                      ),
                 style: _style.copyWith(fontSize: 16),
               )
             : Semantics(
-                label: 'Hand von $name: ${cards.map(cardName).join(', ')}',
+                label: tr(
+                  'Hand von $name: ${cards.map(cardName).join(', ')}',
+                  "$name's hand: ${cards.map(cardName).join(', ')}",
+                ),
                 excludeSemantics: true,
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
@@ -382,8 +448,8 @@ class _OpenHand extends StatelessWidget {
   }
 
   static String _short(core.Rank rank) => switch (rank) {
-    core.Rank.jack => 'B',
-    core.Rank.queen => 'D',
+    core.Rank.jack => tr('B', 'J'),
+    core.Rank.queen => tr('D', 'Q'),
     core.Rank.king => 'K',
     core.Rank.ace => 'A',
     _ => '${core.whistStrength(rank) + 2}',
@@ -420,7 +486,7 @@ class _CallPanel extends StatelessWidget {
       Text(
         switch (game.chosen) {
           final chosen? => soloHint(chosen),
-          null => 'Tippe ein Spiel an oder passe.',
+          null => tr('Tippe ein Spiel an oder passe.', 'Tap a game or pass.'),
         },
         textAlign: TextAlign.center,
         style: const TextStyle(fontSize: 16),
@@ -471,35 +537,67 @@ class _ResultPanel extends StatelessWidget {
     final board = game.board;
     if (board.isThrownIn) {
       return board.calls.contains(core.SoloCall.prop)
-          ? 'Niemand geht mit'
-          : 'Alle passen';
+          ? tr('Niemand geht mit', 'Nobody accepts')
+          : tr('Alle passen', 'Everyone passes');
     }
-    final not = board.made! ? '' : ' nicht';
+    final not = board.made! ? '' : tr(' nicht', '');
     final what = switch (board.contract!) {
-      core.SoloCall.prop => 'den Vorschlag',
-      core.SoloCall.solo => 'das Solo',
-      core.SoloCall.slam => 'den Schlemm',
-      core.SoloCall.openMisere => 'die offene Misère',
-      final call => 'die ${soloName(call)}',
+      core.SoloCall.prop => tr('den Vorschlag', 'the proposal'),
+      core.SoloCall.solo => tr('das Solo', 'the solo'),
+      core.SoloCall.slam => tr('den Schlemm', 'the slam'),
+      core.SoloCall.openMisere => tr('die offene Misère', 'the open misère'),
+      final call => tr(
+        'die ${soloName(call)}',
+        'the ${soloName(call).toLowerCase()}',
+      ),
     };
     if (board.partner case final partner?) {
-      if (board.attacks(_human)) return 'Ihr schafft $what$not';
-      return '${game.nameOf(board.bidder!)} und ${game.nameOf(partner)} '
-          'schaffen $what$not';
+      if (board.attacks(_human)) {
+        return tr(
+          'Ihr schafft $what$not',
+          'You both ${board.made! ? 'make' : "don't make"} $what',
+        );
+      }
+      return tr(
+        '${game.nameOf(board.bidder!)} und ${game.nameOf(partner)} '
+            'schaffen $what$not',
+        '${game.nameOf(board.bidder!)} and ${game.nameOf(partner)} '
+            '${board.made! ? 'make' : "don't make"} $what',
+      );
     }
     return board.bidder == _human
-        ? 'Du schaffst $what$not'
-        : '${game.nameOf(board.bidder!)} schafft $what$not';
+        ? tr(
+            'Du schaffst $what$not',
+            'You ${board.made! ? 'make' : "don't make"} $what',
+          )
+        : tr(
+            '${game.nameOf(board.bidder!)} schafft $what$not',
+            '${game.nameOf(board.bidder!)} '
+                '${board.made! ? 'makes' : "doesn't make"} $what',
+          );
   }
 
   String get _details {
     final board = game.board;
-    if (board.isThrownIn) return 'Es wird neu gegeben, die Runde zählt nicht.';
+    if (board.isThrownIn) {
+      return tr(
+        'Es wird neu gegeben, die Runde zählt nicht.',
+        'The cards are dealt again, the round does not count.',
+      );
+    }
     final goal = board.contract!.goal;
-    if (goal > 0) return '${board.attackTricks} von $goal Stichen';
+    if (goal > 0) {
+      return tr(
+        '${board.attackTricks} von $goal Stichen',
+        '${board.attackTricks} of $goal tricks',
+      );
+    }
     return board.made!
-        ? 'Kein einziger Stich'
-        : 'Der ${board.tricksDone}. Stich war einer zu viel';
+        ? tr('Kein einziger Stich', 'Not a single trick')
+        : tr(
+            'Der ${board.tricksDone}. Stich war einer zu viel',
+            'Trick ${board.tricksDone} was one too many',
+          );
   }
 
   String get _winners {
@@ -510,13 +608,21 @@ class _ResultPanel extends StatelessWidget {
     ];
     if (winners.length == 1) {
       return winners.single == _human
-          ? 'Du gewinnst die Partie'
-          : '${game.nameOf(winners.single)} gewinnt die Partie';
+          ? tr('Du gewinnst die Partie', 'You win the game')
+          : tr(
+              '${game.nameOf(winners.single)} gewinnt die Partie',
+              '${game.nameOf(winners.single)} wins the game',
+            );
     }
     final names = [for (final p in winners) game.nameOf(p)];
     final last = names.removeLast();
-    final verb = winners.contains(_human) ? 'gewinnt' : 'gewinnen';
-    return '${names.join(', ')} und $last $verb die Partie';
+    final verb = winners.contains(_human)
+        ? tr('gewinnt', 'win')
+        : tr('gewinnen', 'win');
+    return tr(
+      '${names.join(', ')} und $last $verb die Partie',
+      '${names.join(', ')} and $last $verb the game',
+    );
   }
 }
 
@@ -563,7 +669,10 @@ class _Scores extends StatelessWidget {
               SizedBox(
                 width: 72,
                 child: Text(
-                  '${score < 0 ? '−${-score}' : score} Pkt.',
+                  tr(
+                    '${score < 0 ? '−${-score}' : score} Pkt.',
+                    '${score < 0 ? '−${-score}' : score} pts',
+                  ),
                   textAlign: TextAlign.right,
                   style: const TextStyle(fontSize: 16),
                 ),

@@ -1,3 +1,4 @@
+import 'package:card_core/card_core.dart' show tr;
 import 'package:material_ui/material_ui.dart';
 
 import '../app_settings.dart';
@@ -18,7 +19,7 @@ void openSharedTable(BuildContext context) {
       builder: (_) => LanTableScreen(
         session: LanSession.host(
           // So heißt der Tisch in der Liste der anderen.
-          name: isTelevision ? 'Apple TV' : 'allen',
+          name: isTelevision ? 'Apple TV' : tr('allen', 'everyone'),
           token: settings.deviceToken,
           tableGame: setup.game,
           size: setup.size,
@@ -74,7 +75,11 @@ class _LanScreenState extends State<LanScreen> {
   bool _saveName(AppSettings settings) {
     settings.playerName = _name.text;
     final missing = settings.playerName.isEmpty;
-    setState(() => _nameError = missing ? 'Gib zuerst deinen Namen ein' : null);
+    setState(
+      () => _nameError = missing
+          ? tr('Gib zuerst deinen Namen ein', 'Enter your name first')
+          : null,
+    );
     return !missing;
   }
 
@@ -122,7 +127,10 @@ class _LanScreenState extends State<LanScreen> {
     final address = decodeTableCode(_code.text);
     setState(
       () => _codeError = address == null
-          ? 'Der Code hat 4 oder 7 Zeichen und steht beim Gastgeber'
+          ? tr(
+              'Der Code hat 4 oder 7 Zeichen und steht beim Gastgeber',
+              'The code has 4 or 7 characters, the host can see it',
+            )
           : null,
     );
     if (address != null) _join(address);
@@ -132,7 +140,9 @@ class _LanScreenState extends State<LanScreen> {
   Widget build(BuildContext context) {
     final discovery = _discovery;
     return Scaffold(
-      appBar: AppBar(title: const Text('Gemeinsam im WLAN')),
+      appBar: AppBar(
+        title: Text(tr('Gemeinsam im WLAN', 'Play together on Wi-Fi')),
+      ),
       body: SafeArea(
         child: Center(
           child: ConstrainedBox(
@@ -142,31 +152,41 @@ class _LanScreenState extends State<LanScreen> {
               children: [
                 NameField(controller: _name, error: _nameError),
                 if (canHost) ...[
-                  const SectionTitle('Tisch eröffnen'),
+                  SectionTitle(tr('Tisch eröffnen', 'Open a table')),
                   Text(
-                    'Ihr spielt ${SettingsScope.of(context).game.label} mit '
-                    'den Regeln vom Startbildschirm. Freie Plätze übernimmt '
-                    'die KI.',
+                    tr(
+                      'Ihr spielt ${SettingsScope.of(context).game.label} mit '
+                          'den Regeln vom Startbildschirm. Freie Plätze übernimmt '
+                          'die KI.',
+                      'You play ${SettingsScope.of(context).game.label} with the rules '
+                          'from the start screen. The AI takes empty seats.',
+                    ),
                     style: const TextStyle(fontSize: 16),
                   ),
                   const SizedBox(height: 12),
                   FilledButton(
                     onPressed: _host,
-                    child: const Text('Tisch eröffnen'),
+                    child: Text(tr('Tisch eröffnen', 'Open table')),
                   ),
                   const SizedBox(height: 10),
                   OutlinedButton(
                     onPressed: () => openSharedTable(context),
-                    child: const Text('Nur den Tisch zeigen'),
+                    child: Text(
+                      tr('Nur den Tisch zeigen', 'Show the table only'),
+                    ),
                   ),
                   const SizedBox(height: 4),
-                  const Text(
-                    'Dann spielt dieses Gerät nicht mit, sondern liegt für '
-                    'alle in der Mitte. Handkarten zeigt es keine.',
+                  Text(
+                    tr(
+                      'Dann spielt dieses Gerät nicht mit, sondern liegt für '
+                          'alle in der Mitte. Handkarten zeigt es keine.',
+                      'This device then does not play but lies in the middle for '
+                          'everyone. It shows no hands.',
+                    ),
                     style: TextStyle(fontSize: 14),
                   ),
                 ],
-                const SectionTitle('Mitspielen'),
+                SectionTitle(tr('Mitspielen', 'Join')),
                 if (discovery != null)
                   ListenableBuilder(
                     listenable: discovery,
@@ -184,8 +204,11 @@ class _LanScreenState extends State<LanScreen> {
                   textInputAction: TextInputAction.go,
                   onSubmitted: (_) => _joinByCode(),
                   decoration: InputDecoration(
-                    labelText: 'Tischcode',
-                    helperText: 'Falls der Tisch oben nicht auftaucht',
+                    labelText: tr('Tischcode', 'Table code'),
+                    helperText: tr(
+                      'Falls der Tisch oben nicht auftaucht',
+                      'In case the table does not show up above',
+                    ),
                     errorText: _codeError,
                     errorMaxLines: 2,
                     border: const OutlineInputBorder(),
@@ -194,7 +217,7 @@ class _LanScreenState extends State<LanScreen> {
                 const SizedBox(height: 12),
                 OutlinedButton(
                   onPressed: _joinByCode,
-                  child: const Text('Mit Code beitreten'),
+                  child: Text(tr('Mit Code beitreten', 'Join with code')),
                 ),
               ],
             ),
@@ -214,15 +237,19 @@ class _FoundTables extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (discovery.failed) {
-      return const Text(
-        'Die automatische Suche geht auf diesem Gerät nicht. Tritt mit dem '
-        'Tischcode bei.',
+      return Text(
+        tr(
+          'Die automatische Suche geht auf diesem Gerät nicht. Tritt mit dem '
+              'Tischcode bei.',
+          'Automatic search does not work on this device. Join with the '
+              'table code.',
+        ),
         style: TextStyle(fontSize: 16),
       );
     }
     final tables = discovery.tables;
     if (tables.isEmpty) {
-      return const Row(
+      return Row(
         children: [
           SizedBox.square(
             dimension: 18,
@@ -231,7 +258,10 @@ class _FoundTables extends StatelessWidget {
           SizedBox(width: 12),
           Expanded(
             child: Text(
-              'Suche Tische in deinem WLAN',
+              tr(
+                'Suche Tische in deinem WLAN',
+                'Looking for tables on your Wi-Fi',
+              ),
               style: TextStyle(fontSize: 16),
             ),
           ),
@@ -244,7 +274,7 @@ class _FoundTables extends StatelessWidget {
           Card(
             color: SettingsScope.of(context).cloth.dark,
             child: ListTile(
-              title: Text('Tisch von ${t.name}'),
+              title: Text(tr('Tisch von ${t.name}', "${t.name}'s table")),
               trailing: const Icon(Icons.chevron_right),
               onTap: () => onJoin(t),
             ),

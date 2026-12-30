@@ -1,3 +1,4 @@
+import 'package:card_core/card_core.dart' show tr;
 import 'package:kom_games/kom_games.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:praesident_core/praesident_core.dart' as core;
@@ -87,11 +88,11 @@ class _GameScreenState extends State<GameScreen> {
           matchOverActions: [
             OutlinedButton(
               onPressed: () => Navigator.of(context).pop(),
-              child: const Text('Zum Start'),
+              child: Text(tr('Zum Start', 'Back to start')),
             ),
             FilledButton(
               onPressed: _playAgain,
-              child: const Text('Neue Partie'),
+              child: Text(tr('Neue Partie', 'New game')),
             ),
           ],
         ),

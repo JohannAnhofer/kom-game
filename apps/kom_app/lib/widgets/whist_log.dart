@@ -1,3 +1,4 @@
+import 'package:card_core/card_core.dart' show tr;
 import 'package:material_ui/material_ui.dart';
 import 'package:whist_core/whist_core.dart' as core;
 
@@ -15,22 +16,31 @@ void showWhistLog(BuildContext context, WhistController game) =>
     showTableLog(context, game, 'Whist', _whistLog);
 
 /// Zeigt das Protokoll einer Partie Whist zu zweit.
-void showDuelLog(BuildContext context, DuelController game) =>
-    showTableLog(context, game, 'Whist zu zweit', _duelLog);
+void showDuelLog(BuildContext context, DuelController game) => showTableLog(
+  context,
+  game,
+  tr('Whist zu zweit', 'Whist for two'),
+  _duelLog,
+);
 
 /// Zeigt das Protokoll einer Partie Knock-out-Whist.
 void showKnockoutLog(BuildContext context, KnockoutController game) =>
-    showTableLog(context, game, 'Knock-out-Whist', _knockoutLog);
+    showTableLog(
+      context,
+      game,
+      tr('Knock-out-Whist', 'Knockout whist'),
+      _knockoutLog,
+    );
 
 /// Zeigt das Protokoll einer Partie Solo-Whist.
 void showSoloLog(BuildContext context, SoloController game) =>
-    showTableLog(context, game, 'Solo-Whist', _soloLog);
+    showTableLog(context, game, tr('Solo-Whist', 'Solo whist'), _soloLog);
 
 RoundLog _whistLog(core.WhistSnapshot table, String Function(int) nameOf) {
   final log = RoundLog(
     table.roundNumber,
     nameOf,
-    openingTitle: 'Trumpf',
+    openingTitle: tr('Trumpf', 'Trumps'),
     onlyLastTrick: true,
   );
   final tricks = [0, 0];
@@ -45,11 +55,17 @@ RoundLog _whistLog(core.WhistSnapshot table, String Function(int) nameOf) {
   }
   return log
     ..isOver = table.phase != core.WhistPhase.playing
-    ..summary =
-        'Trumpf ${suitName(table.trumpCard.suit)}. '
-        'Stiche: ihr ${tricks[0]}, Gegner ${tricks[1]}'
+    ..summary = tr(
+      'Trumpf ${suitName(table.trumpCard.suit)}. '
+          'Stiche: ihr ${tricks[0]}, Gegner ${tricks[1]}',
+      'Trumps ${suitName(table.trumpCard.suit)}. Tricks: you '
+          '${tricks[0]}, opponents ${tricks[1]}',
+    )
     ..opening.add((
-      'Letzte Karte beim Geben (${nameOf(table.dealer)})',
+      tr(
+        'Letzte Karte beim Geben (${nameOf(table.dealer)})',
+        'Last card dealt (${nameOf(table.dealer)})',
+      ),
       [table.trumpCard],
     ));
 }
@@ -58,7 +74,7 @@ RoundLog _duelLog(core.DuelSnapshot table, String Function(int) nameOf) {
   final log = RoundLog(
     table.roundNumber,
     nameOf,
-    openingTitle: 'Trumpf',
+    openingTitle: tr('Trumpf', 'Trumps'),
     onlyLastTrick: true,
   );
   final board = core.DuelBoard(table.trumpCard);
@@ -73,25 +89,37 @@ RoundLog _duelLog(core.DuelSnapshot table, String Function(int) nameOf) {
         log.win(p);
       case core.DuelDrew(:final hidden):
         last!.details.addAll([
-          '${log.does(p, 'nimmst', 'nimmt')} ${cardName(board.open!)}',
-          '${log.does(1 - p, 'ziehst', 'zieht')} '
-              '${hidden == null ? 'verdeckt' : cardName(hidden)}',
+          '${log.does(p, tr('nimmst', 'take'), tr('nimmt', 'takes'))} ${cardName(board.open!)}',
+          '${log.does(1 - p, tr('ziehst', 'draw'), tr('zieht', 'draws'))} '
+              '${hidden == null ? tr('verdeckt', 'face down') : cardName(hidden)}',
         ]);
     }
     final counted = board.counts;
     board.apply(event);
     if (board.counts && !counted) {
-      log.remark('Stapel leer: Ab hier zählen die Stiche');
+      log.remark(
+        tr(
+          'Stapel leer: Ab hier zählen die Stiche',
+          'Stock empty: from here on the tricks count',
+        ),
+      );
     }
   }
   final [own, other] = board.tricks;
   return log
     ..isOver = table.phase != core.WhistPhase.playing
     ..summary = [
-      'Trumpf ${suitName(board.trump)}',
-      if (board.counts) 'Stiche: du $own, ${nameOf(1)} $other',
+      tr('Trumpf ${suitName(board.trump)}', 'Trumps ${suitName(board.trump)}'),
+      if (board.counts)
+        tr(
+          'Stiche: du $own, ${nameOf(1)} $other',
+          'Tricks: you $own, ${nameOf(1)} $other',
+        ),
     ].join('. ')
-    ..opening.add(('Erste offene Karte', [table.trumpCard]));
+    ..opening.add((
+      tr('Erste offene Karte', 'First face-up card'),
+      [table.trumpCard],
+    ));
 }
 
 RoundLog _knockoutLog(
@@ -101,15 +129,21 @@ RoundLog _knockoutLog(
   final log = RoundLog(
     table.roundNumber,
     nameOf,
-    openingTitle: 'Trumpf',
+    openingTitle: tr('Trumpf', 'Trumps'),
     onlyLastTrick: true,
   )..isOver = table.phase != core.WhistPhase.playing;
   final start = table.start;
-  if (start.turnUp case final card?) log.opening.add(('Aufgedeckt', [card]));
+  if (start.turnUp case final card?) {
+    log.opening.add((tr('Aufgedeckt', 'Turned up'), [card]));
+  }
   if (start.tied.isNotEmpty) {
     log.opening.add((
-      'Gleich viele Stiche: ${start.tied.map(nameOf).join(', ')}. '
-          'Das Los entscheidet',
+      tr(
+        'Gleich viele Stiche: ${start.tied.map(nameOf).join(', ')}. '
+            'Das Los entscheidet',
+        'Equal number of tricks: ${start.tied.map(nameOf).join(', ')}. The '
+            'draw decides',
+      ),
       const [],
     ));
   }
@@ -120,13 +154,16 @@ RoundLog _knockoutLog(
       case core.KnockoutTrumpNamed(:final suit):
         trump = suit;
         log.opening.add((
-          '${log.does(p, 'bestimmst', 'bestimmt')} Trumpf ${suitName(suit)}',
+          tr(
+            '${log.does(p, 'bestimmst', 'bestimmt')} Trumpf ${suitName(suit)}',
+            '${log.does(p, 'choose', 'chooses')} trumps ${suitName(suit)}',
+          ),
           const [],
         ));
       case core.KnockoutPlayed(:final card):
         log.play(p, [card]);
       case core.KnockoutHeld():
-        log.sitOut(p, 'Gnadenkarte aufgehoben');
+        log.sitOut(p, tr('Gnadenkarte aufgehoben', "Dog's life card saved"));
       case core.KnockoutTrickWon():
         log.win(p);
     }
@@ -137,8 +174,10 @@ RoundLog _knockoutLog(
   ];
   return log
     ..summary = [
-      if (trump != null) 'Trumpf ${suitName(trump)}',
-      if (log.isOver && out.isNotEmpty) 'Ausgeschieden: ${out.join(', ')}',
+      if (trump != null)
+        tr('Trumpf ${suitName(trump)}', 'Trumps ${suitName(trump)}'),
+      if (log.isOver && out.isNotEmpty)
+        tr('Ausgeschieden: ${out.join(', ')}', 'Out: ${out.join(', ')}'),
     ].join('. ');
 }
 
@@ -154,9 +193,9 @@ RoundLog _soloLog(core.SoloSnapshot table, String Function(int) nameOf) {
   final log = RoundLog(
     table.deals,
     nameOf,
-    title: 'Runde $counted',
+    title: tr('Runde $counted', 'Round $counted'),
     onlyLastTrick: true,
-  )..opening.add(('Aufgedeckt', [table.turnUp]));
+  )..opening.add((tr('Aufgedeckt', 'Turned up'), [table.turnUp]));
   for (final event in table.events) {
     final p = event.player;
     switch (event) {
@@ -164,7 +203,10 @@ RoundLog _soloLog(core.SoloSnapshot table, String Function(int) nameOf) {
         log.opening.add(('${nameOf(p)}: ${soloName(call)}', const []));
       case core.SoloTrumpNamed(:final suit):
         log.opening.add((
-          '${log.does(p, 'bestimmst', 'bestimmt')} Trumpf ${suitName(suit)}',
+          tr(
+            '${log.does(p, 'bestimmst', 'bestimmt')} Trumpf ${suitName(suit)}',
+            '${log.does(p, 'choose', 'chooses')} trumps ${suitName(suit)}',
+          ),
           const [],
         ));
       case core.SoloPlayed(:final card):
@@ -177,13 +219,17 @@ RoundLog _soloLog(core.SoloSnapshot table, String Function(int) nameOf) {
     ..isOver = over
     ..summary = [
       if (board.isThrownIn)
-        'Kein Spiel, es wird neu gegeben'
+        tr(
+          'Kein Spiel, es wird neu gegeben',
+          'No game, the cards are dealt again',
+        )
       else if (board.step != core.SoloStep.call) ...[
         '${soloName(board.contract!)}: '
-            '${[board.bidder!, ?board.partner].map(nameOf).join(' und ')}',
+            '${[board.bidder!, ?board.partner].map(nameOf).join(tr(' und ', ' and '))}',
         if (board.trump case final trump? when trump != core.Suit.none)
-          'Trumpf ${suitName(trump)}',
-        if (board.made case final made?) made ? 'Gewonnen' : 'Verloren',
+          tr('Trumpf ${suitName(trump)}', 'Trumps ${suitName(trump)}'),
+        if (board.made case final made?)
+          made ? tr('Gewonnen', 'Won') : tr('Verloren', 'Lost'),
       ],
     ].join('. ');
 }
