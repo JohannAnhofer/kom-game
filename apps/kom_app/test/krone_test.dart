@@ -2419,6 +2419,29 @@ void main() {
       owner.dispose();
     });
 
+    testWidgets('Phantom: Behalten behält, Weitergeben gibt weiter', (
+      tester,
+    ) async {
+      _setSize(tester, const Size(320, 568));
+      for (final (text, holder) in const [
+        ('Behalten', 0),
+        ('Weitergeben', 3),
+      ]) {
+        final table = _tableWith(core.KroneAbility.phantom);
+        await table.show(tester);
+        expect(find.text('Behältst du es?'), findsOneWidget);
+        await _tapText(tester, text);
+        await _tapText(tester, 'Fertig');
+        table.match.answer(0, table.sent.single.cards);
+        expect(
+          table.match.round.hand(holder),
+          contains(_figure(core.KroneAbility.phantom)),
+          reason: text,
+        );
+        await table.close(tester);
+      }
+    });
+
     testWidgets('Phantom und Sammlerin zählen am Tisch mit', (tester) async {
       _setSize(tester, const Size(320, 568));
       for (final (ability, text) in const [
