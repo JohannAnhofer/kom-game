@@ -805,12 +805,14 @@ class RulesScreen extends StatelessWidget {
       tr(
         'Einer spielt allein gegen die beiden anderen. Links vom Geber sitzt '
             'der Rufer. Er bestimmt aus seinen ersten drei Karten den Trumpf '
-            'oder schlägt auf: Dann entscheidet seine vierte Karte. Danach hat '
-            'jeder sechs Karten, und zwei liegen im Talon.',
+            'oder schlägt auf: Dann entscheidet seine vierte Karte und liegt '
+            'offen, bis ausgespielt wird. Danach hat jeder sechs Karten, und '
+            'zwei liegen im Talon.',
         'One player plays alone against the other two. The caller sits to '
             'the left of the dealer. They name trumps from their first three '
-            'cards or turn up: then their fourth card decides. After that '
-            'everyone has six cards, and two lie in the talon.',
+            'cards or turn up: then their fourth card decides and stays face '
+            'up until the first card is led. After that everyone has six '
+            'cards, and two lie in the talon.',
       ),
     ),
     (

@@ -23,6 +23,7 @@ class TableView extends StatelessWidget {
     this.rowLength,
     this.settled = 0,
     this.highlighted,
+    this.turnedUp,
     this.corners = const [],
   });
 
@@ -48,6 +49,10 @@ class TableView extends StatelessWidget {
 
   /// [TablePlay.id] der hervorgehobenen Karten.
   final int? highlighted;
+
+  /// Karte, die vor dem Ausspielen offen vor einem Spieler liegt. Nur mit
+  /// [apart].
+  final ({int player, core.Card card})? turnedUp;
 
   /// Anzeigen in den unteren Ecken des Tisches: links, dann rechts.
   final List<Widget> corners;
@@ -97,6 +102,21 @@ class TableView extends StatelessWidget {
         final above =
             centre.dy - cardWidth * cardAspect / 2 - (SeatView.height + 6);
         final stackStep = min(cardWidth * 0.42, max(0.0, above / 3));
+        // Mitte der Karte Nummer [index], die vor [player] liegt.
+        Offset placeOf(int player, int index) => rows != null
+            ? rows.place(_side(player), index)
+            : apart && !laidOut
+            ? centre +
+                  (game.playerCount > 4
+                      ? _ringOffset(
+                          player,
+                          game.playerCount,
+                          inner,
+                          centre,
+                          cardWidth,
+                        )
+                      : _apartOffset(_side(player), inner, centre, cardWidth))
+            : centre;
         return Stack(
           clipBehavior: Clip.none,
           children: [
@@ -109,6 +129,13 @@ class TableView extends StatelessWidget {
                 bottom: 20,
                 child: corner,
               ),
+            if (turnedUp case (:final player, :final card)?)
+              _TurnedUp(
+                card: card,
+                from: places[player]!,
+                centre: placeOf(player, 0),
+                cardWidth: cardWidth,
+              ),
             for (final (i, play) in _paintOrder)
               _PlayOnTable(
                 key: ValueKey(play.id),
@@ -117,31 +144,13 @@ class TableView extends StatelessWidget {
                 age: apart ? 0 : game.pile.length - 1 - i,
                 settled: i < settled,
                 from: places[play.player]!,
-                centre: rows != null
-                    ? rows.place(
-                        _side(play.player),
-                        game.pile
-                            .take(i)
-                            .where((p) => p.player == play.player)
-                            .length,
-                      )
-                    : apart && !laidOut
-                    ? centre +
-                          (game.playerCount > 4
-                              ? _ringOffset(
-                                  play.player,
-                                  game.playerCount,
-                                  inner,
-                                  centre,
-                                  cardWidth,
-                                )
-                              : _apartOffset(
-                                  _side(play.player),
-                                  inner,
-                                  centre,
-                                  cardWidth,
-                                ))
-                    : centre,
+                centre: placeOf(
+                  play.player,
+                  game.pile
+                      .take(i)
+                      .where((p) => p.player == play.player)
+                      .length,
+                ),
                 mateOffset: _mateOffset(
                   _side(play.player),
                   inner,
@@ -536,6 +545,43 @@ class _PoseTween extends Tween<_Pose> {
       mix(a.opacity, b.opacity).clamp(0, 1),
     );
   }
+}
+
+/// Eine offene Karte vor ihrem Spieler, die noch zu seiner Hand gehört.
+class _TurnedUp extends StatelessWidget {
+  const _TurnedUp({
+    required this.card,
+    required this.from,
+    required this.centre,
+    required this.cardWidth,
+  });
+
+  final core.Card card;
+  final Offset from;
+  final Offset centre;
+  final double cardWidth;
+
+  @override
+  Widget build(BuildContext context) => TweenAnimationBuilder<Offset>(
+    tween: Tween(begin: from, end: centre),
+    duration: motion(context, 380),
+    curve: Curves.easeOutCubic,
+    builder: (_, offset, child) => Positioned(
+      left: offset.dx - cardWidth / 2,
+      top: offset.dy - cardWidth * cardAspect / 2,
+      child: child!,
+    ),
+    child: IgnorePointer(
+      child: Semantics(
+        label: tr(
+          'Aufgeschlagen: ${cardName(card)}',
+          'Turned up: ${cardName(card)}',
+        ),
+        excludeSemantics: true,
+        child: PlayingCard(card: card, width: cardWidth),
+      ),
+    ),
+  );
 }
 
 /// Eine gelegte Kombination: fliegt vom Spieler in die Mitte, rückt nach

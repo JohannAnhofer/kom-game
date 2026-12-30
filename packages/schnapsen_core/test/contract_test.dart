@@ -62,6 +62,41 @@ void main() {
     expect((m.events.single as ContractTrumpNamed).turned, card('pA'));
   });
 
+  test('die aufgeschlagene Karte liegt offen, bis ausgespielt wird', () {
+    final m = _usual();
+    expect(m.board.turnedUp, isNull);
+    m.nameTrump(0);
+    void open() {
+      expect(m.board.turnedUp, card('pA'));
+      // Auch wer erst jetzt dazukommt, sieht sie.
+      for (var p = 0; p < 3; p++) {
+        expect(
+          ContractBoard.after(m.seats, 0, m.eventsFor(p)).turnedUp,
+          card('pA'),
+        );
+      }
+    }
+
+    open();
+    for (var p = 0; p < 3; p++) {
+      m.bid(p);
+      open();
+    }
+    m.discard(0, m.hand(0).where((c) => c != card('pA')).take(2).toList());
+    open();
+    for (final p in [1, 2]) {
+      m.kontra(p, said: false);
+      open();
+    }
+    m.play(0, m.legalCards().first);
+    expect(m.board.turnedUp, isNull);
+  });
+
+  test('ein gerufener Trumpf zeigt keine Karte', () {
+    final m = _usual()..nameTrump(0, card('hA'));
+    expect(m.board.turnedUp, isNull);
+  });
+
   group('Ansagen', () {
     test('ohne Ansage spielt der Rufer allein ein normales Spiel', () {
       final m = _usual()..nameTrump(0, card('hA'));

@@ -17,6 +17,7 @@ import 'package:kom_app/widgets/hand_view.dart';
 import 'package:kom_app/widgets/playing_card.dart';
 import 'package:kom_games/kom_games.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:schnapsen_core/schnapsen_core.dart' show SchnapsenMatch;
 
 import 'helpers.dart';
 
@@ -58,6 +59,22 @@ Future<GameController> _praesident(
   );
   await _show(tester, GameScreen(setup: setup, controller: game), settings);
   return game;
+}
+
+/// Immer dieselben Karten: Der Mensch spielt an, und seine erste Karte gehört
+/// zu keinem Paar. Sonst sagt er manchmal an, statt nur zu legen, oder die KI
+/// dreht vor dem ersten Ziehen zu.
+class _FixedDeal extends SavedSchnapsen {
+  const _FixedDeal()
+    : super(
+        setup: const SchnapsenSetup(),
+        completedRounds: 1,
+        lastDealer: 0,
+        scores: const [0, 0],
+      );
+
+  @override
+  SchnapsenMatch toMatch(Random random) => super.toMatch(Random(1));
 }
 
 /// Spielt am gezeigten Tisch, bis [done] stimmt.
@@ -158,10 +175,9 @@ void main() {
     final heard = _listen();
     await _show(
       tester,
-      const SchnapsenScreen(setup: SchnapsenSetup()),
+      const SchnapsenScreen(setup: SchnapsenSetup(), resumeFrom: _FixedDeal()),
       await testSettings(),
     );
-    // Vorher kann jemand den Trumpfbuben tauschen, das klingt genauso.
     await _playUntil(
       tester,
       () => heard.any(_isCollect) && heard.last == 'draw',

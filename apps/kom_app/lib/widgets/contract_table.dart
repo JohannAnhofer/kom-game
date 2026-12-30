@@ -151,6 +151,14 @@ class ContractTable extends StatelessWidget {
         rowLength: _open ? game.board.seats.handSize : null,
         settled: game.settled,
         highlighted: game.winning?.id,
+        turnedUp: switch (game.board.turnedUp) {
+          // Nach der Runde liegen dort die aufgelegten Karten.
+          final card? when game.board.step != core.ContractStep.done => (
+            player: game.board.caller,
+            card: card,
+          ),
+          _ => null,
+        },
         corners: [
           _TrumpCorner(board: game.board),
           // Im offenen Spiel liegt schon alles auf dem Tisch.
@@ -554,8 +562,31 @@ class _BidPanel extends StatelessWidget {
   Widget build(BuildContext context) => Column(
     mainAxisSize: MainAxisSize.min,
     children: [
-      PanelHeading(
-        game.raising ? tr('Erhöhen', 'Raise') : tr('Ansagen', 'Bid'),
+      Stack(
+        clipBehavior: Clip.none,
+        children: [
+          Center(
+            heightFactor: 1,
+            child: PanelHeading(
+              game.raising ? tr('Erhöhen', 'Raise') : tr('Ansagen', 'Bid'),
+            ),
+          ),
+          // Die Tafel verdeckt den Tisch, die aufgeschlagene Karte soll aber
+          // zu sehen bleiben. In der Ecke kostet sie keine Höhe.
+          if (game.board.turnedUp case final card?)
+            Positioned(
+              left: -8,
+              top: -12,
+              child: Semantics(
+                label: tr(
+                  'Aufgeschlagen: ${cardName(card)}',
+                  'Turned up: ${cardName(card)}',
+                ),
+                excludeSemantics: true,
+                child: PlayingCard(card: card, width: 36),
+              ),
+            ),
+        ],
       ),
       const SizedBox(height: 10),
       Wrap(
