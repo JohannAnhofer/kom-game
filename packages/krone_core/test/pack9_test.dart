@@ -430,6 +430,16 @@ void main() {
       expect(r.uses[phantom], roll.rounds);
     });
 
+    test('Was zur Wahl steht, geschieht auch: 0 behält, 1 gibt weiter', () {
+      for (final keeps in [true, false]) {
+        final r = haunted();
+        final options = r.question!.options;
+        r.answer(0, [options.indexWhere((o) => o.single == (keeps ? 0 : 1))]);
+        expect(r.hand(keeps ? 0 : 3), contains(phantom));
+        expect(casts(r, KroneAbility.phantom), hasLength(keeps ? 1 : 0));
+      }
+    });
+
     test('Will es niemand, ist es fort', () {
       final r = haunted();
       for (final p in [0, 3, 2, 1]) {

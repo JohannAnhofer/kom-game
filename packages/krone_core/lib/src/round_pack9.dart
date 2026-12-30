@@ -408,9 +408,10 @@ extension _Pack9 on KroneRound {
     _askOption(
       player,
       ability,
+      // 0 behält es, 1 gibt es weiter.
       const [
-        [1],
         [0],
+        [1],
       ],
       (choice) {
         if (choice == 1) return _handGhost(player, asked);
