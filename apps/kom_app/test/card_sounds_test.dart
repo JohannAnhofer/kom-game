@@ -161,7 +161,11 @@ void main() {
       const SchnapsenScreen(setup: SchnapsenSetup()),
       await testSettings(),
     );
-    await _playUntil(tester, () => heard.contains('draw'));
+    // Vorher kann jemand den Trumpfbuben tauschen, das klingt genauso.
+    await _playUntil(
+      tester,
+      () => heard.any(_isCollect) && heard.last == 'draw',
+    );
     expect(heard.take(2), ['shuffle', 'deal']);
     expect(heard.where(_isPlay), hasLength(2));
     expect(heard.where(_isCollect), hasLength(1));

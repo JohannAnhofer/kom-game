@@ -366,6 +366,8 @@ void main() {
         await tester.pump();
         expect(find.byType(SeatView), findsNWidgets(players - 1));
         expect(find.text('Runde 1 von 3'), findsOneWidget);
+        // Vorher wird noch gemischt.
+        await tester.pump(core.tableShuffleTime * Pace.fast.factor);
         if (packs.contains(9)) {
           // Zuerst geht es um das Phantom und den Namenlosen.
           expect(find.text('Wer beginnt?'), findsNothing);
@@ -3234,7 +3236,8 @@ void main() {
     );
     await tester.tap(find.text('Partie starten'));
     await tester.pump(const Duration(milliseconds: 100));
-    await tester.pump(const Duration(seconds: 1));
+    await tester.pump(core.tableShuffleTime);
+    await tester.pump(core.tableDealTime);
     expect(_game(tester).nameOf(1), 'Ben');
     // Beide sehen denselben Wurf, jeder von seinem Platz aus.
     final mine = _game(tester).roll!.rolls;
@@ -3252,7 +3255,7 @@ void main() {
     final settings = await testSettings({'game': 'krone'});
     await tester.pumpWidget(KomApp(settings: settings));
     await _tapText(tester, 'Neue Partie');
-    for (var i = 0; i < 40 && !_game(tester).rollSettled; i++) {
+    for (var i = 0; i < 60 && !_game(tester).rollSettled; i++) {
       await tester.pump(const Duration(milliseconds: 50));
     }
     expect(_game(tester).rollSettled, isTrue);
