@@ -1,0 +1,6 @@
+Die Geräusche der Karten stammen aus „Casino Audio“ 1.1 von Kenney
+(https://kenney.nl/assets/casino-audio) und sind für die App
+zurechtgeschnitten.
+
+License: Creative Commons Zero, CC0 1.0 Universal
+https://creativecommons.org/publicdomain/zero/1.0/

@@ -8,6 +8,12 @@ import 'protocol.dart';
 import 'table_game.dart';
 import 'taunts.dart';
 
+/// So lange wird am Beginn jeder Runde gemischt.
+const tableShuffleTime = Duration(milliseconds: 800);
+
+/// Danach ist so lange Zeit zum Austeilen und Umschauen.
+const tableDealTime = Duration(milliseconds: 700);
+
 /// Ein Mensch am Tisch.
 class _Person {
   _Person(this.name, this.token);
@@ -450,8 +456,7 @@ class TableHost {
   void _beginRound() {
     _match!.nextRound();
     _pacedEvents = 0;
-    // Zeit zum Austeilen.
-    _busyUntil = _clock.elapsed + const Duration(milliseconds: 700) * pace();
+    _busyUntil = _clock.elapsed + (tableShuffleTime + tableDealTime) * pace();
     _changed();
   }
 

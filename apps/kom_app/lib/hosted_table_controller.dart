@@ -183,7 +183,7 @@ abstract class HostedTableController<S> extends CardTableController
       return;
     }
     introduceRound(table);
-    addStep(700, () {});
+    addDealSteps();
   }
 
   @protected

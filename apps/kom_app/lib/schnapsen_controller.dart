@@ -1,5 +1,6 @@
 import 'package:schnapsen_core/schnapsen_core.dart';
 
+import 'card_sounds.dart' show CardSound;
 import 'card_table_controller.dart';
 import 'hosted_table_controller.dart';
 import 'widgets/playing_card.dart' show cardName;
@@ -241,6 +242,7 @@ class SchnapsenController extends HostedTableController<SchnapsenSnapshot> {
         addStep(time, () {
           board.apply(event);
           handSizes[p]++;
+          makeSound(CardSound.draw);
           if (p == human) {
             _hand = [..._hand, card!];
             freshCards = {card};
@@ -250,6 +252,7 @@ class SchnapsenController extends HostedTableController<SchnapsenSnapshot> {
         addStep(time, () {
           final won = board.trumpCard;
           board.apply(event);
+          makeSound(CardSound.draw);
           if (p == human) {
             _hand = [..._hand, won]..remove(board.trumpCard);
             freshCards = {won};
@@ -270,6 +273,7 @@ class SchnapsenController extends HostedTableController<SchnapsenSnapshot> {
       case SchnapsenClosed():
         addStep(time, () {
           board.apply(event);
+          makeSound(CardSound.play);
           message = _does(p, 'drehst zu', 'dreht zu');
           remark(TauntOccasion.talonClosed, [p]);
           remark(TauntOccasion.othersClosed, [1 - p]);

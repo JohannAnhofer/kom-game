@@ -60,6 +60,12 @@ class SettingsScreen extends StatelessWidget {
                     onChanged: (v) => settings.haptics = v,
                   ),
                 SwitchRow(
+                  label: 'Kartengeräusche',
+                  hint: 'Mischen, austeilen, ausspielen und einsammeln',
+                  value: settings.cardSounds,
+                  onChanged: (v) => settings.cardSounds = v,
+                ),
+                SwitchRow(
                   label: 'Sprüche am Tisch',
                   hint: isTelevision
                       ? 'Was die Spieler sagen, steht über dem Tisch'

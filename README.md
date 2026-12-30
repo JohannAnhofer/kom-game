@@ -140,6 +140,12 @@ Was die KI von sich aus sagt, rechnet jedes Gerät selbst aus dem Spielverlauf a
 
 Die Sprüche aus dem Menü gibt es auch zu hören. Eine Aufnahme liegt als `apps/kom_app/assets/taunts/<name>.mp3` (Name aus `Taunt`) und steht in `recordedTaunts` (`lib/taunt_voice.dart`). Alle anderen Sprüche bleiben stumm. Abschalten lässt sich der Ton in den Einstellungen.
 
+## Geräusche der Karten
+
+Mischen, austeilen, ziehen, ausspielen und einsammeln sind in jedem Spiel zu hören (`CardSound` in `apps/kom_app/lib/card_sounds.dart`). Die Aufnahmen liegen unter `apps/kom_app/assets/sounds` und stammen aus [Casino Audio](https://kenney.nl/assets/casino-audio) von Kenney (CC0).
+Mischen, Ausspielen und Einsammeln meldet `CardTableController` von selbst, ein neues Spiel braucht nur `makeSound` für gezogene Karten. Vor jeder Runde ist Zeit zum Mischen (`tableShuffleTime` in `card_core`), erst danach kommen die Karten auf die Hand.
+Abschalten lassen sich die Geräusche in den Einstellungen, auf iPhone und iPad auch mit dem Stummschalter.
+
 ## Web-Version
 
 Bei jedem Push auf `main` baut der Workflow `.github/workflows/web.yml` die App als Web-App und stellt sie auf GitHub Pages bereit:

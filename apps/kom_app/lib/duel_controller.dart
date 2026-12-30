@@ -1,5 +1,6 @@
 import 'package:whist_core/whist_core.dart';
 
+import 'card_sounds.dart' show CardSound;
 import 'card_table_controller.dart';
 import 'hosted_table_controller.dart';
 import 'widgets/playing_card.dart' show suitName;
@@ -159,6 +160,7 @@ class DuelController extends HostedTableController<DuelSnapshot> {
             freshCards = {card};
           }
           handSizes = [for (final size in handSizes) size + 1];
+          makeSound(CardSound.draw);
           if (board.counts) message = 'Stapel leer: Ab jetzt zählen die Stiche';
         });
     }

@@ -4,6 +4,7 @@ import 'dart:collection';
 import 'package:card_core/card_core.dart';
 import 'package:flutter/foundation.dart';
 
+import 'card_sounds.dart' show CardSound;
 import 'taunt_board.dart';
 import 'widgets/playing_card.dart' show CardFigure;
 
@@ -77,8 +78,18 @@ abstract class CardTableController extends ChangeNotifier {
   /// Wer gerade am Zug ist (hervorgehoben), sonst `null`.
   int? active;
 
+  int? _sweepTo;
+
   /// Der Stich wandert gerade zu diesem Spieler.
-  int? sweepTo;
+  int? get sweepTo => _sweepTo;
+  set sweepTo(int? player) {
+    if (player != null) makeSound(CardSound.collect);
+    _sweepTo = player;
+  }
+
+  /// Die Runde beginnt gerade: Zuerst wird gemischt, dann ausgeteilt.
+  bool get isDealing => _dealing;
+  bool _dealing = false;
 
   /// Kurzer Hinweis über der Hand.
   String? message;
@@ -201,6 +212,27 @@ abstract class CardTableController extends ChangeNotifier {
     );
   }
 
+  // --- Geräusche -----------------------------------------------------------
+
+  final Set<void Function(CardSound)> _soundListeners = {};
+
+  /// Meldet [listener] jedes Geräusch der Karten in dem Moment, in dem es zu
+  /// hören sein soll. Auf [CardSound.shuffle] folgt nach dem Mischen von selbst
+  /// das Austeilen.
+  void addSoundListener(void Function(CardSound) listener) =>
+      _soundListeners.add(listener);
+
+  void removeSoundListener(void Function(CardSound) listener) =>
+      _soundListeners.remove(listener);
+
+  @protected
+  void makeSound(CardSound sound) {
+    if (_skipping) return;
+    for (final listener in [..._soundListeners]) {
+      listener(sound);
+    }
+  }
+
   // --- Abspielen -----------------------------------------------------------
 
   /// Räumt den Tisch für eine neue Runde ab.
@@ -213,6 +245,16 @@ abstract class CardTableController extends ChangeNotifier {
     active = null;
     message = null;
     freshCards = const {};
+    _dealing = true;
+    makeSound(CardSound.shuffle);
+  }
+
+  /// Zeit zum Mischen, Austeilen und Umschauen, bevor es losgeht. Ohne
+  /// [shuffle] sind die Karten schon ausgeteilt.
+  @protected
+  void addDealSteps({bool shuffle = true}) {
+    if (shuffle) addStep(tableShuffleTime.inMilliseconds, () {});
+    addStep(tableDealTime.inMilliseconds, () => _dealing = false);
   }
 
   /// Reiht einen Schritt ein: [show] ändert den Tisch, danach vergeht [ms].
@@ -224,6 +266,7 @@ abstract class CardTableController extends ChangeNotifier {
   void addToPile(int player, List<Card> cards, {PairMeld? meld}) {
     pile.add(TablePlay(_nextPlayId++, player, cards, meld: meld));
     handSizes[player] -= cards.length;
+    makeSound(CardSound.play);
   }
 
   /// Spielt die eingereihten Schritte ab und ruft danach [onPlayedOut] auf.
@@ -244,6 +287,7 @@ abstract class CardTableController extends ChangeNotifier {
       _steps.removeFirst().$2();
     }
     _skipping = false;
+    _dealing = false;
     message = null;
   }
 

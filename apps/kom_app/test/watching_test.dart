@@ -214,8 +214,10 @@ void main() {
             );
           }
         }
-        expect(rounds, greaterThan(0));
-        if (session.game!.stage == TableStage.matchOver) {
+        // Eine kurze Partie kann schon mit der ersten Runde vorbei sein.
+        final over = session.game!.stage == TableStage.matchOver;
+        expect(rounds > 0 || over, isTrue);
+        if (over) {
           await tester.pump(const Duration(seconds: 1));
           await _shot(tester, '$tv-$name-3-ende');
           expect(find.text('Noch eine Partie'), findsOneWidget);
