@@ -1,3 +1,4 @@
+import 'package:card_core/card_core.dart' show tr;
 import 'package:material_ui/material_ui.dart';
 import 'package:schnapsen_core/schnapsen_core.dart' as core;
 
@@ -16,32 +17,68 @@ import 'table_view.dart';
 /// Was für [contract] zu tun ist, in einem Satz.
 String contractHint(core.Contract contract, core.ContractSeats seats) {
   final quick = seats.pairs
-      ? 'mit einem Vierziger in einem Stich, mit einem Zwanziger in zwei, '
-            'sonst in drei Stichen'
-      : 'mit einem Vierziger in zwei Stichen, mit einem Zwanziger in drei, '
-            'sonst in vier Stichen';
+      ? tr(
+          'mit einem Vierziger in einem Stich, mit einem Zwanziger in zwei, '
+              'sonst in drei Stichen',
+          'within one trick with a forty, within two with a twenty, '
+              'otherwise within three tricks',
+        )
+      : tr(
+          'mit einem Vierziger in zwei Stichen, mit einem Zwanziger in drei, '
+              'sonst in vier Stichen',
+          'within two tricks with a forty, within three with a twenty, '
+              'otherwise within four tricks',
+        );
   return switch (contract) {
-    core.Contract.normal =>
+    core.Contract.normal => tr(
       'Als Erster 66 Augen melden, sonst zählt der letzte Stich.',
-    core.Contract.bettler =>
+      'Be the first to claim 66 card points, otherwise the last trick '
+          'counts.',
+    ),
+    core.Contract.bettler => tr(
       'Ohne Trumpf keinen einzigen Stich machen. Alle gelegten Karten bleiben '
           'offen liegen.',
-    core.Contract.schnapser =>
+      'Without trumps, take not a single trick. All cards played stay '
+          'face up.',
+    ),
+    core.Contract.schnapser => tr(
       'Mit Trumpf 66 Augen, ohne einen Stich abzugeben: $quick.',
-    core.Contract.zehnergang =>
+      'With trumps, 66 card points without losing a trick: $quick.',
+    ),
+    core.Contract.zehnergang => tr(
       'Ohne Trumpf alle Stiche machen. Der Zehner ist die höchste Karte, das '
           'Ass die niedrigste.',
-    core.Contract.gang => 'Ohne Trumpf alle Stiche machen.',
-    core.Contract.bauernschnapser => 'Mit Trumpf alle Stiche machen.',
-    core.Contract.kontraschnapser =>
+      'Without trumps, take all tricks. The ten is the highest card, the '
+          'ace the lowest.',
+    ),
+    core.Contract.gang => tr(
+      'Ohne Trumpf alle Stiche machen.',
+      'Without trumps, take all tricks.',
+    ),
+    core.Contract.bauernschnapser => tr(
+      'Mit Trumpf alle Stiche machen.',
+      'With trumps, take all tricks.',
+    ),
+    core.Contract.kontraschnapser => tr(
       'Ein Schnapser gegen den Rufer: Er spielt an, sein Trumpf gilt.',
-    core.Contract.farbenringerl =>
+      'A Schnapser against the caller: the caller leads and their trumps '
+          'apply.',
+    ),
+    core.Contract.farbenringerl => tr(
       'Alle fünf Karten einer Farbe auf der Hand, die nicht Trumpf ist, und '
           'ohne Trumpf alle Stiche machen.',
-    core.Contract.kontrabauernschnapser =>
+      'Hold all five cards of a suit that is not trumps, and take all '
+          'tricks without trumps.',
+    ),
+    core.Contract.kontrabauernschnapser => tr(
       'Ein Bauernschnapser gegen den Rufer: Er spielt an, sein Trumpf gilt.',
-    core.Contract.trumpfringerl =>
+      'A Bauernschnapser against the caller: the caller leads and their '
+          'trumps apply.',
+    ),
+    core.Contract.trumpfringerl => tr(
       'Alle fünf Trümpfe auf der Hand und alle Stiche machen.',
+      'Hold all five trumps and take all tricks.',
+    ),
   };
 }
 
@@ -99,7 +136,10 @@ class ContractTable extends StatelessWidget {
       game: game,
       title: _playing
           ? _running
-          : 'Runde ${game.roundNumber}, Stand $_standing',
+          : tr(
+              'Runde ${game.roundNumber}, Stand $_standing',
+              'Round ${game.roundNumber}, score $_standing',
+            ),
       banner: banner,
       table: TableView(
         // Neue Partie, neuer Tisch.
@@ -119,10 +159,15 @@ class ContractTable extends StatelessWidget {
               closed: game.watching,
               own: game.board.taken[game.ownSide],
               other: game.board.taken[1 - game.ownSide],
-              ownTitle: _alone(game.ownSide) ? 'Deine Stiche' : 'Eure Stiche',
+              ownTitle: _alone(game.ownSide)
+                  ? tr('Deine Stiche', 'Your tricks')
+                  : tr('Eure Stiche', "Your side's tricks"),
               otherTitle: _alone(1 - game.ownSide)
-                  ? 'Erster Stich von ${game.nameOf(game.board.declarer)}'
-                  : 'Erster Stich der Gegner',
+                  ? tr(
+                      'Erster Stich von ${game.nameOf(game.board.declarer)}',
+                      "${game.nameOf(game.board.declarer)}'s first trick",
+                    )
+                  : tr('Erster Stich der Gegner', "The opponents' first trick"),
             ),
         ],
       ),
@@ -166,7 +211,7 @@ class ContractTable extends StatelessWidget {
           const SizedBox(width: 6),
           FilledButton(
             onPressed: game.nextRound,
-            child: const Text('Nächste Runde'),
+            child: Text(tr('Nächste Runde', 'Next round')),
           ),
         ],
       ];
@@ -182,7 +227,7 @@ class ContractTable extends StatelessWidget {
     }
     if (game.confirmingLayDown) {
       return confirmActions(
-        'Aufgelegt',
+        tr('Aufgelegt', 'Laid down'),
         no: () => game.askToLayDown(false),
         yes: thump(game.layDown),
       );
@@ -194,18 +239,25 @@ class ContractTable extends StatelessWidget {
           game.selected.isEmpty
               ? OutlinedButton(
                   onPressed: thump(game.turnUp),
-                  child: const Text('Aufschlagen'),
+                  child: Text(tr('Aufschlagen', 'Turn up')),
                 )
               : FilledButton(
                   onPressed: confirm,
-                  child: Text('${suitName(game.selected.single.suit)} rufen'),
+                  child: Text(
+                    tr(
+                      '${suitName(game.selected.single.suit)} rufen',
+                      'Call ${suitName(game.selected.single.suit)}',
+                    ),
+                  ),
                 ),
         ];
       case core.ContractStep.bid:
         return [
           FilledButton(
             onPressed: thump(game.bid),
-            child: Text(game.chosen == null ? 'Weiter' : 'Ansagen'),
+            child: Text(
+              game.chosen == null ? tr('Weiter', 'Pass') : tr('Ansagen', 'Bid'),
+            ),
           ),
         ];
       case core.ContractStep.discard when game.raising:
@@ -213,12 +265,12 @@ class ContractTable extends StatelessWidget {
           TextButton(
             style: TextButton.styleFrom(foregroundColor: KomColors.paper),
             onPressed: () => game.askToRaise(false),
-            child: const Text('Zurück'),
+            child: Text(tr('Zurück', 'Back')),
           ),
           const SizedBox(width: 4),
           FilledButton(
             onPressed: game.chosen == null ? null : thump(game.bid),
-            child: const Text('Erhöhen'),
+            child: Text(tr('Erhöhen', 'Raise')),
           ),
         ];
       case core.ContractStep.discard:
@@ -230,7 +282,7 @@ class ContractTable extends StatelessWidget {
             OutlinedButton(
               style: OutlinedButton.styleFrom(padding: narrow),
               onPressed: () => game.askToRaise(true),
-              child: const Text('Erhöhen'),
+              child: Text(tr('Erhöhen', 'Raise')),
             ),
             const SizedBox(width: 6),
           ],
@@ -239,19 +291,23 @@ class ContractTable extends StatelessWidget {
                 ? FilledButton.styleFrom(padding: narrow)
                 : null,
             onPressed: confirm,
-            child: const Text('Ablegen'),
+            child: Text(tr('Ablegen', 'Discard')),
           ),
         ];
       case core.ContractStep.kontra:
         return [
           OutlinedButton(
             onPressed: () => game.kontra(said: false),
-            child: const Text('Weiter'),
+            child: Text(tr('Weiter', 'Pass')),
           ),
           const SizedBox(width: 6),
           FilledButton(
             onPressed: thump(() => game.kontra(said: true)),
-            child: Text(game.board.factor == 1 ? 'Kontra' : 'Re'),
+            child: Text(
+              game.board.factor == 1
+                  ? tr('Kontra', 'Double')
+                  : tr('Re', 'Redouble'),
+            ),
           ),
         ];
       default:
@@ -266,7 +322,7 @@ class ContractTable extends StatelessWidget {
             OutlinedButton(
               style: OutlinedButton.styleFrom(padding: narrow),
               onPressed: () => game.askToLayDown(true),
-              child: const Text('Aufgelegt'),
+              child: Text(tr('Aufgelegt', 'Lay down')),
             ),
           // Ohne gewählte Karte ließe sich ohnehin nichts legen.
           if (!layDown || confirm != null) ...[
@@ -279,7 +335,11 @@ class ContractTable extends StatelessWidget {
                     )
                   : null,
               onPressed: confirm,
-              child: Text(meld > 0 ? '$meld ansagen' : 'Legen'),
+              child: Text(
+                meld > 0
+                    ? tr('$meld ansagen', 'Declare $meld')
+                    : tr('Legen', 'Play'),
+              ),
             ),
           ],
         ];
@@ -291,61 +351,85 @@ class ContractTable extends StatelessWidget {
     switch (game.task) {
       case core.ContractStep.nameTrump:
         return game.selected.isEmpty
-            ? 'Wähle eine Karte in der Trumpffarbe'
-            : 'Diese Farbe wird Trumpf';
+            ? tr(
+                'Wähle eine Karte in der Trumpffarbe',
+                'Choose a card of the trump suit',
+              )
+            : tr('Diese Farbe wird Trumpf', 'This suit becomes trumps');
       case core.ContractStep.bid:
         if (game.chosen case final chosen?) {
           return chosen.contract == core.Contract.normal
-              ? 'Normales Spiel ohne Talon, 1 Punkt mehr'
-              : '${chosen.label} für ${chosen.value} Punkte';
+              ? tr(
+                  'Normales Spiel ohne Talon, 1 Punkt mehr',
+                  'Normal game without talon, 1 point more',
+                )
+              : tr(
+                  '${chosen.label} für ${chosen.value} Punkte',
+                  '${chosen.label} for ${chosen.value} points',
+                );
         }
         final call = game.board.call;
         if (call != core.Contract.normal.plain) {
-          return '${game.nameOf(game.board.declarer)} sagt ${call.label}';
+          return tr(
+            '${game.nameOf(game.board.declarer)} sagt ${call.label}',
+            '${game.nameOf(game.board.declarer)} bids ${call.label}',
+          );
         }
         return game.board.caller == game.human
-            ? 'Weiter heißt: normales Spiel'
-            : 'Willst du etwas ansagen?';
+            ? tr('Weiter heißt: normales Spiel', 'Passing means: normal game')
+            : tr('Willst du etwas ansagen?', 'Do you want to bid?');
       case core.ContractStep.discard:
         if (game.raising) {
           final chosen = game.chosen;
           return chosen == null
-              ? 'Auf welches Spiel?'
-              : '${chosen.label} für ${chosen.value} Punkte';
+              ? tr('Auf welches Spiel?', 'Raise to which game?')
+              : tr(
+                  '${chosen.label} für ${chosen.value} Punkte',
+                  '${chosen.label} for ${chosen.value} points',
+                );
         }
         // Sonst sucht man vergeblich nach der Taste zum Erhöhen.
         return game.canRaise || !game.board.mayBid(game.human)
-            ? 'Lege zwei Karten ab'
-            : 'Lege zwei Karten ab, höher geht es nicht';
+            ? tr('Lege zwei Karten ab', 'Discard two cards')
+            : tr(
+                'Lege zwei Karten ab, höher geht es nicht',
+                'Discard two cards, there is nothing higher',
+              );
       case core.ContractStep.kontra:
         return game.board.factor == 1
-            ? 'Willst du spritzen?'
-            : 'Spritzt du zurück?';
+            ? tr('Willst du spritzen?', 'Do you want to double?')
+            : tr('Spritzt du zurück?', 'Do you redouble?');
       case core.ContractStep.play:
         return _playPrompt;
       case core.ContractStep.done || null:
         break;
     }
     if (game.message case final message?) return message;
-    if (!game.watching && game.board.sitsOut(game.human)) return 'Du setzt aus';
+    if (!game.watching && game.board.sitsOut(game.human)) {
+      return tr('Du setzt aus', 'You sit out');
+    }
     final p = game.active;
     if (p == null || p == game.human) return '';
-    return '${game.nameOf(p)} ist dran';
+    return tr('${game.nameOf(p)} ist dran', "It's ${game.nameOf(p)}'s turn");
   }
 
   String get _playPrompt {
     if (game.confirmingClaim) {
       final meld = game.selectedMeld;
-      return meld > 0 ? '$meld ansagen und 66 melden?' : 'Hast du 66 Augen?';
+      return meld > 0
+          ? tr('$meld ansagen und 66 melden?', 'Declare $meld and claim 66?')
+          : tr('Hast du 66 Augen?', 'Do you have 66 card points?');
     }
-    if (game.confirmingLayDown) return 'Sicher nicht zu verlieren?';
+    if (game.confirmingLayDown) {
+      return tr('Sicher nicht zu verlieren?', "Sure you can't lose?");
+    }
     if (game.selected.isNotEmpty) {
       return game.canLayDown && game.selectedMeld == 0
-          ? 'Noch einmal tippen'
-          : 'Noch einmal tippen zum Legen';
+          ? tr('Noch einmal tippen', 'Tap again')
+          : tr('Noch einmal tippen zum Legen', 'Tap again to play');
     }
     final board = game.board;
-    if (board.trick.isEmpty) return 'Du spielst an';
+    if (board.trick.isEmpty) return tr('Du spielst an', 'You lead');
     final led = board.trick.first.card.suit;
     final suit = suitName(led);
     final card = game.playableCards.first;
@@ -354,9 +438,23 @@ class ContractTable extends StatelessWidget {
       game.winning!.cards.single,
       board.trump,
     );
-    if (card.suit == led) return beats ? 'Stich mit $suit' : 'Bediene $suit';
-    if (card.suit != board.trump) return 'Kein $suit: abwerfen';
-    return beats ? 'Kein $suit: Du musst stechen' : 'Kein $suit: Trumpf legen';
+    if (card.suit == led) {
+      return beats
+          ? tr('Stich mit $suit', 'Beat with ${suit.toLowerCase()}')
+          : tr('Bediene $suit', 'Follow suit: ${suit.toLowerCase()}');
+    }
+    if (card.suit != board.trump) {
+      return tr('Kein $suit: abwerfen', 'No ${suit.toLowerCase()}: discard');
+    }
+    return beats
+        ? tr(
+            'Kein $suit: Du musst stechen',
+            'No ${suit.toLowerCase()}: you have to beat',
+          )
+        : tr(
+            'Kein $suit: Trumpf legen',
+            'No ${suit.toLowerCase()}: play a trump',
+          );
   }
 
   SeatLook _seat(int player) {
@@ -373,27 +471,33 @@ class ContractTable extends StatelessWidget {
         : _playing && !plays && board.declarer != game.human;
     final role = game.watching && (game.pairs || !_playing)
         ? game.pairs
-              ? 'mit ${game.nameOf((player + 2) % 4)}'
+              ? tr(
+                  'mit ${game.nameOf((player + 2) % 4)}',
+                  'with ${game.nameOf((player + 2) % 4)}',
+                )
               : ''
         : partner
-        ? 'Partner'
+        ? tr('Partner', 'partner')
         : game.pairs || _playing
-        ? 'Gegner'
-        : 'Mitspieler';
+        ? tr('Gegner', 'opponent')
+        : tr('Mitspieler', 'player');
     final line = switch (board.step) {
       core.ContractStep.nameTrump || core.ContractStep.bid
           when !board.bids.containsKey(player) =>
         player == board.caller
-            ? 'Rufer'
+            ? tr('Rufer', 'caller')
             : player == game.dealer
-            ? 'gibt'
+            ? tr('gibt', 'dealer')
             : role,
-      core.ContractStep.bid => board.bids[player]?.label ?? 'weiter',
+      core.ContractStep.bid =>
+        board.bids[player]?.label ?? tr('weiter', 'pass'),
       _ =>
         board.sitsOut(player)
-            ? 'setzt aus'
+            ? tr('setzt aus', 'sits out')
             : plays && !(game.pairs && board.contract == core.Contract.normal)
-            ? (board.call.fromHand ? 'ohne Talon' : 'spielt allein')
+            ? (board.call.fromHand
+                  ? tr('ohne Talon', 'without talon')
+                  : tr('spielt allein', 'plays alone'))
             : role,
     };
     return SeatLook(
@@ -404,7 +508,7 @@ class ContractTable extends StatelessWidget {
         if (game.pairs && line != role) role,
         line,
         ?note,
-        if (active) 'ist dran',
+        if (active) tr('ist dran', 'to play'),
       ].join(', '),
       active: active,
       crown: plays,
@@ -423,10 +527,12 @@ class _TrumpCorner extends StatelessWidget {
   Widget build(BuildContext context) {
     final suit = board.trump;
     return Semantics(
-      label: suit == null ? 'Kein Trumpf' : 'Trumpf: ${suitName(suit)}',
+      label: suit == null
+          ? tr('Kein Trumpf', 'No trumps')
+          : tr('Trumpf: ${suitName(suit)}', 'Trumps: ${suitName(suit)}'),
       excludeSemantics: true,
       child: TableCorner(
-        label: 'Trumpf',
+        label: tr('Trumpf', 'Trumps'),
         child: suit == null
             ? const Text(
                 '–',
@@ -448,7 +554,9 @@ class _BidPanel extends StatelessWidget {
   Widget build(BuildContext context) => Column(
     mainAxisSize: MainAxisSize.min,
     children: [
-      PanelHeading(game.raising ? 'Erhöhen' : 'Ansagen'),
+      PanelHeading(
+        game.raising ? tr('Erhöhen', 'Raise') : tr('Ansagen', 'Bid'),
+      ),
       const SizedBox(height: 10),
       Wrap(
         alignment: WrapAlignment.center,
@@ -469,7 +577,7 @@ class _BidPanel extends StatelessWidget {
             ),
           if (game.board.seats.talonSize > 0 && !game.raising)
             FilterChip(
-              label: const Text('Ohne Talon +1'),
+              label: Text(tr('Ohne Talon +1', 'No talon +1')),
               avatar: const Icon(Icons.back_hand_outlined, size: 18),
               showCheckmark: false,
               selected: game.chosen?.fromHand ?? false,
@@ -486,8 +594,14 @@ class _BidPanel extends StatelessWidget {
       Text(
         switch (game.chosen) {
           final chosen? => contractHint(chosen.contract, game.board.seats),
-          null when game.raising => 'Tippe ein höheres Spiel an.',
-          null => 'Tippe ein Spiel an oder sag weiter.',
+          null when game.raising => tr(
+            'Tippe ein höheres Spiel an.',
+            'Tap a higher game.',
+          ),
+          null => tr(
+            'Tippe ein Spiel an oder sag weiter.',
+            'Tap a game or pass.',
+          ),
         },
         textAlign: TextAlign.center,
         style: const TextStyle(fontSize: 16),
@@ -563,31 +677,54 @@ class _ResultPanel extends StatelessWidget {
   String get _outcome {
     final board = game.board;
     final what = switch (board.contract) {
-      core.Contract.normal => 'das normale Spiel',
-      core.Contract.farbenringerl ||
-      core.Contract.trumpfringerl => 'das ${board.contract.label}',
-      _ => 'den ${board.contract.label}',
+      core.Contract.normal => tr('das normale Spiel', 'the normal game'),
+      core.Contract.farbenringerl || core.Contract.trumpfringerl => tr(
+        'das ${board.contract.label}',
+        'the ${board.contract.label}',
+      ),
+      _ => tr('den ${board.contract.label}', 'the ${board.contract.label}'),
     };
-    final verb = board.declarer == game.human ? 'schaffst' : 'schafft';
-    final talon = board.call.fromHand ? ' ohne Talon' : '';
-    final not = board.result!.declarerWon ? '' : ' nicht';
+    final verb = board.declarer == game.human
+        ? tr('schaffst', board.result!.declarerWon ? 'make' : "don't make")
+        : tr('schafft', board.result!.declarerWon ? 'makes' : "doesn't make");
+    final talon = board.call.fromHand
+        ? tr(' ohne Talon', ' without talon')
+        : '';
+    final not = board.result!.declarerWon ? '' : tr(' nicht', '');
     return '${game.nameOf(board.declarer)} $verb $what$talon$not';
   }
 
   /// Ob das aufgelegte Spiel wirklich nicht zu verlieren war.
   String _proof(core.ContractLaidDown laid) {
-    if (laid.holds) return 'Aufgelegt: nicht mehr zu verlieren';
-    if (laid.beatenBy case (final p, final card)) {
-      final makes = p == game.human ? 'machst' : 'macht';
-      return 'Aufgelegt, aber ${p == game.human ? 'du' : game.nameOf(p)} '
-          '$makes einen Stich mit ${cardName(card)}';
+    if (laid.holds) {
+      return tr(
+        'Aufgelegt: nicht mehr zu verlieren',
+        'Laid down: impossible to lose',
+      );
     }
-    return 'Aufgelegt, aber es werden keine 66 Augen';
+    if (laid.beatenBy case (final p, final card)) {
+      final makes = p == game.human
+          ? tr('machst', 'take')
+          : tr('macht', 'takes');
+      return tr(
+        'Aufgelegt, aber ${p == game.human ? 'du' : game.nameOf(p)} '
+            '$makes einen Stich mit ${cardName(card)}',
+        'Laid down, but ${p == game.human ? 'you' : game.nameOf(p)} $makes '
+            'a trick with the ${cardName(card)}',
+      );
+    }
+    return tr(
+      'Aufgelegt, aber es werden keine 66 Augen',
+      'Laid down, but it does not reach 66 card points',
+    );
   }
 
   String? get _factor => switch (game.board.factor) {
-    2 => 'Gespritzt: Es zählt doppelt',
-    4 => 'Zurückgespritzt: Es zählt vierfach',
+    2 => tr('Gespritzt: Es zählt doppelt', 'Doubled: it counts twice'),
+    4 => tr(
+      'Zurückgespritzt: Es zählt vierfach',
+      'Redoubled: it counts four times',
+    ),
     _ => null,
   };
 
@@ -595,20 +732,42 @@ class _ResultPanel extends StatelessWidget {
     final board = game.board;
     if (!board.contract.melds || board.laidDown != null) return null;
     if (board.claimedBy case final p? when board.claimFailed) {
-      final claimed = p == game.human ? 'Du hast' : '${game.nameOf(p)} hat';
-      return '$claimed 66 gemeldet, aber es sind nur '
-          '${board.eyes(board.sideOf(p))} Augen$_expired';
+      final claimed = p == game.human
+          ? tr('Du hast', 'You')
+          : tr('${game.nameOf(p)} hat', game.nameOf(p));
+      return tr(
+        '$claimed 66 gemeldet, aber es sind nur '
+            '${board.eyes(board.sideOf(p))} Augen$_expired',
+        '$claimed claimed 66, but it is only '
+            '${board.eyes(board.sideOf(p))} card points$_expired',
+      );
     }
     final own = game.ownSide;
     final eyes = game.pairs && game.watching
-        ? '${game.nameOf(0)} und ${game.nameOf(2)} haben ${board.eyes(own)} '
-              'Augen, ${game.nameOf(1)} und ${game.nameOf(3)} '
-              '${board.eyes(1 - own)}'
+        ? tr(
+            '${game.nameOf(0)} und ${game.nameOf(2)} haben ${board.eyes(own)} '
+                'Augen, ${game.nameOf(1)} und ${game.nameOf(3)} '
+                '${board.eyes(1 - own)}',
+            '${game.nameOf(0)} and ${game.nameOf(2)} have ${board.eyes(own)} '
+                'card points, ${game.nameOf(1)} and ${game.nameOf(3)} '
+                '${board.eyes(1 - own)}',
+          )
         : game.pairs
-        ? 'Ihr habt ${board.eyes(own)} Augen, die Gegner ${board.eyes(1 - own)}'
-        : '${board.eyes(0)} Augen allein, ${board.eyes(1)} bei den Gegnern';
+        ? tr(
+            'Ihr habt ${board.eyes(own)} Augen, die Gegner ${board.eyes(1 - own)}',
+            'You have ${board.eyes(own)} card points, the opponents '
+                '${board.eyes(1 - own)}',
+          )
+        : tr(
+            '${board.eyes(0)} Augen allein, ${board.eyes(1)} bei den Gegnern',
+            '${board.eyes(0)} card points alone, ${board.eyes(1)} for the '
+                'opponents',
+          );
     return board.result!.lastTrick
-        ? '$eyes, der letzte Stich entscheidet'
+        ? tr(
+            '$eyes, der letzte Stich entscheidet',
+            '$eyes, the last trick decides',
+          )
         : '$eyes$_expired';
   }
 
@@ -622,8 +781,12 @@ class _ResultPanel extends StatelessWidget {
         .firstOrNull;
     if (meld == null) return '';
     final last = board.seats.quickTricksWith(meld);
-    return '. Der ${meld == 40 ? 'Vierziger' : 'Zwanziger'} zählt nur bis zum '
-        '$last. Stich';
+    return tr(
+      '. Der ${meld == 40 ? 'Vierziger' : 'Zwanziger'} zählt nur bis zum '
+          '$last. Stich',
+      '. The ${meld == 40 ? 'forty' : 'twenty'} only counts up to trick '
+          '$last',
+    );
   }
 
   List<int> get _winners {
@@ -638,15 +801,24 @@ class _ResultPanel extends StatelessWidget {
     final winners = _winners;
     if (winners.length > 1) {
       final names = [
-        for (final p in winners) p == game.human ? 'du' : game.nameOf(p),
+        for (final p in winners)
+          p == game.human ? tr('du', 'you') : game.nameOf(p),
       ];
-      final verb = winners.contains(game.human) ? 'gewinnt' : 'gewinnen';
-      final text = '${names.reversed.join(' und ')} $verb die Partie';
+      final verb = winners.contains(game.human)
+          ? tr('gewinnt', 'win')
+          : tr('gewinnen', 'win');
+      final text = tr(
+        '${names.reversed.join(' und ')} $verb die Partie',
+        '${names.reversed.join(' and ')} $verb the game',
+      );
       return text[0].toUpperCase() + text.substring(1);
     }
     return winners.single == game.human
-        ? 'Du gewinnst die Partie'
-        : '${game.nameOf(winners.single)} gewinnt die Partie';
+        ? tr('Du gewinnst die Partie', 'You win the game')
+        : tr(
+            '${game.nameOf(winners.single)} gewinnt die Partie',
+            '${game.nameOf(winners.single)} wins the game',
+          );
   }
 
   String get _bummerl {
@@ -654,14 +826,20 @@ class _ResultPanel extends StatelessWidget {
       for (var p = 0; p < game.scores.length; p++)
         if (!_winners.contains(p)) p,
     ];
-    String names(Iterable<int> players) =>
-        [for (final p in players) p == game.human ? 'dich' : game.nameOf(p)]
-            .join(' und ');
+    String names(Iterable<int> players) => [
+      for (final p in players)
+        p == game.human ? tr('dich', 'you') : game.nameOf(p),
+    ].join(tr(' und ', ' and '));
     final one = losers.where((p) => game.scores[p] > 0);
     final two = losers.where((p) => game.scores[p] == 0);
     return [
-      if (one.isNotEmpty) 'Ein Bummerl für ${names(one)}',
-      if (two.isNotEmpty) 'Schneider! Zwei Bummerl für ${names(two)}',
+      if (one.isNotEmpty)
+        tr('Ein Bummerl für ${names(one)}', 'A bummerl for ${names(one)}'),
+      if (two.isNotEmpty)
+        tr(
+          'Schneider! Zwei Bummerl für ${names(two)}',
+          'Schneider! Two bummerls for ${names(two)}',
+        ),
     ].join('. ');
   }
 }
@@ -706,7 +884,10 @@ class _ScoreTable extends StatelessWidget {
               Expanded(
                 child: Text(
                   game.pairs
-                      ? '${game.nameOf(p)} und ${game.nameOf(p + 2)}'
+                      ? tr(
+                          '${game.nameOf(p)} und ${game.nameOf(p + 2)}',
+                          '${game.nameOf(p)} and ${game.nameOf(p + 2)}',
+                        )
                       : game.nameOf(p),
                   style: const TextStyle(
                     fontSize: 16,
@@ -722,7 +903,7 @@ class _ScoreTable extends StatelessWidget {
               SizedBox(
                 width: 62,
                 child: Text(
-                  '$score Pkt.',
+                  tr('$score Pkt.', '$score pts'),
                   textAlign: TextAlign.right,
                   style: const TextStyle(fontSize: 16),
                 ),

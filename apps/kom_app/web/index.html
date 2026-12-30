@@ -52,6 +52,23 @@
 <body>
   <div id="loading" role="status">Cards of Magic wird geladen</div>
   <script>
+    // Wie in der App: die gewählte Sprache, sonst die des Browsers, sonst Englisch.
+    (function () {
+      var language;
+      try {
+        language = JSON.parse(localStorage.getItem('flutter.language'));
+      } catch (e) {}
+      if (language !== 'german' && language !== 'english') {
+        var first = (navigator.languages || [navigator.language])
+          .map(function (l) { return l.slice(0, 2); })
+          .find(function (l) { return l === 'de' || l === 'en'; });
+        language = first === 'de' ? 'german' : 'english';
+      }
+      if (language === 'english') {
+        document.documentElement.lang = 'en';
+        document.getElementById('loading').textContent = 'Loading Cards of Magic';
+      }
+    })();
     addEventListener('flutter-first-frame', function () {
       document.getElementById('loading').remove();
     }, { once: true });

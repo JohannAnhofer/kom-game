@@ -144,12 +144,16 @@ class SoloController extends HostedTableController<SoloSnapshot> {
   @override
   void introduceRound(SoloSnapshot table) {
     active = board.eldest;
-    message = _does(active!, 'sagst zuerst an', 'sagt zuerst an');
+    message = _does(
+      active!,
+      tr('sagst zuerst an', 'bid first'),
+      tr('sagt zuerst an', 'bids first'),
+    );
   }
 
   /// „Du spielst an“ oder „Resi spielt an“.
   String _does(int p, String you, String other) =>
-      p == human ? 'Du $you' : '${nameOf(p)} $other';
+      p == human ? tr('Du $you', 'You $you') : '${nameOf(p)} $other';
 
   @override
   void enqueue(SoloEvent event) {
@@ -161,12 +165,20 @@ class SoloController extends HostedTableController<SoloSnapshot> {
           board.apply(event);
           active = p;
           message = switch (call) {
-            SoloCall.pass => _does(p, 'passt', 'passt'),
-            SoloCall.cop => _does(p, 'gehst mit', 'geht mit'),
+            SoloCall.pass => _does(
+              p,
+              tr('passt', 'pass'),
+              tr('passt', 'passes'),
+            ),
+            SoloCall.cop => _does(
+              p,
+              tr('gehst mit', 'accept'),
+              tr('geht mit', 'accepts'),
+            ),
             _ => _does(
               p,
-              'sagst ${soloName(call)} an',
-              'sagt ${soloName(call)} an',
+              tr('sagst ${soloName(call)} an', 'bid ${soloName(call)}'),
+              tr('sagt ${soloName(call)} an', 'bids ${soloName(call)}'),
             ),
           };
         });
@@ -177,8 +189,8 @@ class SoloController extends HostedTableController<SoloSnapshot> {
           final name = suitName(suit);
           message = _does(
             p,
-            'bestimmst $name als Trumpf',
-            'wählt $name als Trumpf',
+            tr('bestimmst $name als Trumpf', 'choose $name as trumps'),
+            tr('wählt $name als Trumpf', 'chooses $name as trumps'),
           );
         });
       case SoloPlayed(:final card):
@@ -202,10 +214,13 @@ class SoloController extends HostedTableController<SoloSnapshot> {
           board.apply(event);
           active = null;
           message = p == human
-              ? 'Dein Stich'
+              ? tr('Dein Stich', 'Your trick')
               : !watching && board.together(p, human)
-              ? 'Stich für euch durch ${nameOf(p)}'
-              : 'Stich für ${nameOf(p)}';
+              ? tr(
+                  'Stich für euch durch ${nameOf(p)}',
+                  'Trick for you both, won by ${nameOf(p)}',
+                )
+              : tr('Stich für ${nameOf(p)}', 'Trick for ${nameOf(p)}');
           _remarkOnTrick(p);
         });
         addStep(480, () => sweepTo = p);

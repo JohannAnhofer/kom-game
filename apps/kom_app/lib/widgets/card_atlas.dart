@@ -13,7 +13,7 @@ import 'package:praesident_core/praesident_core.dart' as core;
 /// kopieren. Die App auf Android und iOS braucht das nicht und zeichnet
 /// direkt.
 class CardAtlas {
-  CardAtlas._(this._image, this._cardWidth);
+  CardAtlas._(this._image, this._cardWidth, this._language);
 
   /// `null`, solange direkt gezeichnet wird.
   static CardAtlas? current;
@@ -33,18 +33,22 @@ class CardAtlas {
   /// Kartenbreite in Bildpunkten.
   final double _cardWidth;
 
+  /// Auf den Karten stehen Buchstaben, auf Deutsch etwa B, D und K.
+  final core.Language _language;
+
   static int _index(core.Card card) =>
       card.isJoker ? 0 : 1 + card.suit.index * 13 + card.rank.index;
 
   /// Zeichnet im Browser alle Karten mit [draw] vor. Einmal beim Start
-  /// aufrufen, damit es beim Austeilen nicht stockt.
+  /// und nach jedem Wechsel der Sprache aufrufen, damit es beim Austeilen nicht
+  /// stockt.
   static void prepare({
     required double pixelRatio,
     required double aspect,
     required void Function(Canvas, Size, core.Card) draw,
     bool enabled = kIsWeb,
   }) {
-    if (!enabled || current != null) return;
+    if (!enabled || current?._language == core.language) return;
     final pixelWidth = min(_width * pixelRatio, _maxPixelWidth);
     final scale = pixelWidth / _width;
     const cellWidth = _width + 2 * _margin;
@@ -69,7 +73,7 @@ class CardAtlas {
       (rows * cellHeight * scale).ceil(),
     );
     picture.dispose();
-    current = CardAtlas._(image, pixelWidth);
+    current = CardAtlas._(image, pixelWidth, core.language);
   }
 
   /// Kopiert [card] samt Schatten in die Fläche [size].

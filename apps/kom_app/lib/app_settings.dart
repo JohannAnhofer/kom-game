@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:math';
 
+import 'package:card_core/card_core.dart' show tr;
 import 'package:flutter/widgets.dart';
 import 'package:kom_games/kom_games.dart';
 import 'package:praesident_core/praesident_core.dart' as core;
@@ -11,12 +12,14 @@ import 'theme.dart';
 
 /// Tempo von Animationen und KI-Zügen.
 enum Pace {
-  relaxed('Gemütlich', 1.6),
-  normal('Normal', 1),
-  fast('Schnell', 0.5);
+  relaxed('Gemütlich', 'Relaxed', 1.6),
+  normal('Normal', 'Normal', 1),
+  fast('Schnell', 'Fast', 0.5);
 
-  const Pace(this.label, this.factor);
-  final String label;
+  const Pace(this._german, this._english, this.factor);
+  final String _german;
+  final String _english;
+  String get label => tr(_german, _english);
   final double factor;
 }
 
@@ -24,6 +27,14 @@ enum Pace {
 /// die zuletzt gewählte Partie und ein angefangener Spielstand.
 class AppSettings extends ChangeNotifier {
   AppSettings(this._prefs) {
+    core.language = _enum(
+      'language',
+      core.Language.values,
+      core.Language.preferred([
+        for (final locale in WidgetsBinding.instance.platformDispatcher.locales)
+          locale.languageCode,
+      ]),
+    );
     _cloth = _enum('cloth', Cloth.values, Cloth.petrol);
     _pace = _enum('pace', Pace.values, Pace.normal);
     _politeTitles = _bool('politeTitles', false);
@@ -60,6 +71,11 @@ class AppSettings extends ChangeNotifier {
       AppSettings(await SharedPreferences.getInstance());
 
   final SharedPreferences _prefs;
+
+  /// Sprache der App. Ohne eigene Wahl die des Geräts, sonst Englisch. Sie
+  /// gilt für alle Texte aus `tr`, darum steht sie nicht nur hier.
+  core.Language get language => core.language;
+  set language(core.Language v) => _store('language', (core.language = v).name);
 
   late Cloth _cloth;
   Cloth get cloth => _cloth;
@@ -233,8 +249,8 @@ class AppSettings extends ChangeNotifier {
   String titleLabel(core.Title title) {
     if (!_politeTitles) return title.label;
     return switch (title) {
-      core.Title.scum => 'Bettler',
-      core.Title.viceScum => 'Vize-Bettler',
+      core.Title.scum => tr('Bettler', 'Beggar'),
+      core.Title.viceScum => tr('Vize-Bettler', 'Vice Beggar'),
       _ => title.label,
     };
   }

@@ -111,7 +111,8 @@ abstract class HostedTableController<S> extends CardTableController
   int get roundNumber => roundOf(received);
 
   @override
-  String nameOf(int player) => player == human ? 'Du' : _seats[player].name;
+  String nameOf(int player) =>
+      player == human ? tr('Du', 'You') : _seats[player].name;
 
   @override
   String? pictureOf(int player) => _seats[player].picture;
@@ -119,7 +120,7 @@ abstract class HostedTableController<S> extends CardTableController
   @override
   String? noteOf(int player) => switch (_seats[player].status) {
     SeatStatus.away => 'offline',
-    SeatStatus.replaced => 'KI spielt',
+    SeatStatus.replaced => tr('KI spielt', 'AI is playing'),
     SeatStatus.present || SeatStatus.bot => null,
   };
 

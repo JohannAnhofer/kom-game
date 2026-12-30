@@ -1,4 +1,4 @@
-import 'package:card_core/card_core.dart' show parseOnlineCode;
+import 'package:card_core/card_core.dart' show parseOnlineCode, tr;
 import 'package:material_ui/material_ui.dart';
 
 import '../app_settings.dart';
@@ -42,7 +42,10 @@ class RejoinButton extends StatelessWidget {
       child: FilledButton.icon(
         onPressed: () => _joinTable(context, server, code),
         icon: const Icon(Icons.login),
-        label: Text('Zurück an den Tisch $code', textAlign: TextAlign.center),
+        label: Text(
+          tr('Zurück an den Tisch $code', 'Back to table $code'),
+          textAlign: TextAlign.center,
+        ),
       ),
     );
   }
@@ -85,7 +88,11 @@ class _OnlineScreenState extends State<OnlineScreen> {
   bool _saveName(AppSettings settings) {
     settings.playerName = _name.text;
     final missing = settings.playerName.isEmpty;
-    setState(() => _nameError = missing ? 'Gib zuerst deinen Namen ein' : null);
+    setState(
+      () => _nameError = missing
+          ? tr('Gib zuerst deinen Namen ein', 'Enter your name first')
+          : null,
+    );
     return !missing;
   }
 
@@ -111,7 +118,10 @@ class _OnlineScreenState extends State<OnlineScreen> {
     final code = parseOnlineCode(_code.text);
     setState(
       () => _codeError = code == null
-          ? 'Der Code hat 5 Zeichen und steht bei allen am Tisch'
+          ? tr(
+              'Der Code hat 5 Zeichen und steht bei allen am Tisch',
+              'The code has 5 characters, everyone at the table can see it',
+            )
           : null,
     );
     final settings = SettingsScope.of(context);
@@ -122,7 +132,7 @@ class _OnlineScreenState extends State<OnlineScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Online spielen')),
+    appBar: AppBar(title: Text(tr('Online spielen', 'Play online'))),
     body: SafeArea(
       child: Center(
         child: ConstrainedBox(
@@ -132,19 +142,24 @@ class _OnlineScreenState extends State<OnlineScreen> {
             children: [
               RejoinButton(server: widget.server),
               NameField(controller: _name, error: _nameError),
-              const SectionTitle('Tisch eröffnen'),
+              SectionTitle(tr('Tisch eröffnen', 'Open a table')),
               Text(
-                'Ihr spielt ${SettingsScope.of(context).game.label} mit den '
-                'Regeln vom Startbildschirm. Du bekommst einen Code, mit dem '
-                'andere von überall beitreten. Freie Plätze übernimmt die KI.',
+                tr(
+                  'Ihr spielt ${SettingsScope.of(context).game.label} mit den '
+                      'Regeln vom Startbildschirm. Du bekommst einen Code, mit dem '
+                      'andere von überall beitreten. Freie Plätze übernimmt die KI.',
+                  'You play ${SettingsScope.of(context).game.label} with the rules '
+                      'from the start screen. You get a code that others can use to join '
+                      'from anywhere. The AI takes empty seats.',
+                ),
                 style: const TextStyle(fontSize: 16),
               ),
               const SizedBox(height: 12),
               FilledButton(
                 onPressed: _host,
-                child: const Text('Tisch eröffnen'),
+                child: Text(tr('Tisch eröffnen', 'Open table')),
               ),
-              const SectionTitle('Mitspielen'),
+              SectionTitle(tr('Mitspielen', 'Join')),
               const SizedBox(height: 8),
               TextField(
                 controller: _code,
@@ -154,7 +169,7 @@ class _OnlineScreenState extends State<OnlineScreen> {
                 textInputAction: TextInputAction.go,
                 onSubmitted: (_) => _join(),
                 decoration: InputDecoration(
-                  labelText: 'Tischcode',
+                  labelText: tr('Tischcode', 'Table code'),
                   errorText: _codeError,
                   errorMaxLines: 2,
                   border: const OutlineInputBorder(),
@@ -163,7 +178,7 @@ class _OnlineScreenState extends State<OnlineScreen> {
               const SizedBox(height: 12),
               OutlinedButton(
                 onPressed: _join,
-                child: const Text('Mit Code beitreten'),
+                child: Text(tr('Mit Code beitreten', 'Join with code')),
               ),
             ],
           ),

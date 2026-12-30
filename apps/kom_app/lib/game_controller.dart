@@ -33,8 +33,8 @@ class GameController extends TableController {
     _startRound();
   }
 
-  static const _names = [
-    'Du',
+  static List<String> get _names => [
+    tr('Du', 'You'),
     'Resi',
     'Franz',
     'Lisl',

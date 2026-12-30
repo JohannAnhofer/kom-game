@@ -39,3 +39,7 @@ Future<void> tapShare(WidgetTester tester, String button) async {
   }
   expect(busy(), isFalse);
 }
+
+/// Tippt auf den Pfeil oben links. `tester.pageBack` sucht ihn nach seinem
+/// englischen Namen.
+Future<void> goBack(WidgetTester tester) => tester.tap(find.byType(BackButton));

@@ -1,3 +1,4 @@
+import 'package:card_core/card_core.dart' show tr;
 import 'package:material_ui/material_ui.dart';
 
 import '../app_settings.dart';
@@ -34,21 +35,28 @@ class TelevisionScreen extends StatelessWidget {
                     child: SingleChildScrollView(
                       child: Column(
                         children: [
-                          const KomIntro(
+                          KomIntro(
                             compact: true,
-                            subtitle: 'Der Tisch für alle auf dem Fernseher',
+                            subtitle: tr(
+                              'Der Tisch für alle auf dem Fernseher',
+                              'The shared table on the TV',
+                            ),
                           ),
                           const SizedBox(height: 18),
                           FilledButton(
                             autofocus: true,
                             onPressed: () => openSharedTable(context),
-                            child: const Text('Tisch eröffnen'),
+                            child: Text(tr('Tisch eröffnen', 'Open table')),
                           ),
                           const SizedBox(height: 8),
-                          const Text(
-                            'Ihr spielt mit euren Handys, Tablets und '
-                            'Laptops im selben WLAN. Freie Plätze übernimmt '
-                            'die KI.',
+                          Text(
+                            tr(
+                              'Ihr spielt mit euren Handys, Tablets und '
+                                  'Laptops im selben WLAN. Freie Plätze übernimmt '
+                                  'die KI.',
+                              'You play with your phones, tablets and laptops on the same Wi-Fi. '
+                                  'The AI takes empty seats.',
+                            ),
                             textAlign: TextAlign.center,
                             style: TextStyle(fontSize: 16),
                           ),
@@ -62,7 +70,7 @@ class TelevisionScreen extends StatelessWidget {
                                 builder: (_) => const SettingsScreen(),
                               ),
                             ),
-                            child: const Text('Einstellungen'),
+                            child: Text(tr('Einstellungen', 'Settings')),
                           ),
                         ],
                       ),

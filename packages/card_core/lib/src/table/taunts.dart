@@ -1,128 +1,132 @@
 import 'dart:math';
 
+import '../language.dart';
+
 /// Alle Sprüche, die am Tisch fallen können.
 ///
 /// Über das Netz geht nur der [name]; frei getippte Texte gibt es nicht.
 enum Taunt {
   // Zur Auswahl für Spieler, siehe [tauntMenu].
-  holz('Karte oder ein Stück Holz!'),
-  oma('Meine Oma spielt schneller!'),
-  angst('Na, Angst?'),
-  alles('War das schon alles?'),
-  ueben('Das üben wir noch!'),
-  zittern('Deine Karten zittern ja!'),
-  profi('Vorsicht, hier sitzt ein Profi!'),
-  schlaf('Das gewinn ich im Schlaf!'),
-  krone('Putzt schon mal meine Krone!'),
-  meister('Schaut zu und lernt was!'),
-  autogramm('Autogramme gibt es nachher!'),
-  abwarten('Wart nur ab!'),
-  rache('Das gibt Rache!'),
-  glueck('Reines Glück!'),
-  gemischt('Wer hat denn da gemischt?'),
-  klappe('Große Klappe, kleine Karten!'),
-  respekt('Respekt!'),
+  holz('Karte oder ein Stück Holz!', 'Play a card or a piece of wood!'),
+  oma('Meine Oma spielt schneller!', 'My granny plays faster!'),
+  angst('Na, Angst?', 'Scared, are we?'),
+  alles('War das schon alles?', "Was that all you've got?"),
+  ueben('Das üben wir noch!', "We'll have to practise that!"),
+  zittern('Deine Karten zittern ja!', 'Your cards are trembling!'),
+  profi('Vorsicht, hier sitzt ein Profi!', 'Careful, a pro sits here!'),
+  schlaf('Das gewinn ich im Schlaf!', 'I could win this asleep!'),
+  krone('Putzt schon mal meine Krone!', 'Go on, polish my crown!'),
+  meister('Schaut zu und lernt was!', 'Watch and learn!'),
+  autogramm('Autogramme gibt es nachher!', 'Autographs come later!'),
+  abwarten('Wart nur ab!', 'Just you wait!'),
+  rache('Das gibt Rache!', "I'll have my revenge!"),
+  glueck('Reines Glück!', 'Pure luck!'),
+  gemischt('Wer hat denn da gemischt?', 'Who shuffled these cards?'),
+  klappe('Große Klappe, kleine Karten!', 'Big mouth, small cards!'),
+  respekt('Respekt!', 'Respect!'),
 
   // Beim Warten.
-  eingeschlafen('Schläfst du schon?'),
-  kaffee('Ich hol mir mal einen Kaffee.'),
-  weihnachten('Wird das heuer noch was?'),
-  wurzeln('Ich schlag hier gleich Wurzeln!'),
+  eingeschlafen('Schläfst du schon?', 'Have you nodded off?'),
+  kaffee('Ich hol mir mal einen Kaffee.', "I'll go and get a coffee."),
+  weihnachten('Wird das heuer noch was?', 'Will it be done by Christmas?'),
+  wurzeln('Ich schlag hier gleich Wurzeln!', "I'm growing roots here!"),
 
   // Beim Legen und Stechen.
-  nimmDas('Nimm das!'),
-  paket('Gleich im ganzen Paket!'),
-  mehr('Darf es ein bisserl mehr sein?'),
-  bietet('Na, wer bietet mehr?'),
-  tutWeh('Die tut weh, gell?'),
-  lacht('Der Joker lacht am besten!'),
-  basta('Joker. Ende der Diskussion!'),
-  schonWieder('Joker? So kann das jeder!'),
-  aermel('Hast du den aus dem Ärmel?'),
-  herDamit('Her damit!'),
-  danke('Danke, den nehm ich!'),
-  schaut('Da schaut ihr, was?'),
-  gehoertMir('Der gehört mir!'),
-  schonGenug('Schon genug?'),
-  zuHoch('Tja, zu hoch für dich?'),
-  gestochen('Zack, gestochen!'),
-  trumpf('Trumpf ist Trumpf!'),
-  aufgehoben('Den hab ich mir aufgehoben!'),
+  nimmDas('Nimm das!', 'Take that!'),
+  paket('Gleich im ganzen Paket!', 'The whole bundle at once!'),
+  mehr('Darf es ein bisserl mehr sein?', 'A little more, perhaps?'),
+  bietet('Na, wer bietet mehr?', "Well, who'll bid higher?"),
+  tutWeh('Die tut weh, gell?', "That one hurts, doesn't it?"),
+  lacht('Der Joker lacht am besten!', 'The joker laughs best!'),
+  basta('Joker. Ende der Diskussion!', 'Joker. End of discussion!'),
+  schonWieder('Joker? So kann das jeder!', 'A joker? Anyone can do that!'),
+  aermel('Hast du den aus dem Ärmel?', 'Was that up your sleeve?'),
+  herDamit('Her damit!', 'Hand it over!'),
+  danke('Danke, den nehm ich!', "Thanks, I'll take that!"),
+  schaut('Da schaut ihr, was?', "Now you're staring, eh?"),
+  gehoertMir('Der gehört mir!', 'That one is mine!'),
+  schonGenug('Schon genug?', 'Had enough already?'),
+  zuHoch('Tja, zu hoch für dich?', 'Well, too high for you?'),
+  gestochen('Zack, gestochen!', 'Bam, trumped!'),
+  trumpf('Trumpf ist Trumpf!', 'Trumps are trumps!'),
+  aufgehoben('Den hab ich mir aufgehoben!', 'I saved that one up!'),
 
   // Unter Partnern.
-  verlass('Auf dich ist Verlass, Partner!'),
-  somacht('So macht man das, Partner!'),
-  unschlagbar('Wir zwei sind unschlagbar!'),
+  verlass('Auf dich ist Verlass, Partner!', 'I can count on you, partner!'),
+  somacht('So macht man das, Partner!', "That's how it's done, partner!"),
+  unschlagbar('Wir zwei sind unschlagbar!', 'We two are unbeatable!'),
 
   // Rund ums Ende der Runde.
-  gleichWeg('Gleich bin ich weg!'),
-  feierabend('Ich riech schon den Feierabend!'),
-  aufpassen('Jetzt aufgepasst, Leute!'),
-  verneigt('Verneigt euch!'),
-  ersterUndIhr('Fertig! Und ihr so?'),
-  winke('Ich wink euch von oben zu!'),
-  anfaenger('Anfängerglück!'),
-  geschenkt('Das war geschenkt!'),
-  gutGenug('Mir reicht das völlig!'),
-  absicht('Das war volle Absicht!'),
-  gewinnenLassen('Ich hab euch gewinnen lassen!'),
-  einerMuss('Einer muss ja Letzter sein …'),
-  abwasch('Du machst heute den Abwasch!'),
-  sieben('Damit gehört die Runde uns!'),
-  fuersKommen('Danke fürs Mitspielen!'),
-  naechste('Wartet auf die nächste Runde!'),
+  gleichWeg('Gleich bin ich weg!', "I'm nearly out!"),
+  feierabend('Ich riech schon den Feierabend!', 'I can smell the finish line!'),
+  aufpassen('Jetzt aufgepasst, Leute!', 'Watch out now, folks!'),
+  verneigt('Verneigt euch!', 'Bow down!'),
+  ersterUndIhr('Fertig! Und ihr so?', 'Done! And how about you?'),
+  winke('Ich wink euch von oben zu!', "I'll wave to you from up here!"),
+  anfaenger('Anfängerglück!', "Beginner's luck!"),
+  geschenkt('Das war geschenkt!', 'That was a gift!'),
+  gutGenug('Mir reicht das völlig!', 'Good enough for me!'),
+  absicht('Das war volle Absicht!', 'I totally meant to do that!'),
+  gewinnenLassen('Ich hab euch gewinnen lassen!', 'I let you win!'),
+  einerMuss('Einer muss ja Letzter sein …', 'Someone has to be last …'),
+  abwasch('Du machst heute den Abwasch!', "You're on dish duty tonight!"),
+  sieben('Damit gehört die Runde uns!', 'That makes this round ours!'),
+  fuersKommen('Danke fürs Mitspielen!', 'Thanks for playing!'),
+  naechste('Wartet auf die nächste Runde!', 'Just wait for the next round!'),
 
   // Beim Schnapsen.
-  paar('Ein schönes Paar, gell?'),
-  hochzeit('Da läuten die Glocken!'),
-  zugedreht('Zu ist! Jetzt gilt es!'),
-  langt('Das geht sich locker aus!'),
-  mutig('Ganz schön mutig!'),
-  zuFrueh('Ob das nicht zu früh war?'),
-  genug('Danke, ich hab genug!'),
-  bummerl('Das Bummerl schreib ich dir an!'),
-  aufgewaermt('Ich hab mich nur aufgewärmt!'),
+  paar('Ein schönes Paar, gell?', "A lovely couple, aren't they?"),
+  hochzeit('Da läuten die Glocken!', 'I hear wedding bells!'),
+  zugedreht('Zu ist! Jetzt gilt es!', 'Closed! Now it counts!'),
+  langt('Das geht sich locker aus!', "That's easily enough!"),
+  mutig('Ganz schön mutig!', 'How very brave!'),
+  zuFrueh('Ob das nicht zu früh war?', "Wasn't that a bit early?"),
+  genug('Danke, ich hab genug!', "Thanks, I've got enough!"),
+  bummerl('Das Bummerl schreib ich dir an!', 'That bummerl goes on your tab!'),
+  aufgewaermt('Ich hab mich nur aufgewärmt!', 'I was only warming up!'),
 
   // Antworten auf einen Spruch.
-  redNicht('Red nicht, spiel!'),
-  bellen('Hunde, die bellen …'),
-  huh('Huh, jetzt hab ich aber Angst!'),
-  lauter('Lauter, ich hör dich nicht!'),
-  merken('Das merk ich mir!'),
-  selberSchuld('Das sagst ausgerechnet du!'),
-  dankeDanke('Danke, danke!'),
-  hoertMan('Das hört man gern!');
+  redNicht('Red nicht, spiel!', 'Less talk, more play!'),
+  bellen('Hunde, die bellen …', 'All bark and no bite …'),
+  huh('Huh, jetzt hab ich aber Angst!', "Ooh, now I'm really scared!"),
+  lauter('Lauter, ich hör dich nicht!', "Louder, I can't hear you!"),
+  merken('Das merk ich mir!', "I'll remember that!"),
+  selberSchuld('Das sagst ausgerechnet du!', "Look who's talking!"),
+  dankeDanke('Danke, danke!', 'Thank you, thank you!'),
+  hoertMan('Das hört man gern!', 'Music to my ears!');
 
-  const Taunt(this.text);
-  final String text;
+  const Taunt(this._german, this._english);
+  final String _german;
+  final String _english;
+  String get text => tr(_german, _english);
 }
 
 /// Was ein Spieler sagen kann, nach Laune sortiert.
-const tauntMenu = <String, List<Taunt>>{
-  'Sticheln': [
-    Taunt.holz,
-    Taunt.oma,
-    Taunt.angst,
-    Taunt.alles,
-    Taunt.ueben,
-    Taunt.zittern,
-  ],
-  'Prahlen': [
-    Taunt.profi,
-    Taunt.schlaf,
-    Taunt.krone,
-    Taunt.meister,
-    Taunt.autogramm,
-  ],
-  'Kontern': [
-    Taunt.abwarten,
-    Taunt.rache,
-    Taunt.glueck,
-    Taunt.gemischt,
-    Taunt.klappe,
-    Taunt.respekt,
-  ],
-};
+Map<String, List<Taunt>> get tauntMenu => {
+      tr('Sticheln', 'Tease'): const [
+        Taunt.holz,
+        Taunt.oma,
+        Taunt.angst,
+        Taunt.alles,
+        Taunt.ueben,
+        Taunt.zittern,
+      ],
+      tr('Prahlen', 'Boast'): const [
+        Taunt.profi,
+        Taunt.schlaf,
+        Taunt.krone,
+        Taunt.meister,
+        Taunt.autogramm,
+      ],
+      tr('Kontern', 'Hit back'): const [
+        Taunt.abwarten,
+        Taunt.rache,
+        Taunt.glueck,
+        Taunt.gemischt,
+        Taunt.klappe,
+        Taunt.respekt,
+      ],
+    };
 
 /// Anlässe, zu denen die KI von sich aus etwas sagt.
 enum TauntOccasion {

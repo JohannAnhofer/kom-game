@@ -110,8 +110,14 @@ class WhistController extends HostedTableController<WhistSnapshot> {
   void introduceRound(WhistSnapshot table) {
     active = (table.dealer + 1) % whistPlayers;
     message = table.dealer == human
-        ? 'Du gibst, ${suitName(trump)} ist Trumpf'
-        : '${nameOf(table.dealer)} gibt, ${suitName(trump)} ist Trumpf';
+        ? tr(
+            'Du gibst, ${suitName(trump)} ist Trumpf',
+            'You deal, ${suitName(trump)} are trumps',
+          )
+        : tr(
+            '${nameOf(table.dealer)} gibt, ${suitName(trump)} ist Trumpf',
+            '${nameOf(table.dealer)} deals, ${suitName(trump)} are trumps',
+          );
   }
 
   @override
@@ -131,10 +137,13 @@ class WhistController extends HostedTableController<WhistSnapshot> {
           active = null;
           tricks[p % 2]++;
           message = p == human
-              ? 'Dein Stich'
+              ? tr('Dein Stich', 'Your trick')
               : p == partner && !watching
-              ? 'Stich für euch durch ${nameOf(p)}'
-              : 'Stich für ${nameOf(p)}';
+              ? tr(
+                  'Stich für euch durch ${nameOf(p)}',
+                  'Trick for you both, won by ${nameOf(p)}',
+                )
+              : tr('Stich für ${nameOf(p)}', 'Trick for ${nameOf(p)}');
           _remarkOnTrick(p);
         });
         addStep(480, () => sweepTo = p);

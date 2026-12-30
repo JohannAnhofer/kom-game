@@ -3,6 +3,7 @@ import 'dart:math';
 
 import 'package:clock/clock.dart';
 
+import '../language.dart';
 import 'link.dart';
 import 'pictures.dart';
 import 'protocol.dart';
@@ -239,7 +240,7 @@ class TableHost {
 
   String _uniqueName(String wish) {
     var base = cleanName(wish);
-    if (base.isEmpty) base = 'Gast';
+    if (base.isEmpty) base = tr('Gast', 'Guest');
     final taken = {for (final p in _people) p.name.toLowerCase()};
     var name = base;
     for (var i = 2; taken.contains(name.toLowerCase()); i++) {

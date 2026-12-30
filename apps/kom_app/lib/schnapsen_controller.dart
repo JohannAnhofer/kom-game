@@ -188,15 +188,18 @@ class SchnapsenController extends HostedTableController<SchnapsenSnapshot> {
   @override
   void introduceRound(SchnapsenSnapshot table) {
     active = 1 - table.dealer;
-    final gives = _does(table.dealer, 'gibst', 'gibt');
+    final gives = _does(table.dealer, tr('gibst', 'deal'), tr('gibt', 'deals'));
     message = active == human
-        ? '$gives, du spielst an'
-        : '$gives, ${nameOf(active!)} spielt an';
+        ? tr('$gives, du spielst an', '$gives, you lead')
+        : tr(
+            '$gives, ${nameOf(active!)} spielt an',
+            '$gives, ${nameOf(active!)} leads',
+          );
   }
 
   /// „Du sagst“ oder „Resi sagt“.
   String _does(int player, String you, String other) =>
-      player == human ? 'Du $you' : '${nameOf(player)} $other';
+      player == human ? tr('Du $you', 'You $you') : '${nameOf(player)} $other';
 
   @override
   void enqueue(SchnapsenEvent event) {
@@ -214,7 +217,11 @@ class SchnapsenController extends HostedTableController<SchnapsenSnapshot> {
           addToPile(p, [card], meld: pairMeld(card, meld));
           message = meld == 0
               ? null
-              : _does(p, 'sagst $meld an', 'sagt $meld an');
+              : _does(
+                  p,
+                  tr('sagst $meld an', 'declare $meld'),
+                  tr('sagt $meld an', 'declares $meld'),
+                );
           notePlay([card]);
           if (meld > 0) {
             remark(TauntOccasion.melded, [p]);
@@ -228,7 +235,9 @@ class SchnapsenController extends HostedTableController<SchnapsenSnapshot> {
         addStep(time - 600, () {
           board.apply(event);
           active = null;
-          message = p == human ? 'Dein Stich' : 'Stich für ${nameOf(p)}';
+          message = p == human
+              ? tr('Dein Stich', 'Your trick')
+              : tr('Stich für ${nameOf(p)}', 'Trick for ${nameOf(p)}');
           if (result == null) remark(TauntOccasion.trickWon, [p]);
           _remarkOnResult();
         });
@@ -259,22 +268,36 @@ class SchnapsenController extends HostedTableController<SchnapsenSnapshot> {
           }
           message = _does(
             p,
-            'tauschst den Buben gegen ${cardName(won)}',
-            'tauscht den Buben gegen ${cardName(won)}',
+            tr(
+              'tauschst den Buben gegen ${cardName(won)}',
+              'swap the jack for ${cardName(won)}',
+            ),
+            tr(
+              'tauscht den Buben gegen ${cardName(won)}',
+              'swaps the jack for ${cardName(won)}',
+            ),
           );
         });
       case SchnapsenClaimed():
         addStep(time, () {
           board.apply(event);
           active = p;
-          message = _does(p, 'meldest 66', 'meldet 66');
+          message = _does(
+            p,
+            tr('meldest 66', 'claim 66'),
+            tr('meldet 66', 'claims 66'),
+          );
           _remarkOnResult();
         });
       case SchnapsenClosed():
         addStep(time, () {
           board.apply(event);
           makeSound(CardSound.play);
-          message = _does(p, 'drehst zu', 'dreht zu');
+          message = _does(
+            p,
+            tr('drehst zu', 'close the talon'),
+            tr('dreht zu', 'closes the talon'),
+          );
           remark(TauntOccasion.talonClosed, [p]);
           remark(TauntOccasion.othersClosed, [1 - p]);
         });

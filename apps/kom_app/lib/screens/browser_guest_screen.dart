@@ -1,3 +1,4 @@
+import 'package:card_core/card_core.dart' show tr;
 import 'package:material_ui/material_ui.dart';
 
 import '../app_settings.dart';
@@ -42,7 +43,11 @@ class _BrowserGuestScreenState extends State<BrowserGuestScreen> {
   void _join() {
     final settings = SettingsScope.of(context)..playerName = _name.text;
     final missing = settings.playerName.isEmpty;
-    setState(() => _error = missing ? 'Gib zuerst deinen Namen ein' : null);
+    setState(
+      () => _error = missing
+          ? tr('Gib zuerst deinen Namen ein', 'Enter your name first')
+          : null,
+    );
     if (missing) return;
     FocusScope.of(context).unfocus();
     final host = widget.host ?? Uri.base;
@@ -82,9 +87,12 @@ class _BrowserGuestScreenState extends State<BrowserGuestScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    const KomIntro(
+                    KomIntro(
                       compact: true,
-                      subtitle: 'Mitspielen am Tisch im WLAN',
+                      subtitle: tr(
+                        'Mitspielen am Tisch im WLAN',
+                        'Join the Wi-Fi table',
+                      ),
                     ),
                     const SizedBox(height: 28),
                     Row(
@@ -98,7 +106,7 @@ class _BrowserGuestScreenState extends State<BrowserGuestScreen> {
                             textInputAction: TextInputAction.go,
                             onSubmitted: (_) => _join(),
                             decoration: InputDecoration(
-                              labelText: 'Dein Name',
+                              labelText: tr('Dein Name', 'Your name'),
                               errorText: _error,
                               filled: true,
                               fillColor: KomColors.room.withValues(alpha: 0.72),
@@ -113,7 +121,9 @@ class _BrowserGuestScreenState extends State<BrowserGuestScreen> {
                     const SizedBox(height: 14),
                     FilledButton(
                       onPressed: _join,
-                      child: const Text('An den Tisch setzen'),
+                      child: Text(
+                        tr('An den Tisch setzen', 'Sit down at the table'),
+                      ),
                     ),
                   ],
                 ),

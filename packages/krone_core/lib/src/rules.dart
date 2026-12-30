@@ -69,14 +69,16 @@ class KroneRules {
 
 /// Rang nach einer Runde.
 enum KroneTitle {
-  king('König', 4),
-  prince('Prinz', 2),
-  citizen('Bürger', 1),
-  jester('Hofnarr', 0),
-  outcast('Verstoßener', 0);
+  king('König', 'King', 4),
+  prince('Prinz', 'Prince', 2),
+  citizen('Bürger', 'Citizen', 1),
+  jester('Hofnarr', 'Jester', 0),
+  outcast('Verstoßener', 'Outcast', 0);
 
-  const KroneTitle(this.label, this.points);
-  final String label;
+  const KroneTitle(this._german, this._english, this.points);
+  final String _german;
+  final String _english;
+  String get label => tr(_german, _english);
   final int points;
 }
 

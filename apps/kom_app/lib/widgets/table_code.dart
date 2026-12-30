@@ -1,3 +1,4 @@
+import 'package:card_core/card_core.dart' show tr;
 import 'package:material_ui/material_ui.dart';
 
 import '../theme.dart';
@@ -24,8 +25,11 @@ class SmallTableCode extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Text(
-    'Tisch $code',
-    semanticsLabel: 'Tischcode ${code.split('').join(' ')}',
+    tr('Tisch $code', 'Table $code'),
+    semanticsLabel: tr(
+      'Tischcode ${code.split('').join(' ')}',
+      'Table code ${code.split('').join(' ')}',
+    ),
     maxLines: 1,
     style: const TextStyle(
       fontSize: 14,

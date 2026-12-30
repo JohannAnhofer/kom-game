@@ -115,13 +115,19 @@ class KnockoutController extends HostedTableController<KnockoutSnapshot> {
     active = board.toMove;
     message = board.trump == null
         ? null
-        : '${suitName(board.trump!)} ist Trumpf, '
-              '${_does(active!, 'spielst an', 'spielt an', first: false)}';
+        : tr(
+            '${suitName(board.trump!)} ist Trumpf, '
+                '${_does(active!, 'spielst an', 'spielt an', first: false)}',
+            '${suitName(board.trump!)} are trumps, '
+                '${_does(active!, 'lead', 'leads', first: false)}',
+          );
   }
 
   /// „Du spielst an“ oder „Resi spielt an“.
   String _does(int p, String you, String other, {bool first = true}) =>
-      p == human ? '${first ? 'Du' : 'du'} $you' : '${nameOf(p)} $other';
+      p == human
+      ? '${first ? tr('Du', 'You') : tr('du', 'you')} $you'
+      : '${nameOf(p)} $other';
 
   @override
   void enqueue(KnockoutEvent event) {
@@ -134,9 +140,17 @@ class KnockoutController extends HostedTableController<KnockoutSnapshot> {
           active = p;
           final name = suitName(suit);
           message = start.tied.isEmpty
-              ? _does(p, 'bestimmst $name als Trumpf', 'wählt $name als Trumpf')
-              : 'Gleichstand, das Los fiel auf '
-                    '${p == human ? 'dich' : nameOf(p)}: $name ist Trumpf';
+              ? _does(
+                  p,
+                  tr('bestimmst $name als Trumpf', 'choose $name as trumps'),
+                  tr('wählt $name als Trumpf', 'chooses $name as trumps'),
+                )
+              : tr(
+                  'Gleichstand, das Los fiel auf '
+                      '${p == human ? 'dich' : nameOf(p)}: $name ist Trumpf',
+                  'Tie, the draw picked ${p == human ? 'you' : nameOf(p)}: $name are '
+                      'trumps',
+                );
         });
       case KnockoutPlayed(:final card):
         addStep(time, () {
@@ -159,15 +173,17 @@ class KnockoutController extends HostedTableController<KnockoutSnapshot> {
           active = p;
           message = _does(
             p,
-            'hebst die Gnadenkarte auf',
-            'hebt die Gnadenkarte auf',
+            tr('hebst die Gnadenkarte auf', "save the dog's life card"),
+            tr('hebt die Gnadenkarte auf', "saves the dog's life card"),
           );
         });
       case KnockoutTrickWon():
         addStep(time - 600, () {
           board.apply(event);
           active = null;
-          message = p == human ? 'Dein Stich' : 'Stich für ${nameOf(p)}';
+          message = p == human
+              ? tr('Dein Stich', 'Your trick')
+              : tr('Stich für ${nameOf(p)}', 'Trick for ${nameOf(p)}');
           _remarkOnTrick(p);
         });
         addStep(480, () => sweepTo = p);

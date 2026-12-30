@@ -35,11 +35,12 @@ class RoundLog {
     this.round,
     this.nameOf, {
     String? title,
-    this.openingTitle = 'Ansagen',
+    String? openingTitle,
     this.closingTitle = 'Talon',
     this.onlyLastTrick = false,
     this.human = 0,
-  }) : title = title ?? 'Runde $round';
+  }) : title = title ?? tr('Runde $round', 'Round $round'),
+       openingTitle = openingTitle ?? tr('Ansagen', 'Bidding');
 
   /// Unterscheidet die Runden einer Partie.
   final int round;
@@ -118,11 +119,16 @@ class RoundLog {
       if (folded == 0) return;
       final from = number - folded + 1;
       final which = switch (folded) {
-        1 => '$number.',
-        2 => '$from. und $number.',
-        _ => '$from. bis $number.',
+        1 => tr('$number.', '$number'),
+        2 => tr('$from. und $number.', '$from and $number'),
+        _ => tr('$from. bis $number.', '$from to $number'),
       };
-      add('$which Stich: verdeckt');
+      add(
+        tr(
+          '$which Stich: verdeckt',
+          '${folded == 1 ? 'Trick' : 'Tricks'} $which: face down',
+        ),
+      );
       folded = 0;
     }
 
@@ -138,7 +144,12 @@ class RoundLog {
         folded++;
       } else {
         unfold();
-        add('${++number}. Stich (${nameOf(entry.winner!)}): verdeckt');
+        add(
+          tr(
+            '${++number}. Stich (${nameOf(entry.winner!)}): verdeckt',
+            'Trick ${++number} (${nameOf(entry.winner!)}): face down',
+          ),
+        );
         entry.remarks.forEach(add);
       }
     }
@@ -167,12 +178,20 @@ class RoundLog {
   final Map<int, int> _finished = {};
 
   void finish(int player, int place) {
-    remark('${does(player, 'bist', 'ist')} fertig: Platz ${place + 1}');
+    remark(
+      tr(
+        '${does(player, 'bist', 'ist')} fertig: Platz ${place + 1}',
+        '${does(player, 'are', 'is')} finished: place ${place + 1}',
+      ),
+    );
     _finished[place] = player;
     final places = _finished.keys.toList()..sort();
-    summary =
-        'Fertig: ${[for (final p in places) nameOf(_finished[p]!)] //
-        .join(', ')}';
+    summary = tr(
+      'Fertig: ${[for (final p in places) nameOf(_finished[p]!)] //
+      .join(', ')}',
+      'Finished: '
+          '${[for (final p in places) nameOf(_finished[p]!)].join(', ')}',
+    );
   }
 
   /// „Du sagst“ oder „Resi sagt“.

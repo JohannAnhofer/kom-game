@@ -5,48 +5,50 @@ import 'events.dart';
 
 /// Was eine laufende Wirkung mit einem Spieler macht.
 enum KroneMark {
-  locked('gesperrt'),
-  raised('höher'),
-  lowered('niedriger'),
-  silenced('ohne Fähigkeiten'),
-  immune('gegen Negatives geschützt'),
-  shielded('geschützt'),
-  resting('setzt aus'),
-  more('mehr Karten'),
-  fewer('weniger Karten'),
+  locked('gesperrt', 'locked'),
+  raised('höher', 'higher'),
+  lowered('niedriger', 'lower'),
+  silenced('ohne Fähigkeiten', 'without abilities'),
+  immune('gegen Negatives geschützt', 'safe from negative cards'),
+  shielded('geschützt', 'protected'),
+  resting('setzt aus', 'sits out'),
+  more('mehr Karten', 'more cards'),
+  fewer('weniger Karten', 'fewer cards'),
 
   /// Bei diesen beiden sagt die Stärke, welche Farbe oder Höhe gemeint ist.
-  muted('Farbe zählt nicht'),
-  sealed('Höhe verboten'),
-  shackled('gefesselt'),
+  muted('Farbe zählt nicht', "suit doesn't count"),
+  sealed('Höhe verboten', 'rank banned'),
+  shackled('gefesselt', 'shackled'),
 
   /// Eine Karte hat für eine Runde keine Fähigkeit.
-  hushed('ohne Fähigkeit'),
-  trapping('Falle gestellt'),
-  banned('verboten'),
+  hushed('ohne Fähigkeit', 'without ability'),
+  trapping('Falle gestellt', 'trap set'),
+  banned('verboten', 'banned'),
 
   /// Vom Bleizwerg: bis zum nächsten Austeilen und nicht für Joker.
-  leaden('niedriger, außer Joker'),
+  leaden('niedriger, außer Joker', 'lower, except jokers'),
 
   /// Was er anderen antut, trifft ihn selbst.
-  echoing('schadet sich selbst'),
-  raging('Steinschlag'),
+  echoing('schadet sich selbst', 'harms themselves'),
+  raging('Steinschlag', 'rockfall'),
 
   /// Mitternacht: Es vergeht keine Zeit.
-  timeless('Zeit steht'),
+  timeless('Zeit steht', 'time stands still'),
 
   /// Vom Geheimrat und vom Erzmagier.
-  presiding('bestimmt die Reihenfolge'),
-  conjuring('zaubert'),
+  presiding('bestimmt die Reihenfolge', 'decides the order'),
+  conjuring('zaubert', 'casting'),
 
   /// Durch den Geheimgang eines anderen.
-  grounded('ohne Orte'),
+  grounded('ohne Orte', 'without places'),
 
   /// Von der Hydra: Die Stärke sagt, wie viele Karten es noch braucht.
-  cowed('muss Fähigkeiten opfern');
+  cowed('muss Fähigkeiten opfern', 'has to sacrifice abilities');
 
-  const KroneMark(this.label);
-  final String label;
+  const KroneMark(this._german, this._english);
+  final String _german;
+  final String _english;
+  String get label => tr(_german, _english);
 
   /// Schadet dem, auf den es wirkt.
   bool get isHarmful => const {

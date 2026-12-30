@@ -93,6 +93,7 @@ void main() {
     await _tapText(tester, 'Einstellungen');
     await tester.tap(find.text('Blau'));
     await tester.tap(find.text('Schnell'));
+    await tester.scrollUntilVisible(find.text('Höfliche Titel'), 100);
     await tester.tap(find.text('Höfliche Titel'));
     await tester.pumpAndSettle();
 

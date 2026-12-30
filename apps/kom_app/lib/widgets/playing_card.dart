@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import 'package:card_core/card_core.dart' show tr;
 import 'package:material_ui/material_ui.dart';
 import 'package:praesident_core/praesident_core.dart' as core;
 
@@ -12,22 +13,23 @@ const cardAspect = 1.45;
 
 String cardName(core.Card card) {
   if (card.isJoker) return 'Joker';
-  return '${suitName(card.suit)} ${rankName(card.rank)}';
+  final (suit, rank) = (suitName(card.suit), rankName(card.rank));
+  return tr('$suit $rank', '$rank of $suit');
 }
 
 String suitName(core.Suit suit) => switch (suit) {
-  core.Suit.clubs => 'Kreuz',
-  core.Suit.spades => 'Pik',
-  core.Suit.hearts => 'Herz',
-  core.Suit.diamonds => 'Karo',
+  core.Suit.clubs => tr('Kreuz', 'Clubs'),
+  core.Suit.spades => tr('Pik', 'Spades'),
+  core.Suit.hearts => tr('Herz', 'Hearts'),
+  core.Suit.diamonds => tr('Karo', 'Diamonds'),
   core.Suit.none => '',
 };
 
 String rankName(core.Rank rank) => switch (rank) {
-  core.Rank.jack => 'Bube',
-  core.Rank.queen => 'Dame',
-  core.Rank.king => 'König',
-  core.Rank.ace => 'Ass',
+  core.Rank.jack => tr('Bube', 'Jack'),
+  core.Rank.queen => tr('Dame', 'Queen'),
+  core.Rank.king => tr('König', 'King'),
+  core.Rank.ace => tr('Ass', 'Ace'),
   _ => rank.label,
 };
 
@@ -244,6 +246,9 @@ class _CardPainter extends CustomPainter {
   final bool fresh;
   final CardFigure? figure;
 
+  /// Die Buchstaben auf den Karten hängen davon ab.
+  final core.Language _language = core.language;
+
   @override
   void paint(Canvas canvas, Size size) {
     if (CardAtlas.current case final atlas?) {
@@ -272,6 +277,7 @@ class _CardPainter extends CustomPainter {
       old.selected != selected ||
       old.dimmed != dimmed ||
       old.fresh != fresh ||
+      old._language != _language ||
       old.figure != figure;
 }
 

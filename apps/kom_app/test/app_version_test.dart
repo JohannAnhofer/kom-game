@@ -16,7 +16,7 @@ void main() {
   });
 
   test('der Name ist auf jeder Plattform derselbe', () {
-    for (final (file, texts) in const [
+    for (final (file, texts) in [
       (
         'android/app/src/main/AndroidManifest.xml',
         ['android:label="$appName"'],
@@ -35,8 +35,16 @@ void main() {
           'apple-mobile-web-app-title" content="$appName"',
           '<title>$appName</title>',
           '>$appName wird geladen<',
+          "'Loading $appName'",
         ],
       ),
+      for (final folder in const ['ios', 'tvos']) ...[
+        (
+          '$folder/Runner/de.lproj/InfoPlist.strings',
+          ['"$appName verbindet sich'],
+        ),
+        ('$folder/Runner/en.lproj/InfoPlist.strings', ['"$appName connects']),
+      ],
       ('web/manifest.json', ['"name": "$appName"', '"short_name": "$appName"']),
     ]) {
       final content = File(file).readAsStringSync();

@@ -7,14 +7,16 @@ import 'settings.dart';
 
 /// Titel nach einer Runde.
 enum Title {
-  president('Präsident', 3),
-  vicePresident('Vizepräsident', 2),
-  citizen('Volk', 1),
-  viceScum('Vize-Arschloch', 0),
-  scum('Arschloch', 0);
+  president('Präsident', 'President', 3),
+  vicePresident('Vizepräsident', 'Vice President', 2),
+  citizen('Volk', 'Citizen', 1),
+  viceScum('Vize-Arschloch', 'Vice Asshole', 0),
+  scum('Arschloch', 'Asshole', 0);
 
-  const Title(this.label, this.points);
-  final String label;
+  const Title(this._german, this._english, this.points);
+  final String _german;
+  final String _english;
+  String get label => tr(_german, _english);
   final int points;
 }
 

@@ -6,6 +6,7 @@
 library;
 
 export 'src/cards.dart';
+export 'src/language.dart';
 export 'src/table/codes.dart';
 export 'src/table/link.dart';
 export 'src/table/pictures.dart';

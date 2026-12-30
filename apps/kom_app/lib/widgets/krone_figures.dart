@@ -1,3 +1,4 @@
+import 'package:card_core/card_core.dart' show tr;
 import 'package:krone_core/krone_core.dart' as core;
 import 'package:material_ui/material_ui.dart';
 
@@ -203,15 +204,32 @@ void showKroneCard(
                   if (learned.isEmpty)
                     ability.text
                   else ...[
-                    'Er kann jetzt zwei Fähigkeiten zugleich.',
+                    tr(
+                      'Er kann jetzt zwei Fähigkeiten zugleich.',
+                      'He can now do two abilities at once.',
+                    ),
                     for (final a in learned) '${a.label}: ${a.text}',
                   ],
                   if (core.kroneAbilityOf(card) == core.KroneAbility.nameless)
-                    'Das ist der Namenlose. Was er kann, hast du gezogen.'
+                    tr(
+                      'Das ist der Namenlose. Was er kann, hast du gezogen.',
+                      'This is the nameless one. What he can do is what you drew.',
+                    )
                   else if (ability != core.kroneAbilityOf(card))
-                    'Sie hat ihre Fähigkeit beim Hütchenspieler getauscht.',
-                  if (spent) 'In dieser Runde ist die Fähigkeit verbraucht.',
-                  if (idle) 'Im Moment kannst du die Fähigkeit nicht nutzen.',
+                    tr(
+                      'Sie hat ihre Fähigkeit beim Hütchenspieler getauscht.',
+                      'It swapped its ability through the shell gamer.',
+                    ),
+                  if (spent)
+                    tr(
+                      'In dieser Runde ist die Fähigkeit verbraucht.',
+                      'The ability is used up in this round.',
+                    ),
+                  if (idle)
+                    tr(
+                      'Im Moment kannst du die Fähigkeit nicht nutzen.',
+                      'You cannot use the ability at the moment.',
+                    ),
                 ].join('\n\n'),
                 textAlign: TextAlign.center,
                 style: const TextStyle(fontSize: 17, height: 1.4),

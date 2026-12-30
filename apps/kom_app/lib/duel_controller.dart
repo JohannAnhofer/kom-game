@@ -106,8 +106,11 @@ class DuelController extends HostedTableController<DuelSnapshot> {
     active = 1 - table.dealer;
     final trump = suitName(board.trump);
     message = table.dealer == human
-        ? 'Du gibst, $trump ist Trumpf'
-        : '${nameOf(table.dealer)} gibt, $trump ist Trumpf';
+        ? tr('Du gibst, $trump ist Trumpf', 'You deal, $trump are trumps')
+        : tr(
+            '${nameOf(table.dealer)} gibt, $trump ist Trumpf',
+            '${nameOf(table.dealer)} deals, $trump are trumps',
+          );
   }
 
   @override
@@ -136,7 +139,9 @@ class DuelController extends HostedTableController<DuelSnapshot> {
         addStep(time - 600, () {
           board.apply(event);
           active = null;
-          message = p == human ? 'Dein Stich' : 'Stich für ${nameOf(p)}';
+          message = p == human
+              ? tr('Dein Stich', 'Your trick')
+              : tr('Stich für ${nameOf(p)}', 'Trick for ${nameOf(p)}');
           if (board.tricks[p] == whistTricks ~/ 2 + 1) {
             remark(TauntOccasion.wonAlone, [p]);
             remark(TauntOccasion.duelLost, [1 - p]);
@@ -161,7 +166,12 @@ class DuelController extends HostedTableController<DuelSnapshot> {
           }
           handSizes = [for (final size in handSizes) size + 1];
           makeSound(CardSound.draw);
-          if (board.counts) message = 'Stapel leer: Ab jetzt zählen die Stiche';
+          if (board.counts) {
+            message = tr(
+              'Stapel leer: Ab jetzt zählen die Stiche',
+              'Stock empty: from now on the tricks count',
+            );
+          }
         });
     }
   }

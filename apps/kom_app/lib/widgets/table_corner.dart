@@ -1,4 +1,5 @@
 import 'package:card_core/card_core.dart' as core;
+import 'package:card_core/card_core.dart' show tr;
 import 'package:material_ui/material_ui.dart';
 
 import '../theme.dart';
@@ -108,7 +109,10 @@ class TrumpButton extends StatelessWidget {
   Widget build(BuildContext context) => Padding(
     padding: const EdgeInsets.only(left: 6),
     child: IconButton(
-      tooltip: '${suitName(suit)} ist Trumpf',
+      tooltip: tr(
+        '${suitName(suit)} ist Trumpf',
+        '${suitName(suit)} are trumps',
+      ),
       style: IconButton.styleFrom(
         backgroundColor: KomColors.paper,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
@@ -131,13 +135,16 @@ class TrumpCorner extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Semantics(
     label: switch (trump) {
-      null => 'Trumpf ist noch offen',
-      core.Suit.none => 'Kein Trumpf',
-      final suit => 'Trumpf: ${suitName(suit)}',
+      null => tr('Trumpf ist noch offen', 'Trumps are not decided yet'),
+      core.Suit.none => tr('Kein Trumpf', 'No trumps'),
+      final suit => tr(
+        'Trumpf: ${suitName(suit)}',
+        'Trumps: ${suitName(suit)}',
+      ),
     },
     excludeSemantics: true,
     child: TableCorner(
-      label: 'Trumpf',
+      label: tr('Trumpf', 'Trumps'),
       child: switch (trump) {
         null || core.Suit.none => Text(
           trump == null ? '?' : '–',

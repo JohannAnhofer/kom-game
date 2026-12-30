@@ -1,3 +1,4 @@
+import 'package:card_core/card_core.dart' show tr;
 import 'package:material_ui/material_ui.dart';
 import 'package:whist_core/whist_core.dart' as core;
 
@@ -37,7 +38,10 @@ class DuelTable extends StatelessWidget {
     listenable: game,
     builder: (context, _) => TableScaffold(
       game: game,
-      title: 'Runde ${game.roundNumber}, bis ${game.rules.target} Punkte',
+      title: tr(
+        'Runde ${game.roundNumber}, bis ${game.rules.target} Punkte',
+        'Round ${game.roundNumber}, up to ${game.rules.target} points',
+      ),
       banner: banner,
       table: TableView(
         // Neue Partie, neuer Tisch.
@@ -51,10 +55,13 @@ class DuelTable extends StatelessWidget {
               ? _TricksCorner(game: game)
               : _StockCorner(board: game.board),
           Semantics(
-            label: 'Trumpf: ${suitName(game.board.trump)}',
+            label: tr(
+              'Trumpf: ${suitName(game.board.trump)}',
+              'Trumps: ${suitName(game.board.trump)}',
+            ),
             excludeSemantics: true,
             child: TableCorner(
-              label: 'Trumpf',
+              label: tr('Trumpf', 'Trumps'),
               child: SuitIcon(game.board.trump),
             ),
           ),
@@ -89,40 +96,60 @@ class DuelTable extends StatelessWidget {
                 thumpHaptic(context);
                 game.playSelected();
               },
-        child: const Text('Legen'),
+        child: Text(tr('Legen', 'Play')),
       ),
     ],
   };
 
   String get _prompt {
     if (game.stage == TableStage.yourTurn) {
-      if (game.selected.isNotEmpty) return 'Noch einmal tippen zum Legen';
+      if (game.selected.isNotEmpty) {
+        return tr('Noch einmal tippen zum Legen', 'Tap again to play');
+      }
       final led = game.led;
       if (led == null) {
         return switch (game.board.open) {
-          null => 'Du spielst an',
-          final open => 'Du spielst an, es geht um ${cardName(open)}',
+          null => tr('Du spielst an', 'You lead'),
+          final open => tr(
+            'Du spielst an, es geht um ${cardName(open)}',
+            'You lead, ${cardName(open)} is at stake',
+          ),
         };
       }
       final follows = game.hand.any((c) => c.suit == led);
       return follows
-          ? 'Bediene ${suitName(led)}'
-          : 'Kein ${suitName(led)}: trumpfen oder abwerfen';
+          ? tr(
+              'Bediene ${suitName(led)}',
+              'Follow suit: ${suitName(led).toLowerCase()}',
+            )
+          : tr(
+              'Kein ${suitName(led)}: trumpfen oder abwerfen',
+              'No ${suitName(led).toLowerCase()}: trump or discard',
+            );
     }
     if (game.message case final message?) return message;
     final p = game.active;
-    return p == null || p == game.human ? '' : '${game.nameOf(p)} ist dran';
+    return p == null || p == game.human
+        ? ''
+        : tr('${game.nameOf(p)} ist dran', "It's ${game.nameOf(p)}'s turn");
   }
 
   SeatLook _seat(int player) {
     final name = game.nameOf(player);
     final note = game.noteOf(player);
     final active = game.active == player;
-    final role = game.dealer == player ? 'gibt' : 'Vorhand';
+    final role = game.dealer == player
+        ? tr('gibt', 'dealer')
+        : tr('Vorhand', 'leads');
     return SeatLook(
       name: name,
       line: note ?? role,
-      spoken: [name, role, ?note, if (active) 'ist dran'].join(', '),
+      spoken: [
+        name,
+        role,
+        ?note,
+        if (active) tr('ist dran', 'to play'),
+      ].join(', '),
       active: active,
     );
   }
@@ -147,12 +174,15 @@ class _StockCorner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Semantics(
-    label:
-        'Stapel mit ${board.stock} Karten, offen liegt '
-        '${cardName(board.open!)}',
+    label: tr(
+      'Stapel mit ${board.stock} Karten, offen liegt '
+          '${cardName(board.open!)}',
+      'Stock with ${board.stock} cards, face up is '
+          '${cardName(board.open!)}',
+    ),
     excludeSemantics: true,
     child: TableCorner(
-      label: 'Stapel: ${board.stock}',
+      label: tr('Stapel: ${board.stock}', 'Stock: ${board.stock}'),
       child: SizedBox(
         width: _cardWidth + 8,
         height: _cardWidth * cardAspect,
@@ -175,10 +205,13 @@ class _TricksCorner extends StatelessWidget {
   Widget build(BuildContext context) {
     final [own, other] = game.board.tricks;
     return Semantics(
-      label: 'Stiche: ${game.nameOf(0)} $own, ${game.nameOf(1)} $other',
+      label: tr(
+        'Stiche: ${game.nameOf(0)} $own, ${game.nameOf(1)} $other',
+        'Tricks: ${game.nameOf(0)} $own, ${game.nameOf(1)} $other',
+      ),
       excludeSemantics: true,
       child: TableCorner(
-        label: 'Stiche',
+        label: tr('Stiche', 'Tricks'),
         child: Text(
           '$own : $other',
           textScaler: TextScaler.noScaling,
@@ -210,10 +243,19 @@ class _ResultPanel extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         PanelHeading(switch ((over, won)) {
-          (true, true) => 'Du gewinnst die Partie',
-          (true, false) => '$other gewinnt die Partie',
-          (false, true) => 'Die Runde geht an dich',
-          (false, false) => 'Die Runde geht an $other',
+          (true, true) => tr('Du gewinnst die Partie', 'You win the game'),
+          (true, false) => tr(
+            '$other gewinnt die Partie',
+            '$other wins the game',
+          ),
+          (false, true) => tr(
+            'Die Runde geht an dich',
+            'The round goes to you',
+          ),
+          (false, false) => tr(
+            'Die Runde geht an $other',
+            'The round goes to $other',
+          ),
         }),
         const SizedBox(height: 10),
         _scores(game, withRound: true),

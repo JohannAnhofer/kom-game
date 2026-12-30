@@ -1,3 +1,4 @@
+import 'package:card_core/card_core.dart' show tr;
 import 'package:material_ui/material_ui.dart';
 import 'package:whist_core/whist_core.dart' as core;
 
@@ -41,8 +42,11 @@ class KnockoutTable extends StatelessWidget {
     builder: (context, _) => TableScaffold(
       game: game,
       title: switch (game.start.handSize) {
-        1 => 'Letzte Runde: 1 Karte',
-        final n => 'Runde ${game.roundNumber}: $n Karten',
+        1 => tr('Letzte Runde: 1 Karte', 'Last round: 1 card'),
+        final n => tr(
+          'Runde ${game.roundNumber}: $n Karten',
+          'Round ${game.roundNumber}: $n cards',
+        ),
       },
       banner: banner,
       table: TableView(
@@ -57,10 +61,13 @@ class KnockoutTable extends StatelessWidget {
           // Zuschauer haben keine, und die der Spieler stehen an ihren Plätzen.
           if (!game.watching)
             Semantics(
-              label: 'Deine Stiche: ${game.board.tricks[_human]}',
+              label: tr(
+                'Deine Stiche: ${game.board.tricks[_human]}',
+                'Your tricks: ${game.board.tricks[_human]}',
+              ),
               excludeSemantics: true,
               child: TableCorner(
-                label: 'Stiche',
+                label: tr('Stiche', 'Tricks'),
                 child: Text(
                   '${game.board.tricks[_human]}',
                   textScaler: TextScaler.noScaling,
@@ -98,7 +105,7 @@ class KnockoutTable extends StatelessWidget {
           const SizedBox(width: 6),
           FilledButton(
             onPressed: game.nextRound,
-            child: const Text('Nächste Runde'),
+            child: Text(tr('Nächste Runde', 'Next round')),
           ),
         ],
       ];
@@ -117,12 +124,12 @@ class KnockoutTable extends StatelessWidget {
           padding: const EdgeInsets.only(right: 6),
           child: OutlinedButton(
             onPressed: thump(game.hold),
-            child: const Text('Aufheben'),
+            child: Text(tr('Aufheben', 'Save it')),
           ),
         ),
       FilledButton(
         onPressed: game.selected.isEmpty ? null : thump(game.playSelected),
-        child: const Text('Legen'),
+        child: Text(tr('Legen', 'Play')),
       ),
     ];
   }
@@ -130,22 +137,35 @@ class KnockoutTable extends StatelessWidget {
   String get _prompt {
     if (game.stage == TableStage.roundOver) return nextRoundHint ?? '';
     if (game.stage == TableStage.yourTurn) {
-      if (game.canNameTrump) return 'Wähle den Trumpf';
-      if (game.selected.isNotEmpty) return 'Noch einmal tippen zum Legen';
-      if (game.canHold) return 'Deine Gnadenkarte';
+      if (game.canNameTrump) {
+        return tr('Wähle den Trumpf', 'Choose the trump suit');
+      }
+      if (game.selected.isNotEmpty) {
+        return tr('Noch einmal tippen zum Legen', 'Tap again to play');
+      }
+      if (game.canHold) return tr('Deine Gnadenkarte', "Your dog's life card");
       final led = game.board.led;
-      if (led == null) return 'Du spielst an';
+      if (led == null) return tr('Du spielst an', 'You lead');
       final follows = game.hand.any((c) => c.suit == led);
       return follows
-          ? 'Bediene ${suitName(led)}'
-          : 'Kein ${suitName(led)}: trumpfen oder abwerfen';
+          ? tr(
+              'Bediene ${suitName(led)}',
+              'Follow suit: ${suitName(led).toLowerCase()}',
+            )
+          : tr(
+              'Kein ${suitName(led)}: trumpfen oder abwerfen',
+              'No ${suitName(led).toLowerCase()}: trump or discard',
+            );
     }
     if (game.message case final message?) return message;
     final p = game.active;
     if (p == null || p == _human) return '';
     return game.board.trump == null
-        ? '${game.nameOf(p)} bestimmt den Trumpf'
-        : '${game.nameOf(p)} ist dran';
+        ? tr(
+            '${game.nameOf(p)} bestimmt den Trumpf',
+            '${game.nameOf(p)} is choosing trumps',
+          )
+        : tr('${game.nameOf(p)} ist dran', "It's ${game.nameOf(p)}'s turn");
   }
 
   SeatLook _seat(int player) {
@@ -155,14 +175,19 @@ class KnockoutTable extends StatelessWidget {
     final isIn = game.isIn(player);
     final tricks = game.board.tricks[player];
     final state = !isIn
-        ? 'ausgeschieden'
+        ? tr('ausgeschieden', 'out')
         : game.start.hasGrace(player) && tricks == 0
-        ? 'Gnadenkarte'
+        ? tr('Gnadenkarte', "dog's life")
         : tricksText(tricks);
     return SeatLook(
       name: name,
       line: isIn ? note ?? state : state,
-      spoken: [name, state, ?note, if (active) 'ist dran'].join(', '),
+      spoken: [
+        name,
+        state,
+        ?note,
+        if (active) tr('ist dran', 'to play'),
+      ].join(', '),
       active: active,
       out: !isIn,
     );
@@ -170,9 +195,9 @@ class KnockoutTable extends StatelessWidget {
 }
 
 String tricksText(int count) => switch (count) {
-  0 => 'kein Stich',
-  1 => '1 Stich',
-  _ => '$count Stiche',
+  0 => tr('kein Stich', 'no trick'),
+  1 => tr('1 Stich', '1 trick'),
+  _ => tr('$count Stiche', '$count tricks'),
 };
 
 class _ResultPanel extends StatelessWidget {
@@ -210,14 +235,25 @@ class _ResultPanel extends StatelessWidget {
     if (over) {
       final winner = game.standing.indexWhere((s) => s.isIn);
       return winner == _human
-          ? 'Du gewinnst die Partie'
-          : '${game.nameOf(winner)} gewinnt die Partie';
+          ? tr('Du gewinnst die Partie', 'You win the game')
+          : tr(
+              '${game.nameOf(winner)} gewinnt die Partie',
+              '${game.nameOf(winner)} wins the game',
+            );
     }
-    if (!game.isIn(_human)) return 'Runde ${game.roundNumber} ist vorbei';
+    if (!game.isIn(_human)) {
+      return tr(
+        'Runde ${game.roundNumber} ist vorbei',
+        'Round ${game.roundNumber} is over',
+      );
+    }
     return switch (game.standing[_human]) {
-      core.KnockoutStanding.full => 'Du bist weiter',
-      core.KnockoutStanding.grace => 'Du bekommst eine Gnadenkarte',
-      core.KnockoutStanding.out => 'Du bist ausgeschieden',
+      core.KnockoutStanding.full => tr('Du bist weiter', 'You are still in'),
+      core.KnockoutStanding.grace => tr(
+        'Du bekommst eine Gnadenkarte',
+        "You get a dog's life",
+      ),
+      core.KnockoutStanding.out => tr('Du bist ausgeschieden', 'You are out'),
     };
   }
 }
@@ -273,8 +309,8 @@ class _Standings extends StatelessWidget {
     if (!finished) return tricks;
     return switch (game.standing[p]) {
       core.KnockoutStanding.full => tricks,
-      core.KnockoutStanding.grace => 'Gnadenkarte',
-      core.KnockoutStanding.out => 'ausgeschieden',
+      core.KnockoutStanding.grace => tr('Gnadenkarte', "Dog's life"),
+      core.KnockoutStanding.out => tr('ausgeschieden', 'out'),
     };
   }
 }

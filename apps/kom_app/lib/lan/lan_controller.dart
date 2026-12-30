@@ -75,7 +75,8 @@ class LanController extends TableController implements HostedTable {
   List<Combination> get legalPlays => _received.legalPlays;
 
   @override
-  String nameOf(int player) => player == human ? 'Du' : _seats[player].name;
+  String nameOf(int player) =>
+      player == human ? tr('Du', 'You') : _seats[player].name;
 
   @override
   String? pictureOf(int player) => _seats[player].picture;
@@ -83,7 +84,7 @@ class LanController extends TableController implements HostedTable {
   @override
   String? noteOf(int player) => switch (_seats[player].status) {
     SeatStatus.away => 'offline',
-    SeatStatus.replaced => 'KI spielt',
+    SeatStatus.replaced => tr('KI spielt', 'AI is playing'),
     SeatStatus.present || SeatStatus.bot => null,
   };
 
@@ -229,10 +230,13 @@ class LanController extends TableController implements HostedTable {
     }
     stage = TableStage.exchanging;
     freshCards = const {};
-    final names = table.returning.map(nameOf).join(' und ');
+    final names = table.returning.map(nameOf).join(tr(' und ', ' and '));
     message = table.returning.length == 1
-        ? '$names sucht noch Karten aus'
-        : '$names suchen noch Karten aus';
+        ? tr('$names sucht noch Karten aus', '$names is still choosing cards')
+        : tr(
+            '$names suchen noch Karten aus',
+            '$names are still choosing cards',
+          );
   }
 
   MoveTime get _at => (_received.roundNumber, _received.events.length);

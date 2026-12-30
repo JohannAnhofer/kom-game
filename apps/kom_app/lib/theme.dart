@@ -1,3 +1,4 @@
+import 'package:card_core/card_core.dart' show tr;
 import 'package:material_ui/material_ui.dart';
 
 /// Farben, die unabhängig vom gewählten Tischtuch gleich bleiben.
@@ -19,13 +20,15 @@ abstract final class KomColors {
 
 /// Wählbare Tischtücher.
 enum Cloth {
-  petrol('Petrol', Color(0xFF1F6067), Color(0xFF123F45)),
-  bordeaux('Bordeaux', Color(0xFF7A2A3A), Color(0xFF501824)),
-  green('Grün', Color(0xFF2F6B3F), Color(0xFF1B4728)),
-  night('Blau', Color(0xFF2E4372), Color(0xFF1B294B));
+  petrol('Petrol', 'Petrol', Color(0xFF1F6067), Color(0xFF123F45)),
+  bordeaux('Bordeaux', 'Burgundy', Color(0xFF7A2A3A), Color(0xFF501824)),
+  green('Grün', 'Green', Color(0xFF2F6B3F), Color(0xFF1B4728)),
+  night('Blau', 'Blue', Color(0xFF2E4372), Color(0xFF1B294B));
 
-  const Cloth(this.label, this.light, this.dark);
-  final String label;
+  const Cloth(this._german, this._english, this.light, this.dark);
+  final String _german;
+  final String _english;
+  String get label => tr(_german, _english);
   final Color light;
   final Color dark;
 }

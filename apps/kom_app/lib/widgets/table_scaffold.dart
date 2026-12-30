@@ -1,4 +1,5 @@
 import 'package:card_core/card_core.dart' as core;
+import 'package:card_core/card_core.dart' show tr;
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -76,7 +77,7 @@ class TableScaffold extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const PanelHeading('Punktestand'),
+              PanelHeading(tr('Punktestand', 'Scores')),
               const SizedBox(height: 8),
               scores,
               if (onLog case final onLog?) ...[
@@ -151,7 +152,7 @@ class TableScaffold extends StatelessWidget {
         // Auf dem Fernseher gibt es dafür eine Taste auf der Fernbedienung.
         if (!isTelevision)
           IconButton(
-            tooltip: 'Tisch schließen',
+            tooltip: tr('Tisch schließen', 'Close table'),
             onPressed: () => Navigator.of(context).maybePop(),
             icon: const Icon(Icons.arrow_back),
           ),
@@ -317,7 +318,7 @@ class _TopBar extends StatelessWidget {
     child: Row(
       children: [
         IconButton(
-          tooltip: 'Partie verlassen',
+          tooltip: tr('Partie verlassen', 'Leave game'),
           onPressed: onBack,
           icon: const Icon(Icons.arrow_back),
         ),
@@ -343,12 +344,12 @@ class _TopBar extends StatelessWidget {
         ),
         ?taunts,
         IconButton(
-          tooltip: 'Punktestand',
+          tooltip: tr('Punktestand', 'Scores'),
           onPressed: onScores,
           icon: const Icon(Icons.leaderboard_outlined),
         ),
         IconButton(
-          tooltip: 'Einstellungen',
+          tooltip: tr('Einstellungen', 'Settings'),
           onPressed: onSettings,
           icon: const Icon(Icons.tune),
         ),
@@ -435,7 +436,7 @@ class LogButton extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 12),
     ),
     onPressed: onPressed,
-    child: const Text('Protokoll'),
+    child: Text(tr('Protokoll', 'Log')),
   );
 }
 
@@ -493,7 +494,7 @@ class ResultActions extends StatelessWidget {
     }
     return FilledButton(
       onPressed: onNextRound,
-      child: const Text('Nächste Runde'),
+      child: Text(tr('Nächste Runde', 'Next round')),
     );
   }
 }
