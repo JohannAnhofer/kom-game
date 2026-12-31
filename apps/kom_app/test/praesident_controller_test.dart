@@ -53,6 +53,8 @@ Future<void> _playUntil(
       case TableStage.watching || TableStage.exchanging || TableStage.matchOver:
         fail('unerwarteter Zustand ${game.stage}');
     }
+    // Die Antwort der Tischleitung ist manchmal erst jetzt unterwegs.
+    await tester.pump();
   }
   fail('Partie endet nicht');
 }

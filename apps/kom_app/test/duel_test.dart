@@ -188,6 +188,7 @@ void main() {
       TablePlayer(name: 'Johny', token: 'gastgeber'),
       tableGame: const WhistSetup(variant: WhistVariant.duel).tableGame(),
       size: 2,
+      port: 0,
     );
     await tester.pumpWidget(
       SettingsScope(

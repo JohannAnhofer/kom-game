@@ -96,6 +96,7 @@ Future<LanSession> _openTable(WidgetTester tester, TableSetup setup) async {
     size: setup.size,
     tableGame: setup.game,
     watching: true,
+    port: 0,
   );
   await tester.pumpWidget(
     SettingsScope(

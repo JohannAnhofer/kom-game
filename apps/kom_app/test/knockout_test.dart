@@ -330,6 +330,7 @@ void main() {
       TablePlayer(name: 'Johny', token: 'gastgeber'),
       tableGame: const WhistSetup(variant: WhistVariant.knockout).tableGame(),
       size: 4,
+      port: 0,
     );
     await tester.pumpWidget(
       SettingsScope(
