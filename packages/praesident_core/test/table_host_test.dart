@@ -105,6 +105,15 @@ Future<void> _until(bool Function() condition) async {
 }
 
 void main() {
+  test('ein unlesbarer Stand ist ein Formatfehler', () {
+    for (final body in <Map<String, Object?>>[
+      {},
+      {'rules': 'x'},
+    ]) {
+      expect(() => PraesidentSnapshot.fromJson(body), throwsFormatException);
+    }
+  });
+
   test('zwei Menschen und zwei KI spielen eine ganze Partie', () async {
     final host = _host();
     final anna = _Guest(host, 'Anna');

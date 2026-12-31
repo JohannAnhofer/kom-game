@@ -108,53 +108,56 @@ class PraesidentSnapshot implements MatchSnapshot {
     );
   }
 
-  factory PraesidentSnapshot.fromJson(Map<String, Object?> json) {
-    final rules = rulesFromJson((json['rules']! as Map).cast());
-    final deck = buildPacks(rules.packs);
-    List<Card> cards(Object? ids) =>
-        [for (final id in ids! as List) deck[id as int]];
-    final exchange = json['exchange'] as Map?;
-    return PraesidentSnapshot(
-      seats: [
-        for (final s in json['seats']! as List)
-          SeatInfo.fromJson((s as Map).cast()),
-      ],
-      rules: rules,
-      roundNumber: json['round']! as int,
-      phase: MatchPhase.values.byName(json['phase']! as String),
-      scores: (json['scores']! as List).cast<int>().toList(),
-      lastFinishOrder: (json['order'] as List?)?.cast<int>().toList(),
-      hand: cards(json['hand']),
-      handSizes: (json['handSizes']! as List).cast<int>().toList(),
-      exchange: exchange == null
-          ? null
-          : ExchangeView(
-              from: exchange['from'] as int,
-              to: exchange['to'] as int,
-              forced: cards(exchange['forced']),
-              returned: exchange['returned'] == null
-                  ? null
-                  : cards(exchange['returned']),
-            ),
-      returning: (json['returning']! as List).cast<int>().toList(),
-      events: [
-        for (final e in json['events']! as List)
-          switch (e as List) {
-            ['play', final int p, final List<Object?> ids] => PlayedEvent(
-                p,
-                Combination.tryCreate(cards(ids), rules) ??
-                    (throw const FormatException('ungültige Kombination')),
-              ),
-            ['pass', final int p, final bool automatic] =>
-              PassedEvent(p, automatic: automatic),
-            ['trick', final int p] => TrickWonEvent(p),
-            ['done', final int p, final int place] => FinishedEvent(p, place),
-            _ => throw FormatException('unbekanntes Ereignis: $e'),
-          },
-      ],
-      toMove: json['toMove'] as int?,
-    );
-  }
+  /// Wirft [FormatException], wenn [json] nicht verständlich ist.
+  factory PraesidentSnapshot.fromJson(Map<String, Object?> json) =>
+      parseMessage(() {
+        final rules = rulesFromJson((json['rules']! as Map).cast());
+        final deck = buildPacks(rules.packs);
+        List<Card> cards(Object? ids) =>
+            [for (final id in ids! as List) deck[id as int]];
+        final exchange = json['exchange'] as Map?;
+        return PraesidentSnapshot(
+          seats: [
+            for (final s in json['seats']! as List)
+              SeatInfo.fromJson((s as Map).cast()),
+          ],
+          rules: rules,
+          roundNumber: json['round']! as int,
+          phase: MatchPhase.values.byName(json['phase']! as String),
+          scores: (json['scores']! as List).cast<int>().toList(),
+          lastFinishOrder: (json['order'] as List?)?.cast<int>().toList(),
+          hand: cards(json['hand']),
+          handSizes: (json['handSizes']! as List).cast<int>().toList(),
+          exchange: exchange == null
+              ? null
+              : ExchangeView(
+                  from: exchange['from'] as int,
+                  to: exchange['to'] as int,
+                  forced: cards(exchange['forced']),
+                  returned: exchange['returned'] == null
+                      ? null
+                      : cards(exchange['returned']),
+                ),
+          returning: (json['returning']! as List).cast<int>().toList(),
+          events: [
+            for (final e in json['events']! as List)
+              switch (e as List) {
+                ['play', final int p, final List<Object?> ids] => PlayedEvent(
+                    p,
+                    Combination.tryCreate(cards(ids), rules) ??
+                        (throw const FormatException('ungültige Kombination')),
+                  ),
+                ['pass', final int p, final bool automatic] =>
+                  PassedEvent(p, automatic: automatic),
+                ['trick', final int p] => TrickWonEvent(p),
+                ['done', final int p, final int place] =>
+                  FinishedEvent(p, place),
+                _ => throw FormatException('unbekanntes Ereignis: $e'),
+              },
+          ],
+          toMove: json['toMove'] as int?,
+        );
+      });
 
   @override
   final List<SeatInfo> seats;
