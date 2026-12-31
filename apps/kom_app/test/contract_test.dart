@@ -935,6 +935,7 @@ void main() {
       TablePlayer(name: 'Johny', token: 'gastgeber'),
       tableGame: const SchnapsenSetup().tableGame(),
       size: 2,
+      port: 0,
     );
     await tester.pumpWidget(
       SettingsScope(
@@ -978,6 +979,7 @@ void main() {
       TablePlayer(name: 'Johny', token: 'gastgeber'),
       tableGame: const SchnapsenSetup(players: 3).tableGame(),
       size: 3,
+      port: 0,
     );
     await tester.pumpWidget(
       SettingsScope(

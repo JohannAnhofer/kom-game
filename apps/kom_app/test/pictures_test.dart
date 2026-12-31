@@ -236,6 +236,7 @@ void main() {
       TablePlayer(name: 'Johny', token: 'gastgeber', picture: 'cat'),
       size: 3,
       tableGame: const PraesidentSetup().tableGame().resized(3),
+      port: 0,
     );
     await _show(
       tester,

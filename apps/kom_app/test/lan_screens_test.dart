@@ -33,6 +33,7 @@ Future<LanSession> _openTable(WidgetTester tester, {int players = 4}) async {
     TablePlayer(name: 'Johny', token: 'gastgeber'),
     size: players,
     tableGame: const PraesidentSetup().tableGame().resized(players),
+    port: 0,
   );
   await tester.pumpWidget(
     SettingsScope(

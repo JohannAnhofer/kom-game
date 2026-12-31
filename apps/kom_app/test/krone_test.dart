@@ -3233,6 +3233,7 @@ void main() {
       TablePlayer(name: 'Johny', token: 'gastgeber'),
       tableGame: KroneSetup().tableGame(),
       size: 4,
+      port: 0,
     );
     await tester.pumpWidget(
       SettingsScope(

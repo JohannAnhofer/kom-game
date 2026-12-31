@@ -339,6 +339,7 @@ void main() {
         rules: core.WhistRules(honours: true, rubber: true),
       ).tableGame(),
       size: 4,
+      port: 0,
     );
     await tester.pumpWidget(
       SettingsScope(
