@@ -7,6 +7,7 @@ import '../schnapsen_controller.dart';
 import '../theme.dart';
 import 'motion.dart';
 import 'player_picture.dart';
+import 'game_table.dart';
 import 'playing_card.dart';
 import 'schnapsen_log.dart';
 import 'schnapsen_parts.dart';
@@ -16,99 +17,80 @@ import 'table_scaffold.dart';
 import 'table_view.dart';
 
 /// Die Spielfläche einer Partie Schnapsen zu zweit.
-class SchnapsenTable extends StatelessWidget {
+class SchnapsenTable extends GameTable<SchnapsenController> {
   const SchnapsenTable({
     super.key,
-    required this.game,
-    required this.matchOverActions,
-    this.nextRoundHint,
-    this.banner,
+    required super.game,
+    required super.matchOverActions,
+    super.nextRoundHint,
+    super.banner,
   });
 
-  final SchnapsenController game;
-
-  /// Tasten unter dem Endstand.
-  final List<Widget> matchOverActions;
-
-  /// Steht statt der Taste „Nächste Runde“, wenn jemand anderes sie startet.
-  final String? nextRoundHint;
-
-  /// Hinweis über dem Tisch, z. B. wenn die Verbindung weg ist.
-  final Widget? banner;
-
   @override
-  Widget build(BuildContext context) => ListenableBuilder(
-    listenable: game,
-    builder: (context, _) => TableScaffold(
+  Widget buildTable(BuildContext context) => TableScaffold(
+    game: game,
+    title: tr(
+      'Runde ${game.roundNumber}, Stand ${game.scores.join(' : ')}',
+      'Round ${game.roundNumber}, score ${game.scores.join(' : ')}',
+    ),
+    banner: banner,
+    table: TableView(
+      // Neue Partie, neuer Tisch.
+      key: ObjectKey(game),
       game: game,
-      title: tr(
-        'Runde ${game.roundNumber}, Stand ${game.scores.join(' : ')}',
-        'Round ${game.roundNumber}, score ${game.scores.join(' : ')}',
-      ),
-      banner: banner,
-      table: TableView(
-        // Neue Partie, neuer Tisch.
-        key: ObjectKey(game),
-        game: game,
-        seatLook: _seat,
-        apart: true,
-        highlighted: game.winning?.id,
-        corners: [
-          _TalonCorner(board: game.board),
-          TricksCorner(
-            closed: game.watching,
-            own: game.board.taken[0],
-            other: game.board.taken[SchnapsenController.opponent],
-            ownTitle: tr('Deine Stiche', 'Your tricks'),
-            otherTitle: tr(
-              'Erster Stich von '
-                  '${game.nameOf(SchnapsenController.opponent)}',
-              "${game.nameOf(SchnapsenController.opponent)}'s first trick",
-            ),
-          ),
-        ],
-      ),
-      panel: switch (game.stage) {
-        TableStage.roundOver || TableStage.matchOver => TablePanel(
-          child: _ResultPanel(
-            game: game,
-            matchOverActions: matchOverActions,
-            nextRoundHint: nextRoundHint,
+      seatLook: _seat,
+      apart: true,
+      highlighted: game.winning?.id,
+      corners: [
+        _TalonCorner(board: game.board),
+        TricksCorner(
+          closed: game.watching,
+          own: game.board.taken[0],
+          other: game.board.taken[SchnapsenController.opponent],
+          ownTitle: tr('Deine Stiche', 'Your tricks'),
+          otherTitle: tr(
+            'Erster Stich von '
+                '${game.nameOf(SchnapsenController.opponent)}',
+            "${game.nameOf(SchnapsenController.opponent)}'s first trick",
           ),
         ),
-        _ => null,
-      },
-      scores: _ScoreTable(game: game, withRound: false),
-      prompt: _prompt,
-      actions: _actions(context),
-      onLog: () => showSchnapsenLog(context, game),
+      ],
     ),
+    panel: switch (game.stage) {
+      TableStage.roundOver || TableStage.matchOver => TablePanel(
+        child: _ResultPanel(
+          game: game,
+          matchOverActions: matchOverActions,
+          nextRoundHint: nextRoundHint,
+        ),
+      ),
+      _ => null,
+    },
+    scores: _ScoreTable(game: game, withRound: false),
+    prompt: _prompt,
+    actions: _actions(context),
+    onLog: () => showSchnapsenLog(context, game),
   );
 
   /// Höchstens zwei kurze Tasten, sonst bleibt auf schmalen Handys kein Platz
   /// für den Hinweis. Getauscht wird darum vor dem Zudrehen.
   List<Widget> _actions(BuildContext context) {
-    void Function() thump(void Function() action) => () {
-      thumpHaptic(context);
-      action();
-    };
-    if (game.stage == TableStage.roundOver ||
-        game.stage == TableStage.matchOver) {
+    if (game.isRoundOver) {
       return [LogButton(onPressed: () => showSchnapsenLog(context, game))];
     }
     if (game.confirmingClose) {
       return confirmActions(
         tr('Zudrehen', 'Close talon'),
         no: () => game.askToClose(false),
-        yes: thump(game.close),
+        yes: thump(context, game.close),
       );
     }
     if (game.confirmingClaim) {
       return claimActions(
         game.selectedMeld,
         cancel: () => game.askToClaim(false),
-        onlyMeld: thump(game.onlyMeld),
-        claim: thump(game.claim),
+        onlyMeld: thump(context, game.onlyMeld),
+        claim: thump(context, game.claim),
       );
     }
     final claim = [
@@ -119,7 +101,7 @@ class SchnapsenTable extends StatelessWidget {
         return [
           ...claim,
           OutlinedButton(
-            onPressed: thump(game.swap),
+            onPressed: thump(context, game.swap),
             child: Text(tr('Tauschen', 'Swap')),
           ),
         ];
@@ -138,7 +120,9 @@ class SchnapsenTable extends StatelessWidget {
     return [
       ...claim,
       FilledButton(
-        onPressed: game.selected.isEmpty ? null : thump(game.playSelected),
+        onPressed: game.selected.isEmpty
+            ? null
+            : thump(context, game.playSelected),
         child: Text(
           meld > 0 ? tr('$meld ansagen', 'Declare $meld') : tr('Legen', 'Play'),
         ),
@@ -158,7 +142,7 @@ class SchnapsenTable extends StatelessWidget {
             : tr('Hast du 66 Augen?', 'Do you have 66 card points?');
       }
       if (game.selected.isNotEmpty) {
-        return tr('Noch einmal tippen zum Legen', 'Tap again to play');
+        return tapAgainPrompt;
       }
       final led = game.led;
       if (led == null) {
@@ -190,11 +174,7 @@ class SchnapsenTable extends StatelessWidget {
               'No ${suit.toLowerCase()}, no trump: discard',
             );
     }
-    if (game.message case final message?) return message;
-    final p = game.active;
-    return p == null || p == game.human
-        ? ''
-        : tr('${game.nameOf(p)} ist dran', "It's ${game.nameOf(p)}'s turn");
+    return waitingPrompt;
   }
 
   SeatLook _seat(int player) {

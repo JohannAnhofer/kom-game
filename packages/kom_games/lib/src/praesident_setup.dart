@@ -55,7 +55,7 @@ class PraesidentSetup extends GameSetup {
   );
 
   @override
-  SavedPraesident? savedAfter(TableSnapshot table) =>
+  SavedPraesident? savedAfter(PraesidentSnapshot table) =>
       table.phase == MatchPhase.matchOver
       ? null
       : SavedPraesident(

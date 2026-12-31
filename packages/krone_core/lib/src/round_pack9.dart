@@ -48,31 +48,17 @@ extension _Pack9 on KroneRound {
         if (!_isBeyond(c) && !_isBurden(c)) c,
     ];
     if (cards.isEmpty) return;
-    _ask(
-      KroneQuestion(
-        _decider(player),
-        KroneAsk.cards,
-        ability,
-        on: player,
-        cards: cards,
-        single: cards.toSet(),
-        limit: factor,
-      ),
-      (choices) {
-        if (choices.isEmpty) return;
-        used();
-        _drain(player, ability, when: choices.length > 1);
-        for (final i in choices) {
-          final roll = Die.d4.roll(_random);
-          _crowds.add(
-            Crowd(cards[i], card, player, _stamp, kroneOneAsFive(roll)),
-          );
-          _events.add(
-            KroneCast(player, ability, roll, target: player, card: cards[i]),
-          );
-        }
-      },
-    );
+    _askForCards(player, ability, cards, factor, used, (chosen) {
+      for (final c in chosen) {
+        final roll = Die.d4.roll(_random);
+        _crowds.add(
+          Crowd(c, card, player, _stamp, kroneOneAsFive(roll)),
+        );
+        _events.add(
+          KroneCast(player, ability, roll, target: player, card: c),
+        );
+      }
+    });
   }
 
   /// Geheimgang: Die Orte aller Mitspieler gehören für eine Weile [player], von
@@ -131,7 +117,7 @@ extension _Pack9 on KroneRound {
   }
 
   /// Der Geheimgang, durch den [player] gerade keine Orte nutzen kann.
-  Loan? _passageOver(int player) => _unmoved.contains(player)
+  Loan? _passageOver(int player) => _lap.unmoved.contains(player)
       ? null
       : _loans.where((l) => l.hosts.contains(player)).firstOrNull;
 
@@ -174,7 +160,7 @@ extension _Pack9 on KroneRound {
   /// dem Bergecho sieht man stattdessen seine Karten.
   void _readMind(int player, int victim) {
     const ability = KroneAbility.mindReader;
-    if (!isPlaying(player) || _unmoved.contains(victim)) return;
+    if (!isPlaying(player) || _lap.unmoved.contains(victim)) return;
     final item = _ready(player, ability).firstOrNull;
     final (from, to) = switch (_echoOn(player)) {
       null => (victim, player),
@@ -328,7 +314,7 @@ extension _Pack9 on KroneRound {
           for (final i in choices) others[i],
           ..._after(leader).where((p) => !others.contains(p)),
         ];
-        _order = order;
+        _lap.order = order;
         _events.add(
           KroneReseated(
             council.target,
@@ -348,8 +334,8 @@ extension _Pack9 on KroneRound {
     final now = situation(player);
     if (council == null ||
         council.target == player ||
-        _unmoved.contains(player) ||
-        _side != null && _trick.isEmpty ||
+        _lap.unmoved.contains(player) ||
+        _side != null && _trick.plays.isEmpty ||
         // Gegen den Basilisken hilft nichts.
         play.cards.any((c) => now.abilityOf(c) == KroneAbility.basilisk)) {
       return then();
@@ -374,7 +360,7 @@ extension _Pack9 on KroneRound {
           KroneFeat(by, ability, target: player, cards: List.of(play.cards)),
         );
         _strike(player, ability, by, blocked: then, () {
-          _acted.add(player);
+          _trick.acted.add(player);
           _quaking = null;
           // Wer sich vorgedrängt hat, war gar nicht an der Reihe.
           if (_jumped.isNotEmpty) return _jumped.clear();
@@ -462,8 +448,8 @@ extension _Pack9 on KroneRound {
   /// Nach dem Stich, in dem es gelegt wurde, geht das Phantom weiter.
   void _loseGhost() {
     final ghost = _ghost;
-    if (ghost == null || !_table.remove(ghost)) return;
-    final by = _trick.lastWhere((e) => e.cards.contains(ghost)).player;
+    if (ghost == null || !_trick.table.remove(ghost)) return;
+    final by = _trick.plays.lastWhere((e) => e.cards.contains(ghost)).player;
     _handGhost(by, {by});
   }
 

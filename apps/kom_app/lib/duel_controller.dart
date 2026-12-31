@@ -1,18 +1,18 @@
 import 'package:whist_core/whist_core.dart';
 
 import 'card_sounds.dart' show CardSound;
-import 'card_table_controller.dart';
-import 'hosted_table_controller.dart';
-import 'widgets/playing_card.dart' show suitName;
+import 'trick_table_controller.dart';
 
 /// Ein Tisch mit Whist zu zweit.
-class DuelController extends HostedTableController<DuelSnapshot> {
+class DuelController extends TrickTableController<DuelSnapshot>
+    with WhistTricks {
   DuelController({
     required super.first,
     required super.send,
     super.onNextRound,
     super.onRoundEnd,
     super.pace,
+    super.quickSelect,
     super.watching,
   });
 
@@ -34,64 +34,19 @@ class DuelController extends HostedTableController<DuelSnapshot> {
   @override
   List<Card> get hand => _hand;
 
-  @override
-  List<Card> get sortedHand => whistSorted(hand);
-
   /// Solange nach jedem Stich eine Karte dazukommt, springt die Hand nicht
   /// zwischen einer und zwei Reihen.
   @override
   int get handSpace => board.counts ? hand.length : whistTricks;
 
   @override
-  Object handGroup(Card card) => card.suit;
+  Suit get trump => board.trump;
 
   @override
-  bool get canSelect => stage == TableStage.yourTurn;
-
-  @override
-  Set<Card> get playableCards =>
-      canSelect ? whistLegal(hand, led).toSet() : const {};
-
-  /// Die Farbe, die zu bedienen ist; `null` beim Anspielen.
-  Suit? get led => pile.firstOrNull?.cards.single.suit;
-
-  /// Die Karte, die den Stich gerade gewinnt.
-  TablePlay? get winning => pile.isEmpty
-      ? null
-      : pile[whistWinner([for (final p in pile) p.cards.single], board.trump)];
-
-  /// Der erste Tipp wählt eine Karte, der zweite legt sie.
-  @override
-  void toggle(Card card) {
-    if (!playableCards.contains(card)) return;
-    if (selected.contains(card)) {
-      playSelected();
-      return;
-    }
-    selected
-      ..clear()
-      ..add(card);
-    notifyListeners();
-  }
-
-  void playSelected() {
-    if (!canSelect || selected.isEmpty) return;
-    final card = selected.single;
-    selected.clear();
-    submit((at) => WhistPlayMessage(at, card));
-  }
+  void submitCard(Card card) => submit((at) => WhistPlayMessage(at, card));
 
   @override
   DuelSnapshot parse(Map<String, Object?> body) => DuelSnapshot.fromJson(body);
-
-  @override
-  List<SeatInfo> seatsOf(DuelSnapshot table) => table.seats;
-
-  @override
-  int roundOf(DuelSnapshot table) => table.roundNumber;
-
-  @override
-  List<DuelEvent> eventsOf(DuelSnapshot table) => table.events;
 
   @override
   void setUpRound(DuelSnapshot table) {
@@ -104,13 +59,7 @@ class DuelController extends HostedTableController<DuelSnapshot> {
   @override
   void introduceRound(DuelSnapshot table) {
     active = 1 - table.dealer;
-    final trump = suitName(board.trump);
-    message = table.dealer == human
-        ? tr('Du gibst, $trump ist Trumpf', 'You deal, $trump are trumps')
-        : tr(
-            '${nameOf(table.dealer)} gibt, $trump ist Trumpf',
-            '${nameOf(table.dealer)} deals, $trump are trumps',
-          );
+    message = dealMessage(table.dealer);
   }
 
   @override
@@ -129,19 +78,13 @@ class DuelController extends HostedTableController<DuelSnapshot> {
           }
           addToPile(p, [card]);
           notePlay([card]);
-          if (led != board.trump &&
-              card.suit == board.trump &&
-              winning!.player == p) {
-            remark(TauntOccasion.trumped, [p]);
-          }
+          remarkOnTrump(p, card, led: led);
         });
       case DuelTrickWon():
-        addStep(time - 600, () {
+        addStep(time - TrickTableController.trickSweepTime, () {
           board.apply(event);
           active = null;
-          message = p == human
-              ? tr('Dein Stich', 'Your trick')
-              : tr('Stich für ${nameOf(p)}', 'Trick for ${nameOf(p)}');
+          message = trickMessage(p);
           if (board.tricks[p] == whistTricks ~/ 2 + 1) {
             remark(TauntOccasion.wonAlone, [p]);
             remark(TauntOccasion.duelLost, [1 - p]);
@@ -149,12 +92,7 @@ class DuelController extends HostedTableController<DuelSnapshot> {
             remark(TauntOccasion.trickWon, [p]);
           }
         });
-        addStep(480, () => sweepTo = p);
-        addStep(120, () {
-          pile.clear();
-          sweepTo = null;
-          message = null;
-        });
+        addSweepSteps(p);
       case DuelDrew(:final hidden):
         addStep(time, () {
           final card = p == human ? board.open : hidden;
@@ -173,16 +111,6 @@ class DuelController extends HostedTableController<DuelSnapshot> {
             );
           }
         });
-    }
-  }
-
-  @override
-  void settle(DuelSnapshot table) {
-    if (table.phase == MatchPhase.playing) {
-      awaitMove(table.toMove);
-      if (table.events.isNotEmpty) message = null;
-    } else {
-      endRound(matchOver: table.phase == MatchPhase.matchOver);
     }
   }
 }

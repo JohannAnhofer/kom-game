@@ -4,6 +4,7 @@ import 'package:whist_core/whist_core.dart' as core;
 
 import '../card_table_controller.dart';
 import '../duel_controller.dart';
+import 'game_table.dart';
 import 'playing_card.dart';
 import 'seat_view.dart';
 import 'table_corner.dart';
@@ -13,125 +14,79 @@ import 'whist_log.dart';
 import 'whist_table.dart' show WhistScores;
 
 /// Die Spielfläche einer Partie Whist zu zweit.
-class DuelTable extends StatelessWidget {
+class DuelTable extends GameTable<DuelController> {
   const DuelTable({
     super.key,
-    required this.game,
-    required this.matchOverActions,
-    this.nextRoundHint,
-    this.banner,
+    required super.game,
+    required super.matchOverActions,
+    super.nextRoundHint,
+    super.banner,
   });
 
-  final DuelController game;
-
-  /// Tasten unter dem Endstand.
-  final List<Widget> matchOverActions;
-
-  /// Steht statt der Taste „Nächste Runde“, wenn jemand anderes sie startet.
-  final String? nextRoundHint;
-
-  /// Hinweis über dem Tisch, z. B. wenn die Verbindung weg ist.
-  final Widget? banner;
-
   @override
-  Widget build(BuildContext context) => ListenableBuilder(
-    listenable: game,
-    builder: (context, _) => TableScaffold(
+  Widget buildTable(BuildContext context) => TableScaffold(
+    game: game,
+    title: tr(
+      'Runde ${game.roundNumber}, bis ${game.rules.target} Punkte',
+      'Round ${game.roundNumber}, up to ${game.rules.target} points',
+    ),
+    banner: banner,
+    table: TableView(
+      // Neue Partie, neuer Tisch.
+      key: ObjectKey(game),
       game: game,
-      title: tr(
-        'Runde ${game.roundNumber}, bis ${game.rules.target} Punkte',
-        'Round ${game.roundNumber}, up to ${game.rules.target} points',
-      ),
-      banner: banner,
-      table: TableView(
-        // Neue Partie, neuer Tisch.
-        key: ObjectKey(game),
-        game: game,
-        seatLook: _seat,
-        apart: true,
-        highlighted: game.winning?.id,
-        corners: [
-          game.board.counts
-              ? _TricksCorner(game: game)
-              : _StockCorner(board: game.board),
-          Semantics(
-            label: tr(
-              'Trumpf: ${suitName(game.board.trump)}',
-              'Trumps: ${suitName(game.board.trump)}',
-            ),
-            excludeSemantics: true,
-            child: TableCorner(
-              label: tr('Trumpf', 'Trumps'),
-              child: SuitIcon(game.board.trump),
-            ),
+      seatLook: _seat,
+      apart: true,
+      highlighted: game.winning?.id,
+      corners: [
+        game.board.counts
+            ? _TricksCorner(game: game)
+            : _StockCorner(board: game.board),
+        Semantics(
+          label: tr(
+            'Trumpf: ${suitName(game.board.trump)}',
+            'Trumps: ${suitName(game.board.trump)}',
           ),
-        ],
-      ),
-      panel: switch (game.stage) {
-        TableStage.roundOver || TableStage.matchOver => TablePanel(
-          child: _ResultPanel(
-            game: game,
-            matchOverActions: matchOverActions,
-            nextRoundHint: nextRoundHint,
+          excludeSemantics: true,
+          child: TableCorner(
+            label: tr('Trumpf', 'Trumps'),
+            child: SuitIcon(game.board.trump),
           ),
         ),
-        _ => null,
-      },
-      scores: _scores(game, withRound: false),
-      prompt: _prompt,
-      actions: _actions(context),
-      onLog: () => showDuelLog(context, game),
+      ],
     ),
+    panel: switch (game.stage) {
+      TableStage.roundOver || TableStage.matchOver => TablePanel(
+        child: _ResultPanel(
+          game: game,
+          matchOverActions: matchOverActions,
+          nextRoundHint: nextRoundHint,
+        ),
+      ),
+      _ => null,
+    },
+    scores: _scores(game, withRound: false),
+    prompt: _prompt,
+    actions: _actions(context),
+    onLog: () => _showLog(context),
   );
 
-  List<Widget> _actions(BuildContext context) => switch (game.stage) {
-    TableStage.roundOver || TableStage.matchOver => [
-      LogButton(onPressed: () => showDuelLog(context, game)),
-    ],
-    _ => [
-      FilledButton(
-        onPressed: game.selected.isEmpty
-            ? null
-            : () {
-                thumpHaptic(context);
-                game.playSelected();
-              },
-        child: Text(tr('Legen', 'Play')),
-      ),
-    ],
-  };
+  void _showLog(BuildContext context) => showDuelLog(context, game);
+
+  List<Widget> _actions(BuildContext context) => game.isRoundOver
+      ? [LogButton(onPressed: () => _showLog(context))]
+      : [playButton(context, game.selected.isEmpty ? null : game.playSelected)];
 
   String get _prompt {
-    if (game.stage == TableStage.yourTurn) {
-      if (game.selected.isNotEmpty) {
-        return tr('Noch einmal tippen zum Legen', 'Tap again to play');
-      }
-      final led = game.led;
-      if (led == null) {
-        return switch (game.board.open) {
-          null => tr('Du spielst an', 'You lead'),
-          final open => tr(
-            'Du spielst an, es geht um ${cardName(open)}',
-            'You lead, ${cardName(open)} is at stake',
-          ),
-        };
-      }
-      final follows = game.hand.any((c) => c.suit == led);
-      return follows
-          ? tr(
-              'Bediene ${suitName(led)}',
-              'Follow suit: ${suitName(led).toLowerCase()}',
-            )
-          : tr(
-              'Kein ${suitName(led)}: trumpfen oder abwerfen',
-              'No ${suitName(led).toLowerCase()}: trump or discard',
-            );
-    }
-    if (game.message case final message?) return message;
-    final p = game.active;
-    return p == null || p == game.human
-        ? ''
-        : tr('${game.nameOf(p)} ist dran', "It's ${game.nameOf(p)}'s turn");
+    if (game.stage != TableStage.yourTurn) return waitingPrompt;
+    if (game.selected.isNotEmpty) return tapAgainPrompt;
+    return switch ((game.led, game.board.open)) {
+      (null, final open?) => tr(
+        'Du spielst an, es geht um ${cardName(open)}',
+        'You lead, ${cardName(open)} is at stake',
+      ),
+      (final led, _) => followPrompt(led?.suit),
+    };
   }
 
   SeatLook _seat(int player) {

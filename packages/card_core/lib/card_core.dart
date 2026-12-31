@@ -5,6 +5,7 @@
 /// Spiels. Ein Spiel bindet sich über [CardGame] ein.
 library;
 
+export 'src/bits.dart';
 export 'src/cards.dart';
 export 'src/language.dart';
 export 'src/table/bot.dart';

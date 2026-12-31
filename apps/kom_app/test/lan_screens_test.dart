@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kom_app/app_settings.dart';
 import 'package:kom_app/lan/lan_session.dart';
+import 'package:kom_app/lan/table_player.dart';
 import 'package:kom_app/main.dart';
 import 'package:kom_app/screens/browser_guest_screen.dart';
 import 'package:kom_app/screens/lan_table_screen.dart';
@@ -29,12 +30,9 @@ void _seat(LanSession session, String name) {
 
 Future<LanSession> _openTable(WidgetTester tester, {int players = 4}) async {
   final session = LanSession.host(
-    name: 'Johny',
-    token: 'gastgeber',
+    TablePlayer(name: 'Johny', token: 'gastgeber'),
     size: players,
     tableGame: const PraesidentSetup().tableGame().resized(players),
-    pace: () => 1,
-    quickSelect: () => true,
   );
   await tester.pumpWidget(
     SettingsScope(

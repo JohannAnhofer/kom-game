@@ -37,7 +37,7 @@ class _Player {
   /// Spielt selbstständig mit.
   bool plays = true;
   LobbyView? lobby;
-  TableSnapshot? table;
+  PraesidentSnapshot? table;
   bool leads = false;
   Rejection? rejected;
   final List<String> photos = [];
@@ -72,7 +72,7 @@ class _Player {
         table = null;
         leads = l.youLead;
       case SnapshotMessage(:final body, :final youLead):
-        table = TableSnapshot.fromJson(body);
+        table = PraesidentSnapshot.fromJson(body);
         leads = youLead;
         if (plays) _act();
       case RejectedMessage(:final reason):

@@ -18,6 +18,7 @@ part 'round_pack8.dart';
 part 'round_pack9.dart';
 part 'round_pack10.dart';
 part 'round_fork.dart';
+part 'round_trick.dart';
 
 typedef _Step = void Function();
 
@@ -106,8 +107,6 @@ class KroneRound {
   /// In dieser Reihenfolge ist man dran.
   final List<int> _seating;
 
-  /// Wer im laufenden Stich schon dran war.
-  final Set<int> _acted = {};
   final List<int> _finishOrder = [];
 
   /// Wer keine Karten mehr hat, aber noch eine Sperre abwarten muss.
@@ -180,41 +179,22 @@ class KroneRound {
   final List<Crowd> _crowds = [];
   final List<Prophecy> _prophecies = [];
 
-  /// Die Reihenfolge, die der Geheimrat für diesen Stich bestimmt hat.
-  List<int>? _order;
-
   /// Wen jeder zuletzt gestochen hat, die Letzten zuerst.
   final Map<int, List<int>> _victims = {};
-
-  /// Wem der Siebte Sinn im laufenden Stich schon geholfen hat.
-  final Set<int> _sensed = {};
-
-  /// Welche Fähigkeiten im laufenden Stich gewirkt haben.
-  final Map<Card, KroneAbility> _deeds = {};
 
   /// So viele Stiche hat die Sammlerin bei wem gezählt.
   (int, int)? _tally;
 
   /// Wie oft der Mondtempel jede Zeit schon verändert hat, und wer beim
-  /// Sonnentempel in dieser Zwischenrunde und diesem Stich schon dran war.
+  /// Sonnentempel in dieser Zwischenrunde schon dran war.
   final Map<(Card, int), int> _tended = {};
   final List<(int, int)> _fed = [];
-  final Set<int> _tolled = {};
 
-  /// Wer den Duellanten in diesem Stich lieber behält.
-  final Set<int> _keepsDuel = {};
-
-  /// Mit welchem Zug ihn zuletzt ein Pirat gestohlen hat.
+  /// Mit welchem Zug zuletzt ein Pirat den Duellanten gestohlen hat.
   int _plundered = -1;
 
   /// Karten, die der Meuterer gerade lenkt.
   final Set<Card> _mutinied = {};
-
-  /// Wen dank des Seebären nichts stört, was die anderen gerade bewirken. Das
-  /// gilt, bis der nächste Stich beginnt. Und wer in diesem Stich schon nach
-  /// dem Seebären gefragt wurde.
-  final Set<int> _unmoved = {};
-  final Set<int> _dogAsked = {};
 
   /// Wer nur noch die Schiffsratte hatte und sie am Ende des Stichs
   /// zurückbekommt. So lange ist er nicht fertig.
@@ -237,19 +217,11 @@ class KroneRound {
   /// Was in den Runden gespielt wurde, in denen jemand gesperrt war.
   final Map<int, List<Card>> _missed = {};
 
-  /// Was jemand in der laufenden Runde gelegt und bewegt hat, für den
-  /// Förderkorb.
-  final List<KronePlayed> _lastPlays = [];
-  final List<KronePlayed> _mainPlays = [];
-  final List<Moved> _ledger = [];
-
   /// Wie oft jeder in dieser Runde schon ausgespielt hat.
   final Map<int, int> _played = {};
 
-  /// Wer den Stich gerade mit dem Nachbeben noch einmal stechen kann, und ob
-  /// das in diesem Stich schon jemand konnte.
+  /// Wer den Stich gerade mit dem Nachbeben noch einmal stechen kann.
   int? _quaking;
-  bool _quaked = false;
 
   /// Wer nach dem laufenden Stich eine Nebenrunde beginnt.
   int? _sideDue;
@@ -258,28 +230,14 @@ class KroneRound {
   int? _side;
   int _winner = 0;
 
-  /// Wer die Flügelschuhe in diesem Stich lieber behält, und wer ihn sich
-  /// zuletzt mit ihnen geholt hat.
-  final Set<int> _keepsShoes = {};
-  int? _shoesWinner;
-
-  /// Wer den laufenden Stich nach jetzigem Stand gewinnt.
-  int get _trickWinner => _shoesWinner ?? _trick.last.player;
-
   /// Die Fähigkeit, die gerade wirkt, und wer die der gelegten Karten statt
   /// ihres Besitzers lenkt.
   Acting? _acting;
   final Map<Card, int> _pulled = {};
 
-  /// Wen die Jägerin im laufenden Stich übersprungen hat.
-  final Set<int> _skipped = {};
-
   /// Wer an der Reihe gewesen wäre, bevor sich jemand mit der Jägerin
   /// dazwischengedrängt hat.
   final List<int> _jumped = [];
-
-  /// Orte, deren Wirkung der Runenschild für den laufenden Stich verhindert hat.
-  final Set<Card> _quelled = {};
 
   /// Karten, deren Fähigkeit verbraucht ist.
   final Set<Card> _spent = {};
@@ -309,15 +267,12 @@ class KroneRound {
   int? _handsOn;
   int? _klabauterFrom;
 
-  /// Wer das Irrlicht gelegt hat, seit wann alle stechen müssen.
-  (int, int)? _forced;
-
-  /// Die Züge des laufenden Stichs und was davon noch auf dem Tisch liegt.
-  final List<KronePlayed> _trick = [];
-  final List<Card> _table = [];
-
   /// Was am Ende des Stichs noch wirkt.
   final List<Claim> _claims = [];
+
+  /// Der laufende Stich, und derselbe samt der Zwischenrunde danach.
+  _TrickState _trick = _TrickState();
+  _LapState _lap = _LapState();
 
   final List<_Step> _steps = [];
 
@@ -338,9 +293,9 @@ class KroneRound {
   List<Card> hand(int player) => List.unmodifiable(_hands[player]);
 
   /// Die Spieler in der Reihenfolge, in der sie dran sind.
-  List<int> get seating => List.unmodifiable(_order ?? _seating);
+  List<int> get seating => List.unmodifiable(_lap.order ?? _seating);
 
-  bool hasActed(int player) => _acted.contains(player);
+  bool hasActed(int player) => _trick.acted.contains(player);
 
   bool hasFinished(int player) => _finishOrder.contains(player);
 
@@ -495,7 +450,7 @@ class KroneRound {
   int _tricksLeft(int player, Effect effect) {
     var left = 0;
     for (var t = max(effect.from, _time); t < effect.until; t++) {
-      final done = _side != null || _acted.contains(player);
+      final done = _side != null || _trick.acted.contains(player);
       if (t.isEven && !(t == _time && done)) left++;
     }
     return left;
@@ -506,7 +461,7 @@ class KroneRound {
   bool _applies(Effect e, int player) =>
       e.target == player &&
       e.activeAt(_time) &&
-      (!_unmoved.contains(player) || e.owner == player || e.isFixed);
+      (!_lap.unmoved.contains(player) || e.owner == player || e.isFixed);
 
   bool _has(int player, KroneMark mark) =>
       _effects.any((e) => e.mark == mark && _applies(e, player));
@@ -525,7 +480,7 @@ class KroneRound {
   /// Kann keine Fähigkeiten nutzen: durch den Bannkreis oder in der Nebenrunde
   /// eines anderen.
   bool _isSilenced(int player) =>
-      _side != null && _side != player && !_unmoved.contains(player) ||
+      _side != null && _side != player && !_lap.unmoved.contains(player) ||
       _isPetrified(player, KroneMark.silenced) ||
       _hydraOver(player) != null ||
       !_isShielded(player) && _has(player, KroneMark.silenced);
@@ -570,7 +525,7 @@ class KroneRound {
               l.player == player &&
               l.ability == ability &&
               _isActive(l) &&
-              !_quelled.contains(l.card) &&
+              !_trick.quelled.contains(l.card) &&
               !_effects.any((e) => _hushes(e) && e.card == l.card) &&
               !_muted(player).contains(l.card.suit),
         );
@@ -608,11 +563,13 @@ class KroneRound {
 
   /// Die Sirene, die gerade für [player] spielt.
   Puppet? _puppetOf(int player) =>
-      _puppet?.target == player && !_unmoved.contains(player) ? _puppet : null;
+      _puppet?.target == player && !_lap.unmoved.contains(player)
+          ? _puppet
+          : null;
 
   /// Ob die Jägerin [player] im laufenden Stich übersprungen hat.
   bool _isSkipped(int player) =>
-      _skipped.contains(player) && !_unmoved.contains(player);
+      _trick.skipped.contains(player) && !_lap.unmoved.contains(player);
 
   bool _isLocked(int player) =>
       _isPetrified(player, KroneMark.locked) ||
@@ -646,13 +603,13 @@ class KroneRound {
   /// beginnt, lässt sich nicht überspringen.
   bool mayJumpIn(int player) =>
       toMove != null &&
-      _trick.isNotEmpty &&
+      _trick.plays.isNotEmpty &&
       toMove != player &&
       question == null &&
       !awaitsAlms &&
       isPlaying(player) &&
       !hasActed(player) &&
-      !_skipped.contains(player) &&
+      !_trick.skipped.contains(player) &&
       !_isLocked(player) &&
       !_isResting(player) &&
       _puppetOf(player) == null;
@@ -763,7 +720,7 @@ class KroneRound {
     final more = _amount(player, KroneMark.more);
     return KroneSituation(
       toBeat: toBeat,
-      bare: _unmoved.contains(player) ? _bareRank(player) : null,
+      bare: _lap.unmoved.contains(player) ? _bareRank(player) : null,
       spent: spent,
       bans: [
         if (!_isShielded(player))
@@ -775,7 +732,7 @@ class KroneRound {
       lastUsed: _lastUsed,
       risen: _risen,
       shift: _shift(player),
-      sag: _isShielded(player) || _unmoved.contains(player)
+      sag: _isShielded(player) || _lap.unmoved.contains(player)
           ? 0
           : max(0, _leadOn(player) - _drop(player)),
       treasure: up + count > 0 ? _treasureOf(player) : null,
@@ -787,9 +744,9 @@ class KroneRound {
       betrayed: _isBetrayed(player),
       mustBeat: toBeat != null &&
           (mustBeat ||
-              _forced != null &&
-                  _forced!.$1 != player &&
-                  !_unmoved.contains(player) &&
+              _trick.forced != null &&
+                  _trick.forced!.$1 != player &&
+                  !_lap.unmoved.contains(player) &&
                   !_isShielded(player)),
       swapped: {
         for (final MapEntry(key: c, value: swap) in _swaps.entries) c: swap.$1,
@@ -823,7 +780,7 @@ class KroneRound {
       learned: _learned,
       jumpsIn: jumpsIn,
       crowds: _crowdSizes,
-      sense: _sensed.contains(player)
+      sense: _trick.sensed.contains(player)
           ? null
           : _ready(player, KroneAbility.seventhSense).firstOrNull?.card,
     );
@@ -842,7 +799,7 @@ class KroneRound {
   Map<Card, int> _changes(int player) {
     final lifts = [
       for (final l in _lifts)
-        if (!_unmoved.contains(player) || l.owner == player) l,
+        if (!_lap.unmoved.contains(player) || l.owner == player) l,
     ];
     final result = <Card, int>{};
     for (final card in {for (final l in lifts) l.card}) {
@@ -861,7 +818,7 @@ class KroneRound {
     final beat = toBeat?.player;
     return beat == null ||
             beat == player ||
-            _unmoved.contains(player) ||
+            _lap.unmoved.contains(player) ||
             _isShielded(player)
         ? 0
         : switch (_placeOf(beat, KroneAbility.cityWall)) {
@@ -908,7 +865,7 @@ class KroneRound {
         for (final p in [_toMove, ..._after(_toMove)].takeWhile(
           (p) => p != player,
         ))
-          if (isPlaying(p) && !hasActed(p) && !_skipped.contains(p)) p,
+          if (isPlaying(p) && !hasActed(p) && !_trick.skipped.contains(p)) p,
       ]);
     }
     _put(player, reading);
@@ -1058,7 +1015,7 @@ class KroneRound {
   }
 
   /// Alle außer [player] in der Reihenfolge, in der sie nach ihm dran sind.
-  List<int> _after(int player) => _round(player, _order ?? _seating);
+  List<int> _after(int player) => _round(player, _lap.order ?? _seating);
 
   static List<int> _round(int player, List<int> seating) {
     final n = seating.length;
@@ -1084,12 +1041,7 @@ class KroneRound {
       puppet.acted = false;
       if (--puppet.tricks <= 0) _puppet = null;
     }
-    _lastPlays.clear();
-    _mainPlays.clear();
-    _ledger.clear();
-    _unmoved.clear();
-    _dogAsked.clear();
-    _order = null;
+    _lap = _LapState();
     _fadeMagic();
     final all = [winner, ..._after(winner)];
     _first([
@@ -1253,10 +1205,10 @@ class KroneRound {
 
   /// Niemand legt etwas: Die Runde vergeht ohne Stich.
   void _skipTrick(int winner) {
-    _acted.clear();
-    _skipped.clear();
-    _quelled.clear();
-    _forced = null;
+    _trick.acted.clear();
+    _trick.skipped.clear();
+    _trick.quelled.clear();
+    _trick.forced = null;
     _events.add(const KroneIdle());
     _first([_tick, () => _closeRound(winner)]);
   }
@@ -1281,14 +1233,14 @@ class KroneRound {
     final place = _helpingPlace(player, play);
     if (place == null) return _lay(player, play);
     void prevented() {
-      _quelled.add(place.card);
+      _trick.quelled.add(place.card);
       _jumped.clear();
       // Mit der Jägerin war er gar nicht an der Reihe.
       if (mayJumpIn(player)) return;
       if (situation(player).canPlay(_hands[player])) {
         return _turnTo(player);
       }
-      _acted.add(player);
+      _trick.acted.add(player);
       _events.add(KronePassed(player, automatic: true));
       _advance(player);
     }
@@ -1302,9 +1254,9 @@ class KroneRound {
   /// Der aktive Ort von [player], wenn [play] ohne ihn nicht erlaubt wäre.
   Laid? _helpingPlace(int player, KronePlay play) {
     for (final place in _allPlacesOf(player)) {
-      if (!_quelled.add(place.card)) continue;
+      if (!_trick.quelled.add(place.card)) continue;
       final needed = !situation(player).allows(play);
-      _quelled.remove(place.card);
+      _trick.quelled.remove(place.card);
       if (needed) return place;
     }
     return null;
@@ -1315,7 +1267,7 @@ class KroneRound {
     _moves++;
     final beaten = toBeat;
     final now = situation(player).under(play);
-    final earlier = {for (final e in _trick) e.player}..remove(player);
+    final earlier = {for (final e in _trick.plays) e.player}..remove(player);
     if (_quaking == player) {
       final card =
           play.cards.firstWhere((c) => _own(c) == KroneAbility.aftershock);
@@ -1334,8 +1286,8 @@ class KroneRound {
       _onStage = player;
       _unveiled.add(player);
     }
-    _keepsDuel.clear();
-    _deeds.addAll({for (final (card, ability) in effects) card: ability});
+    _trick.keepsDuel.clear();
+    _trick.deeds.addAll({for (final (card, ability) in effects) card: ability});
     for (final c in _crowds) {
       if (play.cards.contains(c.card)) c.amount--;
     }
@@ -1353,7 +1305,7 @@ class KroneRound {
         effects.any((e) => e.$2 == KroneAbility.shipRat)) {
       _swimmers.add(player);
     }
-    _acted.add(player);
+    _trick.acted.add(player);
     _played[player] = (_played[player] ?? 0) + 1;
     final played = KronePlayed(
       player,
@@ -1386,12 +1338,12 @@ class KroneRound {
         .firstOrNull;
     if (sense != null) {
       _useItem(sense);
-      _sensed.add(player);
+      _trick.sensed.add(player);
     }
     if (effects.any((e) => e.$2 == KroneAbility.dragon)) _shatter(player);
-    _trick.add(played);
+    _trick.plays.add(played);
     // Der Basilisk kommt nie zurück, und um den Namenlosen wird gewürfelt.
-    _table.addAll(play.cards.where((c) => !_isBeyond(c)));
+    _trick.table.addAll(play.cards.where((c) => !_isBeyond(c)));
     _seen.addAll([
       for (final c in play.cards)
         // Die Eilbotin zählt erst, wenn sie genutzt wird.
@@ -1446,7 +1398,7 @@ class KroneRound {
       ].length;
 
   void _pass(int player) {
-    _acted.add(player);
+    _trick.acted.add(player);
     _quaking = null;
     _events.add(KronePassed(player));
     _first([() => _advance(player)]);
@@ -1597,8 +1549,8 @@ class KroneRound {
         _turnTo(next);
         return;
       }
-      _acted.add(next);
-      if (_skipped.contains(next)) continue;
+      _trick.acted.add(next);
+      if (_trick.skipped.contains(next)) continue;
       _events.add(
         resting || _isLocked(next)
             ? KroneSatOut(next, resting: resting)
@@ -1607,7 +1559,7 @@ class KroneRound {
     }
     // Der Geheimrat hat dem Einzigen, der anspielen konnte, die Karten
     // zurückgegeben.
-    if (_trick.isEmpty) return _skipTrick(player);
+    if (_trick.plays.isEmpty) return _skipTrick(player);
     _wrapUp();
   }
 
@@ -1642,9 +1594,9 @@ class KroneRound {
   /// Wer im Stich gelegt hat und Flügelschuhe besitzt, kann ihn sich damit
   /// holen, egal wer gestochen hat. Ob jemand gefragt wird.
   bool _offerShoes() {
-    for (final p in _after(_trickWinner)) {
-      if (!isPlaying(p) || _keepsShoes.contains(p)) continue;
-      if (!_trick.any((play) => play.player == p)) continue;
+    for (final p in _after(_trick.winner)) {
+      if (!isPlaying(p) || _trick.keepsShoes.contains(p)) continue;
+      if (!_trick.plays.any((play) => play.player == p)) continue;
       final shoes = _ready(p, KroneAbility.wingedShoes).firstOrNull;
       if (shoes == null) continue;
       _ask(
@@ -1659,12 +1611,12 @@ class KroneRound {
         ),
         (choices) {
           if (choices.isEmpty) {
-            _keepsShoes.add(p);
+            _trick.keepsShoes.add(p);
           } else {
             _useItem(shoes);
-            _shoesWinner = p;
+            _trick.shoesWinner = p;
             // Der Stich gehört jetzt jemand anderem: Das ist eine neue Frage.
-            _keepsShoes.clear();
+            _trick.keepsShoes.clear();
           }
           if (!_offerShoes()) _finishTrick();
         },
@@ -1683,40 +1635,30 @@ class KroneRound {
     }
     if (_swimmers.isNotEmpty) {
       _swimmers.clear();
-      _first([() => _settle(_trickWinner), _endTrick]);
+      _first([() => _settle(_trick.winner), _endTrick]);
       return;
     }
     // An der Poststation gibt es, was die anderen übrig lassen.
     if (_offerMail()) return;
     _collected = null;
-    final last = _trickWinner;
+    final last = _trick.winner;
     _events.add(KroneTrickWon(last));
     _count(last);
     final beaten = {
-      for (final e in _trick.takeWhile(
-        (e) => !identical(e, _trick.lastWhere((o) => o.player == last)),
+      for (final e in _trick.plays.takeWhile(
+        (e) => !identical(e, _trick.plays.lastWhere((o) => o.player == last)),
       ))
         if (e.player != last) e.player,
     }.length;
     for (var p = 0; p < playerCount; p++) {
-      if (isPlaying(p) && _isLocked(p)) (_missed[p] ??= []).addAll(_table);
+      if (isPlaying(p) && _isLocked(p)) {
+        (_missed[p] ??= []).addAll(_trick.table);
+      }
     }
-    _lastPlays.addAll(_trick);
-    if (_side == null) _mainPlays.addAll(_trick);
-    _trick.clear();
-    _pile.addAll(_table);
-    _table.clear();
-    _deeds.clear();
-    _sensed.clear();
-    _tolled.clear();
-    _keepsDuel.clear();
-    _acted.clear();
-    _skipped.clear();
-    _quelled.clear();
-    _keepsShoes.clear();
-    _shoesWinner = null;
-    _quaked = false;
-    _forced = null;
+    _lap.lastPlays.addAll(_trick.plays);
+    if (_side == null) _lap.mainPlays.addAll(_trick.plays);
+    _pile.addAll(_trick.table);
+    _trick = _TrickState();
     _traps.removeWhere((t) => !isPlaying(t.owner));
     _abandon();
     // Nach einer Nebenrunde zählt, wer den eigentlichen Stich gewonnen hat.

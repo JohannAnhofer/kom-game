@@ -1,9 +1,14 @@
+import 'dart:math';
+
 import 'package:card_core/card_core.dart' as core;
 import 'package:card_core/card_core.dart' show tr;
+import 'package:kom_games/kom_games.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../app_settings.dart';
 import '../card_table_controller.dart';
+import '../game_tables.dart';
+import '../hosted_table_controller.dart';
 import '../widgets/leave_game_dialog.dart';
 
 /// Eine Partie gegen die KI auf diesem Gerät. Sie läuft über dieselbe
@@ -11,34 +16,18 @@ import '../widgets/leave_game_dialog.dart';
 class LocalTableScreen extends StatefulWidget {
   const LocalTableScreen({
     super.key,
-    required this.size,
-    required this.firstGame,
-    required this.nextGame,
-    required this.createTable,
-    required this.buildTable,
+    required this.setup,
+    this.resumeFrom,
+    this.random,
   });
 
-  /// Plätze am Tisch.
-  final int size;
+  final GameSetup setup;
 
-  /// Das Spiel für die erste Partie, vielleicht ab einem Spielstand.
-  final core.TableGame firstGame;
+  /// Der Stand, ab dem die erste Partie weitergeht.
+  final SavedGame? resumeFrom;
 
-  /// Das Spiel für jede weitere Partie.
-  final core.TableGame nextGame;
-
-  /// Baut den Tisch zum ersten Stand [body].
-  final HostedTable Function(
-    Map<String, Object?> body,
-    void Function(core.PlayerMessage) send,
-    VoidCallback onNextRound,
-    double Function() pace,
-  )
-  createTable;
-
-  /// Zeigt den Tisch mit [matchOverActions] unter dem Endstand.
-  final Widget Function(HostedTable table, List<Widget> matchOverActions)
-  buildTable;
+  /// Für Tests, in denen die Karten feststehen.
+  final Random? random;
 
   @override
   State<LocalTableScreen> createState() => _LocalTableScreenState();
@@ -46,21 +35,24 @@ class LocalTableScreen extends StatefulWidget {
 
 class _LocalTableScreenState extends State<LocalTableScreen> {
   core.TableHost? _host;
-  HostedTable? _game;
+  HostedTableController? _game;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (_host == null) _start(widget.firstGame);
+    if (_host == null) _start(widget.resumeFrom);
   }
 
-  void _start(core.TableGame game) {
+  void _start(SavedGame? resumeFrom) {
     final settings = SettingsScope.of(context);
+    final setup = widget.setup;
     double pace() => settings.pace.factor;
     final host = _host = core.TableHost(
-      size: widget.size,
-      game: game,
-      pace: pace,
+      size: setup.players,
+      game: setup.tableGame(resumeFrom: resumeFrom),
+      // Ist der Mensch fertig, spielen die anderen den Rest zügig aus.
+      pace: () => pace() * (_game?.haste ?? 1),
+      random: widget.random,
       reservedFace: settings.playerPicture,
     );
     final (hostEnd, playerEnd) = core.localLinks();
@@ -70,18 +62,22 @@ class _LocalTableScreenState extends State<LocalTableScreen> {
       switch (message) {
         case core.LobbyMessage():
           host.start();
-        case core.SnapshotMessage(:final body):
+        case core.SnapshotMessage(game: final id, :final body):
           final running = _game;
           if (running != null) {
             running.receive(body);
             return;
           }
           setState(
-            () => _game = widget.createTable(
+            () => _game = openTable(
+              id,
               body,
-              (m) => playerEnd.send(m.toJson()),
-              host.nextRound,
-              pace,
+              send: (m) => playerEnd.send(m.toJson()),
+              onNextRound: host.nextRound,
+              onRoundEnd: (table) =>
+                  settings.keepSaved(setup.kind, setup.savedAfter(table)),
+              pace: pace,
+              quickSelect: () => settings.quickSelect,
             ),
           );
         case core.SaidMessage(:final seat, :final taunt):
@@ -100,7 +96,7 @@ class _LocalTableScreenState extends State<LocalTableScreen> {
     final old = _game;
     _host?.close();
     setState(() => _game = null);
-    _start(widget.nextGame);
+    _start(null);
     old?.dispose();
   }
 
@@ -113,7 +109,7 @@ class _LocalTableScreenState extends State<LocalTableScreen> {
     super.dispose();
   }
 
-  Future<void> _confirmLeave(HostedTable game) async {
+  Future<void> _confirmLeave(HostedTableController game) async {
     final done = game.stage == TableStage.roundOver
         ? game.roundNumber
         : game.roundNumber - 1;
@@ -136,16 +132,19 @@ class _LocalTableScreenState extends State<LocalTableScreen> {
         onPopInvokedWithResult: (popped, _) {
           if (!popped) _confirmLeave(game);
         },
-        child: widget.buildTable(game, [
-          OutlinedButton(
-            onPressed: () => Navigator.of(context).pop(),
-            child: Text(tr('Zum Start', 'Back to start')),
-          ),
-          FilledButton(
-            onPressed: _playAgain,
-            child: Text(tr('Neue Partie', 'New game')),
-          ),
-        ]),
+        child: showTable(
+          game,
+          matchOverActions: [
+            OutlinedButton(
+              onPressed: () => Navigator.of(context).pop(),
+              child: Text(tr('Zum Start', 'Back to start')),
+            ),
+            FilledButton(
+              onPressed: _playAgain,
+              child: Text(tr('Neue Partie', 'New game')),
+            ),
+          ],
+        ),
       ),
     );
   }

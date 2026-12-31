@@ -134,10 +134,11 @@ extension KroneFork on KroneRound {
         e.loan == null ? e : e.during(e.from, e.until, loan: copyLoan(e.loan!));
 
     _events.addAll(o._events);
+    _trick = o._trick.copy();
+    _lap = o._lap.copy();
     _almsDue.addAll(o._almsDue);
     _toMove = o._toMove;
     _seating.setAll(0, o._seating);
-    _acted.addAll(o._acted);
     _finishOrder.addAll(o._finishOrder);
     _waiting.addAll(o._waiting);
     _time = o._time;
@@ -185,21 +186,14 @@ extension KroneFork on KroneRound {
         Prophecy(p.named, p.source, p.owner, p.start)..aim = p.aim,
       );
     }
-    _order = o._order?.toList();
     for (final MapEntry(key: p, value: all) in o._victims.entries) {
       _victims[p] = [...all];
     }
-    _sensed.addAll(o._sensed);
-    _deeds.addAll(o._deeds);
     _tally = o._tally;
     _tended.addAll(o._tended);
     _fed.addAll(o._fed);
-    _tolled.addAll(o._tolled);
-    _keepsDuel.addAll(o._keepsDuel);
     _plundered = o._plundered;
     _mutinied.addAll(o._mutinied);
-    _unmoved.addAll(o._unmoved);
-    _dogAsked.addAll(o._dogAsked);
     _swimmers.addAll(o._swimmers);
     _usurper = o._usurper;
     _giantDone = o._giantDone;
@@ -209,17 +203,11 @@ extension KroneFork on KroneRound {
     for (final MapEntry(key: p, value: all) in o._missed.entries) {
       _missed[p] = [...all];
     }
-    _lastPlays.addAll(o._lastPlays);
-    _mainPlays.addAll(o._mainPlays);
-    _ledger.addAll(o._ledger);
     _played.addAll(o._played);
     _quaking = o._quaking;
-    _quaked = o._quaked;
     _sideDue = o._sideDue;
     _side = o._side;
     _winner = o._winner;
-    _keepsShoes.addAll(o._keepsShoes);
-    _shoesWinner = o._shoesWinner;
     if (o._acting case final a?) {
       _acting = Acting(
         a.player,
@@ -235,9 +223,7 @@ extension KroneFork on KroneRound {
         ..harmless = a.harmless;
     }
     _pulled.addAll(o._pulled);
-    _skipped.addAll(o._skipped);
     _jumped.addAll(o._jumped);
-    _quelled.addAll(o._quelled);
     _spent.addAll(o._spent);
     _stripped.addAll(o._stripped);
     _risen.addAll(o._risen);
@@ -250,9 +236,6 @@ extension KroneFork on KroneRound {
     _moves = o._moves;
     _handsOn = o._handsOn;
     _klabauterFrom = o._klabauterFrom;
-    _forced = o._forced;
-    _trick.addAll(o._trick);
-    _table.addAll(o._table);
     _claims.addAll(o._claims);
   }
 

@@ -23,9 +23,9 @@ Konzept: siehe Projektdokument „Kartenspiel KoM – Erstes App-Konzept“.
 
 ### Ein weiteres Spiel einbauen
 
-1. Neues Paket neben `whist_core` mit Regeln, KI und Tests. Es bindet sich über `TableGame` und `TableMatch` aus `card_core` ein und läuft damit sofort im WLAN.
-2. In der App ein Controller (`HostedTableController`), ein Tisch auf Basis von `TableScaffold` und `TableView` und ein Bildschirm auf Basis von `LocalTableScreen`.
-3. Eintrag in `GameKind` (`packages/kom_games`). Der Compiler zeigt danach jede Stelle, an der das neue Spiel noch fehlt.
+1. Neues Paket neben `whist_core` mit Regeln, KI und Tests. Die Partie erfüllt `CardMatch`, die KI `TableBot`, und ein Nachkomme von `CardGame` verbindet beide mit der Tischleitung (alles aus `card_core`). Damit läuft das Spiel sofort allein und gemeinsam.
+2. In `packages/kom_games` ein `GameSetup` für die Auswahl vor der Partie, ein `SavedGame` für den Spielstand und ein Eintrag in `GameKind`. Der Compiler zeigt danach jede Stelle in der App, an der das neue Spiel noch fehlt.
+3. In der App ein Controller (`HostedTableController`, für Stichspiele `TrickTableController`) und ein Tisch (`GameTable` mit `TableScaffold` und `TableView`). Beide bekommen je eine Zeile in `game_tables.dart`. Bildschirm, Speichern und die gemeinsamen Tische gehen dann von selbst.
 
 ### Sprachen
 

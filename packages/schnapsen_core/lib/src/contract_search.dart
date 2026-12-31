@@ -2,7 +2,6 @@ import 'dart:math';
 
 import 'package:card_core/card_core.dart';
 
-import 'bits.dart';
 import 'contract.dart';
 import 'contract_board.dart';
 import 'contract_bots.dart';

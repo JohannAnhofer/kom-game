@@ -5,6 +5,7 @@ import 'package:kom_app/app_settings.dart';
 import 'package:kom_app/card_table_controller.dart';
 import 'package:kom_app/duel_controller.dart';
 import 'package:kom_app/lan/lan_session.dart';
+import 'package:kom_app/lan/table_player.dart';
 import 'package:kom_app/main.dart';
 import 'package:kom_app/screens/lan_table_screen.dart';
 import 'package:kom_app/theme.dart';
@@ -144,7 +145,8 @@ void main() {
       expect(checkedTricks, greaterThan(20));
       expect(announced, isTrue);
       expect(find.textContaining('Runde geht an'), findsOneWidget);
-      final saved = (await AppSettings.load()).savedWhist!;
+      final saved =
+          (await AppSettings.load()).savedOf(GameKind.whist) as SavedWhist;
       expect(saved.completedRounds, 1);
       expect(saved.setup.variant, WhistVariant.duel);
 
@@ -183,12 +185,9 @@ void main() {
   testWidgets('Tisch im WLAN: Warteraum und Spiel zu zweit', (tester) async {
     _setSize(tester, const Size(320, 568));
     final session = LanSession.host(
-      name: 'Johny',
-      token: 'gastgeber',
+      TablePlayer(name: 'Johny', token: 'gastgeber'),
       tableGame: const WhistSetup(variant: WhistVariant.duel).tableGame(),
       size: 2,
-      pace: () => 1,
-      quickSelect: () => true,
     );
     await tester.pumpWidget(
       SettingsScope(
@@ -229,10 +228,13 @@ void main() {
     final old = saved.toJson();
     (old['setup']! as Map).remove('variant');
     final settings = await testSettings({'savedWhist': jsonEncode(old)});
-    expect(settings.savedWhist!.setup.variant, WhistVariant.classic);
+    expect(
+      (settings.savedOf(GameKind.whist)! as SavedWhist).setup.variant,
+      WhistVariant.classic,
+    );
     // Geber 3 gibt es zu zweit nicht.
     (old['setup']! as Map)['variant'] = 'duel';
     final broken = await testSettings({'savedWhist': jsonEncode(old)});
-    expect(broken.savedWhist, isNull);
+    expect(broken.savedOf(GameKind.whist), isNull);
   });
 }

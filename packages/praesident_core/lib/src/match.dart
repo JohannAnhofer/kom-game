@@ -45,15 +45,6 @@ List<Title> titlesForFinishOrder(List<int> order) {
   return result;
 }
 
-/// Spieler mit dem höchsten Punktestand (bei Gleichstand mehrere).
-List<int> leadersByScore(List<int> scores) {
-  final best = scores.reduce(max);
-  return [
-    for (var p = 0; p < scores.length; p++)
-      if (scores[p] == best) p
-  ];
-}
-
 /// Ein Kartentausch vor der Runde: [from] gibt automatisch seine
 /// [count] besten Karten an [to]; [to] gibt danach [count] Karten
 /// eigener Wahl zurück.

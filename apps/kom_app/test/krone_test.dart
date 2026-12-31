@@ -7,6 +7,7 @@ import 'package:kom_app/app_settings.dart';
 import 'package:kom_app/card_table_controller.dart';
 import 'package:kom_app/krone_controller.dart';
 import 'package:kom_app/lan/lan_session.dart';
+import 'package:kom_app/lan/table_player.dart';
 import 'package:kom_app/main.dart';
 import 'package:kom_app/screens/lan_table_screen.dart';
 import 'package:kom_app/theme.dart';
@@ -382,7 +383,8 @@ void main() {
           await _playRound(tester);
           expect(tester.takeException(), isNull);
           final game = _game(tester);
-          final saved = (await AppSettings.load()).savedKrone;
+          final saved =
+              (await AppSettings.load()).savedOf(GameKind.krone) as SavedKrone?;
           if (round == 3) {
             expect(game.stage, TableStage.matchOver);
             expect(saved, isNull);
@@ -3204,12 +3206,15 @@ void main() {
     await tester.pumpAndSettle();
     await tester.pumpWidget(const SizedBox());
 
-    settings.savedKrone = SavedKrone(
-      setup: KroneSetup(),
-      completedRounds: 2,
-      lastDealer: 1,
-      scores: const [2, 5, 4, 3],
-      lastFinishOrder: const [3, 1, 0, 2],
+    settings.keepSaved(
+      GameKind.krone,
+      SavedKrone(
+        setup: KroneSetup(),
+        completedRounds: 2,
+        lastDealer: 1,
+        scores: const [2, 5, 4, 3],
+        lastFinishOrder: const [3, 1, 0, 2],
+      ),
     );
     await tester.pumpWidget(KomApp(settings: await AppSettings.load()));
     await _tapText(tester, 'Fortsetzen: Runde 3 von 4');
@@ -3225,12 +3230,9 @@ void main() {
   testWidgets('Warteraum und gemeinsame Partie', (tester) async {
     _setSize(tester, const Size(320, 568));
     final session = LanSession.host(
-      name: 'Johny',
-      token: 'gastgeber',
+      TablePlayer(name: 'Johny', token: 'gastgeber'),
       tableGame: KroneSetup().tableGame(),
       size: 4,
-      pace: () => 1,
-      quickSelect: () => true,
     );
     await tester.pumpWidget(
       SettingsScope(

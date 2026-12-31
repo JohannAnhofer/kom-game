@@ -1,6 +1,5 @@
 import 'package:card_core/card_core.dart';
 
-import 'bits.dart';
 import 'contract_board.dart';
 import 'contract_sim.dart';
 import 'rules.dart';

@@ -3,7 +3,8 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kom_app/lan/lan_session.dart';
-import 'package:kom_app/table_controller.dart';
+import 'package:kom_app/lan/table_player.dart';
+import 'package:kom_app/card_table_controller.dart';
 import 'package:kom_app/whist_controller.dart';
 import 'package:kom_games/kom_games.dart';
 import 'package:kom_server/kom_server.dart';
@@ -26,12 +27,14 @@ Uri _address(int port) => Uri.parse('ws://127.0.0.1:$port');
 
 LanSession _open(int port, TableSetup setup) {
   final session = LanSession.openOnline(
-    name: 'Johny',
-    token: 'johny',
+    TablePlayer(
+      name: 'Johny',
+      token: 'johny',
+      pace: () => 0,
+      quickSelect: () => false,
+    ),
     server: _address(port),
     setup: setup,
-    pace: () => 0,
-    quickSelect: () => false,
   );
   addTearDown(() => _leave(session));
   return session;
@@ -46,12 +49,14 @@ final _left = <LanSession>{};
 
 LanSession _join(int port, String code, String name) {
   final session = LanSession.joinOnline(
-    name: name,
-    token: 'token-$name',
+    TablePlayer(
+      name: name,
+      token: 'token-$name',
+      pace: () => 0,
+      quickSelect: () => false,
+    ),
     server: _address(port),
     code: code,
-    pace: () => 0,
-    quickSelect: () => false,
     joinTimeout: const Duration(milliseconds: 1500),
   );
   addTearDown(session.dispose);
@@ -132,12 +137,14 @@ void main() {
     await _until(() => anna.leads, 'Johny ist weg');
 
     final back = LanSession.joinOnline(
-      name: 'Johny',
-      token: 'johny',
+      TablePlayer(
+        name: 'Johny',
+        token: 'johny',
+        pace: () => 0,
+        quickSelect: () => false,
+      ),
       server: _address(server.port),
       code: code,
-      pace: () => 0,
-      quickSelect: () => false,
     );
     addTearDown(back.dispose);
     await _until(() => back.game != null, 'Rückkehr');

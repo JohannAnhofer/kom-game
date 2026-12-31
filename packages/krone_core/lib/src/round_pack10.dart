@@ -61,7 +61,7 @@ extension _Pack10 on KroneRound {
   /// Was [player] gerade schadet, ist für ihn vorbei.
   void _revolt(int player) {
     _events.add(KroneFeat(player, KroneAbility.rebel));
-    _skipped.remove(player);
+    _trick.skipped.remove(player);
     _effects.removeWhere(
       (e) => e.target == player && e.mark.isHarmful && !e.isFixed,
     );
@@ -121,27 +121,12 @@ extension _Pack10 on KroneRound {
           ),
     );
     if (cards.isEmpty) return;
-    _ask(
-      KroneQuestion(
-        _decider(player),
-        KroneAsk.cards,
-        ability,
-        on: player,
-        cards: cards,
-        single: cards.toSet(),
-        limit: factor,
-      ),
-      (choices) {
-        if (choices.isEmpty) return;
-        used();
-        _drain(player, ability, when: choices.length > 1);
-        final named = [for (final i in choices) cards[i]];
-        for (final c in named) {
-          _prophecies.add(Prophecy(c, card, player, _stamp));
-        }
-        _events.add(KroneFeat(player, ability, cards: named));
-      },
-    );
+    _askForCards(player, ability, cards, factor, used, (chosen) {
+      for (final c in chosen) {
+        _prophecies.add(Prophecy(c, card, player, _stamp));
+      }
+      _events.add(KroneFeat(player, ability, cards: chosen));
+    });
   }
 
   /// [player] hat [cards] ausgespielt oder abgelegt: Vielleicht hat das jemand
@@ -168,7 +153,7 @@ extension _Pack10 on KroneRound {
       if (card == null || _claims.any((c) => c.card == card)) continue;
       if (_laid.any((l) => l.card == card || l.builder == card)) continue;
       _prophecies.remove(o);
-      final at = [_table, _pile, _heap]
+      final at = [_trick.table, _pile, _heap]
           .where((cards) => cards.contains(card))
           .firstOrNull;
       if (at == null || !isPlaying(o.owner)) continue;
@@ -398,7 +383,7 @@ extension _Pack10 on KroneRound {
                     .where((c) => _rankOf(c).index == height)
                     .toList();
             if (cards.isEmpty) return;
-            if (height < 0) _tolled.add(player);
+            if (height < 0) _trick.tolled.add(player);
             _surrender(ability, target, player, cards, 1, (given) {
               _give(given, target, player, ability);
               _first([() => _settle(target)]);
@@ -419,7 +404,7 @@ extension _Pack10 on KroneRound {
       player,
       temple,
       victim,
-      court: _hasBoth(player) && !_tolled.contains(player),
+      court: _hasBoth(player) && !_trick.tolled.contains(player),
       () {
         if (turn < temple.factor) {
           _first([() => _toll(player, victim, turn + 1)]);
@@ -451,7 +436,7 @@ extension _Pack10 on KroneRound {
     final item = _ready(player, ability).firstOrNull;
     final cards = [
       for (final c in beaten.cards)
-        if (_deeds[c] case final deed?
+        if (_trick.deeds[c] case final deed?
             when !deed.isPurelyNegative && !_unconquerable.contains(deed))
           c,
     ];
@@ -465,14 +450,14 @@ extension _Pack10 on KroneRound {
         cards: cards,
         single: cards.toSet(),
         options: [
-          for (final c in cards) [_deeds[c]!.index],
+          for (final c in cards) [_trick.deeds[c]!.index],
         ],
         to: victim,
       ),
       (choices) {
         if (choices.isEmpty) return;
         final card = cards[choices.single];
-        final deed = _deeds[card]!;
+        final deed = _trick.deeds[card]!;
         _useItem(item);
         _strike(victim, ability, player, () {
           _events.add(
@@ -749,7 +734,7 @@ extension _Pack10 on KroneRound {
 
   /// Die Hydra, wegen der [player] keine Fähigkeiten hat.
   Laid? _hydraOver(int player) =>
-      _unmoved.contains(player) || _isShielded(player)
+      _lap.unmoved.contains(player) || _isShielded(player)
           ? null
           : _laid
               .where(
@@ -792,9 +777,11 @@ extension _Pack10 on KroneRound {
   /// liegen oder kommt dafür aus der Hand. Ob jemand gefragt wird.
   bool _offerDuel() {
     const ability = KroneAbility.duelist;
-    for (final p in [..._after(_trickWinner), _trickWinner]) {
-      if (!isPlaying(p) || _isSkipped(p) || _keepsDuel.contains(p)) continue;
-      if (!_trick.any((e) => e.player == p)) continue;
+    for (final p in [..._after(_trick.winner), _trick.winner]) {
+      if (!isPlaying(p) || _isSkipped(p) || _trick.keepsDuel.contains(p)) {
+        continue;
+      }
+      if (!_trick.plays.any((e) => e.player == p)) continue;
       final duelist = _ready(p, ability).firstOrNull;
       final fresh = duelist == null ? _eventOf(p, ability) : null;
       if (duelist == null && fresh == null) continue;
@@ -816,7 +803,7 @@ extension _Pack10 on KroneRound {
         ),
         (choices) {
           if (choices.isEmpty) {
-            _keepsDuel.add(p);
+            _trick.keepsDuel.add(p);
             return _wrapUp();
           }
           if (duelist != null) {

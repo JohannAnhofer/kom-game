@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:kom_app/app_settings.dart';
 import 'package:kom_app/card_table_controller.dart';
 import 'package:kom_app/lan/lan_session.dart';
+import 'package:kom_app/lan/table_player.dart';
 import 'package:kom_app/main.dart';
 import 'package:kom_app/screens/lan_table_screen.dart';
 import 'package:kom_app/screens/settings_screen.dart';
@@ -91,12 +92,9 @@ core.TableLink _seat(LanSession session, String name) {
 
 Future<LanSession> _openTable(WidgetTester tester, TableSetup setup) async {
   final session = LanSession.host(
-    name: 'Apple TV',
-    token: 'fernseher',
+    TablePlayer(name: 'Apple TV', token: 'fernseher'),
     size: setup.size,
     tableGame: setup.game,
-    pace: () => 1,
-    quickSelect: () => true,
     watching: true,
   );
   await tester.pumpWidget(

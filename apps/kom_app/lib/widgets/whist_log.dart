@@ -191,7 +191,7 @@ RoundLog _soloLog(core.SoloSnapshot table, String Function(int) nameOf) {
   // Runden, in denen alle passen, zählen nicht mit.
   final counted = table.completedRounds + (over && !board.isThrownIn ? 0 : 1);
   final log = RoundLog(
-    table.deals,
+    table.roundNumber,
     nameOf,
     title: tr('Runde $counted', 'Round $counted'),
     onlyLastTrick: true,

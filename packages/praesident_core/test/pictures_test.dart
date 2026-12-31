@@ -36,7 +36,7 @@ class _Device {
 
   Iterable<PhotoMessage> get photos => received.whereType();
   LobbyView get lobby => received.whereType<LobbyMessage>().last.lobby;
-  List<SeatInfo> get seats => TableSnapshot.fromJson(
+  List<SeatInfo> get seats => PraesidentSnapshot.fromJson(
         received.whereType<SnapshotMessage>().last.body,
       ).seats;
 }

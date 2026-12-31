@@ -2,29 +2,20 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
 
+import 'package:card_core/card_core.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart' show ImageProvider;
 import 'package:kom_games/kom_games.dart';
-import 'package:krone_core/krone_core.dart';
-import 'package:praesident_core/praesident_core.dart';
-import 'package:schnapsen_core/schnapsen_core.dart';
-import 'package:whist_core/whist_core.dart';
 
 import '../bluetooth/bluetooth.dart';
-import '../card_table_controller.dart';
-import '../contract_controller.dart';
-import '../duel_controller.dart';
-import '../knockout_controller.dart';
-import '../krone_controller.dart';
+import '../game_tables.dart';
+import '../hosted_table_controller.dart';
 import '../player_photo.dart';
-import '../schnapsen_controller.dart';
-import '../solo_controller.dart';
-import 'lan_controller.dart';
 import 'lan_discovery.dart';
 import 'lan_network.dart';
 import 'table_code.dart';
-import '../whist_controller.dart';
+import 'table_player.dart';
 import 'web_bundle.dart';
 
 /// Lädt die mitgelieferte Web-Version; `null`, wenn die App ohne sie gebaut
@@ -66,132 +57,115 @@ enum TableRoute { wifi, bluetooth, online }
 /// online auf dem Server. Dort ist auch der Gastgeber nur verbunden, und seine
 /// Rolle kann auf andere übergehen, siehe [leads].
 class LanSession extends ChangeNotifier {
+  LanSession._(
+    this.player,
+    this.route, {
+    this.host,
+    this.watching = false,
+    this._address,
+    this._setup,
+    this.code,
+    this._tableId,
+    this._bluetooth,
+    this._port = lanPort,
+    this.joinTimeout = Duration.zero,
+    this._loadWeb = _loadWebBundle,
+  });
+
   /// Eröffnet einen Tisch auf diesem Gerät. Mit [watching] spielt es selbst
   /// nicht mit, sondern zeigt den Tisch für alle, z. B. auf dem Fernseher.
-  LanSession.host({
-    required this.name,
-    required this.token,
-    this.picture,
+  factory LanSession.host(
+    TablePlayer player, {
     required TableGame tableGame,
     required int size,
-    required this.pace,
-    required this.quickSelect,
-    this._port = lanPort,
+    int port = lanPort,
     Duration grace = const Duration(seconds: 20),
     double hostPace = 1,
-    this.loadWeb = _loadWebBundle,
-    this.watching = false,
-    this._bluetooth,
-  }) : _address = null,
-       _setup = null,
-       _tableId = null,
-       route = _bluetooth == null ? TableRoute.wifi : TableRoute.bluetooth,
-       joinTimeout = Duration.zero,
-       host = TableHost(
-         size: size,
-         game: tableGame,
-         grace: grace,
-         pace: (() => hostPace),
-         // Wer zuerst da war, hat auch die Tasten des Gastgebers.
-         hostGrace: watching ? const Duration(minutes: 1) : null,
-       ) {
+    Future<WebBundle?> Function() loadWeb = _loadWebBundle,
+    bool watching = false,
+    Bluetooth? bluetooth,
+  }) => LanSession._(
+    player,
+    bluetooth == null ? TableRoute.wifi : TableRoute.bluetooth,
+    host: TableHost(
+      size: size,
+      game: tableGame,
+      grace: grace,
+      pace: () => hostPace,
+      // Wer zuerst da war, hat auch die Tasten des Gastgebers.
+      hostGrace: watching ? const Duration(minutes: 1) : null,
+    ),
+    watching: watching,
+    port: port,
+    loadWeb: loadWeb,
+    bluetooth: bluetooth,
+  ).._open();
+
+  /// Setzt sich an den Tisch unter [address].
+  factory LanSession.join(
+    TablePlayer player, {
+    required String address,
+    int port = lanPort,
+    Duration joinTimeout = const Duration(seconds: 12),
+  }) => LanSession._(
+    player,
+    TableRoute.wifi,
+    address: Uri(scheme: 'ws', host: address, port: port),
+    joinTimeout: joinTimeout,
+  ).._connect();
+
+  /// Setzt sich über Bluetooth an den Tisch mit der Kennung [tableId].
+  factory LanSession.joinBluetooth(
+    TablePlayer player, {
+    required String tableId,
+    required Bluetooth bluetooth,
+    Duration joinTimeout = const Duration(seconds: 20),
+  }) => LanSession._(
+    player,
+    TableRoute.bluetooth,
+    tableId: tableId,
+    bluetooth: bluetooth,
+    joinTimeout: joinTimeout,
+  ).._connect();
+
+  /// Eröffnet einen Tisch auf dem Online-Server.
+  factory LanSession.openOnline(
+    TablePlayer player, {
+    required Uri server,
+    required TableSetup setup,
+    Duration joinTimeout = const Duration(seconds: 20),
+  }) => LanSession._(
+    player,
+    TableRoute.online,
+    address: server,
+    setup: setup,
+    joinTimeout: joinTimeout,
+  ).._connect();
+
+  /// Setzt sich an den Tisch mit dem Code [code] auf dem Online-Server.
+  factory LanSession.joinOnline(
+    TablePlayer player, {
+    required Uri server,
+    required String code,
+    Duration joinTimeout = const Duration(seconds: 20),
+  }) => LanSession._(
+    player,
+    TableRoute.online,
+    address: server,
+    code: code,
+    joinTimeout: joinTimeout,
+  ).._connect();
+
+  /// Setzt sich an den eigenen Tisch und lässt die anderen herein.
+  void _open() {
     final (hostEnd, playerEnd) = localLinks();
     watching ? host!.watch(hostEnd) : host!.connect(hostEnd);
     _attach(playerEnd);
     unawaited(_openServer());
   }
 
-  /// Setzt sich an den Tisch unter [address].
-  LanSession.join({
-    required this.name,
-    required this.token,
-    this.picture,
-    required String address,
-    required this.pace,
-    required this.quickSelect,
-    this._port = lanPort,
-    this.joinTimeout = const Duration(seconds: 12),
-  }) : _address = Uri(scheme: 'ws', host: address, port: _port),
-       _setup = null,
-       _tableId = null,
-       _bluetooth = null,
-       route = TableRoute.wifi,
-       loadWeb = _loadWebBundle,
-       watching = false,
-       host = null {
-    unawaited(_connect());
-  }
-
-  /// Setzt sich über Bluetooth an den Tisch mit der Kennung [tableId].
-  LanSession.joinBluetooth({
-    required this.name,
-    required this.token,
-    this.picture,
-    required String this._tableId,
-    required this.pace,
-    required this.quickSelect,
-    required Bluetooth this._bluetooth,
-    this.joinTimeout = const Duration(seconds: 20),
-  }) : _address = null,
-       _setup = null,
-       _port = 0,
-       route = TableRoute.bluetooth,
-       loadWeb = _loadWebBundle,
-       watching = false,
-       host = null {
-    unawaited(_connect());
-  }
-
-  /// Eröffnet einen Tisch auf dem Online-Server.
-  LanSession.openOnline({
-    required this.name,
-    required this.token,
-    this.picture,
-    required Uri server,
-    required TableSetup this._setup,
-    required this.pace,
-    required this.quickSelect,
-    this.joinTimeout = const Duration(seconds: 20),
-  }) : _address = server,
-       _port = 0,
-       _tableId = null,
-       _bluetooth = null,
-       route = TableRoute.online,
-       loadWeb = _loadWebBundle,
-       watching = false,
-       host = null {
-    unawaited(_connect());
-  }
-
-  /// Setzt sich an den Tisch mit dem Code [code] auf dem Online-Server.
-  LanSession.joinOnline({
-    required this.name,
-    required this.token,
-    this.picture,
-    required Uri server,
-    required String this.code,
-    required this.pace,
-    required this.quickSelect,
-    this.joinTimeout = const Duration(seconds: 20),
-  }) : _address = server,
-       _setup = null,
-       _port = 0,
-       _tableId = null,
-       _bluetooth = null,
-       route = TableRoute.online,
-       loadWeb = _loadWebBundle,
-       watching = false,
-       host = null {
-    unawaited(_connect());
-  }
-
-  final String name;
-  final String token;
-
-  /// Das eigene Bild für die anderen, siehe [isPicture].
-  final String? picture;
-  final double Function() pace;
-  final bool Function() quickSelect;
+  /// Der Mensch vor diesem Gerät.
+  final TablePlayer player;
 
   /// Nur gesetzt, wenn der Tisch auf diesem Gerät läuft.
   final TableHost? host;
@@ -235,7 +209,7 @@ class LanSession extends ChangeNotifier {
   Map<String, ImageProvider> photos = const {};
 
   /// Die laufende Partie; `null` im Warteraum.
-  HostedTable? game;
+  HostedTableController? game;
 
   /// Endgültiges Problem: Der Tisch ist für uns vorbei.
   LanProblem? problem;
@@ -252,7 +226,7 @@ class LanSession extends ChangeNotifier {
   /// Der Gastgeber ist in keinem WLAN.
   bool noNetwork = false;
 
-  final Future<WebBundle?> Function() loadWeb;
+  final Future<WebBundle?> Function() _loadWeb;
   WebBundle? _web;
 
   TableLink? _link;
@@ -283,7 +257,7 @@ class LanSession extends ChangeNotifier {
       final again = _offered;
       _offered = true;
       try {
-        await bluetooth.open(name, host!.connect);
+        await bluetooth.open(player.name, host!.connect);
       } on Exception catch (e) {
         debugPrint('Tisch lässt sich nicht anbieten: $e');
         // Stand er schon, geht es weiter, sobald Bluetooth wieder an ist.
@@ -294,7 +268,7 @@ class LanSession extends ChangeNotifier {
       return;
     }
     try {
-      _web ??= await loadWeb();
+      _web ??= await _loadWeb();
       _server = await LanServer.open(host!.connect, port: _port, web: _web);
     } on Exception catch (e) {
       debugPrint('Tisch lässt sich nicht öffnen: $e');
@@ -325,7 +299,7 @@ class LanSession extends ChangeNotifier {
     await _announcement.stop();
     if (address != null && !_done) {
       await _announcement.start(
-        watching ? name : lobby?.people.first.name ?? name,
+        watching ? player.name : lobby?.people.first.name ?? player.name,
         address,
         server.port,
       );
@@ -419,7 +393,8 @@ class LanSession extends ChangeNotifier {
         _tryAgain();
       },
     );
-    if (!watching) link.send(HelloMessage(name: name, token: token).toJson());
+    if (watching) return;
+    link.send(HelloMessage(name: player.name, token: player.token).toJson());
   }
 
   void _tryAgain() {
@@ -454,12 +429,11 @@ class LanSession extends ChangeNotifier {
         if (running != null) {
           running.receive(body);
         } else {
-          final kind = GameKind.byId(id);
-          if (kind == null) {
+          game = _openTable(id, body);
+          if (game == null) {
             _fail(LanProblem.version);
             return;
           }
-          game = _createTable(kind, id, body);
         }
       case PhotoMessage(:final id, :final data):
         photos = {...photos, id: ?imageOfPicture(data)};
@@ -484,7 +458,7 @@ class LanSession extends ChangeNotifier {
   }
 
   void _introduce(LobbyView lobby) {
-    final own = picture;
+    final own = player.picture;
     if (own == null || !lobby.takesPictures || _introducedOn == _link) return;
     _introducedOn = _link;
     if (!watching) _link?.send(PictureMessage(own).toJson());
@@ -494,78 +468,19 @@ class LanSession extends ChangeNotifier {
   void command(HostAction action, [int? value]) =>
       _link?.send(HostCommand(action, value).toJson());
 
-  HostedTable _createTable(
-    GameKind kind,
-    String id,
-    Map<String, Object?> body,
-  ) {
-    void send(PlayerMessage m) => _link?.send(m.toJson());
-    void nextRound() {
-      if (leads) command(HostAction.nextRound);
-    }
-
-    return switch (kind) {
-      GameKind.praesident => LanController(
-        first: parseMessage(() => TableSnapshot.fromJson(body)),
-        send: send,
-        onNextRound: nextRound,
-        watching: watching,
-        pace: pace,
-        quickSelect: quickSelect,
-      ),
-      GameKind.whist when id == DuelGame.gameId => DuelController(
-        first: DuelSnapshot.fromJson(body),
-        send: send,
-        onNextRound: nextRound,
-        watching: watching,
-        pace: () => min(1, pace()),
-      ),
-      GameKind.whist when id == KnockoutGame.gameId => KnockoutController(
-        first: KnockoutSnapshot.fromJson(body),
-        send: send,
-        onNextRound: nextRound,
-        watching: watching,
-        pace: () => min(1, pace()),
-      ),
-      GameKind.whist when id == SoloGame.gameId => SoloController(
-        first: SoloSnapshot.fromJson(body),
-        send: send,
-        onNextRound: nextRound,
-        watching: watching,
-        pace: () => min(1, pace()),
-      ),
-      GameKind.whist => WhistController(
-        first: WhistSnapshot.fromJson(body),
-        send: send,
-        onNextRound: nextRound,
+  HostedTableController? _openTable(String id, Map<String, Object?> body) =>
+      openTable(
+        id,
+        body,
+        send: (m) => _link?.send(m.toJson()),
+        onNextRound: () {
+          if (leads) command(HostAction.nextRound);
+        },
         watching: watching,
         // Langsamer als der Gastgeber darf die Anzeige nicht laufen.
-        pace: () => min(1, pace()),
-      ),
-      GameKind.schnapsen when id != SchnapsenGame.gameId => ContractController(
-        first: ContractSnapshot.fromJson(body),
-        send: send,
-        onNextRound: nextRound,
-        watching: watching,
-        pace: () => min(1, pace()),
-      ),
-      GameKind.schnapsen => SchnapsenController(
-        first: SchnapsenSnapshot.fromJson(body),
-        send: send,
-        onNextRound: nextRound,
-        watching: watching,
-        pace: () => min(1, pace()),
-      ),
-      GameKind.krone => KroneController(
-        first: KroneSnapshot.fromJson(body),
-        send: send,
-        onNextRound: nextRound,
-        watching: watching,
-        pace: () => min(1, pace()),
-        quickSelect: quickSelect,
-      ),
-    };
-  }
+        pace: () => min(1, player.pace()),
+        quickSelect: player.quickSelect,
+      );
 
   void _endGame() {
     final old = game;

@@ -2,7 +2,7 @@ import 'package:schnapsen_core/schnapsen_core.dart';
 
 import 'card_sounds.dart' show CardSound;
 import 'card_table_controller.dart';
-import 'hosted_table_controller.dart';
+import 'trick_table_controller.dart';
 import 'widgets/playing_card.dart' show cardName;
 
 /// Was alle am Tisch sehen, wenn mit [card] ein Paar für [eyes] Augen angesagt
@@ -13,13 +13,14 @@ PairMeld? pairMeld(Card card, int eyes) => switch (schnapsenMate(card)) {
 };
 
 /// Ein Tisch mit Schnapsen zu zweit.
-class SchnapsenController extends HostedTableController<SchnapsenSnapshot> {
+class SchnapsenController extends TrickTableController<SchnapsenSnapshot> {
   SchnapsenController({
     required super.first,
     required super.send,
     super.onNextRound,
     super.onRoundEnd,
     super.pace,
+    super.quickSelect,
     super.watching,
   });
 
@@ -48,9 +49,6 @@ class SchnapsenController extends HostedTableController<SchnapsenSnapshot> {
   List<Card> get sortedHand => schnapsenSorted(hand);
 
   @override
-  Object handGroup(Card card) => card.suit;
-
-  @override
   bool get canSelect => stage == TableStage.yourTurn;
 
   @override
@@ -58,10 +56,10 @@ class SchnapsenController extends HostedTableController<SchnapsenSnapshot> {
       ? schnapsenLegal(hand, led, board.trump, strict: board.strict).toSet()
       : const {};
 
-  /// Die angespielte Karte; `null` beim Anspielen.
-  Card? get led => pile.firstOrNull?.cards.single;
+  @override
+  Suit get trump => board.trump;
 
-  /// Die Karte, die den Stich gerade gewinnt.
+  @override
   TablePlay? get winning => switch (pile) {
     [final first, final second]
         when schnapsenBeats(
@@ -92,49 +90,40 @@ class SchnapsenController extends HostedTableController<SchnapsenSnapshot> {
       board.canClaim(human) &&
       (selected.isEmpty || selectedMeld > 0);
 
-  /// Der erste Tipp wählt eine Karte, der zweite legt sie.
   @override
   void toggle(Card card) {
-    if (!playableCards.contains(card)) return;
-    confirmingClose = confirmingClaim = false;
-    if (selected.contains(card)) {
-      playSelected();
-      return;
-    }
-    selected
-      ..clear()
-      ..add(card);
-    notifyListeners();
+    if (playableCards.contains(card)) confirmingClose = confirmingClaim = false;
+    super.toggle(card);
   }
 
   /// Legt die gewählte Karte. Bei einer Ansage kommt vorher die Frage, ob damit
   /// auch 66 gemeldet wird: Danach wäre schon der Gegner dran.
+  @override
   void playSelected() {
     if (selectedMeld > 0 && canClaim) {
       askToClaim(true);
     } else {
-      _playSelected();
+      super.playSelected();
     }
   }
 
   /// Sagt das gewählte Paar an, ohne 66 zu melden.
   void onlyMeld() {
     confirmingClaim = false;
-    _playSelected();
+    super.playSelected();
   }
 
-  void _playSelected() {
-    if (!canSelect || selected.isEmpty) return;
-    final card = selected.single;
+  void _submit(SchnapsenMove move) {
     selected.clear();
-    submit((at) => SchnapsenMoveMessage(at, SchnapsenMove.play(card)));
+    submit((at) => SchnapsenMoveMessage(at, move));
   }
+
+  @override
+  void submitCard(Card card) => _submit(SchnapsenMove.play(card));
 
   /// Tauscht den Trumpfbuben gegen die offene Trumpfkarte.
   void swap() {
-    if (!canSwap) return;
-    selected.clear();
-    submit((at) => SchnapsenMoveMessage(at, SchnapsenMove.swap));
+    if (canSwap) _submit(SchnapsenMove.swap);
   }
 
   /// Fragt nach, ob wirklich zugedreht werden soll, oder lässt es bleiben.
@@ -146,7 +135,7 @@ class SchnapsenController extends HostedTableController<SchnapsenSnapshot> {
   void close() {
     if (!canClose || !confirmingClose) return;
     confirmingClose = false;
-    submit((at) => SchnapsenMoveMessage(at, SchnapsenMove.close));
+    _submit(SchnapsenMove.close);
   }
 
   /// Fragt nach, ob wirklich 66 gemeldet werden sollen, oder lässt es bleiben.
@@ -158,23 +147,12 @@ class SchnapsenController extends HostedTableController<SchnapsenSnapshot> {
   void claim() {
     if (!canClaim || !confirmingClaim) return;
     confirmingClaim = false;
-    final card = selected.firstOrNull;
-    selected.clear();
-    submit((at) => SchnapsenMoveMessage(at, SchnapsenMove.claim(card)));
+    _submit(SchnapsenMove.claim(selected.firstOrNull));
   }
 
   @override
   SchnapsenSnapshot parse(Map<String, Object?> body) =>
       SchnapsenSnapshot.fromJson(body);
-
-  @override
-  List<SeatInfo> seatsOf(SchnapsenSnapshot table) => table.seats;
-
-  @override
-  int roundOf(SchnapsenSnapshot table) => table.roundNumber;
-
-  @override
-  List<SchnapsenEvent> eventsOf(SchnapsenSnapshot table) => table.events;
 
   @override
   void setUpRound(SchnapsenSnapshot table) {
@@ -188,7 +166,7 @@ class SchnapsenController extends HostedTableController<SchnapsenSnapshot> {
   @override
   void introduceRound(SchnapsenSnapshot table) {
     active = 1 - table.dealer;
-    final gives = _does(table.dealer, tr('gibst', 'deal'), tr('gibt', 'deals'));
+    final gives = does(table.dealer, tr('gibst', 'deal'), tr('gibt', 'deals'));
     message = active == human
         ? tr('$gives, du spielst an', '$gives, you lead')
         : tr(
@@ -196,10 +174,6 @@ class SchnapsenController extends HostedTableController<SchnapsenSnapshot> {
             '$gives, ${nameOf(active!)} leads',
           );
   }
-
-  /// „Du sagst“ oder „Resi sagt“.
-  String _does(int player, String you, String other) =>
-      player == human ? tr('Du $you', 'You $you') : '${nameOf(player)} $other';
 
   @override
   void enqueue(SchnapsenEvent event) {
@@ -217,7 +191,7 @@ class SchnapsenController extends HostedTableController<SchnapsenSnapshot> {
           addToPile(p, [card], meld: pairMeld(card, meld));
           message = meld == 0
               ? null
-              : _does(
+              : does(
                   p,
                   tr('sagst $meld an', 'declare $meld'),
                   tr('sagt $meld an', 'declares $meld'),
@@ -225,28 +199,19 @@ class SchnapsenController extends HostedTableController<SchnapsenSnapshot> {
           notePlay([card]);
           if (meld > 0) {
             remark(TauntOccasion.melded, [p]);
-          } else if (pile.length == 2 &&
-              card.suit == board.trump &&
-              led!.suit != board.trump) {
-            remark(TauntOccasion.trumped, [p]);
+          } else {
+            remarkOnTrump(p, card, led: led);
           }
         });
       case SchnapsenTrickWon():
-        addStep(time - 600, () {
+        addStep(time - TrickTableController.trickSweepTime, () {
           board.apply(event);
           active = null;
-          message = p == human
-              ? tr('Dein Stich', 'Your trick')
-              : tr('Stich für ${nameOf(p)}', 'Trick for ${nameOf(p)}');
+          message = trickMessage(p);
           if (result == null) remark(TauntOccasion.trickWon, [p]);
           _remarkOnResult();
         });
-        addStep(480, () => sweepTo = p);
-        addStep(120, () {
-          pile.clear();
-          sweepTo = null;
-          message = null;
-        });
+        addSweepSteps(p);
       case SchnapsenDrew(:final card):
         addStep(time, () {
           board.apply(event);
@@ -266,7 +231,7 @@ class SchnapsenController extends HostedTableController<SchnapsenSnapshot> {
             _hand = [..._hand, won]..remove(board.trumpCard);
             freshCards = {won};
           }
-          message = _does(
+          message = does(
             p,
             tr(
               'tauschst den Buben gegen ${cardName(won)}',
@@ -282,7 +247,7 @@ class SchnapsenController extends HostedTableController<SchnapsenSnapshot> {
         addStep(time, () {
           board.apply(event);
           active = p;
-          message = _does(
+          message = does(
             p,
             tr('meldest 66', 'claim 66'),
             tr('meldet 66', 'claims 66'),
@@ -293,7 +258,7 @@ class SchnapsenController extends HostedTableController<SchnapsenSnapshot> {
         addStep(time, () {
           board.apply(event);
           makeSound(CardSound.play);
-          message = _does(
+          message = does(
             p,
             tr('drehst zu', 'close the talon'),
             tr('dreht zu', 'closes the talon'),
@@ -309,15 +274,5 @@ class SchnapsenController extends HostedTableController<SchnapsenSnapshot> {
     if (winner == null) return;
     remark(TauntOccasion.duelWon, [winner]);
     remark(TauntOccasion.duelLost, [1 - winner]);
-  }
-
-  @override
-  void settle(SchnapsenSnapshot table) {
-    if (table.phase == MatchPhase.playing) {
-      awaitMove(table.toMove);
-      if (table.events.isNotEmpty) message = null;
-    } else {
-      endRound(matchOver: table.phase == MatchPhase.matchOver);
-    }
   }
 }

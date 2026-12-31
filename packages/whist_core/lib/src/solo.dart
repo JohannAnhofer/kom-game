@@ -420,12 +420,7 @@ class SoloMatch implements CardMatch {
 
   void play(int player, Card card) {
     _check(player, SoloStep.play);
-    if (!_hands[player].contains(card)) {
-      throw IllegalMoveException('Karte $card ist nicht auf der Hand');
-    }
-    if (!legalCards().contains(card)) {
-      throw IllegalMoveException('$card bedient die Farbe nicht');
-    }
+    checkWhistCard(card, _hands[player], legalCards());
     _hands[player].remove(card);
     _add(SoloPlayed(player, card));
     if (board.toMove == null) _add(SoloTrickWon(board.winning!.player));

@@ -6,6 +6,7 @@ import 'package:kom_app/app_settings.dart';
 import 'package:kom_app/card_table_controller.dart';
 import 'package:kom_app/knockout_controller.dart';
 import 'package:kom_app/lan/lan_session.dart';
+import 'package:kom_app/lan/table_player.dart';
 import 'package:kom_app/main.dart';
 import 'package:kom_app/screens/lan_table_screen.dart';
 import 'package:kom_app/theme.dart';
@@ -215,7 +216,8 @@ void main() {
           await _playRound(tester, check: check);
           rounds++;
           expect(tester.takeException(), isNull);
-          final saved = (await AppSettings.load()).savedWhist;
+          final saved =
+              (await AppSettings.load()).savedOf(GameKind.whist) as SavedWhist?;
           if (_game(tester).stage == TableStage.matchOver) {
             expect(saved, isNull);
             expect(find.textContaining('die Partie'), findsOneWidget);
@@ -269,14 +271,17 @@ void main() {
   ) async {
     _setSize(tester, const Size(320, 568));
     final settings = await testSettings({'game': 'whist'});
-    settings.savedWhist = const SavedWhist(
-      setup: WhistSetup(variant: WhistVariant.knockout, knockoutPlayers: 3),
-      completedRounds: 2,
-      lastDealer: 1,
-      knockout: KnockoutProgress(
-        standing: [_full, _out, _full],
-        lastTricks: [4, 0, 2],
-        graceUsed: true,
+    settings.keepSaved(
+      GameKind.whist,
+      const SavedWhist(
+        setup: WhistSetup(variant: WhistVariant.knockout, knockoutPlayers: 3),
+        completedRounds: 2,
+        lastDealer: 1,
+        knockout: KnockoutProgress(
+          standing: [_full, _out, _full],
+          lastTricks: [4, 0, 2],
+          graceUsed: true,
+        ),
       ),
     );
     final reloaded = await AppSettings.load();
@@ -313,21 +318,18 @@ void main() {
     ).toJson();
     // Drei Spieler im Stand, vier in den Einstellungen.
     var settings = await testSettings({'savedWhist': jsonEncode(broken)});
-    expect(settings.savedWhist, isNull);
+    expect(settings.savedOf(GameKind.whist), isNull);
     broken.remove('knockout');
     settings = await testSettings({'savedWhist': jsonEncode(broken)});
-    expect(settings.savedWhist, isNull);
+    expect(settings.savedOf(GameKind.whist), isNull);
   });
 
   testWidgets('Warteraum: Plätze wählen und gemeinsam spielen', (tester) async {
     _setSize(tester, const Size(320, 568));
     final session = LanSession.host(
-      name: 'Johny',
-      token: 'gastgeber',
+      TablePlayer(name: 'Johny', token: 'gastgeber'),
       tableGame: const WhistSetup(variant: WhistVariant.knockout).tableGame(),
       size: 4,
-      pace: () => 1,
-      quickSelect: () => true,
     );
     await tester.pumpWidget(
       SettingsScope(

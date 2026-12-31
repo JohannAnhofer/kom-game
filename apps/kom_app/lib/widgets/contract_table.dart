@@ -6,6 +6,7 @@ import '../card_table_controller.dart';
 import '../contract_controller.dart';
 import '../theme.dart';
 import 'player_picture.dart';
+import 'game_table.dart';
 import 'playing_card.dart';
 import 'schnapsen_log.dart';
 import 'schnapsen_parts.dart';
@@ -83,25 +84,14 @@ String contractHint(core.Contract contract, core.ContractSeats seats) {
 }
 
 /// Die Spielfläche einer Partie Schnapsen mit Ansagen.
-class ContractTable extends StatelessWidget {
+class ContractTable extends GameTable<ContractController> {
   const ContractTable({
     super.key,
-    required this.game,
-    required this.matchOverActions,
-    this.nextRoundHint,
-    this.banner,
+    required super.game,
+    required super.matchOverActions,
+    super.nextRoundHint,
+    super.banner,
   });
-
-  final ContractController game;
-
-  /// Tasten unter dem Endstand.
-  final List<Widget> matchOverActions;
-
-  /// Steht statt der Taste „Nächste Runde“, wenn jemand anderes sie startet.
-  final String? nextRoundHint;
-
-  /// Hinweis über dem Tisch, z. B. wenn die Verbindung weg ist.
-  final Widget? banner;
 
   /// Die Ansagen sind vorbei, und die Runde läuft.
   bool get _playing => switch (game.board.step) {
@@ -130,123 +120,104 @@ class ContractTable extends StatelessWidget {
       (game.pairs ? game.scores.take(2) : game.scores).join(' : ');
 
   @override
-  Widget build(BuildContext context) => ListenableBuilder(
-    listenable: game,
-    builder: (context, _) => TableScaffold(
+  Widget buildTable(BuildContext context) => TableScaffold(
+    game: game,
+    title: _playing
+        ? _running
+        : tr(
+            'Runde ${game.roundNumber}, Stand $_standing',
+            'Round ${game.roundNumber}, score $_standing',
+          ),
+    banner: banner,
+    table: TableView(
+      // Neue Partie, neuer Tisch.
+      key: ObjectKey(game),
       game: game,
-      title: _playing
-          ? _running
-          : tr(
-              'Runde ${game.roundNumber}, Stand $_standing',
-              'Round ${game.roundNumber}, score $_standing',
-            ),
-      banner: banner,
-      table: TableView(
-        // Neue Partie, neuer Tisch.
-        key: ObjectKey(game),
-        game: game,
-        seatLook: _seat,
-        apart: true,
-        laidOut: game.board.laidDown != null,
-        rowLength: _open ? game.board.seats.handSize : null,
-        settled: game.settled,
-        highlighted: game.winning?.id,
-        turnedUp: switch (game.board.turnedUp) {
-          // Nach der Runde liegen dort die aufgelegten Karten.
-          final card? when game.board.step != core.ContractStep.done => (
-            player: game.board.caller,
-            card: card,
-          ),
-          _ => null,
-        },
-        corners: [
-          _TrumpCorner(board: game.board),
-          // Im offenen Spiel liegt schon alles auf dem Tisch.
-          if (!_open)
-            TricksCorner(
-              closed: game.watching,
-              own: game.board.taken[game.ownSide],
-              other: game.board.taken[1 - game.ownSide],
-              ownTitle: _alone(game.ownSide)
-                  ? tr('Deine Stiche', 'Your tricks')
-                  : tr('Eure Stiche', "Your side's tricks"),
-              otherTitle: _alone(1 - game.ownSide)
-                  ? tr(
-                      'Erster Stich von ${game.nameOf(game.board.declarer)}',
-                      "${game.nameOf(game.board.declarer)}'s first trick",
-                    )
-                  : tr('Erster Stich der Gegner', "The opponents' first trick"),
-            ),
-        ],
-      ),
-      panel: switch (game.stage) {
-        TableStage.roundOver || TableStage.matchOver => TablePanel(
-          child: _ResultPanel(game: game, matchOverActions: matchOverActions),
+      seatLook: _seat,
+      apart: true,
+      laidOut: game.board.laidDown != null,
+      rowLength: _open ? game.board.seats.handSize : null,
+      settled: game.settled,
+      highlighted: game.winning?.id,
+      turnedUp: switch (game.board.turnedUp) {
+        // Nach der Runde liegen dort die aufgelegten Karten.
+        final card? when game.board.step != core.ContractStep.done => (
+          player: game.board.caller,
+          card: card,
         ),
-        _
-            when game.raising ||
-                game.task == core.ContractStep.bid &&
-                    game.biddable.isNotEmpty =>
-          TablePanel(
-            // Damit im Querformat alles ohne Scrollen zu sehen ist.
-            maxWidth: 560,
-            child: _BidPanel(game: game),
-          ),
         _ => null,
       },
-      scores: _ScoreTable(game: game, withRound: false),
-      prompt: _prompt,
-      actions: _actions(context),
-      onLog: () => showContractLog(context, game),
+      corners: [
+        _TrumpCorner(board: game.board),
+        // Im offenen Spiel liegt schon alles auf dem Tisch.
+        if (!_open)
+          TricksCorner(
+            closed: game.watching,
+            own: game.board.taken[game.ownSide],
+            other: game.board.taken[1 - game.ownSide],
+            ownTitle: _alone(game.ownSide)
+                ? tr('Deine Stiche', 'Your tricks')
+                : tr('Eure Stiche', "Your side's tricks"),
+            otherTitle: _alone(1 - game.ownSide)
+                ? tr(
+                    'Erster Stich von ${game.nameOf(game.board.declarer)}',
+                    "${game.nameOf(game.board.declarer)}'s first trick",
+                  )
+                : tr('Erster Stich der Gegner', "The opponents' first trick"),
+          ),
+      ],
     ),
+    panel: switch (game.stage) {
+      TableStage.roundOver || TableStage.matchOver => TablePanel(
+        child: _ResultPanel(game: game, matchOverActions: matchOverActions),
+      ),
+      _
+          when game.raising ||
+              game.task == core.ContractStep.bid && game.biddable.isNotEmpty =>
+        TablePanel(
+          // Damit im Querformat alles ohne Scrollen zu sehen ist.
+          maxWidth: 560,
+          child: _BidPanel(game: game),
+        ),
+      _ => null,
+    },
+    scores: _ScoreTable(game: game, withRound: false),
+    prompt: _prompt,
+    actions: _actions(context),
+    onLog: () => _showLog(context),
   );
 
   /// Ob auf [side] nur einer Stiche sammelt: der Alleinspieler zu dritt.
   bool _alone(int side) => side == 0 && !game.pairs;
 
+  void _showLog(BuildContext context) => showContractLog(context, game);
+
   List<Widget> _actions(BuildContext context) {
-    void Function() thump(void Function() action) => () {
-      thumpHaptic(context);
-      action();
-    };
-    final log = LogButton(onPressed: () => showContractLog(context, game));
-    // Neben dem Hinweis statt auf der Tafel: Im Querformat müsste man dort
-    // erst zur Taste scrollen.
-    if (game.stage == TableStage.roundOver) {
-      return [
-        log,
-        if (nextRoundHint == null) ...[
-          const SizedBox(width: 6),
-          FilledButton(
-            onPressed: game.nextRound,
-            child: Text(tr('Nächste Runde', 'Next round')),
-          ),
-        ],
-      ];
+    if (game.isRoundOver) {
+      return roundOverActions(onLog: () => _showLog(context));
     }
-    if (game.stage == TableStage.matchOver) return [log];
     if (game.confirmingClaim) {
       return claimActions(
         game.selectedMeld,
         cancel: () => game.askToClaim(false),
-        onlyMeld: thump(game.onlyMeld),
-        claim: thump(game.claim),
+        onlyMeld: thump(context, game.onlyMeld),
+        claim: thump(context, game.claim),
       );
     }
     if (game.confirmingLayDown) {
       return confirmActions(
         tr('Aufgelegt', 'Laid down'),
         no: () => game.askToLayDown(false),
-        yes: thump(game.layDown),
+        yes: thump(context, game.layDown),
       );
     }
-    final confirm = game.canConfirm ? thump(game.confirm) : null;
+    final confirm = game.canConfirm ? thump(context, game.confirm) : null;
     switch (game.task) {
       case core.ContractStep.nameTrump:
         return [
           game.selected.isEmpty
               ? OutlinedButton(
-                  onPressed: thump(game.turnUp),
+                  onPressed: thump(context, game.turnUp),
                   child: Text(tr('Aufschlagen', 'Turn up')),
                 )
               : FilledButton(
@@ -262,7 +233,7 @@ class ContractTable extends StatelessWidget {
       case core.ContractStep.bid:
         return [
           FilledButton(
-            onPressed: thump(game.bid),
+            onPressed: thump(context, game.bid),
             child: Text(
               game.chosen == null ? tr('Weiter', 'Pass') : tr('Ansagen', 'Bid'),
             ),
@@ -277,7 +248,7 @@ class ContractTable extends StatelessWidget {
           ),
           const SizedBox(width: 4),
           FilledButton(
-            onPressed: game.chosen == null ? null : thump(game.bid),
+            onPressed: game.chosen == null ? null : thump(context, game.bid),
             child: Text(tr('Erhöhen', 'Raise')),
           ),
         ];
@@ -310,7 +281,7 @@ class ContractTable extends StatelessWidget {
           ),
           const SizedBox(width: 6),
           FilledButton(
-            onPressed: thump(() => game.kontra(said: true)),
+            onPressed: thump(context, () => game.kontra(said: true)),
             child: Text(
               game.board.factor == 1
                   ? tr('Kontra', 'Double')

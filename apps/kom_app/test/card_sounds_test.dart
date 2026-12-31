@@ -7,11 +7,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:kom_app/app_settings.dart';
 import 'package:kom_app/card_sounds.dart';
 import 'package:kom_app/card_table_controller.dart';
-import 'package:kom_app/game_controller.dart';
-import 'package:kom_app/screens/game_screen.dart';
-import 'package:kom_app/screens/schnapsen_screen.dart';
+import 'package:kom_app/screens/local_table_screen.dart';
 import 'package:kom_app/screens/settings_screen.dart';
-import 'package:kom_app/screens/whist_screen.dart';
 import 'package:kom_app/theme.dart';
 import 'package:kom_app/widgets/hand_view.dart';
 import 'package:kom_app/widgets/playing_card.dart';
@@ -45,20 +42,6 @@ Future<void> _show(
     ),
   );
   await tester.pump();
-}
-
-Future<GameController> _praesident(
-  WidgetTester tester,
-  AppSettings settings,
-) async {
-  const setup = PraesidentSetup();
-  final game = GameController(
-    setup,
-    random: Random(3),
-    pace: () => settings.pace.factor,
-  );
-  await _show(tester, GameScreen(setup: setup, controller: game), settings);
-  return game;
 }
 
 /// Immer dieselben Karten: Der Mensch spielt an, und seine erste Karte gehört
@@ -135,7 +118,7 @@ void main() {
     tester,
   ) async {
     final heard = _listen();
-    await _praesident(tester, await testSettings());
+    await showPraesident(tester, settings: await testSettings());
     expect(heard, ['shuffle']);
     await tester.pump(tableShuffleTime - const Duration(milliseconds: 10));
     expect(heard, ['shuffle']);
@@ -153,7 +136,7 @@ void main() {
   testWidgets('jede neue Runde wird gemischt', (tester) async {
     final heard = _listen();
     final settings = await testSettings({'pace': 'fast'});
-    final game = await _praesident(tester, settings);
+    final game = await showPraesident(tester, settings: settings);
     for (var i = 0; i < 3000 && game.stage != TableStage.roundOver; i++) {
       if (game.stage == TableStage.yourTurn) {
         game.canPass ? game.pass() : game.toggle(game.playableCards.first);
@@ -175,7 +158,7 @@ void main() {
     final heard = _listen();
     await _show(
       tester,
-      const SchnapsenScreen(setup: SchnapsenSetup(), resumeFrom: _FixedDeal()),
+      const LocalTableScreen(setup: SchnapsenSetup(), resumeFrom: _FixedDeal()),
       await testSettings(),
     );
     await _playUntil(
@@ -191,7 +174,7 @@ void main() {
     final heard = _listen();
     await _show(
       tester,
-      const WhistScreen(setup: WhistSetup()),
+      const LocalTableScreen(setup: WhistSetup()),
       await testSettings(),
     );
     await _playUntil(tester, () => heard.any(_isCollect));
@@ -206,7 +189,7 @@ void main() {
     await tester.tap(find.text('Kartengeräusche'));
     await tester.pumpAndSettle();
     expect(settings.cardSounds, isFalse);
-    await _praesident(tester, settings);
+    await showPraesident(tester, settings: settings);
     await tester.pump(const Duration(seconds: 3));
     expect(heard, isEmpty);
     settings.cardSounds = true;
@@ -221,10 +204,11 @@ void main() {
         AppLifecycleState.resumed,
       ),
     );
+    await showPraesident(tester, settings: await testSettings());
+    expect(heard, ['shuffle']);
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
-    await _praesident(tester, await testSettings());
     await tester.pump(const Duration(seconds: 1));
-    expect(heard, isEmpty);
+    expect(heard, ['shuffle']);
   });
 
   testWidgets('auf dem Gerät bleibt je Aufnahme ein Player bereit', (

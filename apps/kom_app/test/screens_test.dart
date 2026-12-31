@@ -106,11 +106,14 @@ void main() {
   testWidgets('angefangene Partie lässt sich fortsetzen', (tester) async {
     _setSize(tester, const Size(390, 844));
     final settings = await testSettings();
-    settings.savedGame = const SavedPraesident(
-      setup: PraesidentSetup(),
-      completedRounds: 3,
-      scores: [9, 6, 0, 3],
-      lastFinishOrder: [0, 1, 3, 2],
+    settings.keepSaved(
+      GameKind.praesident,
+      const SavedPraesident(
+        setup: PraesidentSetup(),
+        completedRounds: 3,
+        scores: [9, 6, 0, 3],
+        lastFinishOrder: [0, 1, 3, 2],
+      ),
     );
     final reloaded = await AppSettings.load();
     await tester.pumpWidget(KomApp(settings: reloaded));
@@ -128,11 +131,12 @@ void main() {
     await _tapText(tester, 'Jeder nur einmal');
     expect(find.text('Wiedereinsteigen'), findsNothing);
     final reloaded = await AppSettings.load();
-    expect(reloaded.setup.settings.oneTurnPerTrick, isTrue);
+    expect(reloaded.praesidentSetup.settings.oneTurnPerTrick, isTrue);
   });
 
   test('Einstellungen aus älteren Versionen bleiben lesbar', () {
-    final old = const PraesidentSetup(players: 5).toJson()..remove('oneTurnPerTrick');
+    final old = const PraesidentSetup(players: 5).toJson()
+      ..remove('oneTurnPerTrick');
     final setup = PraesidentSetup.fromJson(old);
     expect(setup.players, 5);
     expect(setup.settings.oneTurnPerTrick, isFalse);
@@ -144,7 +148,7 @@ void main() {
       'setup': 'kaputt',
       'cloth': 'gibtsnicht',
     });
-    expect(settings.savedGame, isNull);
-    expect(settings.setup.players, 4);
+    expect(settings.savedOf(GameKind.praesident), isNull);
+    expect(settings.praesidentSetup.players, 4);
   });
 }

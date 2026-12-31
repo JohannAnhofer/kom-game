@@ -94,7 +94,7 @@ void main() {
   test('Präsident', () async {
     await _watch(
       TableSetup(const PraesidentSetup(level: BotLevel.easy)),
-      TableSnapshot.fromJson,
+      PraesidentSnapshot.fromJson,
     );
   });
 

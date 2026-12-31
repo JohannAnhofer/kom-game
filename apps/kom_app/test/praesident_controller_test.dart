@@ -1,32 +1,13 @@
-import 'dart:math';
-
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kom_app/game_controller.dart';
-import 'package:kom_app/table_controller.dart';
+import 'package:kom_app/praesident_controller.dart';
+import 'package:kom_app/card_table_controller.dart';
 import 'package:kom_games/kom_games.dart';
 import 'package:praesident_core/praesident_core.dart';
 
-Future<BotMove> _thinkNow(Bot bot, PlayerView view) async =>
-    bot.chooseMove(view);
-
-GameController _game({
-  PraesidentSetup setup = const PraesidentSetup(),
-  int seed = 5,
-  bool quickSelect = true,
-  SavedPraesident? resumeFrom,
-  void Function(SavedPraesident?)? onRoundSaved,
-}) => GameController(
-  setup,
-  random: Random(seed),
-  pace: () => 0,
-  quickSelect: () => quickSelect,
-  think: _thinkNow,
-  resumeFrom: resumeFrom,
-  onRoundSaved: onRoundSaved,
-);
+import 'helpers.dart';
 
 /// Lässt Animationen und KI laufen, bis der Mensch etwas tun kann.
-Future<void> _settle(WidgetTester tester, GameController game) async {
+Future<void> _settle(WidgetTester tester, PraesidentController game) async {
   for (var i = 0; i < 2000 && game.stage == TableStage.watching; i++) {
     await tester.pump(const Duration(milliseconds: 1));
   }
@@ -36,7 +17,7 @@ Future<void> _settle(WidgetTester tester, GameController game) async {
 /// Spielt für den Menschen, bis [until] eintritt.
 Future<void> _playUntil(
   WidgetTester tester,
-  GameController game,
+  PraesidentController game,
   bool Function() until,
 ) async {
   final helper = MediumBot();
@@ -54,11 +35,11 @@ Future<void> _playUntil(
     if (until()) return;
     switch (game.stage) {
       case TableStage.yourTurn:
-        final move = helper.chooseMove(PlayerView.fromRound(game.round!, 0));
-        if (move.isPass) {
+        final play = game.legalPlays.firstOrNull;
+        if (play == null) {
           game.pass();
         } else {
-          select(move.cards!);
+          select(play.cards);
           expect(game.selectedPlay, isNotNull);
           game.playSelected();
         }
@@ -81,7 +62,7 @@ void main() {
     tester,
   ) async {
     final saves = <SavedPraesident?>[];
-    final game = _game(
+    final game = await LocalPraesident.open(
       setup: const PraesidentSetup(settings: RuleSettings(rounds: 3)),
       quickSelect: false,
       onRoundSaved: saves.add,
@@ -90,8 +71,8 @@ void main() {
     expect(saves.map((s) => s?.completedRounds), [1, 2, null]);
     // Der abgespielte Stand stimmt am Ende mit dem Spielkern überein.
     for (var p = 0; p < 4; p++) {
-      expect(game.places[p], game.match.lastFinishOrder!.indexOf(p));
-      expect(game.handSizes[p], game.round!.handSize(p));
+      expect(game.places[p], game.table.lastFinishOrder!.indexOf(p));
+      expect(game.handSizes[p], game.table.handSizes[p]);
     }
     game.dispose();
   });
@@ -99,7 +80,7 @@ void main() {
   testWidgets('spielt auch gegen „Schwer“ mit allen Regel-Optionen', (
     tester,
   ) async {
-    final game = _game(
+    final game = await LocalPraesident.open(
       setup: const PraesidentSetup(
         players: 3,
         level: BotLevel.hard,
@@ -120,19 +101,22 @@ void main() {
     tester,
   ) async {
     SavedPraesident? saved;
-    final first = _game(quickSelect: false, onRoundSaved: (s) => saved = s);
+    final first = await LocalPraesident.open(
+      quickSelect: false,
+      onRoundSaved: (s) => saved = s,
+    );
     await _playUntil(tester, first, () => saved != null);
     first.dispose();
 
     final restored = SavedPraesident.fromJson(saved!.toJson());
-    final second = _game(resumeFrom: restored);
-    expect(second.match.roundNumber, 2);
-    expect(second.match.scores, saved!.scores);
+    final second = await LocalPraesident.open(resumeFrom: restored);
+    expect(second.roundNumber, 2);
+    expect(second.scores, saved!.scores);
     second.dispose();
   });
 
   testWidgets('ein Tipp wählt beim Anspielen die ganze Gruppe', (tester) async {
-    final game = _game(quickSelect: false);
+    final game = await LocalPraesident.open(quickSelect: false);
     await _playUntil(
       tester,
       game,
@@ -143,7 +127,7 @@ void main() {
     expect(game.selected, {single});
     game.dispose();
 
-    final quick = _game();
+    final quick = await LocalPraesident.open();
     await _playUntil(tester, quick, () {
       if (quick.stage != TableStage.yourTurn || quick.canPass) return false;
       return quick.hand.any(
@@ -165,8 +149,8 @@ void main() {
   testWidgets('ein Tipp wählt beim Bedienen genau die nötige Anzahl', (
     tester,
   ) async {
-    final game = _game();
-    int needed() => game.round!.currentCombination?.size ?? 0;
+    final game = await LocalPraesident.open();
+    int needed() => game.currentCombination?.size ?? 0;
     Iterable<Card> candidates() => game.hand.where(
       (c) =>
           game.playableCards.contains(c) &&

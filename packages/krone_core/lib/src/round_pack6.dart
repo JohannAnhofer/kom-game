@@ -55,13 +55,13 @@ extension _Pack6 on KroneRound {
     final wall = _ready(player, KroneAbility.cityWall).firstOrNull;
     if (wall == null || toBeat?.player != player) return;
     if (_rivals(player).every(hasActed)) return;
-    _use(wall, () {}, prevented: () => _quelled.add(wall.card));
+    _use(wall, () {}, prevented: () => _trick.quelled.add(wall.card));
   }
 
   /// [card] liegt ab jetzt als Ort vor [player]: offen, wenn er noch keinen
   /// aktiven hat, sonst verdeckt daneben.
   void _found(int player, Card card, KroneAbility ability) {
-    _table.remove(card);
+    _trick.table.remove(card);
     _useUp(card, ability);
     _laid.add(
       Laid(player, card, ability, _stamp)..open = !hasPlace(player),
@@ -406,14 +406,14 @@ extension _Pack6 on KroneRound {
   bool _offerMail() {
     const ability = KroneAbility.postStation;
     final asked = _collected ??= {};
-    for (final p in [_trickWinner, ..._after(_trickWinner)]) {
+    for (final p in [_trick.winner, ..._after(_trick.winner)]) {
       final place = _ready(p, ability).firstOrNull;
       // Sie wirkt erst ab dem Stich, nachdem sie gelegt wurde.
       if (place == null || place.start == _stamp) continue;
       if (!isPlaying(p) || !asked.add(p)) continue;
       final jacks = _seen.contains(KroneAbility.courier);
       final cards = [
-        for (final c in _table)
+        for (final c in _trick.table)
           if (c.rank < Rank.jack || jacks && c.rank == Rank.jack) c,
       ];
       if (cards.isEmpty) continue;
@@ -431,7 +431,7 @@ extension _Pack6 on KroneRound {
           if (choices.isEmpty) return _endTrick();
           _use(place, prevented: _endTrick, () {
             final chosen = [for (final i in choices) cards[i]];
-            _table.removeWhere(chosen.contains);
+            _trick.table.removeWhere(chosen.contains);
             _take(p, ability, chosen);
             _endTrick();
           });
@@ -468,42 +468,57 @@ extension _Pack6 on KroneRound {
     // Rein negative kann man nur erhöhen.
     if (!raises) cards.removeWhere(kronePurelyNegative);
     if (cards.isEmpty) return;
-    _ask(
-      KroneQuestion(
-        _decider(player),
-        KroneAsk.cards,
-        ability,
-        on: player,
-        cards: cards,
-        single: cards.toSet(),
-        limit: factor,
-      ),
-      (choices) {
-        if (choices.isEmpty) return;
-        used();
-        _drain(player, ability, when: choices.length > 1);
-        void alter(Card chosen) {
-          final target = _hands.indexWhere((h) => h.contains(chosen));
-          void change() {
-            final roll = Die.d4.roll(_random);
-            final amount = kroneOneAsFive(roll);
-            _lifts.add(
-              Lift(chosen, card, player, _stamp, raises ? amount : -amount),
-            );
-            _events.add(
-              KroneCast(player, ability, roll, target: target, card: chosen),
-            );
-          }
-
-          raises || target == player
-              ? change()
-              : _strike(target, ability, player, change);
+    _askForCards(player, ability, cards, factor, used, (chosen) {
+      void alter(Card aim) {
+        final target = _hands.indexWhere((h) => h.contains(aim));
+        void change() {
+          final roll = Die.d4.roll(_random);
+          final amount = kroneOneAsFive(roll);
+          _lifts.add(
+            Lift(aim, card, player, _stamp, raises ? amount : -amount),
+          );
+          _events.add(
+            KroneCast(player, ability, roll, target: target, card: aim),
+          );
         }
 
-        _first([for (final i in choices) () => alter(cards[i])]);
-      },
-    );
+        raises || target == player
+            ? change()
+            : _strike(target, ability, player, change);
+      }
+
+      _first([for (final c in chosen) () => alter(c)]);
+    });
   }
+
+  /// Fragt [player], welche von [cards] seine Fähigkeit [ability] treffen soll,
+  /// höchstens [limit]. Nimmt er welche, ist sie mit [used] genutzt; mehr als
+  /// eine geht nur verdoppelt.
+  void _askForCards(
+    int player,
+    KroneAbility ability,
+    List<Card> cards,
+    int limit,
+    _Step used,
+    void Function(List<Card> chosen) act,
+  ) =>
+      _ask(
+        KroneQuestion(
+          _decider(player),
+          KroneAsk.cards,
+          ability,
+          on: player,
+          cards: cards,
+          single: cards.toSet(),
+          limit: limit,
+        ),
+        (choices) {
+          if (choices.isEmpty) return;
+          used();
+          _drain(player, ability, when: choices.length > 1);
+          act([for (final i in choices) cards[i]]);
+        },
+      );
 
   /// Die Köchin: Jeder Mitspieler bekommt eine Karte. Nach dem Wirtshaus darf
   /// es jede sein, muss aber nicht. Nur dann lässt sie sich verdoppeln.
@@ -630,7 +645,7 @@ extension _Pack6 on KroneRound {
     final place =
         _openPlacesOf(player).where((l) => l.builder == null).lastOrNull;
     if (place == null || !_canStay(card)) return;
-    _table.remove(card);
+    _trick.table.remove(card);
     _useUp(card, KroneAbility.masterBuilder);
     place.builder = card;
     // Ab jetzt wirkt er in jeder Runde, also auch gleich in der nächsten.

@@ -153,12 +153,7 @@ class WhistMatch implements CardMatch {
     if (player != _toMove) {
       throw IllegalMoveException('Spieler $player ist nicht am Zug');
     }
-    if (!_hands[player].contains(card)) {
-      throw IllegalMoveException('Karte $card ist nicht auf der Hand');
-    }
-    if (!legalCards().contains(card)) {
-      throw IllegalMoveException('$card bedient die Farbe nicht');
-    }
+    checkWhistCard(card, _hands[player], legalCards());
     _hands[player].remove(card);
     _events.add(WhistPlayed(player, card));
     final cards = trick;

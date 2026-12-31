@@ -48,8 +48,8 @@ class ExchangeView {
 /// Die Plätze sind so gedreht, dass der Empfänger immer Platz 0 ist. Fremde
 /// Karten sind nie enthalten. Jeder Stand ist vollständig, daher genügt nach
 /// einem Verbindungsabbruch der neueste.
-class TableSnapshot implements MatchSnapshot {
-  TableSnapshot({
+class PraesidentSnapshot implements MatchSnapshot {
+  PraesidentSnapshot({
     required this.seats,
     required this.rules,
     required this.roundNumber,
@@ -66,7 +66,7 @@ class TableSnapshot implements MatchSnapshot {
 
   /// Der Stand von [match] aus Sicht von Platz [seat], beim Platz hinter dem
   /// letzten für Zuschauer.
-  factory TableSnapshot.of(Match match, List<SeatInfo> seats, int seat) {
+  factory PraesidentSnapshot.of(Match match, List<SeatInfo> seats, int seat) {
     final n = match.playerCount;
     int turned(int p) => (p - seat + n) % n;
     int original(int p) => (p + seat) % n;
@@ -74,7 +74,7 @@ class TableSnapshot implements MatchSnapshot {
     final own = match.exchanges
         .where((e) => e.from == seat || e.to == seat)
         .firstOrNull;
-    return TableSnapshot(
+    return PraesidentSnapshot(
       seats: [for (var p = 0; p < n; p++) seats[original(p)]],
       rules: match.settings,
       roundNumber: match.roundNumber,
@@ -108,13 +108,13 @@ class TableSnapshot implements MatchSnapshot {
     );
   }
 
-  factory TableSnapshot.fromJson(Map<String, Object?> json) {
+  factory PraesidentSnapshot.fromJson(Map<String, Object?> json) {
     final rules = rulesFromJson((json['rules']! as Map).cast());
     final deck = buildPacks(rules.packs);
     List<Card> cards(Object? ids) =>
         [for (final id in ids! as List) deck[id as int]];
     final exchange = json['exchange'] as Map?;
-    return TableSnapshot(
+    return PraesidentSnapshot(
       seats: [
         for (final s in json['seats']! as List)
           SeatInfo.fromJson((s as Map).cast()),

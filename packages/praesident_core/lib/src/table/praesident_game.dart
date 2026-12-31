@@ -109,6 +109,6 @@ class PraesidentGame extends CardGame<Match, Bot, PlayerView, BotMove> {
       );
 
   @override
-  TableSnapshot snapshot(Match match, List<SeatInfo> seats, int seat) =>
-      TableSnapshot.of(match, seats, seat);
+  PraesidentSnapshot snapshot(Match match, List<SeatInfo> seats, int seat) =>
+      PraesidentSnapshot.of(match, seats, seat);
 }

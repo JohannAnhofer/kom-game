@@ -12,29 +12,22 @@ import 'package:whist_core/whist_core.dart'
 import '../app_settings.dart';
 import '../app_version.dart';
 import '../card_table_controller.dart';
-import '../contract_controller.dart';
-import '../lan/lan_controller.dart';
+import '../game_tables.dart';
+import '../hosted_table_controller.dart';
 import '../lan/lan_session.dart';
-import '../duel_controller.dart';
-import '../knockout_controller.dart';
-import '../krone_controller.dart';
-import '../schnapsen_controller.dart';
-import '../solo_controller.dart';
 import '../television.dart';
 import '../theme.dart';
-import '../whist_controller.dart';
-import '../widgets/contract_table.dart';
-import '../widgets/game_table.dart';
+import '../widgets/krone_table.dart' show packsInWords;
 import '../widgets/option_row.dart';
 import '../widgets/player_picture.dart';
 import '../widgets/qr_view.dart';
-import '../widgets/duel_table.dart';
-import '../widgets/knockout_table.dart';
-import '../widgets/krone_table.dart';
-import '../widgets/schnapsen_table.dart';
-import '../widgets/solo_table.dart';
 import '../widgets/table_code.dart';
-import '../widgets/whist_table.dart';
+
+/// Zeigt den gemeinsamen Tisch, bis der Mensch ihn verlässt.
+Future<void> showSharedTable(BuildContext context, LanSession session) =>
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => LanTableScreen(session: session)),
+    );
 
 /// Am gemeinsamen Tisch: Warteraum, Partie und Verbindungsprobleme.
 /// Übernimmt die [session] und beendet sie beim Verlassen.
@@ -185,7 +178,7 @@ class _LanTableScreenState extends State<LanTableScreen>
               problem: p,
               route: _session.route,
             ),
-            (_, final HostedTable g, _) => TableCodeScope(
+            (_, final HostedTableController g, _) => TableCodeScope(
               code: _session.code,
               child: _table(g),
             ),
@@ -204,7 +197,7 @@ class _LanTableScreenState extends State<LanTableScreen>
     },
   );
 
-  Widget _table(HostedTable game) {
+  Widget _table(HostedTableController game) {
     final leads = _session.leads;
     final banner = _session.reconnecting ? const _ReconnectBanner() : null;
     final nextRoundHint = leads
@@ -226,57 +219,12 @@ class _LanTableScreenState extends State<LanTableScreen>
           style: TextStyle(fontSize: 16),
         ),
     ];
-    return switch (game) {
-      final WhistController whist => WhistTable(
-        game: whist,
-        banner: banner,
-        nextRoundHint: nextRoundHint,
-        matchOverActions: matchOverActions,
-      ),
-      final DuelController duel => DuelTable(
-        game: duel,
-        banner: banner,
-        nextRoundHint: nextRoundHint,
-        matchOverActions: matchOverActions,
-      ),
-      final KnockoutController knockout => KnockoutTable(
-        game: knockout,
-        banner: banner,
-        nextRoundHint: nextRoundHint,
-        matchOverActions: matchOverActions,
-      ),
-      final SoloController solo => SoloTable(
-        game: solo,
-        banner: banner,
-        nextRoundHint: nextRoundHint,
-        matchOverActions: matchOverActions,
-      ),
-      final SchnapsenController schnapsen => SchnapsenTable(
-        game: schnapsen,
-        banner: banner,
-        nextRoundHint: nextRoundHint,
-        matchOverActions: matchOverActions,
-      ),
-      final ContractController schnapsen => ContractTable(
-        game: schnapsen,
-        banner: banner,
-        nextRoundHint: nextRoundHint,
-        matchOverActions: matchOverActions,
-      ),
-      final KroneController krone => KroneTable(
-        game: krone,
-        banner: banner,
-        nextRoundHint: nextRoundHint,
-        matchOverActions: matchOverActions,
-      ),
-      final LanController praesident => GameTable(
-        game: praesident,
-        banner: banner,
-        nextRoundHint: nextRoundHint,
-        matchOverActions: matchOverActions,
-      ),
-      _ => throw StateError('unbekannter Tisch: $game'),
-    };
+    return showTable(
+      game,
+      banner: banner,
+      nextRoundHint: nextRoundHint,
+      matchOverActions: matchOverActions,
+    );
   }
 }
 

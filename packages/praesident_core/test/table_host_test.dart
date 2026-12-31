@@ -22,7 +22,7 @@ class _Guest {
   final _helper = MediumBot();
 
   LobbyView? lobby;
-  TableSnapshot? table;
+  PraesidentSnapshot? table;
   Rejection? rejected;
   bool closed = false;
   final List<String> received = [];
@@ -40,7 +40,7 @@ class _Guest {
           lobby = l;
           table = null;
         case SnapshotMessage(:final body):
-          table = TableSnapshot.fromJson(body);
+          table = PraesidentSnapshot.fromJson(body);
           if (plays) act();
         case RejectedMessage(:final reason):
           rejected = reason;
@@ -428,7 +428,7 @@ void main() {
 
     ben.send(const HostCommand(HostAction.start));
     await _until(() => cora.table != null && table != null);
-    TableSnapshot shown() => TableSnapshot.fromJson(table!.body);
+    PraesidentSnapshot shown() => PraesidentSnapshot.fromJson(table!.body);
     expect(table!.youLead, isTrue);
     expect(shown().hand, isEmpty);
     // Für den Fernseher ist nichts gedreht.

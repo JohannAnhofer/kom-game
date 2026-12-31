@@ -2,8 +2,7 @@ import 'dart:math';
 
 import 'package:card_core/card_core.dart';
 
-import 'bits.dart';
-import 'bots.dart' show whistCode, whistDeckByCode;
+import 'trick_state.dart' show whistCode, whistDeckByCode;
 import 'knockout.dart';
 import 'rules.dart';
 

@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'protocol.dart';
 
 /// Wo eine Partie gerade steht.
@@ -38,4 +40,13 @@ abstract interface class MatchSnapshot {
   int? get toMove;
 
   Map<String, Object?> toJson();
+}
+
+/// Spieler mit dem höchsten Punktestand (bei Gleichstand mehrere).
+List<int> leadersByScore(List<int> scores) {
+  final best = scores.reduce(max);
+  return [
+    for (var p = 0; p < scores.length; p++)
+      if (scores[p] == best) p
+  ];
 }

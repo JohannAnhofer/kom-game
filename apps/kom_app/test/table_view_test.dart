@@ -1,14 +1,10 @@
-import 'dart:math';
-
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kom_app/app_settings.dart';
-import 'package:kom_app/game_controller.dart';
-import 'package:kom_app/table_controller.dart';
-import 'package:kom_app/widgets/game_table.dart';
+import 'package:kom_app/card_table_controller.dart';
+import 'package:kom_app/widgets/praesident_table.dart';
 import 'package:kom_app/widgets/playing_card.dart';
 import 'package:kom_app/widgets/seat_view.dart';
 import 'package:kom_app/widgets/table_view.dart';
-import 'package:kom_games/kom_games.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:praesident_core/praesident_core.dart' as core;
 
@@ -22,7 +18,7 @@ void main() {
       tester.view.physicalSize = size;
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
-      final game = GameController(const PraesidentSetup(), random: Random(1));
+      final game = await LocalPraesident.open(seed: 1, pace: () => 1);
       final deck = core.buildPacks(1);
       for (var i = 0; i < 4; i++) {
         game.pile.add(TablePlay(i, i, [deck[i]]));
