@@ -98,7 +98,7 @@ void main() {
     expect(laid.hands[0], hasLength(6));
     // 9 und 1 ohne Talon, gespritzt.
     expect(m.scores, [20, 0, 0]);
-    expect(m.phase, SchnapsenPhase.roundOver);
+    expect(m.phase, MatchPhase.roundOver);
     expect(m.toMove, isNull);
   });
 
@@ -196,7 +196,7 @@ void main() {
     _play(m, 'hB');
     m.layDown(1);
     expect(m.scores, [0, 24, 0, 24]);
-    expect(m.phase, SchnapsenPhase.matchOver);
+    expect(m.phase, MatchPhase.matchOver);
   });
 
   test('gleiches Ergebnis wie das Durchspielen aller Möglichkeiten', () {

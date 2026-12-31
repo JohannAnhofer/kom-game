@@ -7,14 +7,7 @@ import 'contract_board.dart';
 import 'contract_bots.dart';
 import 'contract_match.dart';
 import 'contract_snapshot.dart';
-import 'match.dart' show SchnapsenPhase;
 import 'rules.dart';
-
-/// Berechnet den Zug eines Bots.
-typedef ContractThinking = Future<ContractMove> Function(
-  ContractBot bot,
-  ContractView view,
-);
 
 /// Ein Zug im Spiel mit Ansagen. Eine Ansage nennt das Spiel, von der Hand mit
 /// [handSuffix], sonst steht dort „pass“.
@@ -73,30 +66,20 @@ class ContractMoveMessage extends MoveMessage {
 }
 
 /// Schnapsen mit Ansagen am gemeinsamen Tisch, zu dritt oder zu viert.
-class ContractGame extends TableGame {
+class ContractGame
+    extends CardGame<ContractMatch, ContractBot, ContractView, ContractMove> {
   const ContractGame(
     this.seats, {
-    required this.createBot,
-    this.think = _thinkNow,
-    this.resume,
+    required super.createBot,
+    super.think,
+    super.resume,
     this.other,
   });
 
   static const threeId = 'schnapsen3';
   static const fourId = 'schnapsen4';
 
-  static Future<ContractMove> _thinkNow(
-    ContractBot bot,
-    ContractView view,
-  ) async =>
-      bot.chooseMove(view);
-
   final ContractSeats seats;
-  final ContractBot Function() createBot;
-  final ContractThinking think;
-
-  /// Setzt eine gespeicherte Partie fort, statt eine neue zu beginnen.
-  final ContractMatch Function(Random random)? resume;
 
   /// Das Spiel mit anderer Spielerzahl und denselben Einstellungen; ohne es
   /// bleibt die Zahl der Plätze fest.
@@ -122,61 +105,28 @@ class ContractGame extends TableGame {
   Map<String, Object?> get rules => const {};
 
   @override
-  TableMatch begin(int size, Random random) => _ContractTableMatch(
-        resume?.call(random) ??
-            ContractMatch(
-              seats,
-              firstDealer: random.nextInt(seats.players),
-              random: random,
-            ),
-        [for (var i = 0; i < seats.players; i++) createBot()],
-        think,
-      );
-}
-
-class _ContractTableMatch extends TableMatch {
-  _ContractTableMatch(this._match, this._bots, this._think);
-
-  final ContractMatch _match;
-  final List<ContractBot> _bots;
-  final ContractThinking _think;
+  ContractMatch newMatch(int size, Random random) =>
+      ContractMatch(seats, firstDealer: random.nextInt(size), random: random);
 
   @override
-  void nextRound() => _match.startNextRound();
+  ContractView viewFor(ContractMatch match, int seat, ContractBot bot) =>
+      ContractView.of(match, seat);
 
   @override
-  bool get isRoundOver => _match.phase == SchnapsenPhase.roundOver;
+  void play(ContractMatch match, int seat, ContractMove move) =>
+      move.applyTo(match, seat);
 
   @override
-  bool get isOver => _match.phase == SchnapsenPhase.matchOver;
+  void receive(ContractMatch match, int seat, MoveMessage message) =>
+      ContractMoveMessage.parse(message).applyTo(match, seat);
 
   @override
-  MoveTime get time => (_match.roundNumber, _match.events.length);
+  Duration showTime(ContractEvent event) => contractShowTime(event);
 
   @override
-  int? get toMove => _match.toMove;
-
-  @override
-  Iterable<int> get awaited => [if (_match.toMove case final p?) p];
-
-  @override
-  void move(int seat, MoveMessage message) =>
-      ContractMoveMessage.parse(message).applyTo(_match, seat);
-
-  @override
-  Duration displayTime(int from) => _match.events
-      .skip(from)
-      .fold(Duration.zero, (time, e) => time + contractShowTime(e));
-
-  @override
-  Future<void Function()> think(int seat) async {
-    final move = await _think(_bots[seat], ContractView.of(_match, seat));
-    return () => move.applyTo(_match, seat);
-  }
-
-  @override
-  Map<String, Object?> view(int seat, List<SeatInfo> seats) =>
-      ContractSnapshot.of(_match, seats, seat).toJson();
+  ContractSnapshot snapshot(
+          ContractMatch match, List<SeatInfo> seats, int seat) =>
+      ContractSnapshot.of(match, seats, seat);
 }
 
 /// So lange zeigen die Geräte ein Ereignis, bevor es weitergeht.

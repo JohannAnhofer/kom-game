@@ -129,7 +129,7 @@ extension _Pack7 on KroneRound {
         if (choices.isEmpty) return;
         used();
         if (holder < 0) {
-          for (final cards in [_table, _pile, _heap]) {
+          for (final cards in [_trick.table, _pile, _heap]) {
             cards.remove(treasure);
           }
           _spent.remove(treasure);
@@ -206,10 +206,10 @@ extension _Pack7 on KroneRound {
         if (_swimmers.remove(owner)) _settle(owner);
       },
     ]);
-    if (!_table.contains(card)) return;
+    if (!_trick.table.contains(card)) return;
     _spent.add(card);
     _strike(owner, ability, owner, () {
-      _table.remove(card);
+      _trick.table.remove(card);
       _take(owner, ability, [card]);
     });
   }
@@ -220,7 +220,7 @@ extension _Pack7 on KroneRound {
       used();
       _strike(target, ability, player, lasting: true, () {
         if (!_canStay(card)) return;
-        _table.remove(card);
+        _trick.table.remove(card);
         _laid.add(Laid(target, card, ability, _stamp, owner: player));
         _events.add(KroneLaid(target, card));
       });
@@ -234,7 +234,7 @@ extension _Pack7 on KroneRound {
     final spot = _laid
         .where((l) => l.player == winner && l.ability == ability)
         .firstOrNull;
-    if (spot == null || _unmoved.contains(winner)) return;
+    if (spot == null || _lap.unmoved.contains(winner)) return;
     _laid.remove(spot);
     _events.add(KroneGone(winner, spot.card));
     _strike(winner, ability, spot.owner, lasting: true, () {
@@ -439,7 +439,7 @@ extension _Pack7 on KroneRound {
   /// Wartet ein Meuterer auf eine der Karten, die [player] gerade gelegt hat,
   /// bestimmt er, was sie tut.
   void _mutiny(int player, List<(Card, KroneAbility)> effects) {
-    if (_isShielded(player) || _unmoved.contains(player)) return;
+    if (_isShielded(player) || _lap.unmoved.contains(player)) return;
     for (final owner in _rivals(player)) {
       for (final laid in _ready(owner, KroneAbility.mutineer).toList()) {
         final hit = effects
@@ -488,7 +488,7 @@ extension _Pack7 on KroneRound {
   /// bewirken. Will er nicht, folgt [then]. Ob er gefragt wird.
   bool _offerDog(int player, _Step then) {
     const ability = KroneAbility.seaDog;
-    if (!isPlaying(player) || _dogAsked.contains(player)) return false;
+    if (!isPlaying(player) || _lap.dogAsked.contains(player)) return false;
     final dog = _laid
         .where(
           (l) =>
@@ -500,15 +500,15 @@ extension _Pack7 on KroneRound {
     if (dog == null) return false;
     final hampered = _isHampered(player);
     final now = situation(player);
-    _unmoved.add(player);
+    _lap.unmoved.add(player);
     final plays = _isSilenced(player) || _isResting(player)
         ? const <KronePlay>[]
         : situation(player).plays(_hands[player]);
-    _unmoved.remove(player);
+    _lap.unmoved.remove(player);
     // Kann er auch mit ihm nichts legen, ist er nicht dran.
     if (plays.isEmpty) return false;
     final helps = hampered || plays.any((p) => now.readings(p.cards).isEmpty);
-    _dogAsked.add(player);
+    _lap.dogAsked.add(player);
     _ask(
       KroneQuestion(
         player,
@@ -522,7 +522,7 @@ extension _Pack7 on KroneRound {
       (choices) {
         if (choices.isEmpty) return then();
         _useItem(dog);
-        _unmoved.add(player);
+        _lap.unmoved.add(player);
         _events.add(KroneFeat(player, ability));
         _turnTo(player);
       },
@@ -625,7 +625,7 @@ extension _Pack7 on KroneRound {
     if (_echoOn(player) case final by? when !_isShielded(player)) {
       return _turnAround(acting, by, KroneAbility.echo);
     }
-    if (_unmoved.contains(player)) return then();
+    if (_lap.unmoved.contains(player)) return then();
     for (final by in _rivals(player)) {
       final item = _ready(by, KroneAbility.ricochet)
           .where((l) => (l.strings[player] ?? 0) > 0)

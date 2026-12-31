@@ -11,6 +11,7 @@ import 'die_view.dart';
 import 'krone_figures.dart';
 import 'krone_question.dart';
 import 'player_picture.dart';
+import 'game_table.dart';
 import 'playing_card.dart';
 import 'round_log_sheet.dart';
 import 'seat_view.dart';
@@ -28,67 +29,53 @@ String packsInWords(List<int> packs) => packs.length == 1
       );
 
 /// Die Spielfläche einer Partie Kingsrush.
-class KroneTable extends StatelessWidget {
+class KroneTable extends GameTable<KroneController> {
   const KroneTable({
     super.key,
-    required this.game,
-    required this.matchOverActions,
-    this.nextRoundHint,
-    this.banner,
+    required super.game,
+    required super.matchOverActions,
+    super.nextRoundHint,
+    super.banner,
   });
-
-  final KroneController game;
-
-  /// Tasten unter dem Endstand.
-  final List<Widget> matchOverActions;
-
-  /// Steht statt der Taste „Nächste Runde“, wenn jemand anderes sie startet.
-  final String? nextRoundHint;
-
-  /// Hinweis über dem Tisch, z. B. wenn die Verbindung weg ist.
-  final Widget? banner;
 
   int get _human => game.human;
 
   @override
-  Widget build(BuildContext context) => ListenableBuilder(
-    listenable: game,
-    builder: (context, _) => TableScaffold(
-      game: game,
-      title: tr(
-        'Runde ${game.roundNumber} von ${game.rules.rounds}',
-        'Round ${game.roundNumber} of ${game.rules.rounds}',
-      ),
-      banner: banner,
-      table: TableView(
-        // Neue Partie, neuer Tisch.
-        key: ObjectKey(game),
-        game: game,
-        seatLook: _seat,
-        corners: [if (_hasEffects) _EffectsCorner(game: game)],
-      ),
-      panel: _panel(),
-      scores: Column(
-        children: [
-          _ScoreTable(game: game, byScore: true),
-          if (_effects case final effects when effects.isNotEmpty)
-            _Lines(tr('Was gerade wirkt', 'Current effects'), effects),
-          if (game.log.isNotEmpty)
-            _Lines(tr('Diese Runde', 'This round'), game.log.reversed),
-        ],
-      ),
-      prompt: _prompt,
-      onInspect: (card) => showKroneCard(
-        context,
-        card,
-        game.lookOf(card)!,
-        spent: game.isSpent(card),
-        idle: game.isIdle(card),
-        learned: game.situation.learned[card] ?? const [],
-      ),
-      actions: _actions(context),
-      onLog: () => _showLog(context),
+  Widget buildTable(BuildContext context) => TableScaffold(
+    game: game,
+    title: tr(
+      'Runde ${game.roundNumber} von ${game.rules.rounds}',
+      'Round ${game.roundNumber} of ${game.rules.rounds}',
     ),
+    banner: banner,
+    table: TableView(
+      // Neue Partie, neuer Tisch.
+      key: ObjectKey(game),
+      game: game,
+      seatLook: _seat,
+      corners: [if (_hasEffects) _EffectsCorner(game: game)],
+    ),
+    panel: _panel(),
+    scores: Column(
+      children: [
+        _ScoreTable(game: game, byScore: true),
+        if (_effects case final effects when effects.isNotEmpty)
+          _Lines(tr('Was gerade wirkt', 'Current effects'), effects),
+        if (game.log.isNotEmpty)
+          _Lines(tr('Diese Runde', 'This round'), game.log.reversed),
+      ],
+    ),
+    prompt: _prompt,
+    onInspect: (card) => showKroneCard(
+      context,
+      card,
+      game.lookOf(card)!,
+      spent: game.isSpent(card),
+      idle: game.isIdle(card),
+      learned: game.situation.learned[card] ?? const [],
+    ),
+    actions: _actions(context),
+    onLog: () => _showLog(context),
   );
 
   void _showLog(BuildContext context) =>
@@ -183,10 +170,7 @@ class KroneTable extends StatelessWidget {
         if (game.canJumpIn) {
           return tr('Jägerin jetzt möglich', 'Huntress possible now');
         }
-        final p = game.active;
-        return p == null || p == _human
-            ? ''
-            : tr('${game.nameOf(p)} ist dran', "It's ${game.nameOf(p)}'s turn");
+        return waitingPrompt;
     }
   }
 
@@ -223,8 +207,7 @@ class KroneTable extends StatelessWidget {
   }
 
   List<Widget> _actions(BuildContext context) {
-    if (game.stage == TableStage.roundOver ||
-        game.stage == TableStage.matchOver) {
+    if (game.isRoundOver) {
       return [LogButton(onPressed: () => _showLog(context))];
     }
     if (game.givesAlms) {
@@ -232,10 +215,7 @@ class KroneTable extends StatelessWidget {
         FilledButton(
           onPressed: game.selected.isEmpty
               ? null
-              : () {
-                  thumpHaptic(context);
-                  game.giveSelected();
-                },
+              : thump(context, game.giveSelected),
           child: Text(tr('Schenken', 'Give away')),
         ),
       ];
@@ -243,10 +223,7 @@ class KroneTable extends StatelessWidget {
     if (game.canPrevent) {
       return [
         FilledButton(
-          onPressed: () {
-            thumpHaptic(context);
-            game.prevent();
-          },
+          onPressed: thump(context, game.prevent),
           child: Text(tr('Verhindern', 'Prevent')),
         ),
       ];
@@ -256,21 +233,13 @@ class KroneTable extends StatelessWidget {
       return [
         if (question.optional && no.isNotEmpty) ...[
           OutlinedButton(
-            onPressed: () {
-              tickHaptic(context);
-              game.decline();
-            },
+            onPressed: tick(context, game.decline),
             child: Text(no),
           ),
           const SizedBox(width: 10),
         ],
         FilledButton(
-          onPressed: game.canAnswer
-              ? () {
-                  thumpHaptic(context);
-                  game.answer();
-                }
-              : null,
+          onPressed: game.canAnswer ? thump(context, game.answer) : null,
           child: Text(yes),
         ),
       ];
@@ -289,22 +258,12 @@ class KroneTable extends StatelessWidget {
     }
     return [
       OutlinedButton(
-        onPressed: game.canPass
-            ? () {
-                tickHaptic(context);
-                game.pass();
-              }
-            : null,
+        onPressed: game.canPass ? tick(context, game.pass) : null,
         child: Text(tr('Passen', 'Pass')),
       ),
       const SizedBox(width: 10),
       FilledButton(
-        onPressed: game.canPlay
-            ? () {
-                thumpHaptic(context);
-                game.playSelected();
-              }
-            : null,
+        onPressed: game.canPlay ? thump(context, game.playSelected) : null,
         child: Text(tr('Legen', 'Play')),
       ),
     ];
@@ -312,8 +271,7 @@ class KroneTable extends StatelessWidget {
 
   /// Tafel über dem Tisch für Tausch, Startwurf und Wertung.
   Widget? _panel() {
-    if (game.stage == TableStage.roundOver ||
-        game.stage == TableStage.matchOver) {
+    if (game.isRoundOver) {
       return TablePanel(
         child: _ResultPanel(
           game: game,

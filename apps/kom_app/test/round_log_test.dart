@@ -1,26 +1,25 @@
 import 'dart:math';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kom_app/hosted_table_controller.dart';
 import 'package:kom_app/app_settings.dart';
 import 'package:kom_app/duel_controller.dart';
-import 'package:kom_app/game_controller.dart';
 import 'package:kom_app/knockout_controller.dart';
 import 'package:kom_app/krone_controller.dart';
-import 'package:kom_app/lan/lan_controller.dart';
+import 'package:kom_app/praesident_controller.dart';
 import 'package:kom_app/log_pdf.dart';
 import 'package:kom_app/round_log.dart';
 import 'package:kom_app/solo_controller.dart';
-import 'package:kom_app/table_controller.dart';
+import 'package:kom_app/card_table_controller.dart';
 import 'package:kom_app/theme.dart';
 import 'package:kom_app/whist_controller.dart';
 import 'package:kom_app/widgets/duel_table.dart';
-import 'package:kom_app/widgets/game_table.dart';
+import 'package:kom_app/widgets/praesident_table.dart';
 import 'package:kom_app/widgets/knockout_table.dart';
 import 'package:kom_app/widgets/krone_table.dart';
 import 'package:kom_app/widgets/playing_card.dart';
 import 'package:kom_app/widgets/solo_table.dart';
 import 'package:kom_app/widgets/whist_table.dart';
-import 'package:kom_games/kom_games.dart';
 import 'package:krone_core/krone_core.dart' as krone;
 import 'package:material_ui/material_ui.dart';
 import 'package:praesident_core/praesident_core.dart' as praesident;
@@ -58,7 +57,7 @@ class _Match {
     required this.nextRound,
   });
 
-  final HostedTable game;
+  final HostedTableController game;
   final Widget table;
   final Map<String, Object?> Function() snapshot;
 
@@ -201,12 +200,16 @@ _Match _praesidentMatch() {
     }
   }
 
-  praesident.TableSnapshot table() =>
-      praesident.TableSnapshot.of(match, _seats(8), 0);
-  final game = LanController(first: table(), send: (_) {}, pace: _noPace);
+  praesident.PraesidentSnapshot table() =>
+      praesident.PraesidentSnapshot.of(match, _seats(8), 0);
+  final game = PraesidentController(
+    first: table(),
+    send: (_) {},
+    pace: _noPace,
+  );
   return _Match(
     game: game,
-    table: GameTable(game: game, matchOverActions: const []),
+    table: PraesidentTable(game: game, matchOverActions: const []),
     snapshot: () => table().toJson(),
     move: () {
       final round = match.round;
@@ -319,6 +322,13 @@ void _expectText(List<Object> texts) {
         : find.text(text as String);
     expect(finder, findsWidgets, reason: '$text');
   }
+}
+
+void _playFirst(PraesidentController game) {
+  game.selected
+    ..clear()
+    ..addAll(game.legalPlays.first.cards);
+  game.playSelected();
 }
 
 void main() {
@@ -530,12 +540,7 @@ void main() {
   testWidgets('allein mit der KI steht der ganze eigene Tausch da', (
     tester,
   ) async {
-    final game = GameController(
-      const GameSetup(),
-      random: Random(5),
-      pace: _noPace,
-      think: (bot, view) async => bot.chooseMove(view),
-    );
+    final game = await LocalPraesident.open();
     var exchanges = 0;
     for (var i = 0; i < 200000 && game.roundNumber < 8; i++) {
       await tester.pump(const Duration(milliseconds: 1));
@@ -543,12 +548,13 @@ void main() {
         case TableStage.yourTurn:
           game.legalPlays.isEmpty || i.isEven && game.canPass
               ? game.pass()
-              : game.submitPlay(game.legalPlays.first.cards);
+              : _playFirst(game);
         case TableStage.returnCards:
           game.sortedHand.take(game.returnCount).toList().forEach(game.toggle);
           final given = game.selected.toList();
           expect(game.roundLogs.last.opening, hasLength(1));
           game.returnSelected();
+          await tester.pump();
           final [_, (text, cards)] = game.roundLogs.last.opening;
           expect(text, 'Du gibst zurück');
           expect(cards, given);
@@ -569,7 +575,7 @@ void main() {
           ];
           expect(played, [
             for (final e
-                in game.round!.events.whereType<praesident.PlayedEvent>())
+                in game.table.events.whereType<praesident.PlayedEvent>())
               ...e.combination.cards,
           ]);
           game.nextRound();

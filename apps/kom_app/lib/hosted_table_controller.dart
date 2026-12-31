@@ -8,14 +8,15 @@ import 'card_table_controller.dart';
 /// Ein Tisch, dessen Partie immer eine Tischleitung führt, auf diesem Gerät
 /// oder bei einem Gastgeber im WLAN. Hier werden ihre Stände [S] nacheinander
 /// abgespielt und die eigenen Züge verschickt.
-abstract class HostedTableController<S> extends CardTableController
-    implements HostedTable {
+abstract class HostedTableController<S extends MatchSnapshot>
+    extends CardTableController {
   HostedTableController({
     required S first,
     required this.send,
     this.onNextRound,
     this.onRoundEnd,
     super.pace = CardTableController.normalPace,
+    super.quickSelect = CardTableController.always,
     super.watching,
   }) {
     received = first;
@@ -30,7 +31,7 @@ abstract class HostedTableController<S> extends CardTableController
 
   /// Wird aufgerufen, sobald das Ende einer Runde zu sehen ist. Kommt dabei
   /// noch ein neuer Stand, auch mehrmals.
-  final void Function(S table)? onRoundEnd;
+  final void Function(MatchSnapshot table)? onRoundEnd;
 
   /// Der neueste Stand, der schon in Arbeit ist.
   @protected
@@ -48,7 +49,7 @@ abstract class HostedTableController<S> extends CardTableController
   /// schon abgespielt ist.
   List<S> get playedRounds => [
     for (final MapEntry(:key, :value) in _finished.entries)
-      if (key != roundOf(shown)) value,
+      if (key != shown.roundNumber) value,
     shown,
   ];
 
@@ -60,6 +61,15 @@ abstract class HostedTableController<S> extends CardTableController
   bool get isUpToDate => !_busy && !_sent;
   bool _sent = false;
   int? _round;
+
+  /// Der Anfang der Runde wurde schon angesagt.
+  bool _introduced = false;
+
+  /// Der Mensch hat bestätigt, was in dieser Runde vor dem Spielen kam.
+  bool _confirmed = false;
+
+  /// Die Karten sind schon ausgeteilt, auch wenn die Runde noch nicht läuft.
+  bool _dealt = false;
   int _seenEvents = 0;
 
   /// Verbindungsstand der Plätze, gilt sofort.
@@ -71,21 +81,17 @@ abstract class HostedTableController<S> extends CardTableController
   @protected
   S parse(Map<String, Object?> body);
 
-  @protected
-  List<SeatInfo> seatsOf(S table);
-
-  @protected
-  int roundOf(S table);
-
-  /// Alle Ereignisse der laufenden Runde von Anfang an.
-  @protected
-  List<Object> eventsOf(S table);
-
   /// Richtet den schon abgeräumten Tisch für eine neue Runde ein.
   @protected
   void setUpRound(S table);
 
-  /// Sagt an, wie die neue Runde beginnt. Entfällt, wenn sie schon läuft.
+  /// Ob erst noch etwas zu sehen ist, bis der Mensch es schließt, siehe
+  /// [release]. Stellt es in diesem Fall gleich auf den Tisch.
+  @protected
+  bool holdsBack(S table) => false;
+
+  /// Sagt an, wie die neue Runde beginnt, sobald alle Karten verteilt sind.
+  /// Entfällt, wenn sie schon läuft.
   @protected
   void introduceRound(S table);
 
@@ -96,11 +102,18 @@ abstract class HostedTableController<S> extends CardTableController
   /// Ob die Runde in [table] schon läuft. Wer dann dazukommt, sieht sofort den
   /// jetzigen Stand statt des ganzen Verlaufs.
   @protected
-  bool isUnderWay(S table) => eventsOf(table).isNotEmpty;
+  bool isUnderWay(S table) => table.events.isNotEmpty;
 
   /// Alles ist abgespielt: Ruft [awaitMove] oder [endRound] auf.
   @protected
-  void settle(S table);
+  void settle(S table) {
+    if (table.phase == MatchPhase.playing) {
+      awaitMove(table.toMove);
+      if (table.events.isNotEmpty) message = null;
+    } else {
+      endRound(matchOver: table.phase == MatchPhase.matchOver);
+    }
+  }
 
   // --- Gemeinsames ---------------------------------------------------------
 
@@ -108,7 +121,7 @@ abstract class HostedTableController<S> extends CardTableController
   int get playerCount => _seats.length;
 
   @override
-  int get roundNumber => roundOf(received);
+  int get roundNumber => received.roundNumber;
 
   @override
   String nameOf(int player) =>
@@ -131,6 +144,10 @@ abstract class HostedTableController<S> extends CardTableController
   @override
   void taunt(Taunt taunt) => send(TauntMessage(taunt));
 
+  /// Der Zeitpunkt, auf den sich ein Zug gerade bezieht.
+  @protected
+  MoveTime get now => (received.roundNumber, received.events.length);
+
   /// Verschickt einen Zug. Bis zur Antwort der Tischleitung ist kein zweiter
   /// möglich.
   @protected
@@ -138,7 +155,7 @@ abstract class HostedTableController<S> extends CardTableController
     stage = TableStage.watching;
     _sent = true;
     notifyListeners();
-    send(move((roundOf(received), eventsOf(received).length)));
+    send(move(now));
   }
 
   @override
@@ -146,11 +163,10 @@ abstract class HostedTableController<S> extends CardTableController
     if (stage == TableStage.roundOver) onNextRound?.call();
   }
 
-  @override
   void receive(Map<String, Object?> body) => _update(parse(body));
 
   void _update(S table) {
-    _seats = seatsOf(table);
+    _seats = table.seats;
     _waiting.add(table);
     if (_busy) {
       notifyListeners();
@@ -164,30 +180,49 @@ abstract class HostedTableController<S> extends CardTableController
     received = table;
     _busy = true;
     _sent = false;
-    if (roundOf(table) != _round) _beginRound(table);
-    final events = eventsOf(table);
-    events.skip(_seenEvents).forEach(enqueue);
-    _seenEvents = events.length;
+    if (table.roundNumber != _round) _beginRound(table);
+    if (!_confirmed && holdsBack(table)) {
+      _dealt = true;
+      notifyListeners();
+      return;
+    }
+    if (table.phase == MatchPhase.exchange) {
+      _dealt = true;
+    } else if (!_introduced) {
+      _introduced = true;
+      introduceRound(table);
+      addDealSteps(shuffle: !_dealt);
+    }
+    table.events.skip(_seenEvents).forEach(enqueue);
+    _seenEvents = table.events.length;
     runSteps();
   }
 
+  /// Schließt, was [holdsBack] gezeigt hat, und macht mit demselben Stand
+  /// weiter.
+  @protected
+  void release() {
+    _confirmed = true;
+    freshCards = const {};
+    _waiting.addFirst(received);
+    _next();
+  }
+
   void _beginRound(S table) {
-    final events = eventsOf(table);
     final joinedMidRound = _round == null && isUnderWay(table);
-    _round = roundOf(table);
+    _round = table.roundNumber;
+    _introduced = _confirmed = joinedMidRound;
+    _dealt = false;
     clearTable();
     shown = table;
     _seenEvents = 0;
-    beginTalk(roundOf(table));
+    beginTalk(table.roundNumber);
     setUpRound(table);
     if (joinedMidRound) {
-      events.forEach(enqueue);
+      table.events.forEach(enqueue);
       skipSteps();
-      _seenEvents = events.length;
-      return;
+      _seenEvents = table.events.length;
     }
-    introduceRound(table);
-    addDealSteps();
   }
 
   @protected
@@ -201,7 +236,7 @@ abstract class HostedTableController<S> extends CardTableController
     stage = matchOver ? TableStage.matchOver : TableStage.roundOver;
     active = null;
     message = null;
-    _finished[roundOf(received)] = received;
+    _finished[received.roundNumber] = received;
     onRoundEnd?.call(received);
   }
 

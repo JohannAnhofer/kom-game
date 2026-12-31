@@ -7,6 +7,7 @@ import '../card_table_controller.dart';
 import '../solo_controller.dart';
 import '../theme.dart';
 import 'player_picture.dart';
+import 'game_table.dart';
 import 'playing_card.dart';
 import 'seat_view.dart';
 import 'table_corner.dart';
@@ -77,25 +78,14 @@ String soloHint(core.SoloCall call) => switch (call) {
 };
 
 /// Die Spielfläche einer Partie Solo-Whist.
-class SoloTable extends StatelessWidget {
+class SoloTable extends GameTable<SoloController> {
   const SoloTable({
     super.key,
-    required this.game,
-    required this.matchOverActions,
-    this.nextRoundHint,
-    this.banner,
+    required super.game,
+    required super.matchOverActions,
+    super.nextRoundHint,
+    super.banner,
   });
-
-  final SoloController game;
-
-  /// Tasten unter dem Endstand.
-  final List<Widget> matchOverActions;
-
-  /// Steht statt der Taste „Nächste Runde“, wenn jemand anderes sie startet.
-  final String? nextRoundHint;
-
-  /// Hinweis über dem Tisch, z. B. wenn die Verbindung weg ist.
-  final Widget? banner;
 
   int get _human => game.human;
 
@@ -114,48 +104,45 @@ class SoloTable extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) => ListenableBuilder(
-    listenable: game,
-    builder: (context, _) => TableScaffold(
+  Widget buildTable(BuildContext context) => TableScaffold(
+    game: game,
+    title: _playing
+        ? _running
+        : tr(
+            'Runde ${game.countedRound} von ${game.rules.rounds}',
+            'Round ${game.countedRound} of ${game.rules.rounds}',
+          ),
+    banner: _banner,
+    table: TableView(
+      // Neue Partie, neuer Tisch.
+      key: ObjectKey(game),
       game: game,
-      title: _playing
-          ? _running
-          : tr(
-              'Runde ${game.countedRound} von ${game.rules.rounds}',
-              'Round ${game.countedRound} of ${game.rules.rounds}',
-            ),
-      banner: _banner,
-      table: TableView(
-        // Neue Partie, neuer Tisch.
-        key: ObjectKey(game),
-        game: game,
-        seatLook: _seat,
-        apart: true,
-        highlighted: game.winning?.id,
-        corners: [
-          if (_playing)
-            TrumpCorner(trump: game.board.trump)
-          else
-            _TurnUpCorner(card: game.board.turnUp),
-          if (_playing) _GoalCorner(game: game),
-        ],
-      ),
-      panel: switch (game.stage) {
-        TableStage.roundOver || TableStage.matchOver => TablePanel(
-          child: _ResultPanel(game: game, matchOverActions: matchOverActions),
-        ),
-        _ when game.canCall => TablePanel(
-          // Damit im Querformat alles ohne Scrollen zu sehen ist.
-          maxWidth: 560,
-          child: _CallPanel(game: game),
-        ),
-        _ => null,
-      },
-      scores: _Scores(game: game, withRound: false),
-      prompt: _prompt,
-      actions: _actions(context),
-      onLog: () => showSoloLog(context, game),
+      seatLook: _seat,
+      apart: true,
+      highlighted: game.winning?.id,
+      corners: [
+        if (_playing)
+          TrumpCorner(trump: game.board.trump)
+        else
+          _TurnUpCorner(card: game.board.turnUp),
+        if (_playing) _GoalCorner(game: game),
+      ],
     ),
+    panel: switch (game.stage) {
+      TableStage.roundOver || TableStage.matchOver => TablePanel(
+        child: _ResultPanel(game: game, matchOverActions: matchOverActions),
+      ),
+      _ when game.canCall => TablePanel(
+        // Damit im Querformat alles ohne Scrollen zu sehen ist.
+        maxWidth: 560,
+        child: _CallPanel(game: game),
+      ),
+      _ => null,
+    },
+    scores: _Scores(game: game, withRound: false),
+    prompt: _prompt,
+    actions: _actions(context),
+    onLog: () => _showLog(context),
   );
 
   Widget? get _banner {
@@ -166,31 +153,16 @@ class SoloTable extends StatelessWidget {
     return Column(mainAxisSize: MainAxisSize.min, children: [banner!, open]);
   }
 
+  void _showLog(BuildContext context) => showSoloLog(context, game);
+
   List<Widget> _actions(BuildContext context) {
-    void Function() thump(void Function() action) => () {
-      thumpHaptic(context);
-      action();
-    };
-    final log = LogButton(onPressed: () => showSoloLog(context, game));
-    // Neben dem Hinweis statt auf der Tafel: Im Querformat müsste man dort
-    // erst zur Taste scrollen.
-    if (game.stage == TableStage.roundOver) {
-      return [
-        log,
-        if (nextRoundHint == null) ...[
-          const SizedBox(width: 6),
-          FilledButton(
-            onPressed: game.nextRound,
-            child: Text(tr('Nächste Runde', 'Next round')),
-          ),
-        ],
-      ];
+    if (game.isRoundOver) {
+      return roundOverActions(onLog: () => _showLog(context));
     }
-    if (game.stage == TableStage.matchOver) return [log];
     if (game.canCall) {
       return [
         FilledButton(
-          onPressed: thump(game.call),
+          onPressed: thump(context, game.call),
           child: Text(switch (game.chosen) {
             null => tr('Passen', 'Pass'),
             core.SoloCall.cop => tr('Mitgehen', 'Accept'),
@@ -205,16 +177,13 @@ class SoloTable extends StatelessWidget {
           if (suit != game.board.turnUp.suit)
             TrumpButton(
               suit: suit,
-              onPressed: thump(() => game.nameTrump(suit)),
+              onPressed: thump(context, () => game.nameTrump(suit)),
             ),
       ];
     }
     return [
       if (_playing)
-        FilledButton(
-          onPressed: game.selected.isEmpty ? null : thump(game.playSelected),
-          child: Text(tr('Legen', 'Play')),
-        ),
+        playButton(context, game.selected.isEmpty ? null : game.playSelected),
     ];
   }
 
@@ -240,36 +209,24 @@ class SoloTable extends StatelessWidget {
       return tr('Wähle deinen Trumpf', 'Choose your trumps');
     }
     if (game.canSelect) {
-      if (game.selected.isNotEmpty) {
-        return tr('Noch einmal tippen zum Legen', 'Tap again to play');
-      }
-      final led = game.board.led;
-      if (led == null) return tr('Du spielst an', 'You lead');
-      if (game.hand.any((c) => c.suit == led)) {
-        return tr(
-          'Bediene ${suitName(led)}',
-          'Follow suit: ${suitName(led).toLowerCase()}',
-        );
-      }
-      return game.board.trump == core.Suit.none
-          ? tr(
-              'Kein ${suitName(led)}: abwerfen',
-              'No ${suitName(led).toLowerCase()}: discard',
+      return game.selected.isEmpty
+          ? followPrompt(
+              game.led?.suit,
+              hasTrumps: game.board.trump != core.Suit.none,
             )
-          : tr(
-              'Kein ${suitName(led)}: trumpfen oder abwerfen',
-              'No ${suitName(led).toLowerCase()}: trump or discard',
-            );
+          : tapAgainPrompt;
     }
-    if (game.message case final message?) return message;
     final p = game.active;
-    if (p == null || p == _human) return '';
-    return game.board.step == core.SoloStep.nameTrump
-        ? tr(
-            '${game.nameOf(p)} bestimmt den Trumpf',
-            '${game.nameOf(p)} is choosing trumps',
-          )
-        : tr('${game.nameOf(p)} ist dran', "It's ${game.nameOf(p)}'s turn");
+    if (game.message == null &&
+        game.board.step == core.SoloStep.nameTrump &&
+        p != null &&
+        p != _human) {
+      return tr(
+        '${game.nameOf(p)} bestimmt den Trumpf',
+        '${game.nameOf(p)} is choosing trumps',
+      );
+    }
+    return waitingPrompt;
   }
 
   SeatLook _seat(int player) {

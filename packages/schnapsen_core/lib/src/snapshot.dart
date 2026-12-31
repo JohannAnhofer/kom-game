@@ -7,7 +7,7 @@ import 'rules.dart';
 /// Alles, was ein Spieler von der laufenden Partie sehen darf. Der Empfänger
 /// ist immer Platz 0. Die Handkarten des Gegners sind nie enthalten, was er
 /// gezogen hat, erst nach der Runde.
-class SchnapsenSnapshot {
+class SchnapsenSnapshot implements MatchSnapshot {
   SchnapsenSnapshot({
     required this.seats,
     required this.roundNumber,
@@ -63,7 +63,7 @@ class SchnapsenSnapshot {
               SeatInfo.fromJson((s as Map).cast()),
           ],
           roundNumber: json['round']! as int,
-          phase: SchnapsenPhase.values.byName(json['phase']! as String),
+          phase: MatchPhase.values.byName(json['phase']! as String),
           scores: (json['scores']! as List).cast<int>().toList(),
           dealer: json['dealer']! as int,
           turnUp: schnapsenDeck[json['turnUp']! as int],
@@ -94,9 +94,12 @@ class SchnapsenSnapshot {
         ),
       );
 
+  @override
   final List<SeatInfo> seats;
+  @override
   final int roundNumber;
-  final SchnapsenPhase phase;
+  @override
+  final MatchPhase phase;
 
   /// Eigene Punkte und die des Gegners.
   final List<int> scores;
@@ -107,7 +110,9 @@ class SchnapsenSnapshot {
   final List<Card> hand;
 
   /// Alle Ereignisse der laufenden Runde von Anfang an.
+  @override
   final List<SchnapsenEvent> events;
+  @override
   final int? toMove;
 
   /// Was im Talon liegen geblieben ist, die offene Trumpfkarte zuletzt; `null`,
@@ -134,6 +139,7 @@ class SchnapsenSnapshot {
     return cards;
   }
 
+  @override
   Map<String, Object?> toJson() => {
         'seats': [for (final s in seats) s.toJson()],
         'round': roundNumber,

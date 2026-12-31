@@ -4,8 +4,8 @@ import 'package:material_ui/material_ui.dart';
 import '../app_settings.dart';
 import '../lan/lan_session.dart';
 import '../theme.dart';
+import '../widgets/join_form.dart';
 import 'home_screen.dart';
-import 'lan_table_screen.dart';
 import 'picture_screen.dart';
 
 /// Startseite für Mitspieler ohne App: Der Browser hat diese Seite vom Handy
@@ -20,48 +20,12 @@ class BrowserGuestScreen extends StatefulWidget {
   State<BrowserGuestScreen> createState() => _BrowserGuestScreenState();
 }
 
-class _BrowserGuestScreenState extends State<BrowserGuestScreen> {
-  final _name = TextEditingController();
-  bool _loaded = false;
-  String? _error;
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    final settings = SettingsScope.of(context);
-    if (_loaded) return;
-    _loaded = true;
-    _name.text = settings.playerName;
-  }
-
-  @override
-  void dispose() {
-    _name.dispose();
-    super.dispose();
-  }
-
+class _BrowserGuestScreenState extends State<BrowserGuestScreen>
+    with TakesSeat {
   void _join() {
-    final settings = SettingsScope.of(context)..playerName = _name.text;
-    final missing = settings.playerName.isEmpty;
-    setState(
-      () => _error = missing
-          ? tr('Gib zuerst deinen Namen ein', 'Enter your name first')
-          : null,
-    );
-    if (missing) return;
-    FocusScope.of(context).unfocus();
     final host = widget.host ?? Uri.base;
-    final session = LanSession.join(
-      name: settings.playerName,
-      token: settings.deviceToken,
-      picture: settings.playerPicture,
-      address: host.host,
-      port: host.port,
-      pace: () => settings.pace.factor,
-      quickSelect: () => settings.quickSelect,
-    );
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(builder: (_) => LanTableScreen(session: session)),
+    takeSeat(
+      (player) => LanSession.join(player, address: host.host, port: host.port),
     );
   }
 
@@ -100,14 +64,14 @@ class _BrowserGuestScreenState extends State<BrowserGuestScreen> {
                       children: [
                         Expanded(
                           child: TextField(
-                            controller: _name,
+                            controller: nameField,
                             textCapitalization: TextCapitalization.words,
                             autocorrect: false,
                             textInputAction: TextInputAction.go,
                             onSubmitted: (_) => _join(),
                             decoration: InputDecoration(
                               labelText: tr('Dein Name', 'Your name'),
-                              errorText: _error,
+                              errorText: nameError,
                               filled: true,
                               fillColor: KomColors.room.withValues(alpha: 0.72),
                               border: const OutlineInputBorder(),

@@ -4,6 +4,7 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kom_app/hosted_table_controller.dart';
 import 'package:kom_app/app_settings.dart';
 import 'package:kom_app/card_table_controller.dart';
 import 'package:kom_app/contract_controller.dart';
@@ -162,7 +163,7 @@ Future<void> _check(
   ];
   Map<String, Object?> view() => match.view(seats, watching ? players : 0);
 
-  final HostedTable game;
+  final HostedTableController game;
   final Widget table;
   if (players == 2) {
     final duel = SchnapsenController(

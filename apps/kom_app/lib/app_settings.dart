@@ -7,6 +7,7 @@ import 'package:kom_games/kom_games.dart';
 import 'package:praesident_core/praesident_core.dart' as core;
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'lan/table_player.dart';
 import 'player_photo.dart';
 import 'theme.dart';
 
@@ -53,18 +54,12 @@ class AppSettings extends ChangeNotifier {
     };
     ownImage = imageOfPicture(_playerPicture);
     _onlineTable = _json('onlineTable', _OnlineTable.fromJson);
-    _setup = _json('setup', GameSetup.fromJson) ?? const GameSetup();
-    _savedGame = _json('savedGame', SavedGame.fromJson);
     _game = _enum('game', GameKind.values, GameKind.praesident);
-    _whistSetup =
-        _json('whistSetup', WhistSetup.fromJson) ?? const WhistSetup();
-    _savedWhist = _json('savedWhist', SavedWhist.fromJson);
-    _schnapsenSetup =
-        _json('schnapsenSetup', SchnapsenSetup.fromJson) ??
-        const SchnapsenSetup();
-    _savedSchnapsen = _json('savedSchnapsen', SavedSchnapsen.fromJson);
-    _kroneSetup = _json('kroneSetup', KroneSetup.fromJson) ?? KroneSetup();
-    _savedKrone = _json('savedKrone', SavedKrone.fromJson);
+    for (final kind in GameKind.values) {
+      final (setupKey, savedKey) = _keys(kind);
+      _setups[kind] = _json(setupKey, kind.readSetup) ?? kind.defaultSetup;
+      _saved[kind] = _json(savedKey, kind.readSaved);
+    }
   }
 
   static Future<AppSettings> load() async =>
@@ -182,69 +177,52 @@ class AppSettings extends ChangeNotifier {
   GameKind get game => _game;
   set game(GameKind v) => _store('game', (_game = v).name);
 
-  /// Das gewählte Spiel mit seinen Regeln, für einen gemeinsamen Tisch.
-  TableSetup get tableSetup => switch (game) {
-    GameKind.praesident => TableSetup.praesident(setup),
-    GameKind.whist => TableSetup.whist(whistSetup),
-    GameKind.schnapsen => TableSetup.schnapsen(schnapsenSetup),
-    GameKind.krone => TableSetup.krone(kroneSetup),
+  /// Unter diesen Namen liegen die Regeln und der Spielstand eines Spiels auf
+  /// dem Gerät. Sie bleiben, damit angefangene Partien ein Update überstehen.
+  static (String, String) _keys(GameKind kind) => switch (kind) {
+    GameKind.praesident => ('setup', 'savedGame'),
+    GameKind.whist => ('whistSetup', 'savedWhist'),
+    GameKind.schnapsen => ('schnapsenSetup', 'savedSchnapsen'),
+    GameKind.krone => ('kroneSetup', 'savedKrone'),
   };
 
-  late WhistSetup _whistSetup;
-  WhistSetup get whistSetup => _whistSetup;
-  set whistSetup(WhistSetup v) {
-    _whistSetup = v;
-    _store('whistSetup', jsonEncode(v.toJson()));
+  final _setups = <GameKind, GameSetup>{};
+  final _saved = <GameKind, SavedGame?>{};
+
+  /// Die zuletzt gewählten Regeln des Spiels [kind].
+  GameSetup setupOf(GameKind kind) => _setups[kind]!;
+  void keepSetup(GameSetup setup) {
+    _setups[setup.kind] = setup;
+    _store(_keys(setup.kind).$1, jsonEncode(setup.toJson()));
   }
 
-  SavedWhist? _savedWhist;
-  SavedWhist? get savedWhist => _savedWhist;
-  set savedWhist(SavedWhist? v) {
-    _savedWhist = v;
-    _store('savedWhist', v == null ? null : jsonEncode(v.toJson()));
+  /// Die angefangene Partie des Spiels [kind].
+  SavedGame? savedOf(GameKind kind) => _saved[kind];
+
+  /// Merkt sich den Spielstand; `null`, wenn keine Partie mehr offen ist.
+  void keepSaved(GameKind kind, SavedGame? saved) {
+    _saved[kind] = saved;
+    _store(_keys(kind).$2, saved == null ? null : jsonEncode(saved.toJson()));
   }
 
-  late SchnapsenSetup _schnapsenSetup;
-  SchnapsenSetup get schnapsenSetup => _schnapsenSetup;
-  set schnapsenSetup(SchnapsenSetup v) {
-    _schnapsenSetup = v;
-    _store('schnapsenSetup', jsonEncode(v.toJson()));
-  }
+  /// Das gewählte Spiel mit seinen Regeln, für einen gemeinsamen Tisch.
+  TableSetup get tableSetup => TableSetup(setupOf(game));
 
-  SavedSchnapsen? _savedSchnapsen;
-  SavedSchnapsen? get savedSchnapsen => _savedSchnapsen;
-  set savedSchnapsen(SavedSchnapsen? v) {
-    _savedSchnapsen = v;
-    _store('savedSchnapsen', v == null ? null : jsonEncode(v.toJson()));
-  }
+  PraesidentSetup get praesidentSetup =>
+      setupOf(GameKind.praesident) as PraesidentSetup;
+  WhistSetup get whistSetup => setupOf(GameKind.whist) as WhistSetup;
+  SchnapsenSetup get schnapsenSetup =>
+      setupOf(GameKind.schnapsen) as SchnapsenSetup;
+  KroneSetup get kroneSetup => setupOf(GameKind.krone) as KroneSetup;
 
-  late KroneSetup _kroneSetup;
-  KroneSetup get kroneSetup => _kroneSetup;
-  set kroneSetup(KroneSetup v) {
-    _kroneSetup = v;
-    _store('kroneSetup', jsonEncode(v.toJson()));
-  }
-
-  SavedKrone? _savedKrone;
-  SavedKrone? get savedKrone => _savedKrone;
-  set savedKrone(SavedKrone? v) {
-    _savedKrone = v;
-    _store('savedKrone', v == null ? null : jsonEncode(v.toJson()));
-  }
-
-  late GameSetup _setup;
-  GameSetup get setup => _setup;
-  set setup(GameSetup v) {
-    _setup = v;
-    _store('setup', jsonEncode(v.toJson()));
-  }
-
-  SavedGame? _savedGame;
-  SavedGame? get savedGame => _savedGame;
-  set savedGame(SavedGame? v) {
-    _savedGame = v;
-    _store('savedGame', v == null ? null : jsonEncode(v.toJson()));
-  }
+  /// So setzt sich der Mensch vor diesem Gerät an einen gemeinsamen Tisch.
+  TablePlayer get tablePlayer => TablePlayer(
+    name: playerName,
+    token: deviceToken,
+    picture: playerPicture,
+    pace: () => pace.factor,
+    quickSelect: () => quickSelect,
+  );
 
   String titleLabel(core.Title title) {
     if (!_politeTitles) return title.label;

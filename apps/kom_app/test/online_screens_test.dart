@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kom_app/krone_controller.dart';
 import 'package:kom_app/lan/lan_session.dart';
+import 'package:kom_app/lan/table_player.dart';
 import 'package:kom_app/screens/lan_table_screen.dart';
 import 'package:kom_app/screens/online_screen.dart';
 import 'package:kom_app/app_settings.dart';
@@ -42,12 +43,9 @@ Future<void> _close(WidgetTester tester) async {
 }
 
 LanSession _joined(String code) => LanSession.joinOnline(
-  name: 'Johny',
-  token: 'johny',
+  TablePlayer(name: 'Johny', token: 'johny'),
   server: _nowhere,
   code: code,
-  pace: () => 1,
-  quickSelect: () => true,
 );
 
 /// Eine Partie, wie sie der Server an Platz 0 schickt.
@@ -124,7 +122,7 @@ void main() {
         .widget<LanTableScreen>(find.byType(LanTableScreen))
         .session;
     expect(again.code, 'K7H30');
-    expect(again.token, restarted.deviceToken);
+    expect(again.player.token, restarted.deviceToken);
 
     // Gibt es den Tisch nicht mehr, verschwindet auch das Angebot.
     again.problem = LanProblem.unknownTable;
@@ -164,12 +162,9 @@ void main() {
     tester,
   ) async {
     final session = LanSession.openOnline(
-      name: 'Johny',
-      token: 'johny',
+      TablePlayer(name: 'Johny', token: 'johny'),
       server: _nowhere,
-      setup: TableSetup.whist(const WhistSetup()),
-      pace: () => 1,
-      quickSelect: () => true,
+      setup: TableSetup(const WhistSetup()),
     );
     await _show(tester, LanTableScreen(session: session));
     session

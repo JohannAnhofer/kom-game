@@ -2,12 +2,10 @@ import 'dart:math';
 
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kom_app/hosted_table_controller.dart';
 import 'package:kom_app/app_settings.dart';
 import 'package:kom_app/card_table_controller.dart';
-import 'package:kom_app/game_controller.dart';
-import 'package:kom_app/lan/lan_controller.dart';
-import 'package:kom_app/screens/game_screen.dart';
-import 'package:kom_app/theme.dart';
+import 'package:kom_app/praesident_controller.dart';
 import 'package:kom_app/whist_controller.dart';
 import 'package:kom_app/widgets/taunts.dart';
 import 'package:kom_games/kom_games.dart';
@@ -19,33 +17,22 @@ import 'helpers.dart';
 
 const _button = 'Spruch bringen';
 
-Future<GameController> _open(
+Future<PraesidentController> _open(
   WidgetTester tester, {
   Size size = const Size(390, 844),
   int players = 4,
   AppSettings? settings,
-}) async {
-  tester.view.physicalSize = size;
-  tester.view.devicePixelRatio = 1;
-  addTearDown(tester.view.reset);
-  final setup = GameSetup(
+}) async => showPraesident(
+  tester,
+  settings: settings ?? await testSettings(),
+  size: size,
+  setup: PraesidentSetup(
     players: players,
     settings: core.RuleSettings(
       packs: core.RuleSettings.suggestedPacks(players),
     ),
-  );
-  final game = GameController(setup, random: Random(3));
-  await tester.pumpWidget(
-    SettingsScope(
-      settings: settings ?? await testSettings(),
-      child: MaterialApp(
-        theme: komTheme(Cloth.petrol),
-        home: GameScreen(setup: setup, controller: game),
-      ),
-    ),
-  );
-  return game;
-}
+  ),
+);
 
 /// Ein Gerät am gemeinsamen Tisch, das von selbst mitspielt und sich merkt,
 /// was die KI sagt.
@@ -62,14 +49,14 @@ class _Device {
         running.receive(message.body);
         return;
       }
-      final HostedTable created = message.game == 'whist'
+      final HostedTableController created = message.game == 'whist'
           ? WhistController(
               first: WhistSnapshot.fromJson(message.body),
               send: send,
               pace: () => 0,
             )
-          : LanController(
-              first: core.TableSnapshot.fromJson(message.body),
+          : PraesidentController(
+              first: core.PraesidentSnapshot.fromJson(message.body),
               send: send,
               pace: () => 0,
             );
@@ -80,11 +67,11 @@ class _Device {
     send(core.HelloMessage(name: name, token: name));
   }
 
-  HostedTable? game;
+  HostedTableController? game;
   final List<(String, core.Taunt)> heard = [];
   final Map<int, Object?> _last = {};
 
-  void _note(HostedTable game) {
+  void _note(HostedTableController game) {
     for (var p = 0; p < game.playerCount; p++) {
       final shown = game.taunts.of(p);
       if (shown != null && !identical(shown, _last[p])) {
@@ -94,12 +81,12 @@ class _Device {
     }
   }
 
-  void _play(HostedTable game) {
+  void _play(HostedTableController game) {
     if (game is WhistController && game.stage == TableStage.yourTurn) {
       game.selected.add(game.playableCards.first);
       game.playSelected();
     }
-    if (game is LanController && game.stage == TableStage.yourTurn) {
+    if (game is PraesidentController && game.stage == TableStage.yourTurn) {
       game.selected.addAll(game.legalPlays.first.cards);
       game.playSelected();
     }
@@ -112,7 +99,7 @@ class _Device {
 
 void main() {
   for (final (kind, tableGame) in [
-    ('Präsident', const GameSetup().tableGame),
+    ('Präsident', const PraesidentSetup().tableGame()),
     ('Whist', const WhistSetup().tableGame()),
   ]) {
     test('$kind: alle Geräte zeigen dieselben Sprüche der KI', () async {
@@ -177,7 +164,7 @@ void main() {
   testWidgets('wer lange überlegt, hört meistens etwas', (tester) async {
     var teased = 0;
     for (var seed = 0; seed < 8; seed++) {
-      final game = GameController(const GameSetup(), random: Random(seed));
+      final game = await LocalPraesident.open(seed: seed, pace: () => 1);
       for (var i = 0; game.stage != TableStage.yourTurn; i++) {
         if (i > 200) fail('Der Mensch kommt nicht dran');
         await tester.runAsync(

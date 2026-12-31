@@ -95,10 +95,8 @@ class BotMove {
 }
 
 /// Gemeinsame Schnittstelle aller KI-Stufen.
-abstract class Bot {
+abstract class Bot extends TableBot<PlayerView, BotMove> {
   String get name;
-
-  BotMove chooseMove(PlayerView view);
 
   /// Welche [count] Karten gibt der Bot als Präsident/Vize zurück?
   List<Card> chooseReturnCards(List<Card> hand, int count);

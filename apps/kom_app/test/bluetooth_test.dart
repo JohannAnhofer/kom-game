@@ -8,11 +8,12 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:kom_app/app_settings.dart';
 import 'package:kom_app/bluetooth/bluetooth.dart';
 import 'package:kom_app/bluetooth/bluetooth_link.dart';
-import 'package:kom_app/lan/lan_controller.dart';
+import 'package:kom_app/praesident_controller.dart';
 import 'package:kom_app/lan/lan_session.dart';
+import 'package:kom_app/lan/table_player.dart';
 import 'package:kom_app/main.dart';
 import 'package:kom_app/screens/bluetooth_screen.dart';
-import 'package:kom_app/table_controller.dart';
+import 'package:kom_app/card_table_controller.dart';
 import 'package:kom_app/theme.dart';
 import 'package:kom_games/kom_games.dart';
 import 'package:material_ui/material_ui.dart' hide Card;
@@ -133,13 +134,15 @@ class _Device {
 
 LanSession _open(_Device device) {
   final session = LanSession.host(
-    name: 'Johny',
-    token: 'gastgeber',
+    TablePlayer(
+      name: 'Johny',
+      token: 'gastgeber',
+      pace: () => 0,
+      quickSelect: () => false,
+    ),
     size: 4,
-    tableGame: const GameSetup(settings: core.RuleSettings(rounds: 1))
-        .tableGame,
-    pace: () => 0,
-    quickSelect: () => false,
+    tableGame: const PraesidentSetup(settings: core.RuleSettings(rounds: 1))
+        .tableGame(),
     hostPace: 0,
     bluetooth: device.bluetooth,
   );
@@ -149,11 +152,13 @@ LanSession _open(_Device device) {
 
 LanSession _join(_Device device, _Device host, String name, {int wait = 1500}) {
   final session = LanSession.joinBluetooth(
-    name: name,
-    token: 'token-$name',
+    TablePlayer(
+      name: name,
+      token: 'token-$name',
+      pace: () => 0,
+      quickSelect: () => false,
+    ),
     tableId: host.bluetooth.ownId,
-    pace: () => 0,
-    quickSelect: () => false,
     bluetooth: device.bluetooth,
     joinTimeout: Duration(milliseconds: wait),
   );
@@ -192,7 +197,7 @@ class _Wire {
 /// Bedient einen Platz am Tisch wie ein Mensch, der auf die Tasten tippt.
 void _autoPlay(LanSession session) {
   final game = session.game;
-  if (game is! LanController) return;
+  if (game is! PraesidentController) return;
   void select(Iterable<core.Card> cards) {
     game.selected.toList().forEach(game.toggle);
     cards.forEach(game.toggle);
@@ -338,12 +343,14 @@ void main() {
       final air = _Air();
       final (johny, anna) = (air.device(), air.device());
       final host = LanSession.host(
-        name: 'Johny',
-        token: 'gastgeber',
+        TablePlayer(
+          name: 'Johny',
+          token: 'gastgeber',
+          pace: () => 0,
+          quickSelect: () => false,
+        ),
         size: 4,
-        tableGame: const GameSetup().tableGame,
-        pace: () => 0,
-        quickSelect: () => false,
+        tableGame: const PraesidentSetup().tableGame(),
         bluetooth: johny.bluetooth,
       );
       final guest = _join(anna, johny, 'Anna');

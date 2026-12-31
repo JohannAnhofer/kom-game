@@ -1,3 +1,5 @@
+import 'package:card_core/card_core.dart';
+
 import 'ai/bot.dart';
 import 'match.dart';
 

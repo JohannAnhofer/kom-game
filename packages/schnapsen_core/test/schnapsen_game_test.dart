@@ -94,10 +94,10 @@ void main() {
         ..start();
       expect(host.size, 2);
       var rounds = 0;
-      while (anna.table?.phase != SchnapsenPhase.matchOver) {
+      while (anna.table?.phase != MatchPhase.matchOver) {
         await _until(() =>
             anna.table != null &&
-            anna.table!.phase != SchnapsenPhase.playing &&
+            anna.table!.phase != MatchPhase.playing &&
             anna.table!.roundNumber > rounds &&
             (ben == null ||
                 ben.table!.roundNumber == anna.table!.roundNumber &&

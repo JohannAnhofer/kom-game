@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:kom_app/app_settings.dart';
 import 'package:kom_app/card_table_controller.dart';
 import 'package:kom_app/lan/lan_session.dart';
+import 'package:kom_app/lan/table_player.dart';
 import 'package:kom_app/main.dart';
 import 'package:kom_app/screens/lan_table_screen.dart';
 import 'package:kom_app/theme.dart';
@@ -118,7 +119,8 @@ void main() {
       expect(find.textContaining('Runde geht an'), findsOneWidget);
       // Auch im Querformat ohne Scrollen zu erreichen.
       expect(find.text('Nächste Runde').hitTestable(), findsOneWidget);
-      final saved = (await AppSettings.load()).savedWhist!;
+      final saved =
+          (await AppSettings.load()).savedOf(GameKind.whist) as SavedWhist;
       expect(saved.completedRounds, 1);
 
       await tester.tap(find.byTooltip('Partie verlassen'));
@@ -225,11 +227,11 @@ void main() {
         rules: const core.WhistRules(honours: true),
         random: random,
       );
-      while (match.phase != core.WhistPhase.matchOver) {
+      while (match.phase != core.MatchPhase.matchOver) {
         match.startNextRound();
         while (match.toMove != null) {
           final p = match.toMove!;
-          match.play(p, bot.chooseCard(core.WhistView.of(match, p)));
+          match.play(p, bot.chooseMove(core.WhistView.of(match, p)));
         }
       }
       winner = match.scores[0] > match.scores[1] ? 0 : 1;
@@ -289,7 +291,7 @@ void main() {
           findsOneWidget,
         );
         expect(find.text('2 Partien'), findsOneWidget);
-        expect((await AppSettings.load()).savedWhist, isNull);
+        expect((await AppSettings.load()).savedOf(GameKind.whist), isNull);
         expect(resumed, isTrue);
         await tester.pumpWidget(const SizedBox());
         await tester.pump(const Duration(seconds: 2));
@@ -304,7 +306,8 @@ void main() {
         find.text('Partie $won geht an ${us ? 'euch' : 'die Gegner'}'),
         findsOneWidget,
       );
-      final saved = (await AppSettings.load()).savedWhist!;
+      final saved =
+          (await AppSettings.load()).savedOf(GameKind.whist) as SavedWhist;
       expect(saved.scores, [0, 0]);
       expect(saved.games, game.games);
       if (resumed) {
@@ -331,14 +334,11 @@ void main() {
   ) async {
     _setSize(tester, const Size(320, 568));
     final session = LanSession.host(
-      name: 'Johny',
-      token: 'gastgeber',
+      TablePlayer(name: 'Johny', token: 'gastgeber'),
       tableGame: const WhistSetup(
         rules: core.WhistRules(honours: true, rubber: true),
       ).tableGame(),
       size: 4,
-      pace: () => 1,
-      quickSelect: () => true,
     );
     await tester.pumpWidget(
       SettingsScope(
@@ -391,8 +391,8 @@ void main() {
     );
     final broken = good.toJson()..['scores'] = [9, 0];
     var settings = await testSettings({'savedWhist': jsonEncode(broken)});
-    expect(settings.savedWhist, isNull);
+    expect(settings.savedOf(GameKind.whist), isNull);
     settings = await testSettings({'savedWhist': jsonEncode(good.toJson())});
-    expect(settings.savedWhist!.scores, [3, 1]);
+    expect((settings.savedOf(GameKind.whist)! as SavedWhist).scores, [3, 1]);
   });
 }

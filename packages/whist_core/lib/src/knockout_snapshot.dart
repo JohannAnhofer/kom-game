@@ -1,12 +1,11 @@
 import 'package:card_core/card_core.dart';
 
 import 'knockout.dart';
-import 'match.dart' show WhistPhase;
 import 'rules.dart';
 
 /// Alles, was ein Spieler von der laufenden Partie Knock-out-Whist sehen
 /// darf. Der Empfänger ist immer Platz 0. Fremde Karten sind nie enthalten.
-class KnockoutSnapshot {
+class KnockoutSnapshot implements MatchSnapshot {
   KnockoutSnapshot({
     required this.seats,
     required this.roundNumber,
@@ -60,7 +59,7 @@ class KnockoutSnapshot {
               SeatInfo.fromJson((s as Map).cast()),
           ],
           roundNumber: json['round']! as int,
-          phase: WhistPhase.values.byName(json['phase']! as String),
+          phase: MatchPhase.values.byName(json['phase']! as String),
           standing: [
             for (final s in json['standing']! as List)
               KnockoutStanding.values.byName(s as String),
@@ -95,9 +94,12 @@ class KnockoutSnapshot {
         ),
       );
 
+  @override
   final List<SeatInfo> seats;
+  @override
   final int roundNumber;
-  final WhistPhase phase;
+  @override
+  final MatchPhase phase;
 
   /// Wie es für jeden weitergeht. Gilt während der Runde für diese, danach
   /// für die nächste.
@@ -109,9 +111,12 @@ class KnockoutSnapshot {
   final List<Card> hand;
 
   /// Alle Ereignisse der laufenden Runde von Anfang an.
+  @override
   final List<KnockoutEvent> events;
+  @override
   final int? toMove;
 
+  @override
   Map<String, Object?> toJson() => {
         'seats': [for (final s in seats) s.toJson()],
         'round': roundNumber,

@@ -45,15 +45,6 @@ List<Title> titlesForFinishOrder(List<int> order) {
   return result;
 }
 
-/// Spieler mit dem höchsten Punktestand (bei Gleichstand mehrere).
-List<int> leadersByScore(List<int> scores) {
-  final best = scores.reduce(max);
-  return [
-    for (var p = 0; p < scores.length; p++)
-      if (scores[p] == best) p
-  ];
-}
-
 /// Ein Kartentausch vor der Runde: [from] gibt automatisch seine
 /// [count] besten Karten an [to]; [to] gibt danach [count] Karten
 /// eigener Wahl zurück.
@@ -72,10 +63,8 @@ class Exchange {
   bool get isDone => returnedCards != null;
 }
 
-enum MatchPhase { exchange, playing, roundOver, matchOver }
-
 /// Eine Partie über mehrere Runden mit Austeilen, Kartentausch und Wertung.
-class Match {
+class Match implements CardMatch {
   Match({
     required this.playerCount,
     this.settings = const RuleSettings(),
@@ -125,7 +114,9 @@ class Match {
   /// Punktestand je Spieler.
   final List<int> scores;
 
+  @override
   int roundNumber = 0;
+  @override
   MatchPhase phase = MatchPhase.roundOver;
 
   /// Platzierung der letzten abgeschlossenen Runde (Platz 1 zuerst).
@@ -134,6 +125,13 @@ class Match {
   List<Exchange> exchanges = const [];
   late List<List<Card>> _hands;
   RoundState? round;
+
+  @override
+  List<RoundEvent> get events => round?.events ?? const [];
+
+  /// `null` auch während des Tauschs, siehe [pendingReturns].
+  @override
+  int? get toMove => phase == MatchPhase.playing ? round!.toMove : null;
 
   /// Titel jedes Spielers aus der letzten Runde (`null` in Runde 1).
   List<Title>? get titles {
@@ -147,6 +145,7 @@ class Match {
 
   /// Teilt aus und startet die nächste Runde. Ab Runde 2 folgt zuerst
   /// der Kartentausch ([phase] == [MatchPhase.exchange]).
+  @override
   void startNextRound() {
     if (phase != MatchPhase.roundOver) {
       throw StateError('Runde läuft noch');

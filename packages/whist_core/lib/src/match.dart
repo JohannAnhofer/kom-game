@@ -25,14 +25,12 @@ List<WhistPlayed> whistCurrentTrick(List<WhistEvent> events) {
   return events.skip(start).cast<WhistPlayed>().toList();
 }
 
-enum WhistPhase { playing, roundOver, matchOver }
-
 /// Eine Partie Whist über mehrere Runden, mit [WhistRules.rubber] auch mehrere
 /// Partien nacheinander.
 ///
 /// Plätze sind 0 bis 3 im Uhrzeigersinn. 0 und 2 bilden Paar 0, 1 und 3
 /// Paar 1.
-class WhistMatch {
+class WhistMatch implements CardMatch {
   WhistMatch({
     this.rules = const WhistRules(),
     int firstDealer = 0,
@@ -90,8 +88,10 @@ class WhistMatch {
   /// Ausgeteilte Honneurs je Paar.
   final List<int> _honours = [0, 0];
 
+  @override
   int roundNumber = 0;
-  WhistPhase phase = WhistPhase.roundOver;
+  @override
+  MatchPhase phase = MatchPhase.roundOver;
 
   int _dealer;
   int get dealer => _dealer;
@@ -101,19 +101,22 @@ class WhistMatch {
   Suit get trump => trumpCard.suit;
 
   int _toMove = 0;
-  int? get toMove => phase == WhistPhase.playing ? _toMove : null;
+  @override
+  int? get toMove => phase == MatchPhase.playing ? _toMove : null;
 
   List<List<Card>> _hands = const [];
   final List<WhistEvent> _events = [];
 
   List<Card> hand(int player) => List.unmodifiable(_hands[player]);
+  @override
   List<WhistEvent> get events => List.unmodifiable(_events);
   List<WhistPlayed> get trick => whistCurrentTrick(_events);
 
   /// Teilt reihum aus, links vom Geber beginnend. Der nächste Geber sitzt
   /// links vom letzten.
+  @override
   void startNextRound() {
-    if (phase != WhistPhase.roundOver) throw StateError('Runde läuft noch');
+    if (phase != MatchPhase.roundOver) throw StateError('Runde läuft noch');
     deal(shuffled(whistDeck, _random));
   }
 
@@ -136,26 +139,21 @@ class WhistMatch {
     }
     _events.clear();
     _toMove = (_dealer + 1) % whistPlayers;
-    phase = WhistPhase.playing;
+    phase = MatchPhase.playing;
   }
 
-  List<Card> legalCards() => phase == WhistPhase.playing
+  List<Card> legalCards() => phase == MatchPhase.playing
       ? whistLegal(_hands[_toMove], trick.firstOrNull?.card.suit)
       : const [];
 
   void play(int player, Card card) {
-    if (phase != WhistPhase.playing) {
+    if (phase != MatchPhase.playing) {
       throw IllegalMoveException('Die Runde ist vorbei');
     }
     if (player != _toMove) {
       throw IllegalMoveException('Spieler $player ist nicht am Zug');
     }
-    if (!_hands[player].contains(card)) {
-      throw IllegalMoveException('Karte $card ist nicht auf der Hand');
-    }
-    if (!legalCards().contains(card)) {
-      throw IllegalMoveException('$card bedient die Farbe nicht');
-    }
+    checkWhistCard(card, _hands[player], legalCards());
     _hands[player].remove(card);
     _events.add(WhistPlayed(player, card));
     final cards = trick;
@@ -189,12 +187,12 @@ class WhistMatch {
         scores[team] += honourPoints[team];
       }
     }
-    phase = WhistPhase.roundOver;
+    phase = MatchPhase.roundOver;
     if (!_isWon) return;
     final winner = scores[0] >= rules.target ? 0 : 1;
     games[winner]++;
     if (!rules.rubber || games[winner] == whistRubberGames) {
-      phase = WhistPhase.matchOver;
+      phase = MatchPhase.matchOver;
     }
   }
 }

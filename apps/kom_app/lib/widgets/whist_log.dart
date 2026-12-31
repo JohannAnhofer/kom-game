@@ -54,7 +54,7 @@ RoundLog _whistLog(core.WhistSnapshot table, String Function(int) nameOf) {
     }
   }
   return log
-    ..isOver = table.phase != core.WhistPhase.playing
+    ..isOver = table.phase != core.MatchPhase.playing
     ..summary = tr(
       'Trumpf ${suitName(table.trumpCard.suit)}. '
           'Stiche: ihr ${tricks[0]}, Gegner ${tricks[1]}',
@@ -107,7 +107,7 @@ RoundLog _duelLog(core.DuelSnapshot table, String Function(int) nameOf) {
   }
   final [own, other] = board.tricks;
   return log
-    ..isOver = table.phase != core.WhistPhase.playing
+    ..isOver = table.phase != core.MatchPhase.playing
     ..summary = [
       tr('Trumpf ${suitName(board.trump)}', 'Trumps ${suitName(board.trump)}'),
       if (board.counts)
@@ -131,7 +131,7 @@ RoundLog _knockoutLog(
     nameOf,
     openingTitle: tr('Trumpf', 'Trumps'),
     onlyLastTrick: true,
-  )..isOver = table.phase != core.WhistPhase.playing;
+  )..isOver = table.phase != core.MatchPhase.playing;
   final start = table.start;
   if (start.turnUp case final card?) {
     log.opening.add((tr('Aufgedeckt', 'Turned up'), [card]));
@@ -182,7 +182,7 @@ RoundLog _knockoutLog(
 }
 
 RoundLog _soloLog(core.SoloSnapshot table, String Function(int) nameOf) {
-  final over = table.phase != core.WhistPhase.playing;
+  final over = table.phase != core.MatchPhase.playing;
   final board = core.SoloBoard.after(
     dealer: table.dealer,
     turnUp: table.turnUp,
@@ -191,7 +191,7 @@ RoundLog _soloLog(core.SoloSnapshot table, String Function(int) nameOf) {
   // Runden, in denen alle passen, zählen nicht mit.
   final counted = table.completedRounds + (over && !board.isThrownIn ? 0 : 1);
   final log = RoundLog(
-    table.deals,
+    table.roundNumber,
     nameOf,
     title: tr('Runde $counted', 'Round $counted'),
     onlyLastTrick: true,

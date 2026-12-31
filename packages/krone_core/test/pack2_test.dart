@@ -386,7 +386,7 @@ void main() {
         random: random,
       );
       final bot = i.isEven ? KroneEasyBot(random: random) : KroneMediumBot();
-      while (match.phase != KronePhase.matchOver) {
+      while (match.phase != MatchPhase.matchOver) {
         match.startNextRound();
         playRound(match, bot, check: () {
           asked.add(match.round.question?.ability);

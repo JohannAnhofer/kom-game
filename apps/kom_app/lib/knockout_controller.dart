@@ -1,17 +1,19 @@
 import 'package:whist_core/whist_core.dart';
 
 import 'card_table_controller.dart';
-import 'hosted_table_controller.dart';
+import 'trick_table_controller.dart';
 import 'widgets/playing_card.dart' show suitName;
 
 /// Ein Tisch mit Knock-out-Whist.
-class KnockoutController extends HostedTableController<KnockoutSnapshot> {
+class KnockoutController extends TrickTableController<KnockoutSnapshot>
+    with WhistTricks {
   KnockoutController({
     required super.first,
     required super.send,
     super.onNextRound,
     super.onRoundEnd,
     super.pace,
+    super.quickSelect,
     super.watching,
   });
 
@@ -30,12 +32,6 @@ class KnockoutController extends HostedTableController<KnockoutSnapshot> {
   @override
   List<Card> get hand => received.hand;
 
-  @override
-  List<Card> get sortedHand => whistSorted(hand);
-
-  @override
-  Object handGroup(Card card) => card.suit;
-
   bool get _yours => stage == TableStage.yourTurn;
 
   /// Der Mensch bestimmt gerade den Trumpf.
@@ -48,38 +44,15 @@ class KnockoutController extends HostedTableController<KnockoutSnapshot> {
   bool get canSelect => _yours && board.trump != null;
 
   @override
-  Set<Card> get playableCards =>
-      canSelect ? whistLegal(hand, board.led).toSet() : const {};
-
-  /// Die Karte, die den Stich gerade gewinnt.
-  TablePlay? get winning => pile.isEmpty
-      ? null
-      : pile[whistWinner([for (final p in pile) p.cards.single], board.trump!)];
-
-  /// Der erste Tipp wählt eine Karte, der zweite legt sie.
-  @override
-  void toggle(Card card) {
-    if (!playableCards.contains(card)) return;
-    if (selected.contains(card)) {
-      playSelected();
-      return;
-    }
-    selected
-      ..clear()
-      ..add(card);
-    notifyListeners();
-  }
+  Suit? get trump => board.trump;
 
   void _submit(KnockoutMove move) {
     selected.clear();
     submit((at) => KnockoutMoveMessage(at, move));
   }
 
-  void playSelected() {
-    if (canSelect && selected.isNotEmpty) {
-      _submit(KnockoutPlay(selected.single));
-    }
-  }
+  @override
+  void submitCard(Card card) => _submit(KnockoutPlay(card));
 
   void hold() {
     if (canHold) _submit(const KnockoutHold());
@@ -92,15 +65,6 @@ class KnockoutController extends HostedTableController<KnockoutSnapshot> {
   @override
   KnockoutSnapshot parse(Map<String, Object?> body) =>
       KnockoutSnapshot.fromJson(body);
-
-  @override
-  List<SeatInfo> seatsOf(KnockoutSnapshot table) => table.seats;
-
-  @override
-  int roundOf(KnockoutSnapshot table) => table.roundNumber;
-
-  @override
-  List<KnockoutEvent> eventsOf(KnockoutSnapshot table) => table.events;
 
   @override
   void setUpRound(KnockoutSnapshot table) {
@@ -117,17 +81,11 @@ class KnockoutController extends HostedTableController<KnockoutSnapshot> {
         ? null
         : tr(
             '${suitName(board.trump!)} ist Trumpf, '
-                '${_does(active!, 'spielst an', 'spielt an', first: false)}',
+                '${does(active!, 'spielst an', 'spielt an', first: false)}',
             '${suitName(board.trump!)} are trumps, '
-                '${_does(active!, 'lead', 'leads', first: false)}',
+                '${does(active!, 'lead', 'leads', first: false)}',
           );
   }
-
-  /// „Du spielst an“ oder „Resi spielt an“.
-  String _does(int p, String you, String other, {bool first = true}) =>
-      p == human
-      ? '${first ? tr('Du', 'You') : tr('du', 'you')} $you'
-      : '${nameOf(p)} $other';
 
   @override
   void enqueue(KnockoutEvent event) {
@@ -140,7 +98,7 @@ class KnockoutController extends HostedTableController<KnockoutSnapshot> {
           active = p;
           final name = suitName(suit);
           message = start.tied.isEmpty
-              ? _does(
+              ? does(
                   p,
                   tr('bestimmst $name als Trumpf', 'choose $name as trumps'),
                   tr('wählt $name als Trumpf', 'chooses $name as trumps'),
@@ -154,44 +112,31 @@ class KnockoutController extends HostedTableController<KnockoutSnapshot> {
         });
       case KnockoutPlayed(:final card):
         addStep(time, () {
-          final led = board.led;
           board.apply(event);
           active = p;
           message = null;
           addToPile(p, [card]);
           notePlay([card]);
-          if (led != null &&
-              led != board.trump &&
-              card.suit == board.trump &&
-              winning!.player == p) {
-            remark(TauntOccasion.trumped, [p]);
-          }
+          remarkOnTrump(p, card, led: led);
         });
       case KnockoutHeld():
         addStep(time, () {
           board.apply(event);
           active = p;
-          message = _does(
+          message = does(
             p,
             tr('hebst die Gnadenkarte auf', "save the dog's life card"),
             tr('hebt die Gnadenkarte auf', "saves the dog's life card"),
           );
         });
       case KnockoutTrickWon():
-        addStep(time - 600, () {
+        addStep(time - TrickTableController.trickSweepTime, () {
           board.apply(event);
           active = null;
-          message = p == human
-              ? tr('Dein Stich', 'Your trick')
-              : tr('Stich für ${nameOf(p)}', 'Trick for ${nameOf(p)}');
+          message = trickMessage(p);
           _remarkOnTrick(p);
         });
-        addStep(480, () => sweepTo = p);
-        addStep(120, () {
-          pile.clear();
-          sweepTo = null;
-          message = null;
-        });
+        addSweepSteps(p);
     }
   }
 
@@ -211,18 +156,7 @@ class KnockoutController extends HostedTableController<KnockoutSnapshot> {
     }
   }
 
+  /// Ausgeschieden.
   @override
-  void settle(KnockoutSnapshot table) {
-    if (table.phase == WhistPhase.playing) {
-      awaitMove(table.toMove);
-      if (table.events.isNotEmpty) message = null;
-    } else {
-      endRound(matchOver: table.phase == WhistPhase.matchOver);
-    }
-  }
-
-  @override
-  Duration scaled(Duration d) =>
-      // Ist der Mensch schon draußen, läuft der Rest der Partie schneller.
-      super.scaled(d) * (watching || isIn(human) ? 1 : 0.4);
+  bool get hasFinished => !watching && !isIn(human);
 }

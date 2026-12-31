@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:kom_app/app_settings.dart';
 import 'package:kom_app/card_table_controller.dart';
 import 'package:kom_app/lan/lan_session.dart';
+import 'package:kom_app/lan/table_player.dart';
 import 'package:kom_app/main.dart';
 import 'package:kom_app/screens/lan_table_screen.dart';
 import 'package:kom_app/solo_controller.dart';
@@ -198,7 +199,8 @@ void main() {
         final game = _game(tester);
         if (!game.board.isThrownIn) completed++;
         expect(game.scores.reduce((a, b) => a + b), 0);
-        final saved = (await AppSettings.load()).savedWhist;
+        final saved =
+            (await AppSettings.load()).savedOf(GameKind.whist) as SavedWhist?;
         if (game.stage == TableStage.matchOver) {
           expect(completed, 4);
           expect(saved, isNull);
@@ -343,11 +345,14 @@ void main() {
   ) async {
     _setSize(tester, const Size(320, 568));
     final settings = await testSettings({'game': 'whist'});
-    settings.savedWhist = const SavedWhist(
-      setup: WhistSetup(variant: WhistVariant.solo),
-      completedRounds: 2,
-      lastDealer: 1,
-      scores: [-2, 6, -2, -2],
+    settings.keepSaved(
+      GameKind.whist,
+      const SavedWhist(
+        setup: WhistSetup(variant: WhistVariant.solo),
+        completedRounds: 2,
+        lastDealer: 1,
+        scores: [-2, 6, -2, -2],
+      ),
     );
     final reloaded = await AppSettings.load();
     await tester.pumpWidget(KomApp(settings: reloaded));
@@ -377,18 +382,15 @@ void main() {
       scores: [3, 0, 0, 0],
     ).toJson();
     final settings = await testSettings({'savedWhist': jsonEncode(broken)});
-    expect(settings.savedWhist, isNull);
+    expect(settings.savedOf(GameKind.whist), isNull);
   });
 
   testWidgets('gemeinsam im WLAN', (tester) async {
     _setSize(tester, const Size(320, 568));
     final session = LanSession.host(
-      name: 'Johny',
-      token: 'gastgeber',
+      TablePlayer(name: 'Johny', token: 'gastgeber'),
       tableGame: const WhistSetup(variant: WhistVariant.solo).tableGame(),
       size: 4,
-      pace: () => 1,
-      quickSelect: () => true,
     );
     await tester.pumpWidget(
       SettingsScope(

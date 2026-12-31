@@ -5,7 +5,6 @@ import 'package:card_core/card_core.dart';
 import 'contract.dart';
 import 'contract_board.dart';
 import 'contract_proof.dart';
-import 'match.dart' show SchnapsenPhase;
 import 'rules.dart';
 
 /// Eine Partie Schnapsen mit Ansagen bis [contractTarget] Punkte.
@@ -13,7 +12,7 @@ import 'rules.dart';
 /// Zu dritt spielt einer gegen zwei. Verliert er, bekommen beide Gegner die
 /// Punkte. Zu viert spielen zwei Paare; Partner haben immer gleich viele
 /// Punkte.
-class ContractMatch {
+class ContractMatch implements CardMatch {
   ContractMatch(this.seats, {int firstDealer = 0, Random? random})
       : _random = random ?? Random(),
         scores = List.filled(seats.players, 0),
@@ -48,14 +47,17 @@ class ContractMatch {
   final ContractSeats seats;
   final Random _random;
   final List<int> scores;
+  @override
   int roundNumber = 0;
-  SchnapsenPhase phase = SchnapsenPhase.roundOver;
+  @override
+  MatchPhase phase = MatchPhase.roundOver;
 
   int _dealer;
   int get dealer => _dealer;
 
   late ContractBoard board;
-  int? get toMove => phase == SchnapsenPhase.playing ? board.toMove : null;
+  @override
+  int? get toMove => phase == MatchPhase.playing ? board.toMove : null;
 
   /// Die Karten jedes Spielers in der Reihenfolge des Austeilens.
   List<List<Card>> _dealt = const [];
@@ -78,17 +80,18 @@ class ContractMatch {
             : _dealt[player],
       );
 
+  @override
   List<ContractEvent> get events => List.unmodifiable(_events);
 
   /// Was nach dem Austeilen im Talon lag, auch wenn ihn jemand genommen hat;
   /// zu viert leer. Erst nach der Runde zu sehen, bis dahin `null`.
   List<Card>? get revealedTalon =>
-      phase == SchnapsenPhase.playing ? null : List.unmodifiable(_talon);
+      phase == MatchPhase.playing ? null : List.unmodifiable(_talon);
 
   /// Die Ereignisse, wie [player] sie sehen darf. Talon und Abgelegtes der
   /// anderen bleiben bis zum Ende der Runde verdeckt.
   List<ContractEvent> eventsFor(int player) {
-    if (phase != SchnapsenPhase.playing) return events;
+    if (phase != MatchPhase.playing) return events;
     return [
       for (final e in _events)
         switch (e) {
@@ -101,8 +104,9 @@ class ContractMatch {
     ];
   }
 
+  @override
   void startNextRound() {
-    if (phase != SchnapsenPhase.roundOver) throw StateError('Runde läuft noch');
+    if (phase != MatchPhase.roundOver) throw StateError('Runde läuft noch');
     deal(shuffled(schnapsenDeck, _random));
   }
 
@@ -129,7 +133,7 @@ class ContractMatch {
     ];
     board = ContractBoard(seats, caller: caller);
     _events.clear();
-    phase = SchnapsenPhase.playing;
+    phase = MatchPhase.playing;
   }
 
   void _add(ContractEvent event) {
@@ -138,7 +142,7 @@ class ContractMatch {
   }
 
   void _check(int player, ContractStep step) {
-    if (phase != SchnapsenPhase.playing || board.step != step) {
+    if (phase != MatchPhase.playing || board.step != step) {
       throw IllegalMoveException('Das ist gerade nicht an der Reihe');
     }
     if (player != board.toMove) {
@@ -210,7 +214,7 @@ class ContractMatch {
       }
       play(player, card);
       // Ein Schnapser kann mit der Ansage schon gewonnen sein.
-      if (phase != SchnapsenPhase.playing) return;
+      if (phase != MatchPhase.playing) return;
     }
     _add(ContractClaimed(player));
     _endRound(board.result!);
@@ -236,7 +240,7 @@ class ContractMatch {
   }
 
   List<Card> legalCards() =>
-      phase == SchnapsenPhase.playing && board.step == ContractStep.play
+      phase == MatchPhase.playing && board.step == ContractStep.play
           ? board.contract.legal(
               _hands[board.toMove!],
               board.trickCards,
@@ -274,8 +278,8 @@ class ContractMatch {
       }
     }
     phase = scores.any((s) => s >= contractTarget)
-        ? SchnapsenPhase.matchOver
-        : SchnapsenPhase.roundOver;
+        ? MatchPhase.matchOver
+        : MatchPhase.roundOver;
   }
 }
 

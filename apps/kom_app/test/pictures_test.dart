@@ -7,8 +7,9 @@ import 'package:image/image.dart' as img;
 import 'package:image_picker_platform_interface/image_picker_platform_interface.dart';
 import 'package:kom_app/app_settings.dart';
 import 'package:kom_app/lan/lan_session.dart';
+import 'package:kom_app/lan/table_player.dart';
 import 'package:kom_app/player_photo.dart';
-import 'package:kom_app/screens/game_screen.dart';
+import 'package:kom_app/screens/local_table_screen.dart';
 import 'package:kom_app/screens/lan_table_screen.dart';
 import 'package:kom_app/screens/picture_screen.dart';
 import 'package:kom_app/screens/settings_screen.dart';
@@ -123,7 +124,7 @@ void main() {
     await _show(
       tester,
       settings,
-      const GameScreen(setup: GameSetup(players: 8)),
+      const LocalTableScreen(setup: PraesidentSetup(players: 8)),
     );
     final seats = tester.widgetList<SeatView>(find.byType(SeatView));
     final images = {for (final s in seats) (s.image! as AssetImage).assetName};
@@ -232,13 +233,9 @@ void main() {
 
   testWidgets('Fotos der Gäste im Warteraum und am Tisch', (tester) async {
     final session = LanSession.host(
-      name: 'Johny',
-      token: 'gastgeber',
-      picture: 'cat',
+      TablePlayer(name: 'Johny', token: 'gastgeber', picture: 'cat'),
       size: 3,
-      tableGame: const GameSetup().tableGame.resized(3),
-      pace: () => 1,
-      quickSelect: () => true,
+      tableGame: const PraesidentSetup().tableGame().resized(3),
     );
     await _show(
       tester,

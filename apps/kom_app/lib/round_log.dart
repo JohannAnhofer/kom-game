@@ -1,4 +1,5 @@
 import 'package:card_core/card_core.dart';
+import 'package:flutter/foundation.dart' show protected;
 
 import 'card_table_controller.dart';
 import 'widgets/playing_card.dart' show CardFigure;
@@ -207,5 +208,37 @@ class RoundLog {
       trick.visible = first;
       first = false;
     }
+  }
+}
+
+/// Schreibt beim Abspielen für jede Runde ein [RoundLog] mit. So verrät es
+/// nichts im Voraus.
+mixin KeepsRoundLogs on CardTableController {
+  final Map<int, RoundLog> _logs = {};
+
+  /// Überschrift über dem, was vor dem ersten Stich geschah.
+  @protected
+  String get openingTitle;
+
+  /// Das Protokoll der laufenden Runde.
+  @protected
+  RoundLog get course => _logs.putIfAbsent(
+    roundNumber,
+    () => RoundLog(
+      roundNumber,
+      nameOf,
+      human: human,
+      openingTitle: openingTitle,
+      onlyLastTrick: true,
+    ),
+  );
+
+  /// Alle bisher miterlebten Runden, die laufende zuletzt.
+  List<RoundLog> get roundLogs {
+    final current = course;
+    for (final log in _logs.values) {
+      log.isOver = log != current || isRoundOver;
+    }
+    return [..._logs.values];
   }
 }

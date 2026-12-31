@@ -5,14 +5,7 @@ import 'package:card_core/card_core.dart';
 import 'knockout.dart';
 import 'knockout_bots.dart';
 import 'knockout_snapshot.dart';
-import 'match.dart' show WhistPhase;
 import 'whist_game.dart';
-
-/// Berechnet den Zug eines Bots.
-typedef KnockoutThinking = Future<KnockoutMove> Function(
-  KnockoutBot bot,
-  KnockoutView view,
-);
 
 /// Ein Zug als Nachricht. Beim Trumpf steht statt einer Karte die Farbe.
 class KnockoutMoveMessage extends MoveMessage {
@@ -36,26 +29,15 @@ class KnockoutMoveMessage extends MoveMessage {
 }
 
 /// Knock-out-Whist am gemeinsamen Tisch.
-class KnockoutGame extends TableGame {
+class KnockoutGame
+    extends CardGame<KnockoutMatch, KnockoutBot, KnockoutView, KnockoutMove> {
   const KnockoutGame({
-    required this.createBot,
-    this.think = _thinkNow,
-    this.resume,
+    required super.createBot,
+    super.think,
+    super.resume,
   });
 
   static const gameId = 'whistko';
-
-  static Future<KnockoutMove> _thinkNow(
-    KnockoutBot bot,
-    KnockoutView view,
-  ) async =>
-      bot.chooseMove(view);
-
-  final KnockoutBot Function() createBot;
-  final KnockoutThinking think;
-
-  /// Setzt eine gespeicherte Partie fort, statt eine neue zu beginnen.
-  final KnockoutMatch Function(Random random)? resume;
 
   @override
   String get id => gameId;
@@ -70,73 +52,40 @@ class KnockoutGame extends TableGame {
   Map<String, Object?> get rules => const {};
 
   @override
-  TableMatch begin(int size, Random random) => _KnockoutTableMatch(
-        resume?.call(random) ??
-            KnockoutMatch(
-              players: size,
-              firstDealer: random.nextInt(size),
-              random: random,
-            ),
-        [for (var i = 0; i < size; i++) createBot()],
-        think,
-      );
-}
-
-class _KnockoutTableMatch extends TableMatch {
-  _KnockoutTableMatch(this._match, this._bots, this._think);
-
-  final KnockoutMatch _match;
-  final List<KnockoutBot> _bots;
-  final KnockoutThinking _think;
+  KnockoutMatch newMatch(int size, Random random) => KnockoutMatch(
+      players: size, firstDealer: random.nextInt(size), random: random);
 
   @override
-  void nextRound() => _match.startNextRound();
+  KnockoutView viewFor(KnockoutMatch match, int seat, KnockoutBot bot) =>
+      KnockoutView.of(match, seat);
 
   @override
-  bool get isRoundOver => _match.phase == WhistPhase.roundOver;
+  void play(KnockoutMatch match, int seat, KnockoutMove move) =>
+      move.applyTo(match, seat);
 
   @override
-  bool get isOver => _match.phase == WhistPhase.matchOver;
-
-  @override
-  MoveTime get time => (_match.roundNumber, _match.events.length);
-
-  @override
-  int? get toMove => _match.toMove;
-
-  @override
-  Iterable<int> get awaited => [if (_match.toMove case final p?) p];
-
-  @override
-  void move(int seat, MoveMessage message) {
+  void receive(KnockoutMatch match, int seat, MoveMessage message) {
     switch (message.action) {
       case KnockoutMoveMessage.holdName:
-        _match.hold(seat);
+        match.hold(seat);
       case KnockoutMoveMessage.trumpName:
         final index = message.cards.singleOrNull ?? -1;
         if (index < 0 || index > 3) {
           throw IllegalMoveException('Genau eine Farbe bestimmen');
         }
-        _match.nameTrump(seat, Suit.values[index]);
+        match.nameTrump(seat, Suit.values[index]);
       default:
-        _match.play(seat, playedCard(message, _match.hand(seat)));
+        match.play(seat, playedCard(message, match.hand(seat)));
     }
   }
 
   @override
-  Duration displayTime(int from) => _match.events
-      .skip(from)
-      .fold(Duration.zero, (time, e) => time + knockoutShowTime(e));
+  Duration showTime(KnockoutEvent event) => knockoutShowTime(event);
 
   @override
-  Future<void Function()> think(int seat) async {
-    final move = await _think(_bots[seat], KnockoutView.of(_match, seat));
-    return () => move.applyTo(_match, seat);
-  }
-
-  @override
-  Map<String, Object?> view(int seat, List<SeatInfo> seats) =>
-      KnockoutSnapshot.of(_match, seats, seat).toJson();
+  KnockoutSnapshot snapshot(
+          KnockoutMatch match, List<SeatInfo> seats, int seat) =>
+      KnockoutSnapshot.of(match, seats, seat);
 }
 
 /// So lange zeigen die Geräte ein Ereignis, bevor es weitergeht.

@@ -6,27 +6,6 @@ import '../lan/lan_session.dart';
 import '../widgets/join_form.dart';
 import 'lan_table_screen.dart';
 
-void _openTable(BuildContext context, LanSession session) =>
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(builder: (_) => LanTableScreen(session: session)),
-    );
-
-void _joinTable(BuildContext context, Uri server, String code) {
-  final settings = SettingsScope.of(context);
-  _openTable(
-    context,
-    LanSession.joinOnline(
-      name: settings.playerName,
-      token: settings.deviceToken,
-      picture: settings.playerPicture,
-      server: server,
-      code: code,
-      pace: () => settings.pace.factor,
-      quickSelect: () => settings.quickSelect,
-    ),
-  );
-}
-
 /// Führt nach einem Abbruch zurück an den letzten Online-Tisch. Nimmt keinen
 /// Platz ein, wenn es keinen gibt.
 class RejoinButton extends StatelessWidget {
@@ -40,7 +19,14 @@ class RejoinButton extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.only(bottom: 16),
       child: FilledButton.icon(
-        onPressed: () => _joinTable(context, server, code),
+        onPressed: () => showSharedTable(
+          context,
+          LanSession.joinOnline(
+            SettingsScope.of(context).tablePlayer,
+            server: server,
+            code: code,
+          ),
+        ),
         icon: const Icon(Icons.login),
         label: Text(
           tr('Zurück an den Tisch $code', 'Back to table $code'),
@@ -61,56 +47,21 @@ class OnlineScreen extends StatefulWidget {
   State<OnlineScreen> createState() => _OnlineScreenState();
 }
 
-class _OnlineScreenState extends State<OnlineScreen> {
-  final _name = TextEditingController();
+class _OnlineScreenState extends State<OnlineScreen> with TakesSeat {
   final _code = TextEditingController();
-  bool _loaded = false;
-  String? _nameError;
   String? _codeError;
 
   @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    final settings = SettingsScope.of(context);
-    if (_loaded) return;
-    _loaded = true;
-    _name.text = settings.playerName;
-  }
-
-  @override
   void dispose() {
-    _name.dispose();
     _code.dispose();
     super.dispose();
   }
 
-  /// Merkt sich den Namen; `false`, wenn noch keiner eingegeben ist.
-  bool _saveName(AppSettings settings) {
-    settings.playerName = _name.text;
-    final missing = settings.playerName.isEmpty;
-    setState(
-      () => _nameError = missing
-          ? tr('Gib zuerst deinen Namen ein', 'Enter your name first')
-          : null,
-    );
-    return !missing;
-  }
-
   void _host() {
-    final settings = SettingsScope.of(context);
-    if (!_saveName(settings)) return;
-    FocusScope.of(context).unfocus();
-    _openTable(
-      context,
-      LanSession.openOnline(
-        name: settings.playerName,
-        token: settings.deviceToken,
-        picture: settings.playerPicture,
-        server: widget.server,
-        setup: settings.tableSetup,
-        pace: () => settings.pace.factor,
-        quickSelect: () => settings.quickSelect,
-      ),
+    final setup = SettingsScope.of(context).tableSetup;
+    takeSeat(
+      (player) =>
+          LanSession.openOnline(player, server: widget.server, setup: setup),
     );
   }
 
@@ -124,10 +75,14 @@ class _OnlineScreenState extends State<OnlineScreen> {
             )
           : null,
     );
-    final settings = SettingsScope.of(context);
-    if (!_saveName(settings) || code == null) return;
-    FocusScope.of(context).unfocus();
-    _joinTable(context, widget.server, code);
+    if (code == null) {
+      saveName();
+      return;
+    }
+    takeSeat(
+      (player) =>
+          LanSession.joinOnline(player, server: widget.server, code: code),
+    );
   }
 
   @override
@@ -141,45 +96,18 @@ class _OnlineScreenState extends State<OnlineScreen> {
             padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
             children: [
               RejoinButton(server: widget.server),
-              NameField(controller: _name, error: _nameError),
-              SectionTitle(tr('Tisch eröffnen', 'Open a table')),
-              Text(
-                tr(
-                  'Ihr spielt ${SettingsScope.of(context).game.label} mit den '
-                      'Regeln vom Startbildschirm. Du bekommst einen Code, mit dem '
-                      'andere von überall beitreten. Freie Plätze übernimmt die KI.',
-                  'You play ${SettingsScope.of(context).game.label} with the rules '
-                      'from the start screen. You get a code that others can use to join '
-                      'from anywhere. The AI takes empty seats.',
+              NameField(controller: nameField, error: nameError),
+              OpenTableSection(
+                onOpen: _host,
+                hint: tr(
+                  'Du bekommst einen Code, mit dem andere von überall '
+                      'beitreten.',
+                  'You get a code that others can use to join from anywhere.',
                 ),
-                style: const TextStyle(fontSize: 16),
-              ),
-              const SizedBox(height: 12),
-              FilledButton(
-                onPressed: _host,
-                child: Text(tr('Tisch eröffnen', 'Open table')),
               ),
               SectionTitle(tr('Mitspielen', 'Join')),
               const SizedBox(height: 8),
-              TextField(
-                controller: _code,
-                textCapitalization: TextCapitalization.characters,
-                autocorrect: false,
-                enableSuggestions: false,
-                textInputAction: TextInputAction.go,
-                onSubmitted: (_) => _join(),
-                decoration: InputDecoration(
-                  labelText: tr('Tischcode', 'Table code'),
-                  errorText: _codeError,
-                  errorMaxLines: 2,
-                  border: const OutlineInputBorder(),
-                ),
-              ),
-              const SizedBox(height: 12),
-              OutlinedButton(
-                onPressed: _join,
-                child: Text(tr('Mit Code beitreten', 'Join with code')),
-              ),
+              CodeField(controller: _code, onJoin: _join, error: _codeError),
             ],
           ),
         ),

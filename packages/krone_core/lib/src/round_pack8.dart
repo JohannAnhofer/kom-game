@@ -197,7 +197,7 @@ extension _Pack8 on KroneRound {
   void _record(List<Card> cards, int? from, int? to, {bool discarded = false}) {
     final acting = _acting;
     if (acting == null || !_begun) return;
-    _ledger.add(
+    _lap.ledger.add(
       Moved(acting.player, List.of(cards), from, to, discarded: discarded),
     );
   }
@@ -205,7 +205,7 @@ extension _Pack8 on KroneRound {
   /// Karten, die [player] in dieser Runde gelegt hat und die noch im Stapel oder
   /// vor jemandem liegen.
   List<Card> _liftable(int player) => [
-        for (final e in _lastPlays)
+        for (final e in _lap.lastPlays)
           if (e.player == player)
             for (final c in e.cards)
               if (_pile.contains(c) ||
@@ -220,7 +220,7 @@ extension _Pack8 on KroneRound {
     final card = _eventOf(player, ability);
     if (card == null || _liftable(player).isEmpty) return;
     // Was danach noch geschieht, gehört nicht dazu.
-    final ledger = _ledger.reversed.where((m) => m.by == player).toList();
+    final ledger = _lap.ledger.reversed.where((m) => m.by == player).toList();
     _offerEvent(
       player,
       card,
@@ -289,7 +289,7 @@ extension _Pack8 on KroneRound {
   /// sonst bleibt es [winner].
   int _winnerWithout(int player, int winner) => winner != player
       ? winner
-      : _mainPlays.where((e) => e.player != player).lastOrNull?.player ??
+      : _lap.mainPlays.where((e) => e.player != player).lastOrNull?.player ??
           winner;
 
   // --- Zwergenstatuen ------------------------------------------------------
@@ -746,7 +746,7 @@ extension _Pack8 on KroneRound {
         .firstOrNull;
     if (raging == null || _isSilenced(player)) return;
     final targets =
-        _echoOn(player) == null ? earlier.difference(_unmoved) : {player};
+        _echoOn(player) == null ? earlier.difference(_lap.unmoved) : {player};
     _first([
       for (final p in targets)
         () => _strike(
@@ -769,8 +769,8 @@ extension _Pack8 on KroneRound {
   /// Nachbeben: Am Ende des Stichs darf, wer es noch hat, damit noch einmal
   /// stechen, auch wenn er ihn gerade gewinnt. Ob jemand am Zug ist.
   bool _offerQuake() {
-    if (_quaked) return false;
-    for (final p in [..._after(_trickWinner), _trickWinner]) {
+    if (_trick.quaked) return false;
+    for (final p in [..._after(_trick.winner), _trick.winner]) {
       if (_isSkipped(p)) continue;
       if (_eventOf(p, KroneAbility.aftershock) == null) continue;
       _quaking = p;
@@ -778,7 +778,7 @@ extension _Pack8 on KroneRound {
         _quaking = null;
         continue;
       }
-      _quaked = true;
+      _trick.quaked = true;
       _turnTo(p);
       return true;
     }

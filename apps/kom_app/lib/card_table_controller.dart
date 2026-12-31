@@ -41,12 +41,6 @@ enum TableStage {
   matchOver,
 }
 
-/// Ein Tisch, dessen Partie eine Tischleitung führt.
-abstract interface class HostedTable implements CardTableController {
-  /// Ein neuer Stand. Wirft [FormatException], wenn er unlesbar ist.
-  void receive(Map<String, Object?> body);
-}
-
 /// Was jeder Kartentisch der Oberfläche bietet, unabhängig vom Spiel. Der
 /// Mensch vor dem Gerät sitzt immer auf Platz 0, außer es zeigt nur den Tisch.
 ///
@@ -54,9 +48,14 @@ abstract interface class HostedTable implements CardTableController {
 /// Schritte nacheinander abgespielt; [pile] und [handSizes] zeigen immer den
 /// schon abgespielten Stand.
 abstract class CardTableController extends ChangeNotifier {
-  CardTableController({required this.pace, this.watching = false});
+  CardTableController({
+    required this.pace,
+    required this.quickSelect,
+    this.watching = false,
+  });
 
   static double normalPace() => 1;
+  static bool always() => true;
 
   /// Das Gerät zeigt nur den Tisch, davor sitzt niemand. Dann hat auch Platz 0
   /// einen Namen, und es gibt keine Hand.
@@ -69,7 +68,15 @@ abstract class CardTableController extends ChangeNotifier {
   /// Faktor für alle Wartezeiten, 0 = ohne Wartezeit.
   final double Function() pace;
 
+  /// Ein Tipp wählt gleich alle passenden Karten einer Höhe. Gilt nur für
+  /// Spiele, in denen man mehrere zusammen legt.
+  final bool Function() quickSelect;
+
   TableStage stage = TableStage.watching;
+
+  /// Die Runde ist vorbei, vielleicht auch die ganze Partie.
+  bool get isRoundOver =>
+      stage == TableStage.roundOver || stage == TableStage.matchOver;
 
   // Abgespielter Stand des Tisches.
   final List<TablePlay> pile = [];
@@ -146,6 +153,13 @@ abstract class CardTableController extends ChangeNotifier {
   bool get canSelect;
 
   String nameOf(int player);
+
+  /// „Du spielst an“ oder „Resi spielt an“. Ohne [first] steht es mitten im
+  /// Satz: „du spielst an“.
+  String does(int player, String you, String other, {bool first = true}) =>
+      player == human
+      ? '${first ? tr('Du', 'You') : tr('du', 'you')} $you'
+      : '${nameOf(player)} $other';
 
   /// Das Bild eines Mitspielers, siehe [SeatInfo.picture].
   String? pictureOf(int player);
@@ -298,8 +312,16 @@ abstract class CardTableController extends ChangeNotifier {
   @protected
   void onPlayedOut();
 
+  /// Zusätzlicher Faktor zu [pace]. Ist der Mensch schon fertig, läuft der Rest
+  /// schneller.
+  double get haste => hasFinished ? 0.4 : 1;
+
+  /// Der Mensch vor dem Gerät schaut in dieser Runde nur noch zu.
   @protected
-  Duration scaled(Duration d) => d * pace();
+  bool get hasFinished => false;
+
+  @protected
+  Duration scaled(Duration d) => d * pace() * haste;
 
   void _runSteps() {
     if (disposed) return;

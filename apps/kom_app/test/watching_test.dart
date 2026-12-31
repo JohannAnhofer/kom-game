@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:kom_app/app_settings.dart';
 import 'package:kom_app/card_table_controller.dart';
 import 'package:kom_app/lan/lan_session.dart';
+import 'package:kom_app/lan/table_player.dart';
 import 'package:kom_app/main.dart';
 import 'package:kom_app/screens/lan_table_screen.dart';
 import 'package:kom_app/screens/settings_screen.dart';
@@ -32,26 +33,26 @@ const _shots = String.fromEnvironment('KOM_SHOTS');
 const _tv = Size(1920, 1080);
 
 final _setups = <String, TableSetup>{
-  'praesident': TableSetup.praesident(
-    const GameSetup(players: 6, settings: core.RuleSettings(rounds: 2)),
+  'praesident': TableSetup(
+    const PraesidentSetup(players: 6, settings: core.RuleSettings(rounds: 2)),
   ),
-  'whist': TableSetup.whist(const WhistSetup(rules: WhistRules(target: 5))),
-  'duel': TableSetup.whist(
+  'whist': TableSetup(const WhistSetup(rules: WhistRules(target: 5))),
+  'duel': TableSetup(
     const WhistSetup(variant: WhistVariant.duel, rules: WhistRules(target: 5)),
   ),
-  'knockout': TableSetup.whist(
+  'knockout': TableSetup(
     const WhistSetup(variant: WhistVariant.knockout, knockoutPlayers: 7),
   ),
-  'solo': TableSetup.whist(
+  'solo': TableSetup(
     const WhistSetup(
       variant: WhistVariant.solo,
       soloRules: SoloRules(rounds: 4),
     ),
   ),
-  'schnapsen2': TableSetup.schnapsen(const SchnapsenSetup()),
-  'schnapsen3': TableSetup.schnapsen(const SchnapsenSetup(players: 3)),
-  'schnapsen4': TableSetup.schnapsen(const SchnapsenSetup(players: 4)),
-  'krone': TableSetup.krone(
+  'schnapsen2': TableSetup(const SchnapsenSetup()),
+  'schnapsen3': TableSetup(const SchnapsenSetup(players: 3)),
+  'schnapsen4': TableSetup(const SchnapsenSetup(players: 4)),
+  'krone': TableSetup(
     KroneSetup(
       players: 5,
       rules: KroneRules(rounds: KroneRules.lengths.first, packs: {1, 4, 7}),
@@ -91,12 +92,9 @@ core.TableLink _seat(LanSession session, String name) {
 
 Future<LanSession> _openTable(WidgetTester tester, TableSetup setup) async {
   final session = LanSession.host(
-    name: 'Apple TV',
-    token: 'fernseher',
+    TablePlayer(name: 'Apple TV', token: 'fernseher'),
     size: setup.size,
     tableGame: setup.game,
-    pace: () => 1,
-    quickSelect: () => true,
     watching: true,
   );
   await tester.pumpWidget(

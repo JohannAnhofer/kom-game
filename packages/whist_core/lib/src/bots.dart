@@ -2,9 +2,9 @@ import 'dart:math';
 
 import 'package:card_core/card_core.dart';
 
-import 'bits.dart';
 import 'match.dart';
 import 'rules.dart';
+import 'trick_state.dart';
 
 /// Was ein Spieler am Tisch sehen darf. Die KI bekommt nie fremde Karten.
 class WhistView {
@@ -35,9 +35,7 @@ class WhistView {
 }
 
 /// Gemeinsame Schnittstelle aller KI-Stufen.
-abstract class WhistBot {
-  Card chooseCard(WhistView view);
-}
+typedef WhistBot = TableBot<WhistView, Card>;
 
 /// Stufe „Leicht“: sticht, wenn es geht, achtet aber weder auf den Partner
 /// noch auf schon gespielte Karten und legt oft irgendetwas.
@@ -47,7 +45,7 @@ class WhistEasyBot extends WhistBot {
   final Random _random;
 
   @override
-  Card chooseCard(WhistView view) {
+  Card chooseMove(WhistView view) {
     final legal = view.legal;
     if (view.trick.isEmpty || _random.nextDouble() < 0.3) {
       return legal[_random.nextInt(legal.length)];
@@ -68,7 +66,7 @@ class WhistEasyBot extends WhistBot {
 /// Stich des Partners lässt er stehen.
 class WhistMediumBot extends WhistBot {
   @override
-  Card chooseCard(WhistView view) {
+  Card chooseMove(WhistView view) {
     final state = _State.fromView(view)..setHand(view.seat, view.hand);
     return whistDeckByCode[state.ruleOfThumb()];
   }
@@ -77,7 +75,7 @@ class WhistMediumBot extends WhistBot {
 /// Stufe „Schwer“: verteilt die unbekannten Karten immer wieder zufällig,
 /// passend zu allem bisher Gesehenen, und spielt jede mögliche Karte mit den
 /// Faustregeln von [WhistMediumBot] zu Ende.
-class WhistHardBot extends WhistBot {
+class WhistHardBot extends WhistBot with SearchingBot<WhistView, Card> {
   WhistHardBot({Random? random, this.deals = WhistSearch.defaultDeals})
       : _random = random ?? Random();
 
@@ -85,18 +83,13 @@ class WhistHardBot extends WhistBot {
   final int deals;
 
   @override
-  Card chooseCard(WhistView view) {
-    final search = WhistSearch(view, random: _random, deals: deals);
-    while (!search.isDone) {
-      search.step();
-    }
-    return search.best;
-  }
+  WhistSearch search(WhistView view, {Random? random}) =>
+      WhistSearch(view, random: random ?? _random, deals: deals);
 }
 
 /// Die schrittweise Suche hinter [WhistHardBot]. Lässt sich zwischen den
 /// Schritten unterbrechen, damit die Oberfläche flüssig bleibt.
-class WhistSearch {
+class WhistSearch implements MoveSearch<Card> {
   WhistSearch(this.view, {Random? random, this.deals = defaultDeals})
       : _random = random ?? Random(),
         _start = _State.fromView(view) {
@@ -156,8 +149,10 @@ class WhistSearch {
       List.generate(whistPlayers, (_) => List.filled(4, false));
   int _done = 0;
 
+  @override
   bool get isDone => _totals.length <= 1 || _done >= deals;
 
+  @override
   Card get best {
     var top = _solid;
     for (final MapEntry(key: code, value: total) in _totals.entries) {
@@ -168,6 +163,7 @@ class WhistSearch {
   }
 
   /// Spielt eine zufällige Kartenverteilung mit jeder Karte durch.
+  @override
   void step() {
     if (isDone) return;
     final dealt = _deal();
@@ -178,144 +174,41 @@ class WhistSearch {
     _done++;
   }
 
-  _State _deal() {
-    for (var attempt = 0; attempt < 30; attempt++) {
-      final state = _tryDeal(respectVoids: true);
-      if (state != null) return state;
-    }
-    return _tryDeal(respectVoids: false)!;
-  }
-
-  /// Verteilt zuerst Farben, die nur wenige haben können; `null`, wenn es
-  /// nicht aufgeht.
-  _State? _tryDeal({required bool respectVoids}) {
-    final state = _State.copy(_start);
-    final needed = List.of(_needed);
-    bool mayHold(int p, int suit) =>
-        p != view.seat && !(respectVoids && _void[p][suit]);
-    final holders = [
-      for (var s = 0; s < 4; s++)
-        [for (var p = 0; p < whistPlayers; p++) p]
-            .where((p) => mayHold(p, s))
-            .length,
-    ];
-    _unseen.shuffle(_random);
-    for (var count = 0; count <= whistPlayers; count++) {
-      for (final code in _unseen) {
-        final suit = code ~/ 13;
-        if (holders[suit] != count) continue;
-        var room = 0;
-        for (var p = 0; p < whistPlayers; p++) {
-          if (mayHold(p, suit)) room += needed[p];
-        }
-        if (room == 0) return null;
-        var pick = _random.nextInt(room);
-        for (var p = 0; p < whistPlayers; p++) {
-          if (!mayHold(p, suit)) continue;
-          pick -= needed[p];
-          if (pick < 0) {
-            state.give(p, code);
-            needed[p]--;
-            break;
-          }
-        }
-      }
-    }
-    return state;
-  }
+  _State _deal() => dealUnseen(
+        start: () => _State.copy(_start),
+        unseen: _unseen,
+        needed: _needed,
+        mayHold: (p, _) => p != view.seat,
+        isVoid: _void,
+        random: _random,
+      );
 }
 
-/// Karte als Zahl: Farbe mal 13 plus Stärke.
-int whistCode(Card c) => c.suit.index * 13 + whistStrength(c.rank);
-
-final List<Card> whistDeckByCode = List.unmodifiable(
-  [...whistDeck]..sort((a, b) => whistCode(a) - whistCode(b)),
-);
-
-/// Kompakter Spielstand für schnelle Simulationen: je Spieler und Farbe eine
-/// Bitmaske der Stärken.
-class _State {
+/// Ein Stand für schnelle Simulationen: Zwei Paare zählen ihre Stiche.
+class _State extends TrickState {
   _State.fromView(WhistView view)
-      : trump = view.trumpCard.suit.index,
-        toMove = view.seat {
+      : super(trump: view.trumpCard.suit.index, toMove: view.seat) {
     for (final e in view.events) {
       switch (e) {
         case WhistPlayed(:final card):
-          final code = whistCode(card);
-          gone[code ~/ 13] |= 1 << code % 13;
+          markGone(whistCode(card));
         case WhistTrickWon(:final player):
-          tricks[player % 2]++;
+          countTrick(player);
       }
     }
     for (final p in view.trick) {
-      _addToTrick(p.player, whistCode(p.card));
+      addToTrick(p.player, whistCode(p.card));
     }
   }
 
-  _State.copy(_State o)
-      : trump = o.trump,
-        toMove = o.toMove,
-        played = o.played,
-        led = o.led,
-        best = o.best,
-        winner = o.winner {
-    hands.setAll(0, o.hands);
-    gone.setAll(0, o.gone);
+  _State.copy(_State o) : super.copy(o) {
     tricks.setAll(0, o.tricks);
   }
 
-  final int trump;
-  int toMove;
-
-  /// Hand von Spieler p in Farbe s an Stelle `p * 4 + s`.
-  final List<int> hands = List.filled(16, 0);
-
-  /// Schon ausgespielte Karten je Farbe.
-  final List<int> gone = List.filled(4, 0);
   final List<int> tricks = List.filled(2, 0);
 
-  /// Karten im laufenden Stich.
-  int played = 0;
-  int led = -1;
-  int best = -1;
-  int winner = -1;
-
-  void give(int player, int code) =>
-      hands[player * 4 + code ~/ 13] |= 1 << code % 13;
-
-  void setHand(int player, List<Card> cards) {
-    for (final c in cards) {
-      give(player, whistCode(c));
-    }
-  }
-
-  void _addToTrick(int player, int code) {
-    if (played == 0) led = code ~/ 13;
-    if (played == 0 || _beats(code)) {
-      best = code;
-      winner = player;
-    }
-    played++;
-  }
-
-  bool _beats(int code) =>
-      code ~/ 13 == best ~/ 13 ? code > best : code ~/ 13 == trump;
-
-  void play(int code) {
-    final suit = code ~/ 13;
-    final bit = 1 << code % 13;
-    hands[toMove * 4 + suit] &= ~bit;
-    gone[suit] |= bit;
-    _addToTrick(toMove, code);
-    if (played < whistPlayers) {
-      toMove = (toMove + 1) % whistPlayers;
-      return;
-    }
-    tricks[winner % 2]++;
-    toMove = winner;
-    played = 0;
-    led = best = winner = -1;
-  }
+  @override
+  void countTrick(int winner) => tricks[winner % 2]++;
 
   /// Spielt die Runde zu Ende und liefert die Stiche von Paar [team].
   int finish(int team) {
@@ -325,25 +218,17 @@ class _State {
     return tricks[team];
   }
 
-  int _hand(int suit) => hands[toMove * 4 + suit];
-
-  /// Karten der Farbe, die weder gespielt noch auf der eigenen Hand sind.
-  int _others(int suit) => allRanks & ~gone[suit] & ~_hand(suit);
-
-  /// Niemand hat in dieser Farbe eine höhere Karte.
-  bool _isMaster(int suit, int rank) => _others(suit) >> rank == 0;
-
   int ruleOfThumb() {
-    if (played == 0) return _lead();
+    if (played == 0) return drawTrumps() ?? leadSafely();
     final partnerWins = winner == (toMove + 2) % whistPlayers;
     final last = played == whistPlayers - 1;
-    final mine = _hand(led);
-    if (mine == 0) return _cannotFollow(partnerWins, last);
+    final mine = hand(led);
+    if (mine == 0) return cannotFollow(friendWins: partnerWins, last: last);
 
     final low = led * 13 + lowestBit(mine);
     // Eine andere Farbe hat schon getrumpft.
     if (best ~/ 13 != led) return low;
-    final higher = mine & ~((1 << best % 13 + 1) - 1);
+    final higher = above(mine);
     if (higher == 0) return low;
     final cheapest = led * 13 + lowestBit(higher);
     if (last) return partnerWins ? low : cheapest;
@@ -351,104 +236,13 @@ class _State {
     if (partnerWins) {
       // Nur überbieten, wenn der Partner noch zu schlagen ist und es sich
       // lohnt.
-      final gap = _others(led) & ((1 << top) - 1) >> best % 13 << best % 13;
-      return _isMaster(led, best % 13) || gap & ~(1 << best % 13) == 0
+      final gap = others(led) & ((1 << top) - 1) >> best % 13 << best % 13;
+      return isMaster(led, best % 13) || gap & ~(1 << best % 13) == 0
           ? low
-          : led * 13 + _lowestEqual(led, top);
+          : led * 13 + lowestEqual(led, top);
     }
-    if (_isMaster(led, top)) return led * 13 + _lowestEqual(led, top);
+    if (isMaster(led, top)) return led * 13 + lowestEqual(led, top);
     // Zweite Hand niedrig, dritte Hand hoch.
-    return played == 1 ? low : led * 13 + _lowestEqual(led, top);
-  }
-
-  /// Die niedrigste eigene Karte, die genauso viel wert ist wie [rank]:
-  /// Dazwischen hat niemand sonst eine Karte.
-  int _lowestEqual(int suit, int rank) {
-    final mine = _hand(suit);
-    final others = _others(suit);
-    final beatsFrom = played > 0 && best ~/ 13 == suit ? best % 13 + 1 : 0;
-    var result = rank;
-    for (var r = rank - 1; r >= beatsFrom; r--) {
-      if (others >> r & 1 == 1) break;
-      if (mine >> r & 1 == 1) result = r;
-    }
-    return result;
-  }
-
-  int _cannotFollow(bool partnerWins, bool last) {
-    final trumps = _hand(trump);
-    if (led != trump && trumps != 0) {
-      final safe = partnerWins &&
-          (last || best ~/ 13 == trump || _isMaster(best ~/ 13, best % 13));
-      if (!safe) {
-        final usable =
-            best ~/ 13 == trump ? trumps & ~((1 << best % 13 + 1) - 1) : trumps;
-        if (usable != 0) return trump * 13 + lowestBit(usable);
-      }
-    }
-    return _discard();
-  }
-
-  /// Wirft die wertloseste Karte ab, am liebsten aus einer kurzen Farbe.
-  int _discard() {
-    var bestCost = 1 << 20;
-    var result = -1;
-    for (var s = 0; s < 4; s++) {
-      final mine = _hand(s);
-      if (mine == 0) continue;
-      final rank = lowestBit(mine);
-      final cost = rank * 10 +
-          countBits(mine) +
-          (s == trump ? 1000 : 0) +
-          (_isMaster(s, rank) ? 200 : 0);
-      if (cost < bestCost) {
-        bestCost = cost;
-        result = s * 13 + rank;
-      }
-    }
-    return result;
-  }
-
-  int _lead() {
-    final trumps = _hand(trump);
-    final trumpCount = countBits(trumps);
-    final trumpsOut = countBits(_others(trump));
-    // Mit langem Trumpf den Gegnern die Trümpfe ziehen.
-    if (trumpsOut > 0 && trumpCount >= 4 && trumpCount * 2 >= trumpsOut) {
-      final top = highestBit(trumps);
-      return trump * 13 +
-          (_isMaster(trump, top)
-              ? _lowestEqual(trump, top)
-              : lowestBit(trumps));
-    }
-    // Sichere Stiche mitnehmen, kurze Farben zuerst.
-    var result = -1;
-    var shortest = 14;
-    var longest = 0;
-    var longSuit = -1;
-    for (var s = 0; s < 4; s++) {
-      final mine = _hand(s);
-      if (s == trump || mine == 0) continue;
-      final length = countBits(mine);
-      final top = highestBit(mine);
-      if (_isMaster(s, top) && length < shortest) {
-        shortest = length;
-        result = s * 13 + top;
-      }
-      if (length > longest) {
-        longest = length;
-        longSuit = s;
-      }
-    }
-    if (result >= 0) return result;
-    if (longSuit < 0) {
-      final top = highestBit(trumps);
-      return trump * 13 + (_isMaster(trump, top) ? top : lowestBit(trumps));
-    }
-    final mine = _hand(longSuit);
-    final top = highestBit(mine);
-    // Von König und Dame (oder Dame und Bube) die höchste anspielen.
-    final sequence = top >= 10 && _lowestEqual(longSuit, top) != top;
-    return longSuit * 13 + (sequence ? top : lowestBit(mine));
+    return played == 1 ? low : led * 13 + lowestEqual(led, top);
   }
 }

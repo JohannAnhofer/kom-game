@@ -8,7 +8,7 @@ import 'rules.dart';
 /// Die Plätze sind so gedreht, dass der Empfänger immer Platz 0 ist; Paar 0
 /// ist damit immer das eigene. Fremde Karten sind nie enthalten, außer der
 /// offen gezeigten Trumpfkarte.
-class WhistSnapshot {
+class WhistSnapshot implements MatchSnapshot {
   WhistSnapshot({
     required this.seats,
     required this.rules,
@@ -64,7 +64,7 @@ class WhistSnapshot {
           ],
           rules: WhistRules.fromJson((json['rules']! as Map).cast()),
           roundNumber: json['round']! as int,
-          phase: WhistPhase.values.byName(json['phase']! as String),
+          phase: MatchPhase.values.byName(json['phase']! as String),
           scores: (json['scores']! as List).cast<int>().toList(),
           // Fehlt bei Gastgebern vor Version 0.14.
           honourPoints: (json['honourPoints'] as List?)?.cast<int>().toList() ??
@@ -87,10 +87,13 @@ class WhistSnapshot {
         ),
       );
 
+  @override
   final List<SeatInfo> seats;
   final WhistRules rules;
+  @override
   final int roundNumber;
-  final WhistPhase phase;
+  @override
+  final MatchPhase phase;
 
   /// Punkte des eigenen und des gegnerischen Paars.
   final List<int> scores;
@@ -106,12 +109,14 @@ class WhistSnapshot {
   final List<Card> hand;
 
   /// Alle Ereignisse der laufenden Runde von Anfang an.
+  @override
   final List<WhistEvent> events;
+  @override
   final int? toMove;
 
   /// Mit der gerade beendeten Runde ist auch eine Partie zu Ende.
   bool get isGameOver =>
-      phase != WhistPhase.playing && scores.any((s) => s >= rules.target);
+      phase != MatchPhase.playing && scores.any((s) => s >= rules.target);
 
   /// Die wievielte Partie des Robbers läuft oder gerade zu Ende ist.
   int get gameNumber => games[0] + games[1] + (isGameOver ? 0 : 1);
@@ -121,6 +126,7 @@ class WhistSnapshot {
       ? whistLegal(hand, whistCurrentTrick(events).firstOrNull?.card.suit)
       : const [];
 
+  @override
   Map<String, Object?> toJson() => {
         'seats': [for (final s in seats) s.toJson()],
         'rules': rules.toJson(),

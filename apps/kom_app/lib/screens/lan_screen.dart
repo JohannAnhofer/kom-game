@@ -6,6 +6,7 @@ import '../lan/lan_discovery.dart';
 import '../lan/lan_network.dart';
 import '../lan/lan_session.dart';
 import '../lan/table_code.dart';
+import '../lan/table_player.dart';
 import '../television.dart';
 import '../widgets/join_form.dart';
 import 'lan_table_screen.dart';
@@ -14,20 +15,18 @@ import 'lan_table_screen.dart';
 void openSharedTable(BuildContext context) {
   final settings = SettingsScope.of(context);
   final setup = settings.tableSetup;
-  Navigator.of(context).push(
-    MaterialPageRoute<void>(
-      builder: (_) => LanTableScreen(
-        session: LanSession.host(
-          // So heißt der Tisch in der Liste der anderen.
-          name: isTelevision ? 'Apple TV' : tr('allen', 'everyone'),
-          token: settings.deviceToken,
-          tableGame: setup.game,
-          size: setup.size,
-          pace: () => settings.pace.factor,
-          quickSelect: () => settings.quickSelect,
-          watching: true,
-        ),
+  showSharedTable(
+    context,
+    LanSession.host(
+      TablePlayer(
+        // So heißt der Tisch in der Liste der anderen.
+        name: isTelevision ? 'Apple TV' : tr('allen', 'everyone'),
+        token: settings.deviceToken,
+        pace: () => settings.pace.factor,
       ),
+      tableGame: setup.game,
+      size: setup.size,
+      watching: true,
     ),
   );
 }
@@ -40,12 +39,9 @@ class LanScreen extends StatefulWidget {
   State<LanScreen> createState() => _LanScreenState();
 }
 
-class _LanScreenState extends State<LanScreen> {
-  final _name = TextEditingController();
+class _LanScreenState extends State<LanScreen> with TakesSeat {
   final _code = TextEditingController();
   LanDiscovery? _discovery;
-  bool _loaded = false;
-  String? _nameError;
   String? _codeError;
 
   @override
@@ -55,73 +51,23 @@ class _LanScreenState extends State<LanScreen> {
   }
 
   @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    final settings = SettingsScope.of(context);
-    if (_loaded) return;
-    _loaded = true;
-    _name.text = settings.playerName;
-  }
-
-  @override
   void dispose() {
     _discovery?.dispose();
-    _name.dispose();
     _code.dispose();
     super.dispose();
   }
 
-  /// Merkt sich den Namen; `false`, wenn noch keiner eingegeben ist.
-  bool _saveName(AppSettings settings) {
-    settings.playerName = _name.text;
-    final missing = settings.playerName.isEmpty;
-    setState(
-      () => _nameError = missing
-          ? tr('Gib zuerst deinen Namen ein', 'Enter your name first')
-          : null,
-    );
-    return !missing;
-  }
-
-  void _openTable(LanSession session) {
-    FocusScope.of(context).unfocus();
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(builder: (_) => LanTableScreen(session: session)),
-    );
-  }
-
   void _host() {
-    final settings = SettingsScope.of(context);
-    if (!_saveName(settings)) return;
-    final setup = settings.tableSetup;
-    _openTable(
-      LanSession.host(
-        name: settings.playerName,
-        token: settings.deviceToken,
-        picture: settings.playerPicture,
-        tableGame: setup.game,
-        size: setup.size,
-        pace: () => settings.pace.factor,
-        quickSelect: () => settings.quickSelect,
-      ),
+    final setup = SettingsScope.of(context).tableSetup;
+    takeSeat(
+      (player) =>
+          LanSession.host(player, tableGame: setup.game, size: setup.size),
     );
   }
 
-  void _join(String address, [int port = lanPort]) {
-    final settings = SettingsScope.of(context);
-    if (!_saveName(settings)) return;
-    _openTable(
-      LanSession.join(
-        name: settings.playerName,
-        token: settings.deviceToken,
-        picture: settings.playerPicture,
-        address: address,
-        port: port,
-        pace: () => settings.pace.factor,
-        quickSelect: () => settings.quickSelect,
-      ),
-    );
-  }
+  void _join(String address, [int port = lanPort]) => takeSeat(
+    (player) => LanSession.join(player, address: address, port: port),
+  );
 
   void _joinByCode() {
     final address = decodeTableCode(_code.text);
@@ -150,24 +96,9 @@ class _LanScreenState extends State<LanScreen> {
             child: ListView(
               padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
               children: [
-                NameField(controller: _name, error: _nameError),
+                NameField(controller: nameField, error: nameError),
                 if (canHost) ...[
-                  SectionTitle(tr('Tisch eröffnen', 'Open a table')),
-                  Text(
-                    tr(
-                      'Ihr spielt ${SettingsScope.of(context).game.label} mit '
-                          'den Regeln vom Startbildschirm. Freie Plätze übernimmt '
-                          'die KI.',
-                      'You play ${SettingsScope.of(context).game.label} with the rules '
-                          'from the start screen. The AI takes empty seats.',
-                    ),
-                    style: const TextStyle(fontSize: 16),
-                  ),
-                  const SizedBox(height: 12),
-                  FilledButton(
-                    onPressed: _host,
-                    child: Text(tr('Tisch eröffnen', 'Open table')),
-                  ),
+                  OpenTableSection(onOpen: _host),
                   const SizedBox(height: 10),
                   OutlinedButton(
                     onPressed: () => openSharedTable(context),
@@ -196,28 +127,14 @@ class _LanScreenState extends State<LanScreen> {
                     ),
                   ),
                 const SizedBox(height: 16),
-                TextField(
+                CodeField(
                   controller: _code,
-                  textCapitalization: TextCapitalization.characters,
-                  autocorrect: false,
-                  enableSuggestions: false,
-                  textInputAction: TextInputAction.go,
-                  onSubmitted: (_) => _joinByCode(),
-                  decoration: InputDecoration(
-                    labelText: tr('Tischcode', 'Table code'),
-                    helperText: tr(
-                      'Falls der Tisch oben nicht auftaucht',
-                      'In case the table does not show up above',
-                    ),
-                    errorText: _codeError,
-                    errorMaxLines: 2,
-                    border: const OutlineInputBorder(),
+                  onJoin: _joinByCode,
+                  helper: tr(
+                    'Falls der Tisch oben nicht auftaucht',
+                    'In case the table does not show up above',
                   ),
-                ),
-                const SizedBox(height: 12),
-                OutlinedButton(
-                  onPressed: _joinByCode,
-                  child: Text(tr('Mit Code beitreten', 'Join with code')),
+                  error: _codeError,
                 ),
               ],
             ),
@@ -249,36 +166,14 @@ class _FoundTables extends StatelessWidget {
     }
     final tables = discovery.tables;
     if (tables.isEmpty) {
-      return Row(
-        children: [
-          SizedBox.square(
-            dimension: 18,
-            child: CircularProgressIndicator(strokeWidth: 2.5),
-          ),
-          SizedBox(width: 12),
-          Expanded(
-            child: Text(
-              tr(
-                'Suche Tische in deinem WLAN',
-                'Looking for tables on your Wi-Fi',
-              ),
-              style: TextStyle(fontSize: 16),
-            ),
-          ),
-        ],
+      return SearchingRow(
+        tr('Suche Tische in deinem WLAN', 'Looking for tables on your Wi-Fi'),
       );
     }
     return Column(
       children: [
         for (final t in tables)
-          Card(
-            color: SettingsScope.of(context).cloth.dark,
-            child: ListTile(
-              title: Text(tr('Tisch von ${t.name}', "${t.name}'s table")),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () => onJoin(t),
-            ),
-          ),
+          FoundTableTile(name: t.name, onJoin: () => onJoin(t)),
       ],
     );
   }

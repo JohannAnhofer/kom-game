@@ -93,8 +93,8 @@ Future<void> _watch(
 void main() {
   test('Präsident', () async {
     await _watch(
-      TableSetup.praesident(const GameSetup(level: BotLevel.easy)),
-      TableSnapshot.fromJson,
+      TableSetup(const PraesidentSetup(level: BotLevel.easy)),
+      PraesidentSnapshot.fromJson,
     );
   });
 
@@ -106,7 +106,7 @@ void main() {
   ]) {
     test('Whist: ${variant.label}', () async {
       await _watch(
-        TableSetup.whist(WhistSetup(variant: variant, level: BotLevel.easy)),
+        TableSetup(WhistSetup(variant: variant, level: BotLevel.easy)),
         parse,
       );
     });
@@ -127,9 +127,7 @@ void main() {
   for (final players in [2, 3, 4]) {
     test('Schnapsen mit $players', () async {
       await _watch(
-        TableSetup.schnapsen(
-          SchnapsenSetup(players: players, level: BotLevel.easy),
-        ),
+        TableSetup(SchnapsenSetup(players: players, level: BotLevel.easy)),
         players == 2 ? SchnapsenSnapshot.fromJson : ContractSnapshot.fromJson,
         rounds: 6,
       );
@@ -139,7 +137,7 @@ void main() {
   for (final seed in [1, 2, 3]) {
     test('Kingsrush mit allen Kartensätzen ($seed)', () async {
       await _watch(
-        TableSetup.krone(
+        TableSetup(
           KroneSetup(
             players: 5,
             level: BotLevel.easy,

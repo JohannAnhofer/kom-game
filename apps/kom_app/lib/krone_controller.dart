@@ -13,6 +13,8 @@ import 'widgets/krone_figures.dart';
 import 'widgets/playing_card.dart'
     show CardFigure, cardName, rankName, suitName;
 
+part 'krone_texts.dart';
+
 /// Karten, die eine Fähigkeit gerade zeigt.
 class KroneReveal {
   const KroneReveal(this.title, this.text, this.cards);
@@ -22,15 +24,16 @@ class KroneReveal {
 }
 
 /// Ein Tisch mit Kingsrush.
-class KroneController extends HostedTableController<KroneSnapshot> {
+class KroneController extends HostedTableController<KroneSnapshot>
+    with KeepsRoundLogs {
   KroneController({
     required super.first,
     required super.send,
     super.onNextRound,
     super.onRoundEnd,
     super.pace,
+    super.quickSelect,
     super.watching,
-    this.quickSelect = _always,
   }) {
     unawaited(
       CardPictures.instance.prepare({
@@ -40,11 +43,6 @@ class KroneController extends HostedTableController<KroneSnapshot> {
       }),
     );
   }
-
-  static bool _always() => true;
-
-  /// Ein Tipp wählt gleich alle passenden Karten einer Höhe.
-  final bool Function() quickSelect;
 
   final Set<int> passed = {};
   final Map<int, int> places = {};
@@ -124,14 +122,7 @@ class KroneController extends HostedTableController<KroneSnapshot> {
     null => null,
   };
 
-  /// Wer die meisten Punkte hat.
-  List<int> get leaders {
-    final best = scores.reduce(max);
-    return [
-      for (final (p, score) in scores.indexed)
-        if (score == best) p,
-    ];
-  }
+  List<int> get leaders => leadersByScore(scores);
 
   @override
   List<Card> get hand => received.hand;
@@ -578,12 +569,7 @@ class KroneController extends HostedTableController<KroneSnapshot> {
   void _react(List<int> choices) {
     _reacted = true;
     freshCards = const {};
-    send(
-      KroneMoveMessage((
-        received.roundNumber,
-        received.events.length,
-      ), KroneAnswer(choices)),
-    );
+    send(KroneMoveMessage(now, KroneAnswer(choices)));
   }
 
   void pass() {
@@ -601,15 +587,6 @@ class KroneController extends HostedTableController<KroneSnapshot> {
   @override
   KroneSnapshot parse(Map<String, Object?> body) =>
       KroneSnapshot.fromJson(body);
-
-  @override
-  List<SeatInfo> seatsOf(KroneSnapshot table) => table.seats;
-
-  @override
-  int roundOf(KroneSnapshot table) => table.roundNumber;
-
-  @override
-  List<KroneEvent> eventsOf(KroneSnapshot table) => table.events;
 
   /// Tribut und Startwurf gehören schon zum ersten Stand einer Runde.
   @override
@@ -651,17 +628,13 @@ class KroneController extends HostedTableController<KroneSnapshot> {
   /// Handkarten des Menschen, die gerade zu sehen sind.
   int get _ownSize => watching ? 0 : handSizes[human];
 
-  /// „Du beginnst“ oder „Resi beginnt“.
-  String _does(int p, String you, String other) =>
-      p == human ? tr('Du $you', 'You $you') : '${nameOf(p)} $other';
-
   String _whom(int p) => p == human ? tr('dir', 'you') : nameOf(p);
 
-  /// „dich, Franz und Lisl“.
   /// „your“ oder „Resi’s“, nur für englische Sätze. [first] steht am Satzanfang.
   String whose(int p, {bool first = false}) =>
       p == human ? (first ? 'Your' : 'your') : "${nameOf(p)}'s";
 
+  /// „dich, Franz und Lisl“.
   String _them(Iterable<int> players) => inWords([
     for (final p in players) p == human ? tr('dich', 'you') : nameOf(p),
   ]);
@@ -681,48 +654,25 @@ class KroneController extends HostedTableController<KroneSnapshot> {
   void _announce(String text) {
     message = text;
     log.add(text);
-    _course.remark(text);
+    course.remark(text);
   }
 
   // --- Protokoll -----------------------------------------------------------
 
-  final Map<int, RoundLog> _logs = {};
-
-  /// Das Protokoll der laufenden Runde. Es wächst beim Abspielen mit und
-  /// verrät deshalb nichts im Voraus.
-  RoundLog get _course => _logs.putIfAbsent(
-    roundNumber,
-    () => RoundLog(
-      roundNumber,
-      nameOf,
-      human: human,
-      openingTitle: tr('Vor dem ersten Stich', 'Before the first trick'),
-      onlyLastTrick: true,
-    ),
-  );
-
-  /// Alle bisher miterlebten Runden, die laufende zuletzt.
-  List<RoundLog> get roundLogs {
-    final current = _course;
-    for (final log in _logs.values) {
-      log.isOver =
-          log != current ||
-          stage == TableStage.roundOver ||
-          stage == TableStage.matchOver;
-    }
-    return [..._logs.values];
-  }
+  @override
+  String get openingTitle =>
+      tr('Vor dem ersten Stich', 'Before the first trick');
 
   void _logPlay(int player, List<Card> cards) {
-    _course.play(player, cards);
+    course.play(player, cards);
     _logFigures(cards);
-    if (message case final text?) _course.remark('${nameOf(player)}: $text');
+    if (message case final text?) course.remark('${nameOf(player)}: $text');
   }
 
   void _logGift(KroneGift gift) {
     final cards = gift.cards ?? const <Card>[];
-    _course.opening.add((
-      '${_does(gift.from, tr('gibst', 'give'), tr('gibt', 'gives'))} ${_whom(gift.to)} '
+    course.opening.add((
+      '${does(gift.from, tr('gibst', 'give'), tr('gibt', 'gives'))} ${_whom(gift.to)} '
           '${_cards(gift.count)}',
       cards,
     ));
@@ -733,7 +683,7 @@ class KroneController extends HostedTableController<KroneSnapshot> {
   void _logFigures(List<Card> cards) {
     for (final card in cards) {
       if (figureOf(card) case final figure?) {
-        _course.figures[card] = figure.fresh;
+        course.figures[card] = figure.fresh;
       }
     }
   }
@@ -770,7 +720,7 @@ class KroneController extends HostedTableController<KroneSnapshot> {
           _logGift(event);
           active = from;
           message =
-              '${_does(from, tr('schenkst', 'give'), tr('schenkt', 'gives'))} ${_whom(to)} '
+              '${does(from, tr('schenkst', 'give'), tr('schenkt', 'gives'))} ${_whom(to)} '
               '${_cards(count)}';
           if (event.involves(human)) {
             alms = event;
@@ -798,7 +748,7 @@ class KroneController extends HostedTableController<KroneSnapshot> {
             );
           } else {
             active = best.single;
-            message = _does(
+            message = does(
               best.single,
               tr('beginnst', 'start'),
               tr('beginnt', 'starts'),
@@ -827,7 +777,7 @@ class KroneController extends HostedTableController<KroneSnapshot> {
             );
           } else {
             active = best.single;
-            message = _does(
+            message = does(
               best.single,
               tr('gewinnst', 'win'),
               tr('gewinnt', 'wins'),
@@ -840,12 +790,12 @@ class KroneController extends HostedTableController<KroneSnapshot> {
           _beginPlay();
           active = player;
           addToPile(player, [card]);
-          message = _does(
+          message = does(
             player,
             tr('beginnst mit der Startkarte', 'start with the start card'),
             tr('beginnt mit der Startkarte', 'starts with the start card'),
           );
-          _course.opening.add((message!, [card]));
+          course.opening.add((message!, [card]));
           _logFigures([card]);
         });
         addStep(480, () => sweepTo = player);
@@ -866,7 +816,7 @@ class KroneController extends HostedTableController<KroneSnapshot> {
         addStep(time, () {
           active = player;
           passed.add(player);
-          _course.sitOut(player, tr('Gepasst', 'Passed'));
+          course.sitOut(player, tr('Gepasst', 'Passed'));
           if (player == human && automatic) {
             message = tr('Du kannst nicht stechen', 'You cannot beat this');
           }
@@ -879,9 +829,9 @@ class KroneController extends HostedTableController<KroneSnapshot> {
           time,
           () => _announce(
             tr(
-              '${_does(player, 'legst', 'legt')} das Irrlicht als '
+              '${does(player, 'legst', 'legt')} das Irrlicht als '
                   '${rankName(rank)}. Wer kann, muss stechen',
-              "${_does(player, 'play', 'plays')} the will-o'-the-wisp as "
+              "${does(player, 'play', 'plays')} the will-o'-the-wisp as "
                   '${rankName(rank)}. Whoever can beat it, must',
             ),
           ),
@@ -889,17 +839,17 @@ class KroneController extends HostedTableController<KroneSnapshot> {
       case KroneSatOut(:final player, resting: final rests):
         addStep(time, () {
           (rests ? resting : satOut).add(player);
-          _course.sitOut(
+          course.sitOut(
             player,
             rests ? tr('Setzt aus', 'Sits out') : tr('Gesperrt', 'Locked'),
           );
           message = rests
-              ? _does(
+              ? does(
                   player,
                   tr('setzt aus', 'sit out'),
                   tr('setzt aus', 'sits out'),
                 )
-              : _does(
+              : does(
                   player,
                   tr('bist gesperrt', 'are locked'),
                   tr('ist gesperrt', 'is locked'),
@@ -921,7 +871,7 @@ class KroneController extends HostedTableController<KroneSnapshot> {
         addStep(time, () {
           satOut.addAll(skipped);
           _announce(
-            '${_does(player, tr('überspringst', 'skip'), tr('überspringt', 'skips'))} '
+            '${does(player, tr('überspringst', 'skip'), tr('überspringt', 'skips'))} '
             '${_them(skipped)}',
           );
         });
@@ -929,10 +879,10 @@ class KroneController extends HostedTableController<KroneSnapshot> {
         final length = rounds(event.rounds);
         final text = event.ability == KroneAbility.trapper
             ? tr(
-                '${_does(target, 'tappst', 'tappt')} in '
+                '${does(target, 'tappst', 'tappt')} in '
                     '${player == human ? 'deine Falle' : 'die Falle von ${nameOf(player)}'}: '
                     'für $length gesperrt',
-                '${_does(target, 'walk', 'walks')} into ${whose(player)} trap: '
+                '${does(target, 'walk', 'walks')} into ${whose(player)} trap: '
                     'locked for $length',
               )
             : event.ability == KroneAbility.cursedRing
@@ -942,13 +892,13 @@ class KroneController extends HostedTableController<KroneSnapshot> {
               )
             : player == target
             ? tr(
-                '${_does(player, 'bist', 'ist')} für $length gesperrt',
-                '${_does(player, 'are', 'is')} locked for $length',
+                '${does(player, 'bist', 'ist')} für $length gesperrt',
+                '${does(player, 'are', 'is')} locked for $length',
               )
             : tr(
-                '${_does(player, 'sperrst', 'sperrt')} ${_them([target])} '
+                '${does(player, 'sperrst', 'sperrt')} ${_them([target])} '
                     'für $length',
-                '${_does(player, 'lock', 'locks')} ${_them([target])} for $length',
+                '${does(player, 'lock', 'locks')} ${_them([target])} for $length',
               );
         if (roll == 0) {
           addStep(time, () => _announce(text));
@@ -960,9 +910,9 @@ class KroneController extends HostedTableController<KroneSnapshot> {
           event,
           time,
           tr(
-            '${_does(player, 'verbietest', 'verbietet')} '
+            '${does(player, 'verbietest', 'verbietet')} '
                 '${nameOfCard(card)} für ${rounds(event.rounds)}',
-            '${_does(player, 'ban', 'bans')} ${nameOfCard(card)} for '
+            '${does(player, 'ban', 'bans')} ${nameOfCard(card)} for '
                 '${rounds(event.rounds)}',
           ),
         );
@@ -979,9 +929,9 @@ class KroneController extends HostedTableController<KroneSnapshot> {
                       'abilities for $length',
                 )
               : tr(
-                  '${_does(player, 'bist', 'ist')} für $length gegen Negatives '
+                  '${does(player, 'bist', 'ist')} für $length gegen Negatives '
                       'geschützt',
-                  '${_does(player, 'are', 'is')} safe from negative cards for $length',
+                  '${does(player, 'are', 'is')} safe from negative cards for $length',
                 ),
         );
       case KroneThrown():
@@ -1019,8 +969,8 @@ class KroneController extends HostedTableController<KroneSnapshot> {
           time,
           () => _announce(
             tr(
-              '${_does(player, 'bist', 'ist')} geschützt vor: ${against.label}',
-              '${_does(player, 'are', 'is')} protected from: ${against.label}',
+              '${does(player, 'bist', 'ist')} geschützt vor: ${against.label}',
+              '${does(player, 'are', 'is')} protected from: ${against.label}',
             ),
           ),
         );
@@ -1029,8 +979,8 @@ class KroneController extends HostedTableController<KroneSnapshot> {
           if (kroneLiesOpen(card)) {
             _announce(
               tr(
-                '${_does(player, 'hast', 'hat')} den ${nameOfCard(card)}',
-                '${_does(player, 'have', 'has')} the ${nameOfCard(card)}',
+                '${does(player, 'hast', 'hat')} den ${nameOfCard(card)}',
+                '${does(player, 'have', 'has')} the ${nameOfCard(card)}',
               ),
             );
           } else {
@@ -1054,13 +1004,13 @@ class KroneController extends HostedTableController<KroneSnapshot> {
           KroneReveal(
             nameOfCard(card),
             tr(
-              '${_does(player, 'verdoppelst', 'verdoppelt')} damit: '
+              '${does(player, 'verdoppelst', 'verdoppelt')} damit: '
                   '${doubled.label}',
-              '${_does(player, 'double', 'doubles')} with it: ${doubled.label}',
+              '${does(player, 'double', 'doubles')} with it: ${doubled.label}',
             ),
             [card],
           ),
-          '${_does(player, tr('verdoppelst', 'double'), tr('verdoppelt', 'doubles'))} ${doubled.label}',
+          '${does(player, tr('verdoppelst', 'double'), tr('verdoppelt', 'doubles'))} ${doubled.label}',
         );
       case KroneGone(:final card) when lookOf(card) == KroneAbility.phantom:
         addStep(
@@ -1093,9 +1043,9 @@ class KroneController extends HostedTableController<KroneSnapshot> {
           time,
           () => _announce(
             tr(
-              '${_does(player, 'wechselst', 'wechselt')} den Ort: '
+              '${does(player, 'wechselst', 'wechselt')} den Ort: '
                   '${nameOfCard(card)}',
-              '${_does(player, 'change', 'changes')} the place: '
+              '${does(player, 'change', 'changes')} the place: '
                   '${nameOfCard(card)}',
             ),
           ),
@@ -1118,8 +1068,8 @@ class KroneController extends HostedTableController<KroneSnapshot> {
             cards,
           ),
           tr(
-            '${_does(player, 'nimmst', 'nimmt')} $names die Fähigkeit',
-            '${_does(player, 'take', 'takes')} the ability from $names',
+            '${does(player, 'nimmst', 'nimmt')} $names die Fähigkeit',
+            '${does(player, 'take', 'takes')} the ability from $names',
           ),
         );
       case KroneDiscarded(
@@ -1138,9 +1088,9 @@ class KroneController extends HostedTableController<KroneSnapshot> {
             cards,
           ),
           tr(
-            '${_does(player, 'verkürzt', 'verkürzt')} mit der Eilbotin alle '
+            '${does(player, 'verkürzt', 'verkürzt')} mit der Eilbotin alle '
                 'Zeiten',
-            '${_does(player, 'shorten', 'shortens')} all durations with the '
+            '${does(player, 'shorten', 'shortens')} all durations with the '
                 'courier',
           ),
           () => _putAway(player, cards),
@@ -1148,8 +1098,8 @@ class KroneController extends HostedTableController<KroneSnapshot> {
       case KroneDiscarded(:final player, :final ability, :final cards):
         final both = ability == KroneAbility.reaper && cards.length > 1;
         final what = tr(
-          '${_does(player, 'legst', 'legt')} ${both ? 'beide ' : ''}ab:',
-          '${_does(player, 'discard', 'discards')}${both ? ' both' : ''}:',
+          '${does(player, 'legst', 'legt')} ${both ? 'beide ' : ''}ab:',
+          '${does(player, 'discard', 'discards')}${both ? ' both' : ''}:',
         );
         _show(
           time,
@@ -1159,7 +1109,7 @@ class KroneController extends HostedTableController<KroneSnapshot> {
         );
       case KroneHanded(:final from, :final to, :final count, :final ability):
         final gives =
-            '${_does(from, tr('gibst', 'give'), tr('gibt', 'gives'))} ${_whom(to)} '
+            '${does(from, tr('gibst', 'give'), tr('gibt', 'gives'))} ${_whom(to)} '
             '${switch (ability) {
               KroneAbility.klabauter => tr('den Klabautermann', 'the klabautermann'),
               KroneAbility.pirateTreasure => tr('den Piratenschatz', 'the pirate treasure'),
@@ -1202,12 +1152,12 @@ class KroneController extends HostedTableController<KroneSnapshot> {
           active = player;
           _announce(
             event.ability == KroneAbility.twinBlade
-                ? '${_does(player, tr('nennst', 'name'), tr('nennt', 'names'))} '
+                ? '${does(player, tr('nennst', 'name'), tr('nennt', 'names'))} '
                       '${nameOfCard(card)}: $result'
                 : tr(
-                    '${_does(player, 'forderst', 'fordert')} von '
+                    '${does(player, 'forderst', 'fordert')} von '
                         '${_whom(target)} ${nameOfCard(card)}: $result',
-                    '${_does(player, 'demand', 'demands')} ${nameOfCard(card)} from '
+                    '${does(player, 'demand', 'demands')} ${nameOfCard(card)} from '
                         '${_whom(target)}: $result',
                   ),
           );
@@ -1239,10 +1189,10 @@ class KroneController extends HostedTableController<KroneSnapshot> {
           time,
           () => _announce(
             tr(
-              '${ability == KroneAbility.navigator ? '${_does(player, 'steuerst', 'steuert')} mit der Navigatorin' : '${_does(player, 'nutzt', 'nutzt')} den Mondtempel'}: '
+              '${ability == KroneAbility.navigator ? '${does(player, 'steuerst', 'steuert')} mit der Navigatorin' : '${does(player, 'nutzt', 'nutzt')} den Mondtempel'}: '
                   '${nameOfCard(event.card!)} wirkt ${rounds(change.abs())} '
                   '${change < 0 ? 'kürzer' : 'länger'}',
-              '${ability == KroneAbility.navigator ? '${_does(player, 'steer', 'steers')} with the navigator' : '${_does(player, 'use', 'uses')} the moon temple'}: '
+              '${ability == KroneAbility.navigator ? '${does(player, 'steer', 'steers')} with the navigator' : '${does(player, 'use', 'uses')} the moon temple'}: '
                   '${nameOfCard(event.card!)} lasts ${rounds(change.abs())} '
                   '${change < 0 ? 'shorter' : 'longer'}',
             ),
@@ -1252,7 +1202,7 @@ class KroneController extends HostedTableController<KroneSnapshot> {
         addStep(
           time,
           () => _announce(
-            '${_does(player, tr('nennst', 'ask'), tr('nennt', 'asks'))} ${_whom(event.target!)}: '
+            '${does(player, tr('nennst', 'ask'), tr('nennt', 'asks'))} ${_whom(event.target!)}: '
             '${rankName(Rank.values[event.value!])}',
           ),
         );
@@ -1262,10 +1212,10 @@ class KroneController extends HostedTableController<KroneSnapshot> {
           time,
           () => _announce(
             tr(
-              '${_does(player, 'forderst', 'fordert')} von '
+              '${does(player, 'forderst', 'fordert')} von '
                   '${_whom(event.target!)}: '
                   '${height < 0 ? 'eine Karte ab Bube' : rankName(Rank.values[height])}',
-              '${_does(player, 'demand', 'demands')} from '
+              '${does(player, 'demand', 'demands')} from '
                   '${_whom(event.target!)}: '
                   '${height < 0 ? 'a card from jack upwards' : rankName(Rank.values[height])}',
             ),
@@ -1298,9 +1248,9 @@ class KroneController extends HostedTableController<KroneSnapshot> {
             event.cards,
           ),
           tr(
-            '${_does(player, 'vertauschst', 'vertauscht')} die Fähigkeiten von '
+            '${does(player, 'vertauschst', 'vertauscht')} die Fähigkeiten von '
                 '${kroneCardName(one)} und ${kroneCardName(two)}',
-            '${_does(player, 'swap', 'swaps')} the abilities of '
+            '${does(player, 'swap', 'swaps')} the abilities of '
                 '${kroneCardName(one)} and ${kroneCardName(two)}',
           ),
         );
@@ -1317,9 +1267,9 @@ class KroneController extends HostedTableController<KroneSnapshot> {
             event.cards,
           ),
           tr(
-            '${_does(player, 'nimmst', 'nimmt')} ${nameOfCard(card)} für eine '
+            '${does(player, 'nimmst', 'nimmt')} ${nameOfCard(card)} für eine '
                 'Runde die Fähigkeit',
-            '${_does(player, 'take', 'takes')} the ability from '
+            '${does(player, 'take', 'takes')} the ability from '
                 '${nameOfCard(card)} for one round',
           ),
         );
@@ -1353,15 +1303,15 @@ class KroneController extends HostedTableController<KroneSnapshot> {
           KroneReveal(
             event.ability.label,
             tr(
-              '${_does(target, 'musst', 'muss')} diese Karten zurücknehmen.',
-              '${_does(target, 'have', 'has')} to take these cards back.',
+              '${does(target, 'musst', 'muss')} diese Karten zurücknehmen.',
+              '${does(target, 'have', 'has')} to take these cards back.',
             ),
             event.cards,
           ),
           tr(
-            '${_does(player, 'lässt', 'lässt')} ${_them([target])} zurücknehmen: '
+            '${does(player, 'lässt', 'lässt')} ${_them([target])} zurücknehmen: '
                 '$names',
-            '${_does(player, 'make', 'makes')} ${_them([target])} take back: '
+            '${does(player, 'make', 'makes')} ${_them([target])} take back: '
                 '$names',
           ),
         );
@@ -1371,9 +1321,9 @@ class KroneController extends HostedTableController<KroneSnapshot> {
           KroneReveal(
             event.ability.label,
             tr(
-              '${_does(player, 'bekommst', 'bekommt')} sie, sobald sie jemand '
+              '${does(player, 'bekommst', 'bekommt')} sie, sobald sie jemand '
                   'ausspielt oder ablegt.',
-              '${_does(player, 'get', 'gets')} '
+              '${does(player, 'get', 'gets')} '
                   '${event.cards.length == 1 ? 'it' : 'them'} as soon as someone '
                   'plays or discards ${event.cards.length == 1 ? 'it' : 'them'}.',
             ),
@@ -1398,121 +1348,8 @@ class KroneController extends HostedTableController<KroneSnapshot> {
             ),
           ),
         );
-      case KroneFeat(:final player, :final target, :final other):
-        addStep(
-          time,
-          () => _announce(switch (event.ability) {
-            KroneAbility.spy => tr(
-              '${_does(player, 'siehst', 'sieht')} die Karten der anderen',
-              '${_does(player, 'see', 'sees')} the cards of the others',
-            ),
-            KroneAbility.trapper => tr(
-              '${_does(player, 'stellst', 'stellt')} eine Falle auf',
-              '${_does(player, 'set', 'sets')} a trap',
-            ),
-            KroneAbility.stringPuller || KroneAbility.mutineer => tr(
-              '${_does(player, 'bestimmst', 'bestimmt')} bei ${_whom(target!)}: '
-                  '${other!.label}',
-              '${_does(player, 'decide', 'decides')} for ${_whom(target)}: '
-                  '${other.label}',
-            ),
-            KroneAbility.worldKey => tr(
-              '${_does(player, 'eröffnest', 'eröffnet')} eine Nebenrunde',
-              '${_does(player, 'open', 'opens')} a side round',
-            ),
-            KroneAbility.treasury => tr(
-              '${_does(player, 'gehst', 'geht')} an die Schatzkammer',
-              '${_does(player, 'go', 'goes')} to the treasury',
-            ),
-            KroneAbility.masterBuilder when target == null => tr(
-              '${_does(player, 'baust', 'baut')} aus: ${other!.label}',
-              '${_does(player, 'extend', 'extends')}: ${other.label}',
-            ),
-            KroneAbility.masterBuilder => tr(
-              '${_does(player, 'reißt', 'reißt')} ab: ${other!.label} von '
-                  '${_whom(target!)}',
-              '${_does(player, 'tear', 'tears')} down: ${whose(target)} '
-                  '${other.label}',
-            ),
-            KroneAbility.hotSpring => tr(
-              'Die Heilquelle verkürzt, was ${_whom(player)} schadet',
-              'The healing spring shortens what harms ${_whom(player)}',
-            ),
-            KroneAbility.captain => tr(
-              '${other!.label} von ${_whom(target!)} wechselt zu '
-                  '${_whom(player)}',
-              '${other.label} moves from ${_whom(target)} to ${_whom(player)}',
-            ),
-            KroneAbility.seaDog => tr(
-              'Der Seebär schützt ${player == human ? 'dich' : nameOf(player)} '
-                  'diese Runde lang',
-              'The sea dog protects ${_whom(player)} for this round',
-            ),
-            KroneAbility.ricochet || KroneAbility.echo => tr(
-              '${event.ability.label}: ${other!.label} trifft '
-                  '${_them([target!])} selbst',
-              '${event.ability.label}: ${other.label} hits ${_them([target])} '
-                  'instead',
-            ),
-            KroneAbility.aftershock => tr(
-              '${_does(player, 'stichst', 'sticht')} mit dem Nachbeben noch '
-                  'einmal',
-              '${_does(player, 'beat', 'beats')} once more with the aftershock',
-            ),
-            KroneAbility.goldDwarf when target == null && other != null => tr(
-              '${_does(player, 'nutzt', 'nutzt')} noch einmal: ${other.label}',
-              '${_does(player, 'use', 'uses')} once more: ${other.label}',
-            ),
-            KroneAbility.rebel => tr(
-              'Die Rebellin befreit ${_them([player])} von allem, was schadet',
-              'The rebel frees ${_them([player])} from everything harmful',
-            ),
-            KroneAbility.conqueror => tr(
-              '${_does(player, 'eroberst', 'erobert')} von '
-                  '${_whom(target!)}: ${other!.label}',
-              '${_does(player, 'conquer', 'conquers')} from ${_whom(target)}: '
-                  '${other.label}',
-            ),
-            KroneAbility.archmage => tr(
-              '${player == human ? 'Dein Erzmagier' : 'Der Erzmagier von ${nameOf(player)}'} '
-                  'nutzt: ${other!.label}',
-              '${whose(player, first: true)} archmage uses: ${other.label}',
-            ),
-            KroneAbility.duelist => tr(
-              '${_does(player, 'bist', 'ist')} mit dem Duellanten noch einmal '
-                  'dran',
-              '${_does(player, 'get', 'gets')} another turn with the duelist',
-            ),
-            KroneAbility.leadDwarf when other == null && target != null => tr(
-              '${target == human ? 'Deine Karten' : 'Die Karten von ${nameOf(target)}'} '
-                  'sind ab jetzt niedriger',
-              '${whose(target, first: true)} cards are lower from now on',
-            ),
-            final ability when event.cards.isNotEmpty => tr(
-              '${_does(player, 'beendest', 'beendet')} mit dem '
-                  '${ability.label}: ${nameOfCard(event.cards.single)}',
-              '${_does(player, 'use', 'uses')} the ${ability.label} to end: '
-                  '${nameOfCard(event.cards.single)}',
-            ),
-            KroneAbility.basilisk =>
-              player == human
-                  ? tr(
-                      'Dein Basilisk versteinert alle anderen',
-                      'Your basilisk petrifies everyone else',
-                    )
-                  : tr(
-                      'Der Basilisk von ${nameOf(player)} versteinert alle '
-                          'anderen',
-                      "${nameOf(player)}'s basilisk petrifies everyone else",
-                    ),
-            _ => tr(
-              '${_does(player, 'verhinderst', 'verhindert')} mit dem '
-                  '${event.ability.label}: ${other!.label}',
-              '${_does(player, 'use', 'uses')} the ${event.ability.label} to '
-                  'prevent: ${other.label}',
-            ),
-          }),
-        );
+      case KroneFeat():
+        addStep(time, () => _announce(_featText(event)));
       case KroneAnnounced(:final player, :final ability, :final target):
         addStep(_announceMs, () {
           announced = event;
@@ -1527,7 +1364,7 @@ class KroneController extends HostedTableController<KroneSnapshot> {
             _ => tr(' gegen ${_them([target])}', ' against ${_them([target])}'),
           };
           message =
-              '${_does(player, tr('nutzt', 'use'), tr('nutzt', 'uses'))} ${ability.label}$whom';
+              '${does(player, tr('nutzt', 'use'), tr('nutzt', 'uses'))} ${ability.label}$whom';
         });
         addStep(0, () {
           // Wer nichts tut, lässt es zu. Wer gerade erst zurückkommt, wird
@@ -1545,10 +1382,10 @@ class KroneController extends HostedTableController<KroneSnapshot> {
           () => _announce(
             isKey
                 ? tr(
-                    '${_does(player, 'kündigst', 'kündigt')} eine Nebenrunde an',
-                    '${_does(player, 'announce', 'announces')} a side round',
+                    '${does(player, 'kündigst', 'kündigt')} eine Nebenrunde an',
+                    '${does(player, 'announce', 'announces')} a side round',
                   )
-                : '${_does(player, tr('nutzt', 'use'), tr('nutzt', 'uses'))} ${nameOfCard(card)}'
+                : '${does(player, tr('nutzt', 'use'), tr('nutzt', 'uses'))} ${nameOfCard(card)}'
                       '${left == 0 ? '' : tr(', noch $left×', ', $left× left')}',
           ),
         );
@@ -1562,11 +1399,11 @@ class KroneController extends HostedTableController<KroneSnapshot> {
           time,
           () => _announce(
             tr(
-              '${_does(player, 'bestimmst', 'bestimmt')}: Es '
+              '${does(player, 'bestimmst', 'bestimmt')}: Es '
                   '${others.length == 1 ? 'folgt' : 'folgen'} '
                   '${[for (final p in others)
                     if (!places.containsKey(p)) p == human ? 'du' : nameOf(p)].join(', dann ')}',
-              '${_does(player, 'decide', 'decides')}: next '
+              '${does(player, 'decide', 'decides')}: next '
                   '${[for (final p in others)
                     if (!places.containsKey(p)) p == human ? 'you' : nameOf(p)].join(', then ')}',
             ),
@@ -1578,8 +1415,8 @@ class KroneController extends HostedTableController<KroneSnapshot> {
           _seating = [...seating.skip(at), ...seating.take(at)];
           _announce(
             tr(
-              '${_does(player, 'änderst', 'ändert')} die Reihenfolge der Spieler',
-              '${_does(player, 'change', 'changes')} the order of the players',
+              '${does(player, 'änderst', 'ändert')} die Reihenfolge der Spieler',
+              '${does(player, 'change', 'changes')} the order of the players',
             ),
           );
         });
@@ -1590,10 +1427,10 @@ class KroneController extends HostedTableController<KroneSnapshot> {
         :final tricks,
       ):
         final text = tr(
-          '${_does(player, 'spielst', 'spielt')} '
+          '${does(player, 'spielst', 'spielt')} '
               '${tricks == 1 ? 'jetzt' : 'zwei Stiche lang'} für '
               '${target == human ? 'dich' : nameOf(target)}',
-          '${_does(player, 'play', 'plays')} for ${_whom(target)} '
+          '${does(player, 'play', 'plays')} for ${_whom(target)} '
               '${tricks == 1 ? 'now' : 'for two tricks'}',
         );
         if (cards == null) {
@@ -1617,7 +1454,7 @@ class KroneController extends HostedTableController<KroneSnapshot> {
           time,
           () => _announce(
             tr(
-              '${_does(player, 'zeigst', 'zeigt')} die Vampirin und '
+              '${does(player, 'zeigst', 'zeigt')} die Vampirin und '
                   'setzt zwei Stiche aus',
               '${player == human ? 'You reveal the vampire and sit' : '${nameOf(player)} reveals the vampire and sits'} '
                   'out two tricks',
@@ -1650,61 +1487,9 @@ class KroneController extends HostedTableController<KroneSnapshot> {
           );
         });
       case KroneTaken(:final player, :final cards):
-        final names = inWords([for (final c in cards) nameOfCard(c)]);
         addStep(time, () {
           _takeFromPile(player, cards);
-          _announce(switch (event.ability) {
-            KroneAbility.fence => tr(
-              '${_does(player, 'bekommst', 'bekommt')} vom Hehler $names',
-              '${_does(player, 'get', 'gets')} $names from the fence',
-            ),
-            KroneAbility.graveRobber => tr(
-              '${_does(player, 'holst dir', 'holt sich')} $names aus früheren '
-                  'Stichen',
-              '${_does(player, 'take', 'takes')} $names from earlier tricks',
-            ),
-            KroneAbility.postStation => tr(
-              '${_does(player, 'nimmst', 'nimmt')} $names aus dem Stich',
-              '${_does(player, 'take', 'takes')} $names from the trick',
-            ),
-            KroneAbility.scholar => tr(
-              'Der Gelehrte kommt zu ${_whom(player)} zurück',
-              'The scholar returns to ${_whom(player)}',
-            ),
-            KroneAbility.phantom => tr(
-              'Das Phantom geht an ${_them([player])}',
-              'The phantom goes to ${_them([player])}',
-            ),
-            KroneAbility.nameless => tr(
-              'Der Namenlose geht an ${_them([player])}',
-              'The nameless one goes to ${_them([player])}',
-            ),
-            KroneAbility.seer => tr(
-              'Die Seherin hatte recht: ${_does(player, 'bekommst', 'bekommt')} '
-                  '$names',
-              'The seer was right: '
-                  '${player == human ? 'you get' : '${nameOf(player)} gets'} $names',
-            ),
-            KroneAbility.shipRat => tr(
-              'Die Schiffsratte kommt zu ${_whom(player)} zurück',
-              "The ship's rat returns to ${_whom(player)}",
-            ),
-            KroneAbility.mineRescue => tr(
-              '${_does(player, 'holst dir', 'holt sich')} mit der '
-                  'Grubenrettung $names',
-              '${_does(player, 'get', 'gets')} $names with the mine rescue',
-            ),
-            final ability
-                when ability == KroneAbility.captain || ability.isPirate =>
-              tr(
-                '${_does(player, 'nimmst dir', 'nimmt sich')} den Piratenschatz',
-                '${_does(player, 'take', 'takes')} the pirate treasure',
-              ),
-            _ => tr(
-              '${_does(player, 'nimmst', 'nimmt')} $names zurück',
-              '${_does(player, 'take', 'takes')} back $names',
-            ),
-          });
+          _announce(_takenText(event));
         });
         if (player == human) addStep(0, () => freshCards = const {});
       case KroneDemanded(:final from, :final to, :final cards):
@@ -1727,10 +1512,10 @@ class KroneController extends HostedTableController<KroneSnapshot> {
               : tr('zwei Karten', 'two cards');
           _announce(
             tr(
-              '${_does(to, 'schickst', 'schickt')} ${_whom(from)} den Zöllner '
+              '${does(to, 'schickst', 'schickt')} ${_whom(from)} den Zöllner '
                   'und ${to == human ? 'bekommst' : 'bekommt'} '
                   '$what',
-              '${_does(to, 'send', 'sends')} ${_whom(from)} the toll collector '
+              '${does(to, 'send', 'sends')} ${_whom(from)} the toll collector '
                   'and ${to == human ? 'get' : 'gets'} $what',
             ),
           );
@@ -1754,7 +1539,7 @@ class KroneController extends HostedTableController<KroneSnapshot> {
                   'Stich für ${nameOf(player)}',
                   'Trick for ${nameOf(player)}',
                 );
-          _course.win(player);
+          course.win(player);
           remark(TauntOccasion.trickWon, [player]);
         });
         addStep(120, () {
@@ -1768,7 +1553,7 @@ class KroneController extends HostedTableController<KroneSnapshot> {
       case KroneFinished(:final player, :final place):
         addStep(time, () {
           places[player] = place;
-          _course.finish(player, place);
+          course.finish(player, place);
           if (player == human) {
             message = tr(
               'Du bist fertig: Platz ${place + 1}',
@@ -1778,215 +1563,6 @@ class KroneController extends HostedTableController<KroneSnapshot> {
           _remarkOnFinish(player, place);
         });
     }
-  }
-
-  /// Was gelegte Karten bedeuten, wenn man es ihnen nicht ansieht.
-  String? _explain(KronePlayed play) {
-    final count = play.size == 1 ? '' : '${play.size} × ';
-    if (play.mimicked case final mimicked?) {
-      return tr(
-        'Der Doppelgänger wirkt wie: ${kroneAbilityOf(mimicked)!.label}',
-        'The doppelganger works like: ${kroneAbilityOf(mimicked)!.label}',
-      );
-    }
-    final copied = play.copied;
-    if (copied != null) {
-      final ability = situation.ownAbilityOf(copied);
-      return tr(
-        'Der Gestaltwandler zählt als $count${rankName(play.rank)}'
-            '${ability == null ? '' : ' mit ${ability.label}'}',
-        'The shapeshifter counts as '
-            '$count${rankName(play.rank)}${ability == null ? '' : ' with ${ability.label}'}',
-      );
-    }
-    return play.size == play.cards.length &&
-            play.cards.every((c) => c.rank == play.rank)
-        ? null
-        : tr(
-            'Zählt als $count${rankName(play.rank)}',
-            'Counts as $count${rankName(play.rank)}',
-          );
-  }
-
-  /// Was der Wurf für [cast] ergibt.
-  String _castText(KroneCast cast) {
-    final KroneCast(:player, :value) = cast;
-    final length = rounds(cast.rounds);
-    final others = player == human
-        ? tr('deine Mitspieler', 'the other players')
-        : tr('alle außer ', 'everyone except ');
-    final but = player == human ? '' : nameOf(player);
-    return switch (cast.ability) {
-      KroneAbility.gambler => switch (cast.roll) {
-        <= 2 =>
-          player == human
-              ? tr('Es trifft dich selbst', 'It hits you yourself')
-              : tr(
-                  'Es trifft ${nameOf(player)} selbst',
-                  'It hits ${nameOf(player)}',
-                ),
-        <= 4 => tr(
-          '${_does(player, 'darfst', 'darf')} jemanden sperren',
-          '${_does(player, 'may', 'may')} lock someone',
-        ),
-        _ => tr(
-          '${_does(player, 'sperrst', 'sperrt')} alle anderen',
-          '${_does(player, 'lock', 'locks')} everyone else',
-        ),
-      },
-      KroneAbility.coiner => tr(
-        '${suitName(Suit.values[value!])} zählt $length lang nicht für '
-            '$others$but',
-        '${suitName(Suit.values[value])} do not count for $others$but for '
-            '$length',
-      ),
-      KroneAbility.banSeal => tr(
-        '${rankName(Rank.values[value!])} ist $length lang verboten für '
-            '$others$but',
-        '${rankName(Rank.values[value])} is banned for $others$but for '
-            '$length',
-      ),
-      KroneAbility.cursedRing => tr(
-        '${_does(player, 'hast', 'hat')} $length Zeit, den Unglücksring '
-            'auszuspielen',
-        '${_does(player, 'have', 'has')} $length to play the cursed ring',
-      ),
-      KroneAbility.shackle => tr(
-        '${_does(cast.target!, 'darfst', 'darf')} $length lang nur mit '
-            '${nameOfCard(cast.card!)} legen',
-        '${_does(cast.target!, 'may', 'may')} only play with '
-            '${nameOfCard(cast.card!)} for $length',
-      ),
-      KroneAbility.warBanner => tr(
-        '${_does(player, 'legst', 'legt')} $length lang bis zu zwei Karten '
-            'mehr',
-        '${whose(player, first: true)} cards count as up to two more for '
-            '$length',
-      ),
-      KroneAbility.tavern =>
-        '${player == human ? tr('Deine Karten', 'Your cards') : tr('Die Karten von ${nameOf(player)}', "${nameOf(player)}'s cards")} '
-            '${switch (value) {
-              1 => tr('sind in dieser Runde höher', 'are higher in this round'),
-              2 => tr('zählen in dieser Runde mehrfach', 'count as more in this round'),
-              _ => tr('sind in dieser Runde höher und zählen mehrfach', 'are higher and count as more in this round'),
-            }}',
-      KroneAbility.dungeon =>
-        handSizes[cast.target!] == 0
-            ? tr(
-                '${nameOf(cast.target!)} ist schon fertig, das Verlies bleibt leer',
-                '${nameOf(cast.target!)} is already finished, the dungeon stays '
-                    'empty',
-              )
-            : tr(
-                'Das Verlies sperrt ${_them([cast.target!])} für $length',
-                'The dungeon locks ${_them([cast.target!])} for $length',
-              ),
-      KroneAbility.pirateTreasure => tr(
-        '${_does(player, 'bist', 'ist')} verflucht: '
-            '$length lang um zwei niedriger',
-        '${_does(player, 'are', 'is')} cursed: two lower for $length',
-      ),
-      KroneAbility.echo =>
-        cast.target == human
-            ? tr(
-                'Was du anderen antust, trifft $length lang dich selbst',
-                'For $length, whatever you do to others hits you instead',
-              )
-            : tr(
-                'Was ${nameOf(cast.target!)} anderen antut, kommt $length lang '
-                    'zurück',
-                'For $length, whatever ${nameOf(cast.target!)} does to others '
-                    'comes back',
-              ),
-      KroneAbility.ironDwarf => tr(
-        '${_does(player, 'verteilst', 'verteilt')} $length Sperre',
-        '${_does(player, 'hand', 'hands')} out $length of lock',
-      ),
-      KroneAbility.pitLord => tr(
-        '${_does(player, 'borgst dir', 'borgt sich')} $length lang, was den '
-            'anderen nützt',
-        '${_does(player, 'borrow', 'borrows')} what helps the others for '
-            '$length',
-      ),
-      KroneAbility.blackCat => tr(
-        '${cast.target == human ? 'Deine Karten' : 'Die Karten von ${nameOf(cast.target!)}'} '
-            'zählen $length lang als zwei weniger',
-        '${whose(cast.target!, first: true)} cards count as two fewer for '
-            '$length',
-      ),
-      KroneAbility.midnight => tr(
-        'Mitternacht: ${rounds(cast.rounds)} lang vergeht keine Zeit',
-        'Midnight: no time passes for ${rounds(cast.rounds)}',
-      ),
-      KroneAbility.secretSociety => tr(
-        'Hinter ${nameOfCard(cast.card!)} von ${_whom(player)} steht jetzt der '
-            'Geheimbund: bis zu ${_cards(kroneOneAsFive(cast.roll))} mehr',
-        'The secret society now stands behind ${whose(player)} '
-            '${nameOfCard(cast.card!)}: up to '
-            '${_cards(kroneOneAsFive(cast.roll))} more',
-      ),
-      KroneAbility.secretPassage => tr(
-        'Die Orte der anderen gehören $length lang ${_whom(player)}',
-        'The places of the others belong to ${_whom(player)} for $length',
-      ),
-      KroneAbility.privyCouncil => tr(
-        '${_does(player, 'bestimmst', 'bestimmt')} $length lang die '
-            'Reihenfolge',
-        '${_does(player, 'decide', 'decides')} the order for $length',
-      ),
-      KroneAbility.phantom => tr(
-        '${_does(player, 'behältst', 'behält')} das Phantom höchstens $length '
-            'lang',
-        '${_does(player, 'keep', 'keeps')} the phantom for $length at most',
-      ),
-      KroneAbility.archmage => tr(
-        'Der Erzmagier zaubert $length lang für ${_them([player])}',
-        'The archmage casts for ${_them([player])} for $length',
-      ),
-      KroneAbility.sphinx => switch (value) {
-        1 => tr(
-          'Die Sphinx macht ${player == human ? 'deine Karten' : 'die Karten von ${nameOf(player)}'} '
-              'für diese Runde niedriger',
-          'The sphinx makes ${whose(player)} cards lower for this round',
-        ),
-        2 => tr(
-          'Wegen der Sphinx zählen ${player == human ? 'deine Karten' : 'die Karten von ${nameOf(player)}'} '
-              'diese Runde als zwei weniger',
-          'Because of the sphinx, ${whose(player)} cards count as two fewer '
-              'this round',
-        ),
-        _ => tr(
-          'Die Sphinx nimmt ${_whom(player)} für diese Runde alle Fähigkeiten',
-          'The sphinx takes all abilities from ${_whom(player)} for this '
-              'round',
-        ),
-      },
-      KroneAbility.tallier =>
-        '${player == human ? tr('Deine Karten', 'Your cards') : tr('Die Karten von ${nameOf(player)}', "${nameOf(player)}'s cards")} '
-            '${switch (value) {
-              0 => tr('sind $length lang um zwei höher', 'are two higher for $length'),
-              1 => tr('zählen $length lang als bis zu zwei mehr', 'count as up to two more for $length'),
-              _ => tr('sind $length lang um eins höher und zählen als eine mehr', 'are one higher and count as one more for $length'),
-            }}',
-      KroneAbility.rockfall => tr(
-        'Jeder Stich von ${_whom(player)} sperrt $length lang alle, die davor '
-            'gelegt haben',
-        'For $length, whenever '
-            '${player == human ? 'you beat' : '${nameOf(player)} beats'} a '
-            'trick, everyone who played before is locked',
-      ),
-      _ =>
-        player == human
-            ? tr(
-                'Deine Karten sind $length lang um vier höher',
-                'Your cards are four higher for $length',
-              )
-            : tr(
-                'Die Karten von ${nameOf(player)} sind $length lang um vier '
-                    'höher',
-                "${nameOf(player)}'s cards are four higher for $length",
-              ),
-    };
   }
 
   /// Zeigt [cards] und bucht sie mit [move] um.
@@ -2095,8 +1671,8 @@ class KroneController extends HostedTableController<KroneSnapshot> {
 
   @override
   void settle(KroneSnapshot table) {
-    if (table.phase != KronePhase.playing) {
-      endRound(matchOver: table.phase == KronePhase.matchOver);
+    if (table.phase != MatchPhase.playing) {
+      endRound(matchOver: table.phase == MatchPhase.matchOver);
       return;
     }
     final player = table.toMove;
@@ -2152,7 +1728,5 @@ class KroneController extends HostedTableController<KroneSnapshot> {
       table.events.whereType<KroneTribute>().length < 2;
 
   @override
-  Duration scaled(Duration d) =>
-      // Ist der Mensch schon fertig, läuft der Rest der Runde schneller.
-      super.scaled(d) * (places.containsKey(human) ? 0.4 : 1);
+  bool get hasFinished => places.containsKey(human);
 }

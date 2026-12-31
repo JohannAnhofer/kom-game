@@ -2,7 +2,6 @@ import 'dart:math';
 
 import 'package:card_core/card_core.dart';
 
-import 'match.dart' show WhistPhase;
 import 'rules.dart';
 
 const int duelPlayers = 2;
@@ -80,7 +79,7 @@ class DuelBoard {
 ///
 /// In den ersten 13 Stichen geht es nur um die Karten vom Stapel, gewertet
 /// werden die letzten 13.
-class DuelMatch {
+class DuelMatch implements CardMatch {
   DuelMatch({
     this.rules = const WhistRules(),
     int firstDealer = 0,
@@ -117,15 +116,18 @@ class DuelMatch {
   final WhistRules rules;
   final Random _random;
   final List<int> scores = [0, 0];
+  @override
   int roundNumber = 0;
-  WhistPhase phase = WhistPhase.roundOver;
+  @override
+  MatchPhase phase = MatchPhase.roundOver;
 
   int _dealer;
   int get dealer => _dealer;
 
   late DuelBoard board;
   int _toMove = 0;
-  int? get toMove => phase == WhistPhase.playing ? _toMove : null;
+  @override
+  int? get toMove => phase == MatchPhase.playing ? _toMove : null;
 
   List<List<Card>> _hands = const [];
 
@@ -134,6 +136,7 @@ class DuelMatch {
   final List<DuelEvent> _events = [];
 
   List<Card> hand(int player) => List.unmodifiable(_hands[player]);
+  @override
   List<DuelEvent> get events => List.unmodifiable(_events);
 
   /// Die Ereignisse, wie [player] sie sehen darf. Was der andere verdeckt
@@ -143,13 +146,14 @@ class DuelMatch {
         for (final e in _events)
           e is DuelDrew &&
                   (e.player == player || player == duelPlayers) &&
-                  phase == WhistPhase.playing
+                  phase == MatchPhase.playing
               ? DuelDrew(e.player, hidden: null, next: e.next)
               : e,
       ];
 
+  @override
   void startNextRound() {
-    if (phase != WhistPhase.roundOver) throw StateError('Runde läuft noch');
+    if (phase != MatchPhase.roundOver) throw StateError('Runde läuft noch');
     deal(shuffled(whistDeck, _random));
   }
 
@@ -167,26 +171,21 @@ class DuelMatch {
     _stock = deck.sublist(dealt + 1);
     _events.clear();
     _toMove = 1 - _dealer;
-    phase = WhistPhase.playing;
+    phase = MatchPhase.playing;
   }
 
-  List<Card> legalCards() => phase == WhistPhase.playing
+  List<Card> legalCards() => phase == MatchPhase.playing
       ? whistLegal(_hands[_toMove], board.trick.firstOrNull?.card.suit)
       : const [];
 
   void play(int player, Card card) {
-    if (phase != WhistPhase.playing) {
+    if (phase != MatchPhase.playing) {
       throw IllegalMoveException('Die Runde ist vorbei');
     }
     if (player != _toMove) {
       throw IllegalMoveException('Spieler $player ist nicht am Zug');
     }
-    if (!_hands[player].contains(card)) {
-      throw IllegalMoveException('Karte $card ist nicht auf der Hand');
-    }
-    if (!legalCards().contains(card)) {
-      throw IllegalMoveException('$card bedient die Farbe nicht');
-    }
+    checkWhistCard(card, _hands[player], legalCards());
     final led = board.trick.firstOrNull;
     _hands[player].remove(card);
     _add(DuelPlayed(player, card));
@@ -224,7 +223,7 @@ class DuelMatch {
     }
     // Je Runde punktet nur einer, deshalb gibt es kein Unentschieden.
     phase = scores.any((s) => s >= rules.target)
-        ? WhistPhase.matchOver
-        : WhistPhase.roundOver;
+        ? MatchPhase.matchOver
+        : MatchPhase.roundOver;
   }
 }

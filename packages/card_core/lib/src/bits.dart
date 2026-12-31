@@ -1,5 +1,4 @@
-/// Hilfen für Bitmasken aus höchstens 13 Stärken einer Farbe.
-const int allRanks = (1 << 13) - 1;
+// Hilfen für Bitmasken: Für schnelle Simulationen sind Hände Zahlen.
 
 int lowestBit(int mask) => (mask & -mask).bitLength - 1;
 int highestBit(int mask) => mask.bitLength - 1;

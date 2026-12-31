@@ -753,7 +753,7 @@ void main() {
         random: Random(seed),
       );
       final bot = KroneEasyBot(random: Random(seed));
-      while (match.phase != KronePhase.matchOver) {
+      while (match.phase != MatchPhase.matchOver) {
         match.startNextRound();
         playRound(match, bot);
         idle += match.round.events.whereType<KroneIdle>().length;

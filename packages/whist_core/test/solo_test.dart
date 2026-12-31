@@ -67,11 +67,11 @@ void main() {
         firstDealer: i % 4,
         random: random,
       );
-      while (match.phase != WhistPhase.matchOver) {
+      while (match.phase != MatchPhase.matchOver) {
         final completed = match.completedRounds;
         match.startNextRound();
         final board = match.board;
-        expect(match.dealer, (i + match.deals - 1) % 4);
+        expect(match.dealer, (i + match.roundNumber - 1) % 4);
         expect(match.toMove, board.eldest);
         while (match.toMove != null) {
           final p = match.toMove!;
@@ -109,10 +109,10 @@ void main() {
       final match = _suits();
       _calls(match, [_pass, _pass, _pass, _pass]);
       expect(match.board.isThrownIn, isTrue);
-      expect(match.phase, WhistPhase.roundOver);
+      expect(match.phase, MatchPhase.roundOver);
       expect(match.completedRounds, 0);
       match.startNextRound();
-      expect((match.deals, match.dealer), (2, 1));
+      expect((match.roundNumber, match.dealer), (2, 1));
     });
 
     test('Vorschlag und Mitgehen: links vom Geber spielt aus', () {
@@ -276,7 +276,7 @@ void main() {
           scores: scores,
         );
     final match = resume()..startNextRound();
-    expect((match.deals, match.dealer, match.scores[0]), (4, 2, 3));
+    expect((match.roundNumber, match.dealer, match.scores[0]), (4, 2, 3));
     expect(() => resume(completed: 4), throwsArgumentError);
     expect(() => resume(dealer: 4), throwsArgumentError);
     expect(() => resume(scores: [1, 0, 0, 0]), throwsArgumentError);
@@ -340,10 +340,10 @@ void main() {
         events: t.events,
       );
       expect(t.openHand != null, view.board.isOpen);
-      if (t.phase == WhistPhase.roundOver) host.nextRound();
+      if (t.phase == MatchPhase.roundOver) host.nextRound();
       if (t.toMove != 0) return;
       expect(view.board.toMove, 0);
-      final at = (t.deals, t.events.length);
+      final at = (t.roundNumber, t.events.length);
       // Eine unbekannte Ansage ändert nichts.
       playerEnd.send(
         MoveMessage(at, SoloMoveMessage.callName, const [99]).toJson(),
@@ -356,7 +356,7 @@ void main() {
     playerEnd.send(const HelloMessage(name: 'Anna', token: 'a').toJson());
     final time = Stopwatch()..start();
     for (var game = 0; game < 10; game++) {
-      while (table?.phase != WhistPhase.matchOver) {
+      while (table?.phase != MatchPhase.matchOver) {
         if (time.elapsed > const Duration(seconds: 20)) fail('Zeit abgelaufen');
         await Future<void>.delayed(const Duration(milliseconds: 1));
       }

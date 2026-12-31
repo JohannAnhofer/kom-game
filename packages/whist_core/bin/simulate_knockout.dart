@@ -29,7 +29,7 @@ void main(List<String> args) {
       firstDealer: i ~/ players % players,
       random: random,
     );
-    while (match.phase != WhistPhase.matchOver) {
+    while (match.phase != MatchPhase.matchOver) {
       match.startNextRound();
       while (match.toMove != null) {
         final p = match.toMove!;

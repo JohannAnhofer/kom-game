@@ -82,11 +82,9 @@ class KroneView {
 }
 
 /// Gemeinsame Schnittstelle aller KI-Stufen.
-abstract class KroneBot {
+abstract class KroneBot extends TableBot<KroneView, KroneMove> {
   /// Ob sie eine [KroneView] mit [KroneView.sketch] braucht.
   bool get looksAhead => false;
-
-  KroneMove chooseMove(KroneView view);
 }
 
 /// Stufe „Leicht“: legt irgendetwas Erlaubtes und passt manchmal ohne Grund.

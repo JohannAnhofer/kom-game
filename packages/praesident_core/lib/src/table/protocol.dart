@@ -48,8 +48,8 @@ class ExchangeView {
 /// Die Plätze sind so gedreht, dass der Empfänger immer Platz 0 ist. Fremde
 /// Karten sind nie enthalten. Jeder Stand ist vollständig, daher genügt nach
 /// einem Verbindungsabbruch der neueste.
-class TableSnapshot {
-  TableSnapshot({
+class PraesidentSnapshot implements MatchSnapshot {
+  PraesidentSnapshot({
     required this.seats,
     required this.rules,
     required this.roundNumber,
@@ -66,7 +66,7 @@ class TableSnapshot {
 
   /// Der Stand von [match] aus Sicht von Platz [seat], beim Platz hinter dem
   /// letzten für Zuschauer.
-  factory TableSnapshot.of(Match match, List<SeatInfo> seats, int seat) {
+  factory PraesidentSnapshot.of(Match match, List<SeatInfo> seats, int seat) {
     final n = match.playerCount;
     int turned(int p) => (p - seat + n) % n;
     int original(int p) => (p + seat) % n;
@@ -74,7 +74,7 @@ class TableSnapshot {
     final own = match.exchanges
         .where((e) => e.from == seat || e.to == seat)
         .firstOrNull;
-    return TableSnapshot(
+    return PraesidentSnapshot(
       seats: [for (var p = 0; p < n; p++) seats[original(p)]],
       rules: match.settings,
       roundNumber: match.roundNumber,
@@ -108,57 +108,63 @@ class TableSnapshot {
     );
   }
 
-  factory TableSnapshot.fromJson(Map<String, Object?> json) {
-    final rules = rulesFromJson((json['rules']! as Map).cast());
-    final deck = buildPacks(rules.packs);
-    List<Card> cards(Object? ids) =>
-        [for (final id in ids! as List) deck[id as int]];
-    final exchange = json['exchange'] as Map?;
-    return TableSnapshot(
-      seats: [
-        for (final s in json['seats']! as List)
-          SeatInfo.fromJson((s as Map).cast()),
-      ],
-      rules: rules,
-      roundNumber: json['round']! as int,
-      phase: MatchPhase.values.byName(json['phase']! as String),
-      scores: (json['scores']! as List).cast<int>().toList(),
-      lastFinishOrder: (json['order'] as List?)?.cast<int>().toList(),
-      hand: cards(json['hand']),
-      handSizes: (json['handSizes']! as List).cast<int>().toList(),
-      exchange: exchange == null
-          ? null
-          : ExchangeView(
-              from: exchange['from'] as int,
-              to: exchange['to'] as int,
-              forced: cards(exchange['forced']),
-              returned: exchange['returned'] == null
-                  ? null
-                  : cards(exchange['returned']),
-            ),
-      returning: (json['returning']! as List).cast<int>().toList(),
-      events: [
-        for (final e in json['events']! as List)
-          switch (e as List) {
-            ['play', final int p, final List<Object?> ids] => PlayedEvent(
-                p,
-                Combination.tryCreate(cards(ids), rules) ??
-                    (throw const FormatException('ungültige Kombination')),
-              ),
-            ['pass', final int p, final bool automatic] =>
-              PassedEvent(p, automatic: automatic),
-            ['trick', final int p] => TrickWonEvent(p),
-            ['done', final int p, final int place] => FinishedEvent(p, place),
-            _ => throw FormatException('unbekanntes Ereignis: $e'),
-          },
-      ],
-      toMove: json['toMove'] as int?,
-    );
-  }
+  /// Wirft [FormatException], wenn [json] nicht verständlich ist.
+  factory PraesidentSnapshot.fromJson(Map<String, Object?> json) =>
+      parseMessage(() {
+        final rules = rulesFromJson((json['rules']! as Map).cast());
+        final deck = buildPacks(rules.packs);
+        List<Card> cards(Object? ids) =>
+            [for (final id in ids! as List) deck[id as int]];
+        final exchange = json['exchange'] as Map?;
+        return PraesidentSnapshot(
+          seats: [
+            for (final s in json['seats']! as List)
+              SeatInfo.fromJson((s as Map).cast()),
+          ],
+          rules: rules,
+          roundNumber: json['round']! as int,
+          phase: MatchPhase.values.byName(json['phase']! as String),
+          scores: (json['scores']! as List).cast<int>().toList(),
+          lastFinishOrder: (json['order'] as List?)?.cast<int>().toList(),
+          hand: cards(json['hand']),
+          handSizes: (json['handSizes']! as List).cast<int>().toList(),
+          exchange: exchange == null
+              ? null
+              : ExchangeView(
+                  from: exchange['from'] as int,
+                  to: exchange['to'] as int,
+                  forced: cards(exchange['forced']),
+                  returned: exchange['returned'] == null
+                      ? null
+                      : cards(exchange['returned']),
+                ),
+          returning: (json['returning']! as List).cast<int>().toList(),
+          events: [
+            for (final e in json['events']! as List)
+              switch (e as List) {
+                ['play', final int p, final List<Object?> ids] => PlayedEvent(
+                    p,
+                    Combination.tryCreate(cards(ids), rules) ??
+                        (throw const FormatException('ungültige Kombination')),
+                  ),
+                ['pass', final int p, final bool automatic] =>
+                  PassedEvent(p, automatic: automatic),
+                ['trick', final int p] => TrickWonEvent(p),
+                ['done', final int p, final int place] =>
+                  FinishedEvent(p, place),
+                _ => throw FormatException('unbekanntes Ereignis: $e'),
+              },
+          ],
+          toMove: json['toMove'] as int?,
+        );
+      });
 
+  @override
   final List<SeatInfo> seats;
   final RuleSettings rules;
+  @override
   final int roundNumber;
+  @override
   final MatchPhase phase;
   final List<int> scores;
   final List<int>? lastFinishOrder;
@@ -170,7 +176,9 @@ class TableSnapshot {
   final List<int> returning;
 
   /// Alle Ereignisse der laufenden Runde von Anfang an.
+  @override
   final List<RoundEvent> events;
+  @override
   final int? toMove;
 
   /// Die zu schlagende Kombination; `null`, wenn neu angespielt wird.
@@ -186,6 +194,7 @@ class TableSnapshot {
   List<Combination> get legalPlays =>
       toMove == 0 ? legalCombinations(hand, current, rules) : const [];
 
+  @override
   Map<String, Object?> toJson() {
     List<int> ids(Iterable<Card> cards) => [for (final c in cards) c.id];
     return {

@@ -6,7 +6,7 @@ import '../card_table_controller.dart';
 import '../knockout_controller.dart';
 import '../theme.dart';
 import 'player_picture.dart';
-import 'playing_card.dart';
+import 'game_table.dart';
 import 'seat_view.dart';
 import 'table_corner.dart';
 import 'table_scaffold.dart';
@@ -14,108 +14,82 @@ import 'table_view.dart';
 import 'whist_log.dart';
 
 /// Die Spielfläche einer Partie Knock-out-Whist.
-class KnockoutTable extends StatelessWidget {
+class KnockoutTable extends GameTable<KnockoutController> {
   const KnockoutTable({
     super.key,
-    required this.game,
-    required this.matchOverActions,
-    this.nextRoundHint,
-    this.banner,
+    required super.game,
+    required super.matchOverActions,
+    super.nextRoundHint,
+    super.banner,
   });
-
-  final KnockoutController game;
-
-  /// Tasten unter dem Endstand.
-  final List<Widget> matchOverActions;
-
-  /// Steht statt der Taste „Nächste Runde“, wenn jemand anderes sie startet.
-  final String? nextRoundHint;
-
-  /// Hinweis über dem Tisch, z. B. wenn die Verbindung weg ist.
-  final Widget? banner;
 
   int get _human => game.human;
 
   @override
-  Widget build(BuildContext context) => ListenableBuilder(
-    listenable: game,
-    builder: (context, _) => TableScaffold(
+  Widget buildTable(BuildContext context) => TableScaffold(
+    game: game,
+    title: switch (game.start.handSize) {
+      1 => tr('Letzte Runde: 1 Karte', 'Last round: 1 card'),
+      final n => tr(
+        'Runde ${game.roundNumber}: $n Karten',
+        'Round ${game.roundNumber}: $n cards',
+      ),
+    },
+    banner: banner,
+    table: TableView(
+      // Neue Partie, neuer Tisch.
+      key: ObjectKey(game),
       game: game,
-      title: switch (game.start.handSize) {
-        1 => tr('Letzte Runde: 1 Karte', 'Last round: 1 card'),
-        final n => tr(
-          'Runde ${game.roundNumber}: $n Karten',
-          'Round ${game.roundNumber}: $n cards',
-        ),
-      },
-      banner: banner,
-      table: TableView(
-        // Neue Partie, neuer Tisch.
-        key: ObjectKey(game),
-        game: game,
-        seatLook: _seat,
-        apart: true,
-        highlighted: game.winning?.id,
-        corners: [
-          TrumpCorner(trump: game.board.trump),
-          // Zuschauer haben keine, und die der Spieler stehen an ihren Plätzen.
-          if (!game.watching)
-            Semantics(
-              label: tr(
-                'Deine Stiche: ${game.board.tricks[_human]}',
-                'Your tricks: ${game.board.tricks[_human]}',
-              ),
-              excludeSemantics: true,
-              child: TableCorner(
-                label: tr('Stiche', 'Tricks'),
-                child: Text(
-                  '${game.board.tricks[_human]}',
-                  textScaler: TextScaler.noScaling,
-                  style: TableCorner.numbers,
-                ),
+      seatLook: _seat,
+      apart: true,
+      highlighted: game.winning?.id,
+      corners: [
+        TrumpCorner(trump: game.board.trump),
+        // Zuschauer haben keine, und die der Spieler stehen an ihren Plätzen.
+        if (!game.watching)
+          Semantics(
+            label: tr(
+              'Deine Stiche: ${game.board.tricks[_human]}',
+              'Your tricks: ${game.board.tricks[_human]}',
+            ),
+            excludeSemantics: true,
+            child: TableCorner(
+              label: tr('Stiche', 'Tricks'),
+              child: Text(
+                '${game.board.tricks[_human]}',
+                textScaler: TextScaler.noScaling,
+                style: TableCorner.numbers,
               ),
             ),
-        ],
-      ),
-      panel: switch (game.stage) {
-        TableStage.roundOver || TableStage.matchOver => TablePanel(
-          child: _ResultPanel(game: game, matchOverActions: matchOverActions),
-        ),
-        _ => null,
-      },
-      scores: _Standings(game: game, finished: false),
-      prompt: _prompt,
-      actions: _actions(context),
-      onLog: () => showKnockoutLog(context, game),
+          ),
+      ],
     ),
+    panel: switch (game.stage) {
+      TableStage.roundOver || TableStage.matchOver => TablePanel(
+        child: _ResultPanel(game: game, matchOverActions: matchOverActions),
+      ),
+      _ => null,
+    },
+    scores: _Standings(game: game, finished: false),
+    prompt: _prompt,
+    actions: _actions(context),
+    onLog: () => _showLog(context),
   );
 
+  void _showLog(BuildContext context) => showKnockoutLog(context, game);
+
   List<Widget> _actions(BuildContext context) {
-    void Function() thump(void Function() action) => () {
-      thumpHaptic(context);
-      action();
-    };
-    final log = LogButton(onPressed: () => showKnockoutLog(context, game));
-    // Neben dem Hinweis statt auf der Tafel: Mit vielen Spielern müsste man
-    // dort erst zur Taste scrollen.
-    if (game.stage == TableStage.roundOver) {
-      return [
-        log,
-        if (nextRoundHint == null) ...[
-          const SizedBox(width: 6),
-          FilledButton(
-            onPressed: game.nextRound,
-            child: Text(tr('Nächste Runde', 'Next round')),
-          ),
-        ],
-      ];
+    if (game.isRoundOver) {
+      return roundOverActions(onLog: () => _showLog(context));
     }
-    if (game.stage == TableStage.matchOver) return [log];
     if (!game.isIn(_human)) return const [];
     if (game.canNameTrump) {
       return [
         for (final suit in core.Suit.values.take(4))
-          TrumpButton(suit: suit, onPressed: thump(() => game.nameTrump(suit))),
+          TrumpButton(
+            suit: suit,
+            onPressed: thump(context, () => game.nameTrump(suit)),
+          ),
       ];
     }
     return [
@@ -123,14 +97,11 @@ class KnockoutTable extends StatelessWidget {
         Padding(
           padding: const EdgeInsets.only(right: 6),
           child: OutlinedButton(
-            onPressed: thump(game.hold),
+            onPressed: thump(context, game.hold),
             child: Text(tr('Aufheben', 'Save it')),
           ),
         ),
-      FilledButton(
-        onPressed: game.selected.isEmpty ? null : thump(game.playSelected),
-        child: Text(tr('Legen', 'Play')),
-      ),
+      playButton(context, game.selected.isEmpty ? null : game.playSelected),
     ];
   }
 
@@ -140,32 +111,21 @@ class KnockoutTable extends StatelessWidget {
       if (game.canNameTrump) {
         return tr('Wähle den Trumpf', 'Choose the trump suit');
       }
-      if (game.selected.isNotEmpty) {
-        return tr('Noch einmal tippen zum Legen', 'Tap again to play');
-      }
+      if (game.selected.isNotEmpty) return tapAgainPrompt;
       if (game.canHold) return tr('Deine Gnadenkarte', "Your dog's life card");
-      final led = game.board.led;
-      if (led == null) return tr('Du spielst an', 'You lead');
-      final follows = game.hand.any((c) => c.suit == led);
-      return follows
-          ? tr(
-              'Bediene ${suitName(led)}',
-              'Follow suit: ${suitName(led).toLowerCase()}',
-            )
-          : tr(
-              'Kein ${suitName(led)}: trumpfen oder abwerfen',
-              'No ${suitName(led).toLowerCase()}: trump or discard',
-            );
+      return followPrompt(game.led?.suit);
     }
-    if (game.message case final message?) return message;
     final p = game.active;
-    if (p == null || p == _human) return '';
-    return game.board.trump == null
-        ? tr(
-            '${game.nameOf(p)} bestimmt den Trumpf',
-            '${game.nameOf(p)} is choosing trumps',
-          )
-        : tr('${game.nameOf(p)} ist dran', "It's ${game.nameOf(p)}'s turn");
+    if (game.message == null &&
+        game.board.trump == null &&
+        p != null &&
+        p != _human) {
+      return tr(
+        '${game.nameOf(p)} bestimmt den Trumpf',
+        '${game.nameOf(p)} is choosing trumps',
+      );
+    }
+    return waitingPrompt;
   }
 
   SeatLook _seat(int player) {

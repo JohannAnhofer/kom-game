@@ -2,7 +2,6 @@ import 'dart:math';
 
 import 'package:card_core/card_core.dart';
 
-import 'match.dart' show WhistPhase;
 import 'rules.dart';
 
 const int knockoutMinPlayers = 2;
@@ -198,7 +197,7 @@ class KnockoutBoard {
 
 /// Eine Partie Knock-out-Whist: Wer in einer Runde keinen Stich macht, fliegt
 /// raus. Beim ersten Mal in der Partie gibt es dafür noch eine Gnadenkarte.
-class KnockoutMatch {
+class KnockoutMatch implements CardMatch {
   KnockoutMatch({required this.players, int firstDealer = 0, Random? random})
       : _random = random ?? Random(),
         _dealer = (firstDealer - 1) % players,
@@ -248,8 +247,10 @@ class KnockoutMatch {
   /// Wie es für jeden in der nächsten Runde weitergeht.
   final List<KnockoutStanding> standing;
   bool graceUsed = false;
+  @override
   int roundNumber = 0;
-  WhistPhase phase = WhistPhase.roundOver;
+  @override
+  MatchPhase phase = MatchPhase.roundOver;
 
   int _dealer;
   int get dealer => _dealer;
@@ -261,20 +262,23 @@ class KnockoutMatch {
 
   late KnockoutStart start;
   late KnockoutBoard board;
-  int? get toMove => phase == WhistPhase.playing ? board.toMove : null;
+  @override
+  int? get toMove => phase == MatchPhase.playing ? board.toMove : null;
 
   /// Wer die Partie gewonnen hat, sobald sie vorbei ist.
   int? get winner =>
-      phase != WhistPhase.matchOver ? null : standing.indexWhere((s) => s.isIn);
+      phase != MatchPhase.matchOver ? null : standing.indexWhere((s) => s.isIn);
 
   List<List<Card>> _hands = const [];
   final List<KnockoutEvent> _events = [];
 
   List<Card> hand(int player) => List.unmodifiable(_hands[player]);
+  @override
   List<KnockoutEvent> get events => List.unmodifiable(_events);
 
+  @override
   void startNextRound() {
-    if (phase != WhistPhase.roundOver) throw StateError('Runde läuft noch');
+    if (phase != MatchPhase.roundOver) throw StateError('Runde läuft noch');
     deal(shuffled(whistDeck, _random));
   }
 
@@ -315,15 +319,15 @@ class KnockoutMatch {
     );
     board = KnockoutBoard(start);
     _events.clear();
-    phase = WhistPhase.playing;
+    phase = MatchPhase.playing;
   }
 
-  List<Card> legalCards() => phase == WhistPhase.playing && board.trump != null
+  List<Card> legalCards() => phase == MatchPhase.playing && board.trump != null
       ? whistLegal(_hands[board.toMove!], board.led)
       : const [];
 
   void _checkTurn(int player) {
-    if (phase != WhistPhase.playing) {
+    if (phase != MatchPhase.playing) {
       throw IllegalMoveException('Die Runde ist vorbei');
     }
     if (player != board.toMove) {
@@ -389,8 +393,8 @@ class KnockoutMatch {
     }
     graceUsed |= graceGiven;
     phase = standing.where((s) => s.isIn).length == 1
-        ? WhistPhase.matchOver
-        : WhistPhase.roundOver;
+        ? MatchPhase.matchOver
+        : MatchPhase.roundOver;
   }
 }
 

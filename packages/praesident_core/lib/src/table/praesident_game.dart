@@ -9,21 +9,17 @@ import '../settings.dart';
 import 'protocol.dart';
 
 /// Präsident am gemeinsamen Tisch.
-class PraesidentGame extends TableGame {
+class PraesidentGame extends CardGame<Match, Bot, PlayerView, BotMove> {
   const PraesidentGame({
     required this.settings,
-    required this.createBot,
-    this.think = _thinkNow,
+    required super.createBot,
+    super.think,
+    super.resume,
   });
 
   static const gameId = 'praesident';
 
-  static Future<BotMove> _thinkNow(Bot bot, PlayerView view) async =>
-      bot.chooseMove(view);
-
   final RuleSettings settings;
-  final Bot Function() createBot;
-  final Future<BotMove> Function(Bot bot, PlayerView view) think;
 
   @override
   String get id => gameId;
@@ -45,109 +41,74 @@ class PraesidentGame extends TableGame {
       );
 
   @override
-  TableMatch begin(int size, Random random) => _PraesidentMatch(
-        Match(
-          playerCount: size,
-          settings: settings,
-          firstDealer: random.nextInt(size),
-          random: random,
-        ),
-        [for (var i = 0; i < size; i++) createBot()],
-        think,
+  Match newMatch(int size, Random random) => Match(
+        playerCount: size,
+        settings: settings,
+        firstDealer: random.nextInt(size),
+        random: random,
       );
-}
-
-class _PraesidentMatch extends TableMatch {
-  _PraesidentMatch(this._match, this._bots, this._think);
-
-  final Match _match;
-  final List<Bot> _bots;
-  final Future<BotMove> Function(Bot bot, PlayerView view) _think;
-
-  List<RoundEvent> get _events => _match.round?.events ?? const [];
 
   @override
-  void nextRound() => _match.startNextRound();
+  Iterable<int> awaited(Match match) => match.phase == MatchPhase.exchange
+      ? match.pendingReturns.map((e) => e.to)
+      : super.awaited(match);
 
   @override
-  bool get isRoundOver => _match.phase == MatchPhase.roundOver;
+  PlayerView viewFor(Match match, int seat, Bot bot) =>
+      PlayerView.fromRound(match.round!, seat);
 
   @override
-  bool get isOver => _match.phase == MatchPhase.matchOver;
+  void play(Match match, int seat, BotMove move) {
+    if (move.cards case final cards?) {
+      match.round!.play(seat, cards);
+    } else {
+      match.round!.pass(seat);
+    }
+  }
 
   @override
-  MoveTime get time => (_match.roundNumber, _events.length);
-
-  @override
-  int? get toMove =>
-      _match.phase == MatchPhase.playing ? _match.round!.toMove : null;
-
-  @override
-  Iterable<int> get awaited => switch (_match.phase) {
-        MatchPhase.exchange => _match.pendingReturns.map((e) => e.to),
-        MatchPhase.playing => [_match.round!.toMove],
-        _ => const [],
-      };
-
-  @override
-  void move(int seat, MoveMessage message) {
-    final hand = {for (final c in _match.hand(seat)) c.id: c};
+  void receive(Match match, int seat, MoveMessage message) {
+    final hand = {for (final c in match.hand(seat)) c.id: c};
     final cards = [
       for (final id in message.cards)
         hand[id] ?? (throw ArgumentError('Karte $id nicht auf der Hand')),
     ];
     switch (message.action) {
       case PlayMessage.name:
-        _match.round?.play(seat, cards);
+        match.round?.play(seat, cards);
       case PassMessage.name:
-        _match.round?.pass(seat);
+        match.round?.pass(seat);
       case ReturnMessage.name:
-        _match.returnCards(seat, cards);
+        match.returnCards(seat, cards);
     }
   }
 
+  /// Die KI gibt beim Tausch sofort zurück.
   @override
-  void settle(bool Function(int seat) isBot) {
-    if (_match.phase == MatchPhase.exchange) {
-      for (final ex in _match.pendingReturns) {
+  void settle(Match match, List<Bot> bots, bool Function(int seat) isBot) {
+    if (match.phase == MatchPhase.exchange) {
+      for (final ex in match.pendingReturns) {
         if (!isBot(ex.to)) continue;
-        _match.returnCards(
+        match.returnCards(
           ex.to,
-          _bots[ex.to].chooseReturnCards(_match.hand(ex.to), ex.count),
+          bots[ex.to].chooseReturnCards(match.hand(ex.to), ex.count),
         );
       }
     }
-    _match.checkRoundEnd();
+    match.checkRoundEnd();
   }
 
   @override
-  Duration displayTime(int from) {
-    var ms = 0;
-    for (final e in _events.skip(from)) {
-      ms += switch (e) {
-        PlayedEvent() => 650,
-        PassedEvent(:final automatic) => automatic ? 380 : 480,
-        TrickWonEvent() => 1150,
-        FinishedEvent() => 500,
-      };
-    }
-    return Duration(milliseconds: ms);
-  }
+  Duration showTime(RoundEvent event) => Duration(
+        milliseconds: switch (event) {
+          PlayedEvent() => 650,
+          PassedEvent(:final automatic) => automatic ? 380 : 480,
+          TrickWonEvent() => 1150,
+          FinishedEvent() => 500,
+        },
+      );
 
   @override
-  Future<void Function()> think(int seat) async {
-    final round = _match.round!;
-    final move = await _think(_bots[seat], PlayerView.fromRound(round, seat));
-    return () {
-      if (move.isPass) {
-        round.pass(seat);
-      } else {
-        round.play(seat, move.cards!);
-      }
-    };
-  }
-
-  @override
-  Map<String, Object?> view(int seat, List<SeatInfo> seats) =>
-      TableSnapshot.of(_match, seats, seat).toJson();
+  PraesidentSnapshot snapshot(Match match, List<SeatInfo> seats, int seat) =>
+      PraesidentSnapshot.of(match, seats, seat);
 }

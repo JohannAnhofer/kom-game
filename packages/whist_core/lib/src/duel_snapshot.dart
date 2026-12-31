@@ -1,13 +1,12 @@
 import 'package:card_core/card_core.dart';
 
 import 'duel.dart';
-import 'match.dart' show WhistPhase;
 import 'rules.dart';
 
 /// Alles, was ein Spieler von der laufenden Partie zu zweit sehen darf. Der
 /// Empfänger ist immer Platz 0. Die Karten des Gegners sind nie enthalten, für
 /// Zuschauer auch nicht, was verdeckt gezogen wurde.
-class DuelSnapshot {
+class DuelSnapshot implements MatchSnapshot {
   DuelSnapshot({
     required this.seats,
     required this.rules,
@@ -57,7 +56,7 @@ class DuelSnapshot {
           ],
           rules: WhistRules.fromJson((json['rules']! as Map).cast()),
           roundNumber: json['round']! as int,
-          phase: WhistPhase.values.byName(json['phase']! as String),
+          phase: MatchPhase.values.byName(json['phase']! as String),
           scores: (json['scores']! as List).cast<int>().toList(),
           dealer: json['dealer']! as int,
           trumpCard: whistDeck[json['trump']! as int],
@@ -81,10 +80,13 @@ class DuelSnapshot {
         ),
       );
 
+  @override
   final List<SeatInfo> seats;
   final WhistRules rules;
+  @override
   final int roundNumber;
-  final WhistPhase phase;
+  @override
+  final MatchPhase phase;
 
   /// Eigene Punkte und die des Gegners.
   final List<int> scores;
@@ -95,7 +97,9 @@ class DuelSnapshot {
   final List<Card> hand;
 
   /// Alle Ereignisse der laufenden Runde von Anfang an.
+  @override
   final List<DuelEvent> events;
+  @override
   final int? toMove;
 
   /// Die eigenen Karten gleich nach dem Austeilen.
@@ -116,6 +120,7 @@ class DuelSnapshot {
     ];
   }
 
+  @override
   Map<String, Object?> toJson() => {
         'seats': [for (final s in seats) s.toJson()],
         'rules': rules.toJson(),

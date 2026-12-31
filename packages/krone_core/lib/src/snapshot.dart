@@ -9,7 +9,7 @@ import 'situation.dart';
 
 /// Alles, was ein Spieler von der laufenden Partie sehen darf. Der Empfänger
 /// ist immer Platz 0. Fremde Karten sind nie enthalten.
-class KroneSnapshot {
+class KroneSnapshot implements MatchSnapshot {
   KroneSnapshot({
     required this.seats,
     required this.rules,
@@ -80,7 +80,7 @@ class KroneSnapshot {
           ],
           rules: KroneRules.fromJson((json['rules']! as Map).cast()),
           roundNumber: json['round']! as int,
-          phase: KronePhase.values.byName(json['phase']! as String),
+          phase: MatchPhase.values.byName(json['phase']! as String),
           dealer: json['dealer']! as int,
           scores: (json['scores']! as List).cast<int>().toList(),
           lastFinishOrder: (json['order'] as List?)?.cast<int>().toList(),
@@ -120,10 +120,13 @@ class KroneSnapshot {
         );
       });
 
+  @override
   final List<SeatInfo> seats;
   final KroneRules rules;
+  @override
   final int roundNumber;
-  final KronePhase phase;
+  @override
+  final MatchPhase phase;
   final int dealer;
   final List<int> scores;
 
@@ -135,10 +138,12 @@ class KroneSnapshot {
   final List<Card> hand;
 
   /// Alle Ereignisse der laufenden Runde von Anfang an.
+  @override
   final List<KroneEvent> events;
 
   /// Wer am Zug ist. Auch in einer laufenden Runde `null`, solange jemand anderes
   /// überlegt, ob er den Runenschild zieht.
+  @override
   final int? toMove;
 
   /// Was der Empfänger gerade entscheiden muss.
@@ -174,6 +179,7 @@ class KroneSnapshot {
           if (s.player == player && s.mark == KroneMark.locked) s.rounds,
       ].last;
 
+  @override
   Map<String, Object?> toJson() => {
         'seats': [for (final s in seats) s.toJson()],
         'rules': rules.toJson(),

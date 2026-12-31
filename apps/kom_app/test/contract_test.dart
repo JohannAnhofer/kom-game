@@ -6,6 +6,7 @@ import 'package:kom_app/app_settings.dart';
 import 'package:kom_app/card_table_controller.dart';
 import 'package:kom_app/contract_controller.dart';
 import 'package:kom_app/lan/lan_session.dart';
+import 'package:kom_app/lan/table_player.dart';
 import 'package:kom_app/main.dart';
 import 'package:kom_app/screens/lan_table_screen.dart';
 import 'package:kom_app/theme.dart';
@@ -327,7 +328,9 @@ void main() {
         }
         expect(checked, greaterThan(0));
 
-        final saved = (await AppSettings.load()).savedSchnapsen!;
+        final saved = (await AppSettings.load()).savedOf(
+          GameKind.schnapsen,
+        ) as SavedSchnapsen;
         expect(saved.completedRounds, players);
         expect(saved.scores, hasLength(players));
         await tester.tap(find.byTooltip('Partie verlassen'));
@@ -929,12 +932,9 @@ void main() {
   testWidgets('zu viert im WLAN mit gewähltem Partner', (tester) async {
     _setSize(tester, const Size(320, 568));
     final session = LanSession.host(
-      name: 'Johny',
-      token: 'gastgeber',
+      TablePlayer(name: 'Johny', token: 'gastgeber'),
       tableGame: const SchnapsenSetup().tableGame(),
       size: 2,
-      pace: () => 1,
-      quickSelect: () => true,
     );
     await tester.pumpWidget(
       SettingsScope(
@@ -975,12 +975,9 @@ void main() {
   testWidgets('zwei Menschen und ein Computer im WLAN', (tester) async {
     _setSize(tester, const Size(320, 568));
     final session = LanSession.host(
-      name: 'Johny',
-      token: 'gastgeber',
+      TablePlayer(name: 'Johny', token: 'gastgeber'),
       tableGame: const SchnapsenSetup(players: 3).tableGame(),
       size: 3,
-      pace: () => 1,
-      quickSelect: () => true,
     );
     await tester.pumpWidget(
       SettingsScope(

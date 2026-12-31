@@ -8,18 +8,17 @@ import 'package:test/test.dart';
 void main() {
   test('jede Partie kommt unverändert beim Server an', () {
     for (final setup in [
-      TableSetup.praesident(
-        const GameSetup(
+      TableSetup(
+        const PraesidentSetup(
           players: 6,
           level: BotLevel.hard,
           settings: RuleSettings(packs: 3, rounds: 7, oneTurnPerTrick: true),
         ),
       ),
       for (final v in WhistVariant.values)
-        TableSetup.whist(WhistSetup(variant: v, knockoutPlayers: 6)),
-      for (final n in [2, 3, 4])
-        TableSetup.schnapsen(SchnapsenSetup(players: n)),
-      TableSetup.krone(
+        TableSetup(WhistSetup(variant: v, knockoutPlayers: 6)),
+      for (final n in [2, 3, 4]) TableSetup(SchnapsenSetup(players: n)),
+      TableSetup(
         KroneSetup(
           players: 7,
           level: BotLevel.easy,

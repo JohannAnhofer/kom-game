@@ -2,7 +2,6 @@ import 'dart:math';
 
 import 'package:card_core/card_core.dart';
 
-import 'match.dart' show WhistPhase;
 import 'rules.dart';
 
 /// Einstellbare Regeln einer Partie Solo-Whist.
@@ -299,7 +298,7 @@ class SoloBoard {
 
 /// Eine Partie Solo-Whist über eine feste Zahl von Runden. Jeder spielt für
 /// sich, höchstens für eine Runde zu zweit.
-class SoloMatch {
+class SoloMatch implements CardMatch {
   SoloMatch({
     this.rules = const SoloRules(),
     int firstDealer = 0,
@@ -327,7 +326,7 @@ class SoloMatch {
     }
     final match = SoloMatch(rules: rules, random: random)
       .._dealer = lastDealer
-      ..deals = completedRounds
+      ..roundNumber = completedRounds
       ..completedRounds = completedRounds;
     match.scores.setAll(0, scores);
     return match;
@@ -339,36 +338,41 @@ class SoloMatch {
   /// Punkte je Spieler, auch unter null.
   final List<int> scores = List.filled(whistPlayers, 0);
 
-  /// Wie oft ausgeteilt wurde, seit die Partie begonnen oder fortgesetzt wurde.
-  int deals = 0;
+  /// Zählt anders als [completedRounds] auch Runden, in denen alle passen.
+  @override
+  int roundNumber = 0;
 
   /// Fertige Runden, ohne die, in denen alle gepasst haben.
   int completedRounds = 0;
-  WhistPhase phase = WhistPhase.roundOver;
+  @override
+  MatchPhase phase = MatchPhase.roundOver;
 
   int _dealer;
   int get dealer => _dealer;
 
   late SoloBoard board;
-  int? get toMove => phase == WhistPhase.playing ? board.toMove : null;
+  @override
+  int? get toMove => phase == MatchPhase.playing ? board.toMove : null;
 
   List<List<Card>> _hands = const [];
   final List<SoloEvent> _events = [];
 
   List<Card> hand(int player) => List.unmodifiable(_hands[player]);
+  @override
   List<SoloEvent> get events => List.unmodifiable(_events);
 
   /// Die offene Hand bei [SoloCall.openMisere], sonst `null`.
   List<Card>? get openHand => board.isOpen ? hand(board.bidder!) : null;
 
+  @override
   void startNextRound() {
-    if (phase != WhistPhase.roundOver) throw StateError('Runde läuft noch');
+    if (phase != MatchPhase.roundOver) throw StateError('Runde läuft noch');
     deal(shuffled(whistDeck, _random));
   }
 
   /// Wie [startNextRound], aber mit vorgegebenem Stapel [deck].
   void deal(List<Card> deck) {
-    deals++;
+    roundNumber++;
     _dealer = (_dealer + 1) % whistPlayers;
     _hands = List.generate(whistPlayers, (_) => []);
     for (final (i, c) in deck.indexed) {
@@ -376,16 +380,16 @@ class SoloMatch {
     }
     board = SoloBoard(dealer: _dealer, turnUp: deck.last);
     _events.clear();
-    phase = WhistPhase.playing;
+    phase = MatchPhase.playing;
   }
 
   List<Card> legalCards() =>
-      phase == WhistPhase.playing && board.step == SoloStep.play
+      phase == MatchPhase.playing && board.step == SoloStep.play
           ? whistLegal(_hands[board.toMove!], board.led)
           : const [];
 
   void _check(int player, SoloStep step) {
-    if (phase != WhistPhase.playing) {
+    if (phase != MatchPhase.playing) {
       throw IllegalMoveException('Die Runde ist vorbei');
     }
     if (player != board.toMove) {
@@ -416,12 +420,7 @@ class SoloMatch {
 
   void play(int player, Card card) {
     _check(player, SoloStep.play);
-    if (!_hands[player].contains(card)) {
-      throw IllegalMoveException('Karte $card ist nicht auf der Hand');
-    }
-    if (!legalCards().contains(card)) {
-      throw IllegalMoveException('$card bedient die Farbe nicht');
-    }
+    checkWhistCard(card, _hands[player], legalCards());
     _hands[player].remove(card);
     _add(SoloPlayed(player, card));
     if (board.toMove == null) _add(SoloTrickWon(board.winning!.player));
@@ -436,7 +435,7 @@ class SoloMatch {
       scores[p] += n;
     }
     phase = completedRounds == rules.rounds
-        ? WhistPhase.matchOver
-        : WhistPhase.roundOver;
+        ? MatchPhase.matchOver
+        : MatchPhase.roundOver;
   }
 }

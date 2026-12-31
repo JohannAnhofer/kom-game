@@ -1,59 +1,59 @@
-import 'package:flutter/foundation.dart';
 import 'package:praesident_core/praesident_core.dart';
 
 import 'card_table_controller.dart';
+import 'hosted_table_controller.dart';
 import 'round_log.dart';
 
-export 'card_table_controller.dart';
-
-/// Ein Tisch mit Präsident, egal ob die Partie auf diesem Gerät läuft oder bei
-/// einem Gastgeber im WLAN. Auch [passed] und [places] zeigen immer den schon
+/// Ein Tisch mit Präsident. Auch [passed] und [places] zeigen immer den schon
 /// abgespielten Stand.
-abstract class TableController extends CardTableController {
-  TableController({
-    required super.pace,
-    required this.quickSelect,
+class PraesidentController extends HostedTableController<PraesidentSnapshot>
+    with KeepsRoundLogs {
+  PraesidentController({
+    required super.first,
+    required super.send,
+    super.onNextRound,
+    super.onRoundEnd,
+    super.pace,
+    super.quickSelect,
     super.watching,
   });
-
-  static bool always() => true;
-
-  final bool Function() quickSelect;
 
   final Set<int> passed = {};
   final Map<int, int> places = {};
 
   // --- Stand der Partie ----------------------------------------------------
 
-  RuleSettings get rules;
-  List<int> get scores;
+  RuleSettings get rules => received.rules;
+  List<int> get scores => shown.scores;
 
   /// Platzierung der letzten abgeschlossenen Runde (Platz 1 zuerst).
-  List<int>? get lastFinishOrder;
+  List<int>? get lastFinishOrder => shown.lastFinishOrder;
 
-  /// Der Tausch, an dem der Mensch in dieser Runde beteiligt ist.
-  ExchangeView? get exchange;
-
-  /// Die zu schlagende Kombination; `null`, wenn neu angespielt wird.
-  Combination? get currentCombination;
-
-  /// Erlaubte Züge des Menschen, solange er dran ist.
-  List<Combination> get legalPlays;
-
-  List<Title>? get titles {
-    final order = lastFinishOrder;
-    return order == null ? null : titlesForFinishOrder(order);
-  }
+  List<Title>? get titles => switch (lastFinishOrder) {
+    final order? => titlesForFinishOrder(order),
+    null => null,
+  };
 
   List<int> get leaders => leadersByScore(scores);
 
+  /// Der Tausch, an dem der Mensch in dieser Runde beteiligt ist.
+  ExchangeView? get exchange => received.exchange;
   int get returnCount => exchange?.count ?? 0;
+
+  @override
+  List<Card> get hand => received.hand;
 
   @override
   List<Card> get sortedHand => sortedCards(hand);
 
   @override
   Object handGroup(Card card) => card.rank;
+
+  /// Die zu schlagende Kombination; `null`, wenn neu angespielt wird.
+  Combination? get currentCombination => received.current;
+
+  /// Erlaubte Züge des Menschen, solange er dran ist.
+  List<Combination> get legalPlays => received.legalPlays;
 
   @override
   Set<Card> get playableCards {
@@ -129,41 +129,37 @@ abstract class TableController extends CardTableController {
       ..addAll(needed == null ? group : group.take(needed - 1));
   }
 
-  void playSelected() {
-    final combo = selectedPlay;
-    if (combo == null) return;
+  /// Schickt einen Zug mit den gewählten Karten.
+  void _submit(MoveMessage Function(MoveTime at, List<int> cards) move) {
+    final cards = [for (final c in selected) c.id];
     selected.clear();
-    submitPlay(combo.cards);
+    submit((at) => move(at, cards));
+  }
+
+  void playSelected() {
+    if (selectedPlay != null) _submit(PlayMessage.new);
   }
 
   void pass() {
-    if (!canPass) return;
-    selected.clear();
-    submitPass();
+    if (canPass) _submit((at, _) => PassMessage(at));
   }
 
   void returnSelected() {
-    if (stage != TableStage.returnCards || selected.length != returnCount) {
-      return;
+    if (stage == TableStage.returnCards && selected.length == returnCount) {
+      _submit(ReturnMessage.new);
     }
-    final cards = selected.toList();
-    selected.clear();
-    submitReturn(cards);
   }
 
-  @protected
-  void submitPlay(List<Card> cards);
-
-  @protected
-  void submitPass();
-
-  @protected
-  void submitReturn(List<Card> cards);
-
   /// Schließt die Anzeige des Tauschergebnisses.
-  void confirmExchange();
+  void confirmExchange() {
+    if (stage == TableStage.exchangeResult) release();
+  }
 
   // --- Abspielen -----------------------------------------------------------
+
+  @override
+  PraesidentSnapshot parse(Map<String, Object?> body) =>
+      PraesidentSnapshot.fromJson(body);
 
   @override
   void clearTable() {
@@ -172,92 +168,46 @@ abstract class TableController extends CardTableController {
     places.clear();
   }
 
-  final Map<int, RoundLog> _logs = {};
+  @override
+  void setUpRound(PraesidentSnapshot table) => _countCards(table);
 
-  /// Das Protokoll der laufenden Runde. Es wächst beim Abspielen mit und
-  /// verrät deshalb nichts im Voraus.
-  RoundLog get _course {
-    final log = _logs.putIfAbsent(
-      roundNumber,
-      () => RoundLog(
-        roundNumber,
-        nameOf,
-        human: human,
-        openingTitle: tr('Dein Tausch', 'Your exchange'),
-        onlyLastTrick: true,
-      ),
-    );
-    // Was zurückkommt, steht erst später fest.
-    log.opening.clear();
-    if (exchange case final ex?) {
-      log.opening.addAll([
-        (
-          log.does(
-            ex.from,
-            tr('gibst ab', 'give away'),
-            tr('gibt ab', 'gives away'),
-          ),
-          ex.forced,
-        ),
-        if (ex.returned case final returned?)
-          (
-            log.does(
-              ex.to,
-              tr('gibst zurück', 'give back'),
-              tr('gibt zurück', 'gives back'),
-            ),
-            returned,
-          ),
-      ]);
+  /// Kartenzahlen vor dem ersten Zug der Runde.
+  void _countCards(PraesidentSnapshot table) {
+    final sizes = List.of(table.handSizes);
+    for (final e in table.events) {
+      if (e is PlayedEvent) sizes[e.player] += e.combination.size;
     }
-    return log;
+    handSizes = sizes;
+    dealtHandSize = watching ? 0 : sizes[human];
   }
 
-  /// Alle bisher miterlebten Runden, die laufende zuletzt.
-  List<RoundLog> get roundLogs {
-    final current = _course;
-    for (final log in _logs.values) {
-      log.isOver =
-          log != current ||
-          stage == TableStage.roundOver ||
-          stage == TableStage.matchOver;
-    }
-    return [..._logs.values];
+  /// Wer abgeben musste, sieht zuerst in Ruhe, was er dafür bekommen hat.
+  @override
+  bool holdsBack(PraesidentSnapshot table) {
+    final ex = table.exchange;
+    final returned = ex?.returned;
+    if (returned == null || ex!.from != human) return false;
+    _countCards(table);
+    freshCards = returned.toSet();
+    stage = TableStage.exchangeResult;
+    message = null;
+    return true;
   }
 
-  /// Zeit zum Austeilen und Umschauen, bevor [leader] anspielt.
-  @protected
-  void announceLeader(int leader) {
-    // Nach dem Tausch sind die Karten längst ausgeteilt.
-    final exchanged = switch (stage) {
-      TableStage.exchanging ||
-      TableStage.returnCards ||
-      TableStage.exchangeResult => true,
-      _ => false,
-    };
-    stage = TableStage.watching;
+  @override
+  void introduceRound(PraesidentSnapshot table) {
+    freshCards = const {};
+    // Durch den Tausch haben sich die Karten noch geändert.
+    _countCards(table);
+    final leader = table.events.firstOrNull?.player ?? table.toMove;
     active = leader;
-    message = leader == human
+    message = leader == null || leader == human
         ? null
         : tr('${nameOf(leader)} spielt an', '${nameOf(leader)} leads');
-    addDealSteps(shuffle: !exchanged);
   }
 
-  /// Spielt [events] ab und ruft danach [onPlayedOut] auf.
-  @protected
-  void playBack(Iterable<RoundEvent> events) {
-    events.forEach(_enqueue);
-    runSteps();
-  }
-
-  /// Übernimmt [events] ohne Animation, z. B. nach einer Neuverbindung.
-  @protected
-  void skipThrough(Iterable<RoundEvent> events) {
-    events.forEach(_enqueue);
-    skipSteps();
-  }
-
-  void _enqueue(RoundEvent event) {
+  @override
+  void enqueue(RoundEvent event) {
     final p = event.player;
     switch (event) {
       case PlayedEvent(:final combination):
@@ -265,7 +215,7 @@ abstract class TableController extends CardTableController {
           active = p;
           message = null;
           addToPile(p, combination.cards);
-          _course.play(p, combination.cards);
+          course.play(p, combination.cards);
           // Mit der Option „Wiedereinsteigen“ hebt ein Zug das Passen auf.
           if (!rules.passIsFinal) passed.clear();
           _remarkOnPlay(p, combination);
@@ -274,7 +224,7 @@ abstract class TableController extends CardTableController {
         addStep(automatic ? 380 : 480, () {
           active = p;
           passed.add(p);
-          _course.sitOut(p, tr('Gepasst', 'Passed'));
+          course.sitOut(p, tr('Gepasst', 'Passed'));
           if (p == human && automatic) {
             message = tr('Du hast nichts Höheres', 'You have nothing higher');
           }
@@ -289,7 +239,7 @@ abstract class TableController extends CardTableController {
           message = p == human
               ? tr('Der Stich gehört dir', 'The trick is yours')
               : tr('Stich für ${nameOf(p)}', 'Trick for ${nameOf(p)}');
-          _course.win(p);
+          course.win(p);
           remark(TauntOccasion.trickWon, [p]);
         });
         addStep(120, () {
@@ -301,7 +251,7 @@ abstract class TableController extends CardTableController {
       case FinishedEvent(:final place):
         addStep(500, () {
           places[p] = place;
-          _course.finish(p, place);
+          course.finish(p, place);
           if (p == human) {
             message = tr(
               'Du bist fertig: Platz ${place + 1}',
@@ -341,7 +291,64 @@ abstract class TableController extends CardTableController {
   }
 
   @override
-  Duration scaled(Duration d) =>
-      // Ist der Mensch schon fertig, läuft der Rest der Runde schneller.
-      super.scaled(d) * (places.containsKey(human) ? 0.4 : 1);
+  void settle(PraesidentSnapshot table) {
+    if (table.phase != MatchPhase.exchange) {
+      super.settle(table);
+      if (stage == TableStage.yourTurn) message = null;
+      return;
+    }
+    _countCards(table);
+    if (table.returning.contains(human)) {
+      stage = TableStage.returnCards;
+      freshCards = table.exchange!.forced.toSet();
+      message = null;
+      return;
+    }
+    stage = TableStage.exchanging;
+    freshCards = const {};
+    final names = table.returning.map(nameOf).join(tr(' und ', ' and '));
+    message = table.returning.length == 1
+        ? tr('$names sucht noch Karten aus', '$names is still choosing cards')
+        : tr(
+            '$names suchen noch Karten aus',
+            '$names are still choosing cards',
+          );
+  }
+
+  @override
+  bool get hasFinished => places.containsKey(human);
+
+  // --- Protokoll -----------------------------------------------------------
+
+  @override
+  String get openingTitle => tr('Dein Tausch', 'Your exchange');
+
+  @override
+  RoundLog get course {
+    final log = super.course;
+    // Was zurückkommt, steht erst später fest.
+    log.opening.clear();
+    if (exchange case final ex?) {
+      log.opening.addAll([
+        (
+          does(
+            ex.from,
+            tr('gibst ab', 'give away'),
+            tr('gibt ab', 'gives away'),
+          ),
+          ex.forced,
+        ),
+        if (ex.returned case final returned?)
+          (
+            does(
+              ex.to,
+              tr('gibst zurück', 'give back'),
+              tr('gibt zurück', 'gives back'),
+            ),
+            returned,
+          ),
+      ]);
+    }
+    return log;
+  }
 }

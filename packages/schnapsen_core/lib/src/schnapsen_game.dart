@@ -9,12 +9,6 @@ import 'match.dart';
 import 'rules.dart';
 import 'snapshot.dart';
 
-/// Berechnet den Zug eines Bots.
-typedef SchnapsenThinking = Future<SchnapsenMove> Function(
-  SchnapsenBot bot,
-  SchnapsenView view,
-);
-
 /// Ein Zug: eine Karte spielen, den Trumpfbuben tauschen, zudrehen oder 66
 /// melden.
 class SchnapsenMoveMessage extends MoveMessage {
@@ -23,27 +17,16 @@ class SchnapsenMoveMessage extends MoveMessage {
 }
 
 /// Schnapsen zu zweit am gemeinsamen Tisch.
-class SchnapsenGame extends TableGame {
+class SchnapsenGame extends CardGame<SchnapsenMatch, SchnapsenBot,
+    SchnapsenView, SchnapsenMove> {
   const SchnapsenGame({
-    required this.createBot,
-    this.think = _thinkNow,
-    this.resume,
+    required super.createBot,
+    super.think,
+    super.resume,
     this.other,
   });
 
   static const gameId = 'schnapsen';
-
-  static Future<SchnapsenMove> _thinkNow(
-    SchnapsenBot bot,
-    SchnapsenView view,
-  ) async =>
-      bot.chooseMove(view);
-
-  final SchnapsenBot Function() createBot;
-  final SchnapsenThinking think;
-
-  /// Setzt eine gespeicherte Partie fort, statt eine neue zu beginnen.
-  final SchnapsenMatch Function(Random random)? resume;
 
   /// Das Spiel mit [size] Spielern und denselben Einstellungen; ohne es bleibt
   /// der Tisch bei zwei Plätzen.
@@ -67,77 +50,43 @@ class SchnapsenGame extends TableGame {
   Map<String, Object?> get rules => const {};
 
   @override
-  TableMatch begin(int size, Random random) => _SchnapsenTableMatch(
-        resume?.call(random) ??
-            SchnapsenMatch(
-              firstDealer: random.nextInt(schnapsenPlayers),
-              random: random,
-            ),
-        [for (var i = 0; i < schnapsenPlayers; i++) createBot()],
-        think,
-      );
-}
-
-class _SchnapsenTableMatch extends TableMatch {
-  _SchnapsenTableMatch(this._match, this._bots, this._think);
-
-  final SchnapsenMatch _match;
-  final List<SchnapsenBot> _bots;
-  final SchnapsenThinking _think;
+  SchnapsenMatch newMatch(int size, Random random) =>
+      SchnapsenMatch(firstDealer: random.nextInt(size), random: random);
 
   @override
-  void nextRound() => _match.startNextRound();
+  SchnapsenView viewFor(SchnapsenMatch match, int seat, SchnapsenBot bot) =>
+      SchnapsenView.of(match, seat);
 
   @override
-  bool get isRoundOver => _match.phase == SchnapsenPhase.roundOver;
+  void play(SchnapsenMatch match, int seat, SchnapsenMove move) =>
+      move.applyTo(match, seat);
 
   @override
-  bool get isOver => _match.phase == SchnapsenPhase.matchOver;
-
-  @override
-  MoveTime get time => (_match.roundNumber, _match.events.length);
-
-  @override
-  int? get toMove => _match.toMove;
-
-  @override
-  Iterable<int> get awaited => [if (_match.toMove case final p?) p];
-
-  @override
-  void move(int seat, MoveMessage message) {
+  void receive(SchnapsenMatch match, int seat, MoveMessage message) {
     final action = SchnapsenAction.values.asNameMap()[message.action];
     if (action == null) throw IllegalMoveException('Unbekannter Zug');
     if (action == SchnapsenAction.swap ||
         action == SchnapsenAction.close ||
         action == SchnapsenAction.claim && message.cards.isEmpty) {
-      _do(seat, SchnapsenMove(action));
+      SchnapsenMove(action).applyTo(match, seat);
       return;
     }
     if (message.cards.length != 1) {
       throw IllegalMoveException('Genau eine Karte ausspielen');
     }
     final id = message.cards.single;
-    final card = _match.hand(seat).where((c) => c.id == id).firstOrNull;
+    final card = match.hand(seat).where((c) => c.id == id).firstOrNull;
     if (card == null) throw IllegalMoveException('Karte nicht auf der Hand');
-    _do(seat, SchnapsenMove(action, card));
-  }
-
-  void _do(int seat, SchnapsenMove move) => move.applyTo(_match, seat);
-
-  @override
-  Duration displayTime(int from) => _match.events
-      .skip(from)
-      .fold(Duration.zero, (time, e) => time + schnapsenShowTime(e));
-
-  @override
-  Future<void Function()> think(int seat) async {
-    final move = await _think(_bots[seat], SchnapsenView.of(_match, seat));
-    return () => _do(seat, move);
+    SchnapsenMove(action, card).applyTo(match, seat);
   }
 
   @override
-  Map<String, Object?> view(int seat, List<SeatInfo> seats) =>
-      SchnapsenSnapshot.of(_match, seats, seat).toJson();
+  Duration showTime(SchnapsenEvent event) => schnapsenShowTime(event);
+
+  @override
+  SchnapsenSnapshot snapshot(
+          SchnapsenMatch match, List<SeatInfo> seats, int seat) =>
+      SchnapsenSnapshot.of(match, seats, seat);
 }
 
 /// So lange zeigen die Geräte ein Ereignis, bevor es weitergeht.

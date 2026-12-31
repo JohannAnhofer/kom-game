@@ -17,7 +17,7 @@ const _text = TextStyle(fontSize: 16);
 
 /// Zeigt das Protokoll einer Partie, deren Runden sich aus ihren Ständen
 /// ergeben.
-void showTableLog<S>(
+void showTableLog<S extends core.MatchSnapshot>(
   BuildContext context,
   HostedTableController<S> game,
   String name,

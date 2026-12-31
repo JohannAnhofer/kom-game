@@ -2,7 +2,6 @@ import 'dart:math';
 
 import 'package:card_core/card_core.dart';
 
-import 'bits.dart';
 import 'contract.dart';
 import 'contract_board.dart';
 import 'contract_bots.dart';
@@ -12,7 +11,7 @@ import 'rules.dart';
 
 /// Die schrittweise Suche hinter [ContractBot]: verteilt die unbekannten
 /// Karten zufällig und spielt jeden möglichen Zug mit Faustregeln zu Ende.
-class ContractSearch {
+class ContractSearch implements MoveSearch<ContractMove> {
   ContractSearch(this.view, this.bot, this._random) {
     final board = view.board;
     switch (board.step) {
@@ -97,8 +96,10 @@ class ContractSearch {
         _ => bot.bidDeals,
       };
 
+  @override
   bool get isDone => _fixed != null || _done >= _deals;
 
+  @override
   ContractMove get best {
     final move = _best;
     // Die leichte Stufe vergisst das Melden oft.
@@ -244,6 +245,7 @@ class ContractSearch {
     ..setHand(view.seat, view.hand.fold(0, (m, c) => m | 1 << c.id));
 
   /// Spielt eine zufällige Kartenverteilung mit jedem Zug durch.
+  @override
   void step() {
     if (isDone) return;
     switch (view.board.step) {

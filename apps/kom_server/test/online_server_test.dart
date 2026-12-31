@@ -7,8 +7,8 @@ import 'package:kom_server/kom_server.dart';
 import 'package:praesident_core/praesident_core.dart';
 import 'package:test/test.dart';
 
-final _setup = TableSetup.praesident(
-  const GameSetup(settings: RuleSettings(rounds: 2)),
+final _setup = TableSetup(
+  const PraesidentSetup(settings: RuleSettings(rounds: 2)),
 );
 
 /// Die Mitspieler hier ziehen viel schneller als Menschen.
@@ -37,7 +37,7 @@ class _Player {
   /// Spielt selbstständig mit.
   bool plays = true;
   LobbyView? lobby;
-  TableSnapshot? table;
+  PraesidentSnapshot? table;
   bool leads = false;
   Rejection? rejected;
   final List<String> photos = [];
@@ -72,7 +72,7 @@ class _Player {
         table = null;
         leads = l.youLead;
       case SnapshotMessage(:final body, :final youLead):
-        table = TableSnapshot.fromJson(body);
+        table = PraesidentSnapshot.fromJson(body);
         leads = youLead;
         if (plays) _act();
       case RejectedMessage(:final reason):
@@ -187,10 +187,10 @@ void main() {
     final server = await _open();
     for (final setup in [
       for (final v in WhistVariant.values)
-        TableSetup.whist(WhistSetup(variant: v, level: BotLevel.hard)),
+        TableSetup(WhistSetup(variant: v, level: BotLevel.hard)),
       for (final n in [2, 3, 4])
-        TableSetup.schnapsen(SchnapsenSetup(players: n, level: BotLevel.hard)),
-      TableSetup.krone(KroneSetup(level: BotLevel.hard)),
+        TableSetup(SchnapsenSetup(players: n, level: BotLevel.hard)),
+      TableSetup(KroneSetup(level: BotLevel.hard)),
     ]) {
       final anna = _Player(server, 'Anna')..plays = false;
       await anna.open(setup);

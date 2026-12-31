@@ -15,14 +15,11 @@ import '../lan/online_server.dart';
 import '../theme.dart';
 import '../widgets/option_row.dart';
 import 'bluetooth_screen.dart';
-import 'game_screen.dart';
-import 'krone_screen.dart';
 import 'lan_screen.dart';
+import 'local_table_screen.dart';
 import 'online_screen.dart';
 import 'rules_screen.dart';
-import 'schnapsen_screen.dart';
 import 'settings_screen.dart';
-import 'whist_screen.dart';
 
 /// Startbildschirm: Partie wählen und losspielen.
 class HomeScreen extends StatelessWidget {
@@ -34,13 +31,7 @@ class HomeScreen extends StatelessWidget {
 
   Future<void> _newGame(BuildContext context, AppSettings settings) async {
     final kind = settings.game;
-    final hasSaved = switch (kind) {
-      GameKind.praesident => settings.savedGame != null,
-      GameKind.whist => settings.savedWhist != null,
-      GameKind.schnapsen => settings.savedSchnapsen != null,
-      GameKind.krone => settings.savedKrone != null,
-    };
-    if (hasSaved) {
+    if (settings.savedOf(kind) != null) {
       final sure = await showDialog<bool>(
         context: context,
         builder: (context) => AlertDialog(
@@ -65,79 +56,14 @@ class HomeScreen extends StatelessWidget {
       );
       if (sure != true || !context.mounted) return;
     }
-    switch (kind) {
-      case GameKind.praesident:
-        settings.savedGame = null;
-        _open(context, GameScreen(setup: settings.setup));
-      case GameKind.whist:
-        settings.savedWhist = null;
-        _open(context, WhistScreen(setup: settings.whistSetup));
-      case GameKind.schnapsen:
-        settings.savedSchnapsen = null;
-        _open(context, SchnapsenScreen(setup: settings.schnapsenSetup));
-      case GameKind.krone:
-        settings.savedKrone = null;
-        _open(context, KroneScreen(setup: settings.kroneSetup));
-    }
-  }
-
-  /// Beschriftung und Ziel der Taste „Fortsetzen“, falls es eine angefangene
-  /// Partie des gewählten Spiels gibt.
-  (String, Widget)? _resume(AppSettings settings) {
-    switch (settings.game) {
-      case GameKind.praesident:
-        final saved = settings.savedGame;
-        if (saved == null) return null;
-        return (
-          tr(
-            'Fortsetzen: Runde ${saved.completedRounds + 1} '
-                'von ${saved.setup.settings.rounds}',
-            'Continue: round ${saved.completedRounds + 1} of '
-                '${saved.setup.settings.rounds}',
-          ),
-          GameScreen(setup: saved.setup, resumeFrom: saved),
-        );
-      case GameKind.whist:
-        final saved = settings.savedWhist;
-        if (saved == null) return null;
-        return (
-          tr(
-            'Fortsetzen: ${saved.next}, ${saved.summary}',
-            'Continue: ${saved.next}, ${saved.summary}',
-          ),
-          WhistScreen(setup: saved.setup, resumeFrom: saved),
-        );
-      case GameKind.schnapsen:
-        final saved = settings.savedSchnapsen;
-        if (saved == null) return null;
-        return (
-          tr(
-            'Fortsetzen: Runde ${saved.completedRounds + 1}, '
-                'Stand ${saved.standing}',
-            'Continue: round ${saved.completedRounds + 1}, score '
-                '${saved.standing}',
-          ),
-          SchnapsenScreen(setup: saved.setup, resumeFrom: saved),
-        );
-      case GameKind.krone:
-        final saved = settings.savedKrone;
-        if (saved == null) return null;
-        return (
-          tr(
-            'Fortsetzen: Runde ${saved.completedRounds + 1} '
-                'von ${saved.setup.rules.rounds}',
-            'Continue: round ${saved.completedRounds + 1} of '
-                '${saved.setup.rules.rounds}',
-          ),
-          KroneScreen(setup: saved.setup, resumeFrom: saved),
-        );
-    }
+    settings.keepSaved(kind, null);
+    _open(context, LocalTableScreen(setup: settings.setupOf(kind)));
   }
 
   @override
   Widget build(BuildContext context) {
     final settings = SettingsScope.of(context);
-    final resume = _resume(settings);
+    final saved = settings.savedOf(settings.game);
     return Scaffold(
       body: Container(
         constraints: const BoxConstraints.expand(),
@@ -156,45 +82,32 @@ class HomeScreen extends StatelessWidget {
               final intro = KomIntro(
                 // Hochkant auf dem Tablet ist die Spielauswahl sonst zu lang.
                 compact: box.maxHeight < (box.maxWidth > 600 ? 1000 : 700),
-                subtitle: switch (settings.game) {
-                  GameKind.praesident => tr(
-                    'Präsident mit Rommé-Karten',
-                    'President with rummy cards',
-                  ),
-                  GameKind.whist => settings.whistSetup.title,
-                  GameKind.schnapsen =>
-                    switch (settings.schnapsenSetup.players) {
-                      2 => tr('Schnapsen zu zweit', 'Schnapsen for two'),
-                      3 => tr(
-                        'Schnapsen zu dritt mit Ansagen',
-                        'Schnapsen for three with bidding',
-                      ),
-                      _ => tr(
-                        'Bauernschnapsen zu viert',
-                        'Bauernschnapsen for four',
-                      ),
-                    },
-                  GameKind.krone => tr(
-                    '${GameKind.krone.label}: Der Kampf um die Krone',
-                    '${GameKind.krone.label}: The Battle for the Crown',
-                  ),
-                },
+                subtitle: settings.setupOf(settings.game).title,
               );
               final form = Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   if (onlineServer case final server?)
                     RejoinButton(server: server),
-                  if (resume case (final label, final screen)) ...[
+                  if (saved != null) ...[
                     FilledButton(
-                      onPressed: () => _open(context, screen),
-                      child: Text(label, textAlign: TextAlign.center),
+                      onPressed: () => _open(
+                        context,
+                        LocalTableScreen(setup: saved.setup, resumeFrom: saved),
+                      ),
+                      child: Text(
+                        tr(
+                          'Fortsetzen: ${saved.progress}',
+                          'Continue: ${saved.progress}',
+                        ),
+                        textAlign: TextAlign.center,
+                      ),
                     ),
                     const SizedBox(height: 16),
                   ],
                   SetupForm(settings: settings),
                   const SizedBox(height: 12),
-                  if (resume == null)
+                  if (saved == null)
                     FilledButton(
                       onPressed: () => _newGame(context, settings),
                       child: Text(tr('Neue Partie', 'New game')),
@@ -392,14 +305,14 @@ class _WhistForm extends StatelessWidget {
           values: WhistVariant.values,
           text: (v) => v.label,
           selected: setup.variant,
-          onChanged: (v) => settings.whistSetup = setup.copyWith(variant: v),
+          onChanged: (v) => settings.keepSetup(setup.copyWith(variant: v)),
         ),
         ChoiceRow<BotLevel>(
           label: tr('Spielstärke', 'Difficulty'),
           values: BotLevel.values,
           text: (l) => l.label,
           selected: setup.level,
-          onChanged: (l) => settings.whistSetup = setup.copyWith(level: l),
+          onChanged: (l) => settings.keepSetup(setup.copyWith(level: l)),
         ),
         switch (setup.variant) {
           WhistVariant.knockout => ChoiceRow<int>(
@@ -410,15 +323,15 @@ class _WhistForm extends StatelessWidget {
             text: (n) => '$n',
             selected: setup.players,
             onChanged: (n) =>
-                settings.whistSetup = setup.copyWith(knockoutPlayers: n),
+                settings.keepSetup(setup.copyWith(knockoutPlayers: n)),
           ),
           WhistVariant.solo => ChoiceRow<int>(
             label: tr('Runden', 'Rounds'),
             values: SoloRules.lengths,
             text: (n) => '$n',
             selected: setup.soloRules.rounds,
-            onChanged: (n) => settings.whistSetup = setup.copyWith(
-              soloRules: SoloRules(rounds: n),
+            onChanged: (n) => settings.keepSetup(
+              setup.copyWith(soloRules: SoloRules(rounds: n)),
             ),
           ),
           WhistVariant.classic || WhistVariant.duel => ChoiceRow<int>(
@@ -426,8 +339,8 @@ class _WhistForm extends StatelessWidget {
             values: WhistRules.targets,
             text: (n) => '$n',
             selected: setup.rules.target,
-            onChanged: (n) => settings.whistSetup = setup.copyWith(
-              rules: setup.rules.copyWith(target: n),
+            onChanged: (n) => settings.keepSetup(
+              setup.copyWith(rules: setup.rules.copyWith(target: n)),
             ),
           ),
         },
@@ -439,8 +352,8 @@ class _WhistForm extends StatelessWidget {
               'Points for ace, king, queen and jack of trumps',
             ),
             value: setup.rules.honours,
-            onChanged: (on) => settings.whistSetup = setup.copyWith(
-              rules: setup.rules.copyWith(honours: on),
+            onChanged: (on) => settings.keepSetup(
+              setup.copyWith(rules: setup.rules.copyWith(honours: on)),
             ),
           ),
         if (setup.variant == WhistVariant.classic)
@@ -451,8 +364,8 @@ class _WhistForm extends StatelessWidget {
               'Two games won decide',
             ),
             value: setup.rules.rubber,
-            onChanged: (on) => settings.whistSetup = setup.copyWith(
-              rules: setup.rules.copyWith(rubber: on),
+            onChanged: (on) => settings.keepSetup(
+              setup.copyWith(rules: setup.rules.copyWith(rubber: on)),
             ),
           ),
         const SizedBox(height: 8),
@@ -482,15 +395,14 @@ class _SchnapsenForm extends StatelessWidget {
           ],
           text: (n) => '$n',
           selected: setup.players,
-          onChanged: (n) =>
-              settings.schnapsenSetup = setup.copyWith(players: n),
+          onChanged: (n) => settings.keepSetup(setup.copyWith(players: n)),
         ),
         ChoiceRow<BotLevel>(
           label: tr('Spielstärke', 'Difficulty'),
           values: BotLevel.values,
           text: (l) => l.label,
           selected: setup.level,
-          onChanged: (l) => settings.schnapsenSetup = setup.copyWith(level: l),
+          onChanged: (l) => settings.keepSetup(setup.copyWith(level: l)),
         ),
         const SizedBox(height: 8),
       ],
@@ -509,7 +421,7 @@ class _KroneForm extends StatelessWidget {
   Widget build(BuildContext context) {
     final setup = settings.kroneSetup;
     void changeRules(KroneRules rules) =>
-        settings.kroneSetup = setup.copyWith(rules: rules);
+        settings.keepSetup(setup.copyWith(rules: rules));
     final cards = setup.cardsEach;
     return Column(
       children: [
@@ -518,14 +430,14 @@ class _KroneForm extends StatelessWidget {
           values: [for (var n = kroneMinPlayers; n <= kroneMaxPlayers; n++) n],
           text: (n) => '$n',
           selected: setup.players,
-          onChanged: (n) => settings.kroneSetup = setup.copyWith(players: n),
+          onChanged: (n) => settings.keepSetup(setup.copyWith(players: n)),
         ),
         ChoiceRow<BotLevel>(
           label: tr('Spielstärke', 'Difficulty'),
           values: BotLevel.values,
           text: (l) => l.label,
           selected: setup.level,
-          onChanged: (l) => settings.kroneSetup = setup.copyWith(level: l),
+          onChanged: (l) => settings.keepSetup(setup.copyWith(level: l)),
         ),
         ChoiceRow<int>(
           label: tr('Runden', 'Rounds'),
@@ -561,9 +473,9 @@ class _PraesidentForm extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final setup = settings.setup;
+    final setup = settings.praesidentSetup;
     final rules = setup.settings;
-    void change(GameSetup s) => settings.setup = s;
+    void change(PraesidentSetup s) => settings.keepSetup(s);
     void changeRules(core.RuleSettings r) =>
         change(setup.copyWith(settings: r));
 
@@ -574,7 +486,11 @@ class _PraesidentForm extends StatelessWidget {
               ? tr('Spieler', 'Players')
               : tr('Gegner', 'Opponents'),
           values: [
-            for (var n = GameSetup.minPlayers; n <= GameSetup.maxPlayers; n++)
+            for (
+              var n = PraesidentSetup.minPlayers;
+              n <= PraesidentSetup.maxPlayers;
+              n++
+            )
               n - 1,
           ],
           text: (n) => watching ? '${n + 1}' : '$n',
@@ -613,7 +529,7 @@ class _PraesidentForm extends StatelessWidget {
                 label: tr('Runden', 'Rounds'),
                 value: rules.rounds,
                 min: 1,
-                max: GameSetup.maxRounds,
+                max: PraesidentSetup.maxRounds,
                 onChanged: (v) => changeRules(rules.copyWith(rounds: v)),
               ),
               StepperRow(
@@ -626,7 +542,7 @@ class _PraesidentForm extends StatelessWidget {
                 ),
                 value: rules.packs,
                 min: 1,
-                max: GameSetup.maxPacks,
+                max: PraesidentSetup.maxPacks,
                 onChanged: (v) => changeRules(rules.copyWith(packs: v)),
               ),
               SwitchRow(

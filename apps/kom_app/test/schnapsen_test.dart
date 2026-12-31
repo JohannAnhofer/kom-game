@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:kom_app/app_settings.dart';
 import 'package:kom_app/card_table_controller.dart';
 import 'package:kom_app/lan/lan_session.dart';
+import 'package:kom_app/lan/table_player.dart';
 import 'package:kom_app/main.dart';
 import 'package:kom_app/schnapsen_controller.dart';
 import 'package:kom_app/screens/lan_table_screen.dart';
@@ -195,7 +196,9 @@ void main() {
       expect(tester.takeException(), isNull);
       expect(checkedTricks, greaterThan(0));
       expect(find.textContaining('Runde geht an'), findsOneWidget);
-      final saved = (await AppSettings.load()).savedSchnapsen!;
+      final saved = (await AppSettings.load()).savedOf(
+        GameKind.schnapsen,
+      ) as SavedSchnapsen;
       expect(saved.completedRounds, 1);
 
       await tester.tap(find.byTooltip('Partie verlassen'));
@@ -226,7 +229,7 @@ void main() {
     // Auch ein Spruch kann vom Gewinnen handeln.
     expect(find.textContaining(' die Partie'), findsOneWidget);
     expect(find.textContaining('Bummerl für'), findsOneWidget);
-    expect((await AppSettings.load()).savedSchnapsen, isNull);
+    expect((await AppSettings.load()).savedOf(GameKind.schnapsen), isNull);
     await _tapText(tester, 'Neue Partie');
     expect(_game(tester).roundNumber, 1);
     expect(_game(tester).scores, [0, 0]);
@@ -543,12 +546,9 @@ void main() {
   testWidgets('gemeinsam im WLAN zu zweit', (tester) async {
     _setSize(tester, const Size(320, 568));
     final session = LanSession.host(
-      name: 'Johny',
-      token: 'gastgeber',
+      TablePlayer(name: 'Johny', token: 'gastgeber'),
       tableGame: const SchnapsenSetup().tableGame(),
       size: 2,
-      pace: () => 1,
-      quickSelect: () => true,
     );
     await tester.pumpWidget(
       SettingsScope(
@@ -589,10 +589,13 @@ void main() {
     );
     final broken = good.toJson()..['scores'] = [7, 0];
     var settings = await testSettings({'savedSchnapsen': jsonEncode(broken)});
-    expect(settings.savedSchnapsen, isNull);
+    expect(settings.savedOf(GameKind.schnapsen), isNull);
     settings = await testSettings({
       'savedSchnapsen': jsonEncode(good.toJson()),
     });
-    expect(settings.savedSchnapsen!.scores, [3, 1]);
+    expect((settings.savedOf(GameKind.schnapsen)! as SavedSchnapsen).scores, [
+      3,
+      1,
+    ]);
   });
 }

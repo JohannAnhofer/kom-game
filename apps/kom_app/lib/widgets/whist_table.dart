@@ -6,6 +6,7 @@ import '../card_table_controller.dart';
 import '../theme.dart';
 import '../whist_controller.dart';
 import 'player_picture.dart';
+import 'game_table.dart';
 import 'playing_card.dart';
 import 'seat_view.dart';
 import 'table_corner.dart';
@@ -14,122 +15,64 @@ import 'table_view.dart';
 import 'whist_log.dart';
 
 /// Die Spielfläche einer Partie Whist.
-class WhistTable extends StatelessWidget {
+class WhistTable extends GameTable<WhistController> {
   const WhistTable({
     super.key,
-    required this.game,
-    required this.matchOverActions,
-    this.nextRoundHint,
-    this.banner,
+    required super.game,
+    required super.matchOverActions,
+    super.nextRoundHint,
+    super.banner,
   });
 
-  final WhistController game;
-
-  /// Tasten unter dem Endstand.
-  final List<Widget> matchOverActions;
-
-  /// Steht statt der Taste „Nächste Runde“, wenn jemand anderes sie startet.
-  final String? nextRoundHint;
-
-  /// Hinweis über dem Tisch, z. B. wenn die Verbindung weg ist.
-  final Widget? banner;
-
   @override
-  Widget build(BuildContext context) => ListenableBuilder(
-    listenable: game,
-    builder: (context, _) => TableScaffold(
-      game: game,
-      title: tr(
-        '${game.rules.rubber ? 'Partie ${game.gameNumber}' : 'Runde ${game.roundNumber}'}, '
-            'bis ${game.rules.target} Punkte',
-        '${game.rules.rubber ? 'Game ${game.gameNumber}' : 'Round ${game.roundNumber}'}, '
-            'up to ${game.rules.target} points',
-      ),
-      banner: banner,
-      table: TableView(
-        // Neue Partie, neuer Tisch.
-        key: ObjectKey(game),
-        game: game,
-        seatLook: _seat,
-        apart: true,
-        highlighted: game.winning?.id,
-        corners: [
-          _TrumpCorner(game: game),
-          _TricksCorner(game: game),
-        ],
-      ),
-      panel: switch (game.stage) {
-        TableStage.roundOver || TableStage.matchOver => TablePanel(
-          child: _ResultPanel(game: game, matchOverActions: matchOverActions),
-        ),
-        _ => null,
-      },
-      scores: _scores(game, withRound: false),
-      prompt: _prompt,
-      actions: _actions(context),
-      onLog: () => showWhistLog(context, game),
+  Widget buildTable(BuildContext context) => TableScaffold(
+    game: game,
+    title: tr(
+      '${game.rules.rubber ? 'Partie ${game.gameNumber}' : 'Runde ${game.roundNumber}'}, '
+          'bis ${game.rules.target} Punkte',
+      '${game.rules.rubber ? 'Game ${game.gameNumber}' : 'Round ${game.roundNumber}'}, '
+          'up to ${game.rules.target} points',
     ),
+    banner: banner,
+    table: TableView(
+      // Neue Partie, neuer Tisch.
+      key: ObjectKey(game),
+      game: game,
+      seatLook: _seat,
+      apart: true,
+      highlighted: game.winning?.id,
+      corners: [
+        _TrumpCorner(game: game),
+        _TricksCorner(game: game),
+      ],
+    ),
+    panel: switch (game.stage) {
+      TableStage.roundOver || TableStage.matchOver => TablePanel(
+        child: _ResultPanel(game: game, matchOverActions: matchOverActions),
+      ),
+      _ => null,
+    },
+    scores: _scores(game, withRound: false),
+    prompt: _prompt,
+    actions: _actions(context),
+    onLog: () => _showLog(context),
   );
 
-  /// Die nächste Runde startet hier und nicht in der Wertung, damit die Taste
-  /// auch im Querformat ohne Scrollen zu sehen ist.
-  List<Widget> _actions(BuildContext context) => switch (game.stage) {
-    TableStage.matchOver => [_logButton(context)],
-    TableStage.roundOver => [
-      _logButton(context),
-      if (nextRoundHint == null) ...[
-        const SizedBox(width: 6),
-        FilledButton(
-          onPressed: game.nextRound,
-          child: Text(
-            game.isGameOver
-                ? tr('Nächste Partie', 'Next game')
-                : tr('Nächste Runde', 'Next round'),
-          ),
-        ),
-      ],
-    ],
-    _ => [
-      FilledButton(
-        onPressed: game.selected.isEmpty
-            ? null
-            : () {
-                thumpHaptic(context);
-                game.playSelected();
-              },
-        child: Text(tr('Legen', 'Play')),
-      ),
-    ],
+  void _showLog(BuildContext context) => showWhistLog(context, game);
+
+  List<Widget> _actions(BuildContext context) => game.isRoundOver
+      ? roundOverActions(
+          onLog: () => _showLog(context),
+          nextRound: game.isGameOver ? tr('Nächste Partie', 'Next game') : null,
+        )
+      : [playButton(context, game.selected.isEmpty ? null : game.playSelected)];
+
+  String get _prompt => switch (game.stage) {
+    TableStage.roundOver => nextRoundHint ?? '',
+    TableStage.yourTurn =>
+      game.selected.isEmpty ? followPrompt(game.led?.suit) : tapAgainPrompt,
+    _ => waitingPrompt,
   };
-
-  Widget _logButton(BuildContext context) =>
-      LogButton(onPressed: () => showWhistLog(context, game));
-
-  String get _prompt {
-    if (game.stage == TableStage.roundOver) return nextRoundHint ?? '';
-    if (game.stage == TableStage.yourTurn) {
-      if (game.selected.isNotEmpty) {
-        return tr('Noch einmal tippen zum Legen', 'Tap again to play');
-      }
-      final led = game.led;
-      if (led == null) return tr('Du spielst an', 'You lead');
-      final follows = game.hand.any((c) => c.suit == led);
-      return follows
-          ? tr(
-              'Bediene ${suitName(led)}',
-              'Follow suit: ${suitName(led).toLowerCase()}',
-            )
-          : tr(
-              'Kein ${suitName(led)}: trumpfen oder abwerfen',
-              'No ${suitName(led).toLowerCase()}: trump or discard',
-            );
-    }
-    final message = game.message;
-    if (message != null) return message;
-    final p = game.active;
-    if (p == null || p == game.human) return '';
-    return tr('${game.nameOf(p)} ist dran', "It's ${game.nameOf(p)}'s turn");
-  }
 
   SeatLook _seat(int player) {
     final name = game.nameOf(player);

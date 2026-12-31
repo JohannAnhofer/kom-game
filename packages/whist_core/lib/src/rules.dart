@@ -105,3 +105,17 @@ int whistHonourPoints(int count) => switch (count) {
       3 => 2,
       _ => 0,
     };
+
+/// Wirft [IllegalMoveException], wenn [card] nicht zu [legal] gehört, den
+/// erlaubten Karten aus [hand].
+void checkWhistCard(Card card, List<Card> hand, List<Card> legal) {
+  if (!hand.contains(card)) {
+    throw IllegalMoveException('Karte $card ist nicht auf der Hand');
+  }
+  if (!legal.contains(card)) {
+    throw IllegalMoveException('$card bedient die Farbe nicht');
+  }
+}
+
+/// Bitmaske mit allen 13 Stärken einer Farbe.
+const int allRanks = (1 << 13) - 1;

@@ -336,7 +336,7 @@ void main() {
         ..play(1, card('hB'))
         ..play(2, m.legalCards().first);
       expect(m.board.eyes(0), greaterThanOrEqualTo(66));
-      expect(m.phase, SchnapsenPhase.playing);
+      expect(m.phase, MatchPhase.playing);
       m.claim(0);
       expect(m.board.claimFailed, isFalse);
       expect(m.scores, [3, 0, 0]);
@@ -839,8 +839,7 @@ void main() {
         expect(message.game, ContractGame.threeId);
         final t = tables[name] = ContractSnapshot.fromJson(message.body);
         // Erst nach der Runde wird aufgedeckt.
-        final hidden =
-            t.phase == SchnapsenPhase.playing ? isNull : hasLength(2);
+        final hidden = t.phase == MatchPhase.playing ? isNull : hasLength(2);
         expect(t.talon, hidden);
         for (final e in t.events.where((e) => e.player != 0)) {
           if (e is ContractTalonTaken) expect(e.cards, hidden);
@@ -873,7 +872,7 @@ void main() {
       ..resize(3)
       ..start();
     final time = Stopwatch()..start();
-    while (tables['Anna']?.phase != SchnapsenPhase.matchOver) {
+    while (tables['Anna']?.phase != MatchPhase.matchOver) {
       if (time.elapsed > const Duration(seconds: 30)) fail('Zeit abgelaufen');
       host.nextRound();
       await Future<void>.delayed(const Duration(milliseconds: 1));

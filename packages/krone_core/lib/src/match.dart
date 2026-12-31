@@ -2,14 +2,13 @@ import 'dart:math';
 
 import 'package:card_core/card_core.dart';
 
+import 'events.dart';
 import 'moves.dart';
 import 'round.dart';
 import 'rules.dart';
 
-enum KronePhase { playing, roundOver, matchOver }
-
 /// Eine Partie über mehrere Runden mit Austeilen und Wertung.
-class KroneMatch {
+class KroneMatch implements CardMatch {
   KroneMatch({
     required this.players,
     required this.rules,
@@ -63,8 +62,10 @@ class KroneMatch {
   /// Punktestand je Spieler.
   final List<int> scores;
 
+  @override
   int roundNumber = 0;
-  KronePhase phase = KronePhase.roundOver;
+  @override
+  MatchPhase phase = MatchPhase.roundOver;
 
   /// Platzierung der letzten abgeschlossenen Runde (Platz 1 zuerst).
   List<int>? lastFinishOrder;
@@ -77,14 +78,19 @@ class KroneMatch {
   /// Handkarten jedes Spielers gleich nach dem Austeilen.
   late List<int> dealtSizes;
 
-  int? get toMove => phase == KronePhase.playing ? round.toMove : null;
+  @override
+  List<KroneEvent> get events => round.events;
 
+  @override
+  int? get toMove => phase == MatchPhase.playing ? round.toMove : null;
+
+  @override
   void startNextRound() => deal(shuffled(rules.deck, _random));
 
   /// Teilt [deck] reihum aus, beginnend links vom Geber. Bleiben Karten übrig,
   /// bekommen die Ersten eine mehr.
   void deal(List<Card> deck) {
-    if (phase != KronePhase.roundOver) throw StateError('Runde läuft noch');
+    if (phase != MatchPhase.roundOver) throw StateError('Runde läuft noch');
     roundNumber++;
     _dealer = (_dealer + 1) % players;
     final hands = List.generate(players, (_) => <Card>[]);
@@ -97,7 +103,7 @@ class KroneMatch {
       lastFinishOrder: lastFinishOrder,
       random: _random,
     );
-    phase = KronePhase.playing;
+    phase = MatchPhase.playing;
   }
 
   void giveAlms(int player, Rank rank) {
@@ -129,7 +135,7 @@ class KroneMatch {
       scores[p] += title.points;
     }
     phase = roundNumber < rules.rounds
-        ? KronePhase.roundOver
-        : KronePhase.matchOver;
+        ? MatchPhase.roundOver
+        : MatchPhase.matchOver;
   }
 }

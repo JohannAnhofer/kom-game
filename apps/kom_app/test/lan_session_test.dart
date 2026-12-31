@@ -3,28 +3,32 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kom_app/lan/lan_controller.dart';
+import 'package:kom_app/praesident_controller.dart';
 import 'package:kom_app/lan/lan_network_io.dart';
 import 'package:kom_app/lan/lan_session.dart';
+import 'package:kom_app/lan/table_player.dart';
 import 'package:kom_app/lan/table_code.dart';
 import 'package:kom_app/lan/web_bundle.dart';
-import 'package:kom_app/table_controller.dart';
+import 'package:kom_app/card_table_controller.dart';
 import 'package:kom_app/whist_controller.dart';
 import 'package:kom_games/kom_games.dart';
 import 'package:praesident_core/praesident_core.dart';
 
-const _setup = GameSetup(settings: RuleSettings(rounds: 2));
+const _setup = PraesidentSetup(settings: RuleSettings(rounds: 2));
 
-LanController _praesident(LanSession session) => session.game! as LanController;
+PraesidentController _praesident(LanSession session) =>
+    session.game! as PraesidentController;
 
 LanSession _open({TableGame? game}) {
   final session = LanSession.host(
-    name: 'Johny',
-    token: 'gastgeber',
+    TablePlayer(
+      name: 'Johny',
+      token: 'gastgeber',
+      pace: () => 0,
+      quickSelect: () => false,
+    ),
     size: 4,
-    tableGame: game ?? _setup.tableGame,
-    pace: () => 0,
-    quickSelect: () => false,
+    tableGame: game ?? _setup.tableGame(),
     port: 0,
     hostPace: 0,
   );
@@ -34,12 +38,14 @@ LanSession _open({TableGame? game}) {
 
 LanSession _join(int port, String name) {
   final session = LanSession.join(
-    name: name,
-    token: 'token-$name',
+    TablePlayer(
+      name: name,
+      token: 'token-$name',
+      pace: () => 0,
+      quickSelect: () => false,
+    ),
     address: '127.0.0.1',
     port: port,
-    pace: () => 0,
-    quickSelect: () => false,
     joinTimeout: const Duration(milliseconds: 1500),
   );
   addTearDown(session.dispose);
@@ -57,10 +63,10 @@ Future<void> _until(bool Function() condition, String what) async {
 /// Bedient einen Tisch wie ein Mensch, der auf die Tasten tippt.
 void _autoPlay(LanSession session, {bool Function()? paused}) {
   final helper = MediumBot();
-  LanController? game;
+  PraesidentController? game;
   Timer? timer;
   timer = Timer.periodic(const Duration(milliseconds: 1), (_) {
-    game = session.game as LanController?;
+    game = session.game as PraesidentController?;
     final g = game;
     if (g == null || (paused?.call() ?? false)) return;
     void select(Iterable<Card> cards) {
@@ -166,12 +172,14 @@ void main() {
 
   test('der Fernseher leitet den Tisch und sieht keine Handkarten', () async {
     final tv = LanSession.host(
-      name: 'Apple TV',
-      token: 'fernseher',
+      TablePlayer(
+        name: 'Apple TV',
+        token: 'fernseher',
+        pace: () => 0,
+        quickSelect: () => false,
+      ),
       size: 4,
-      tableGame: _setup.tableGame,
-      pace: () => 0,
-      quickSelect: () => false,
+      tableGame: _setup.tableGame(),
       port: 0,
       hostPace: 0,
       watching: true,
@@ -299,12 +307,14 @@ void main() {
     final anna = _join(port, 'Anna');
     await _until(() => host.lobby?.people.length == 2, 'Anna');
     final ben = LanSession.join(
-      name: 'Ben',
-      token: 'ben',
+      TablePlayer(
+        name: 'Ben',
+        token: 'ben',
+        pace: () => 0,
+        quickSelect: () => false,
+      ),
       address: '127.0.0.1',
       port: port,
-      pace: () => 0,
-      quickSelect: () => false,
     );
     await _until(() => host.lobby?.people.length == 3, 'Ben');
     ben.dispose();

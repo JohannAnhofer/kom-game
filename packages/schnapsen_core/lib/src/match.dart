@@ -5,14 +5,12 @@ import 'package:card_core/card_core.dart';
 import 'board.dart';
 import 'rules.dart';
 
-enum SchnapsenPhase { playing, roundOver, matchOver }
-
 /// Eine Partie Schnapsen zu zweit bis [schnapsenTarget] Punkte.
 ///
 /// Wer glaubt, 66 Augen zu haben, muss es selbst melden. Sonst läuft die Runde
 /// bis zum letzten Stich. Wer König oder Dame anspielt und das Paar hat, sagt
 /// es damit an.
-class SchnapsenMatch {
+class SchnapsenMatch implements CardMatch {
   SchnapsenMatch({int firstDealer = 0, Random? random})
       : _random = random ?? Random(),
         _dealer = 1 - firstDealer;
@@ -44,8 +42,10 @@ class SchnapsenMatch {
 
   final Random _random;
   final List<int> scores = [0, 0];
+  @override
   int roundNumber = 0;
-  SchnapsenPhase phase = SchnapsenPhase.roundOver;
+  @override
+  MatchPhase phase = MatchPhase.roundOver;
 
   int _dealer;
   int get dealer => _dealer;
@@ -55,7 +55,8 @@ class SchnapsenMatch {
   late SchnapsenBoard board;
 
   int _toMove = 0;
-  int? get toMove => phase == SchnapsenPhase.playing ? _toMove : null;
+  @override
+  int? get toMove => phase == MatchPhase.playing ? _toMove : null;
 
   List<List<Card>> _hands = const [];
 
@@ -64,11 +65,12 @@ class SchnapsenMatch {
   final List<SchnapsenEvent> _events = [];
 
   List<Card> hand(int player) => List.unmodifiable(_hands[player]);
+  @override
   List<SchnapsenEvent> get events => List.unmodifiable(_events);
 
   /// Was im Talon liegen geblieben ist, die offene Trumpfkarte zuletzt. Erst
   /// nach der Runde zu sehen, bis dahin `null`.
-  List<Card>? get revealedTalon => phase == SchnapsenPhase.playing
+  List<Card>? get revealedTalon => phase == MatchPhase.playing
       ? null
       : [..._talon, if (board.talon > 0) board.trumpCard];
 
@@ -76,7 +78,7 @@ class SchnapsenMatch {
   /// bleibt bis zum Ende der Runde verdeckt, außer der offenen Trumpfkarte ganz
   /// unten.
   List<SchnapsenEvent> eventsFor(int player) {
-    if (phase != SchnapsenPhase.playing) return events;
+    if (phase != MatchPhase.playing) return events;
     final open =
         board.talon == 0 ? _events.lastWhere((e) => e is SchnapsenDrew) : null;
     return [
@@ -87,8 +89,9 @@ class SchnapsenMatch {
     ];
   }
 
+  @override
   void startNextRound() {
-    if (phase != SchnapsenPhase.roundOver) throw StateError('Runde läuft noch');
+    if (phase != MatchPhase.roundOver) throw StateError('Runde läuft noch');
     deal(shuffled(schnapsenDeck, _random));
   }
 
@@ -105,10 +108,10 @@ class SchnapsenMatch {
     board = SchnapsenBoard(turnUp);
     _events.clear();
     _toMove = 1 - _dealer;
-    phase = SchnapsenPhase.playing;
+    phase = MatchPhase.playing;
   }
 
-  List<Card> legalCards() => phase == SchnapsenPhase.playing
+  List<Card> legalCards() => phase == MatchPhase.playing
       ? schnapsenLegal(
           _hands[_toMove],
           board.trick.firstOrNull?.card,
@@ -118,7 +121,7 @@ class SchnapsenMatch {
       : const [];
 
   void _checkTurn(int player) {
-    if (phase != SchnapsenPhase.playing) {
+    if (phase != MatchPhase.playing) {
       throw IllegalMoveException('Die Runde ist vorbei');
     }
     if (player != _toMove) {
@@ -198,7 +201,7 @@ class SchnapsenMatch {
     _add(SchnapsenTrickWon(winner));
     _toMove = winner;
     _endRoundIfDecided();
-    if (phase == SchnapsenPhase.playing && !board.strict) {
+    if (phase == MatchPhase.playing && !board.strict) {
       _draw(winner);
       _draw(1 - winner);
     }
@@ -215,7 +218,7 @@ class SchnapsenMatch {
     if (result == null) return;
     scores[result.winner] += result.points;
     phase = scores[result.winner] >= schnapsenTarget
-        ? SchnapsenPhase.matchOver
-        : SchnapsenPhase.roundOver;
+        ? MatchPhase.matchOver
+        : MatchPhase.roundOver;
   }
 }
