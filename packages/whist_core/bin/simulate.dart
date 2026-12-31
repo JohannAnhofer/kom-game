@@ -30,7 +30,7 @@ void main(List<String> args) {
       while (match.toMove != null) {
         final p = match.toMove!;
         final time = Stopwatch()..start();
-        final card = bots[(p + side) % 2].chooseCard(WhistView.of(match, p));
+        final card = bots[(p + side) % 2].chooseMove(WhistView.of(match, p));
         if (time.elapsed > slowest) slowest = time.elapsed;
         match.play(p, card);
       }

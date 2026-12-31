@@ -11,14 +11,14 @@ void main() {
       rules: KroneRules(packs: const [1, 3], rounds: 3),
       random: Random(2),
     )..startNextRound();
-    final bot = BotLevel.hard.createKrone();
+    final bot = KroneHardBot();
     var plays = 0;
     var answers = 0;
     while (match.toMove != null && (plays < 12 || answers < 4)) {
       final p = match.toMove!;
       match.round.question == null ? plays++ : answers++;
       final view = KroneView.of(match, p, sketched: bot.looksAhead);
-      (await thinkKroneInBackground(bot, view)).applyTo(match, p);
+      (await thinkInBackground(bot, view)).applyTo(match, p);
     }
     expect(answers, greaterThan(0));
   });

@@ -34,9 +34,7 @@ class DuelView {
 }
 
 /// Gemeinsame Schnittstelle aller KI-Stufen.
-abstract class DuelBot {
-  Card chooseCard(DuelView view);
-}
+typedef DuelBot = TableBot<DuelView, Card>;
 
 /// Stufe „Leicht“: sticht, wenn es geht, ob es sich lohnt oder nicht, und legt
 /// oft irgendetwas.
@@ -46,7 +44,7 @@ class DuelEasyBot extends DuelBot {
   final Random _random;
 
   @override
-  Card chooseCard(DuelView view) {
+  Card chooseMove(DuelView view) {
     final legal = view.legal;
     final led = view.board.trick.firstOrNull?.card;
     if (led == null || _random.nextDouble() < 0.3) {
@@ -64,13 +62,13 @@ class DuelEasyBot extends DuelBot {
 /// überlässt er dem Gegner.
 class DuelMediumBot extends DuelBot {
   @override
-  Card chooseCard(DuelView view) =>
+  Card chooseMove(DuelView view) =>
       whistDeckByCode[_State.fromView(view).ruleOfThumb()];
 }
 
 /// Stufe „Schwer“: probiert mögliche Verteilungen durch, solange der Stapel
 /// reicht. Danach stehen alle Karten fest, und er rechnet genau.
-class DuelHardBot extends DuelBot {
+class DuelHardBot extends DuelBot with SearchingBot<DuelView, Card> {
   DuelHardBot({Random? random, this.deals = DuelSearch.defaultDeals})
       : _random = random ?? Random();
 
@@ -78,17 +76,12 @@ class DuelHardBot extends DuelBot {
   final int deals;
 
   @override
-  Card chooseCard(DuelView view) {
-    final search = DuelSearch(view, random: _random, deals: deals);
-    while (!search.isDone) {
-      search.step();
-    }
-    return search.best;
-  }
+  DuelSearch search(DuelView view, {Random? random}) =>
+      DuelSearch(view, random: random ?? _random, deals: deals);
 }
 
 /// Die schrittweise Suche hinter [DuelHardBot].
-class DuelSearch {
+class DuelSearch implements MoveSearch<Card> {
   DuelSearch(this.view, {Random? random, this.deals = defaultDeals})
       : _random = random ?? Random(),
         _start = _State.fromView(view) {
@@ -172,9 +165,11 @@ class DuelSearch {
   /// Ohne Stapel ist nichts mehr ungewiss, ein Schritt rechnet eine Karte aus.
   bool get _exact => view.board.counts;
 
+  @override
   bool get isDone =>
       _totals.length <= 1 || _done >= (_exact ? _totals.length : deals);
 
+  @override
   Card get best {
     final tried = _exact ? _totals.keys.take(_done) : _totals.keys;
     if (_done == 0) return whistDeckByCode[_solid];
@@ -189,6 +184,7 @@ class DuelSearch {
 
   /// Spielt eine zufällige Verteilung mit jeder Karte durch, oder rechnet die
   /// nächste Karte genau aus.
+  @override
   void step() {
     if (isDone) return;
     if (_exact) {

@@ -225,11 +225,11 @@ void main() {
         rules: const core.WhistRules(honours: true),
         random: random,
       );
-      while (match.phase != core.WhistPhase.matchOver) {
+      while (match.phase != core.MatchPhase.matchOver) {
         match.startNextRound();
         while (match.toMove != null) {
           final p = match.toMove!;
-          match.play(p, bot.chooseCard(core.WhistView.of(match, p)));
+          match.play(p, bot.chooseMove(core.WhistView.of(match, p)));
         }
       }
       winner = match.scores[0] > match.scores[1] ? 0 : 1;

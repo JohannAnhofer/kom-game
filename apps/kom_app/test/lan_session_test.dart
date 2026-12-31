@@ -13,7 +13,7 @@ import 'package:kom_app/whist_controller.dart';
 import 'package:kom_games/kom_games.dart';
 import 'package:praesident_core/praesident_core.dart';
 
-const _setup = GameSetup(settings: RuleSettings(rounds: 2));
+const _setup = PraesidentSetup(settings: RuleSettings(rounds: 2));
 
 LanController _praesident(LanSession session) => session.game! as LanController;
 
@@ -22,7 +22,7 @@ LanSession _open({TableGame? game}) {
     name: 'Johny',
     token: 'gastgeber',
     size: 4,
-    tableGame: game ?? _setup.tableGame,
+    tableGame: game ?? _setup.tableGame(),
     pace: () => 0,
     quickSelect: () => false,
     port: 0,
@@ -169,7 +169,7 @@ void main() {
       name: 'Apple TV',
       token: 'fernseher',
       size: 4,
-      tableGame: _setup.tableGame,
+      tableGame: _setup.tableGame(),
       pace: () => 0,
       quickSelect: () => false,
       port: 0,

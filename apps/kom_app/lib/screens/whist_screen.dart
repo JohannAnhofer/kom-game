@@ -6,7 +6,7 @@ import 'package:whist_core/whist_core.dart'
         KnockoutBoard,
         KnockoutSnapshot,
         SoloSnapshot,
-        WhistPhase,
+        MatchPhase,
         WhistSnapshot;
 
 import '../app_settings.dart';
@@ -106,12 +106,12 @@ class WhistScreen extends StatelessWidget {
 
   void _save(
     AppSettings settings,
-    WhistPhase phase,
+    MatchPhase phase,
     int round,
     int dealer,
     List<int> scores, {
     List<int> games = const [0, 0],
-  }) => settings.savedWhist = phase == WhistPhase.matchOver
+  }) => settings.savedWhist = phase == MatchPhase.matchOver
       ? null
       : SavedWhist(
           setup: setup,
@@ -122,7 +122,7 @@ class WhistScreen extends StatelessWidget {
         );
 
   void _saveKnockout(AppSettings settings, KnockoutSnapshot table) =>
-      settings.savedWhist = table.phase == WhistPhase.matchOver
+      settings.savedWhist = table.phase == MatchPhase.matchOver
       ? null
       : SavedWhist(
           setup: setup,

@@ -22,7 +22,7 @@ void main() {
       tester.view.physicalSize = size;
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
-      final game = GameController(const GameSetup(), random: Random(1));
+      final game = GameController(const PraesidentSetup(), random: Random(1));
       final deck = core.buildPacks(1);
       for (var i = 0; i < 4; i++) {
         game.pile.add(TablePlay(i, i, [deck[i]]));

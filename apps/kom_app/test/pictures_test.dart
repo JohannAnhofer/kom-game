@@ -123,7 +123,7 @@ void main() {
     await _show(
       tester,
       settings,
-      const GameScreen(setup: GameSetup(players: 8)),
+      const GameScreen(setup: PraesidentSetup(players: 8)),
     );
     final seats = tester.widgetList<SeatView>(find.byType(SeatView));
     final images = {for (final s in seats) (s.image! as AssetImage).assetName};
@@ -236,7 +236,7 @@ void main() {
       token: 'gastgeber',
       picture: 'cat',
       size: 3,
-      tableGame: const GameSetup().tableGame.resized(3),
+      tableGame: const PraesidentSetup().tableGame().resized(3),
       pace: () => 1,
       quickSelect: () => true,
     );

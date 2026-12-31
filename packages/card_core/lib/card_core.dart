@@ -2,11 +2,14 @@
 /// mehrere Geräte und die Nachrichten dazwischen.
 ///
 /// Reines Dart ohne Flutter-Abhängigkeit und ohne Regeln eines bestimmten
-/// Spiels. Ein Spiel bindet sich über [TableGame] und [TableMatch] ein.
+/// Spiels. Ein Spiel bindet sich über [CardGame] ein.
 library;
 
 export 'src/cards.dart';
 export 'src/language.dart';
+export 'src/table/bot.dart';
+export 'src/table/card_game.dart';
+export 'src/table/card_match.dart';
 export 'src/table/codes.dart';
 export 'src/table/link.dart';
 export 'src/table/pictures.dart';

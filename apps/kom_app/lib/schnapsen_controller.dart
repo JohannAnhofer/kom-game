@@ -313,11 +313,11 @@ class SchnapsenController extends HostedTableController<SchnapsenSnapshot> {
 
   @override
   void settle(SchnapsenSnapshot table) {
-    if (table.phase == SchnapsenPhase.playing) {
+    if (table.phase == MatchPhase.playing) {
       awaitMove(table.toMove);
       if (table.events.isNotEmpty) message = null;
     } else {
-      endRound(matchOver: table.phase == SchnapsenPhase.matchOver);
+      endRound(matchOver: table.phase == MatchPhase.matchOver);
     }
   }
 }

@@ -97,7 +97,7 @@ void main() {
     }
     expect(match.tricks, [13, 0]);
     expect(match.scores, [7, 0]);
-    expect(match.phase, WhistPhase.matchOver);
+    expect(match.phase, MatchPhase.matchOver);
   });
 
   test('der Geber wechselt, bis ein Paar das Ziel erreicht', () {
@@ -106,14 +106,14 @@ void main() {
         WhistMatch(rules: const WhistRules(target: 10), random: random);
     final bot = WhistMediumBot();
     var previous = 3;
-    while (match.phase != WhistPhase.matchOver) {
+    while (match.phase != MatchPhase.matchOver) {
       final before = match.scores[0] + match.scores[1];
       match.startNextRound();
       expect(match.dealer, (previous + 1) % 4);
       previous = match.dealer;
       while (match.toMove != null) {
         final p = match.toMove!;
-        match.play(p, bot.chooseCard(WhistView.of(match, p)));
+        match.play(p, bot.chooseMove(WhistView.of(match, p)));
       }
       expect(match.tricks[0] + match.tricks[1], 13);
       expect(match.scores[0] + match.scores[1] - before,
@@ -209,7 +209,7 @@ void main() {
           random: random,
         );
         final target = match.rules.target;
-        while (match.phase != WhistPhase.matchOver) {
+        while (match.phase != MatchPhase.matchOver) {
           final before = [...match.scores];
           match.startNextRound();
           final held = [
@@ -221,7 +221,7 @@ void main() {
           expect(held[0] + held[1], 4);
           while (match.toMove != null) {
             final p = match.toMove!;
-            match.play(p, bot.chooseCard(WhistView.of(match, p)));
+            match.play(p, bot.chooseMove(WhistView.of(match, p)));
           }
           final byTricks = [
             for (var t = 0; t < 2; t++) before[t] + whistPoints(match.tricks[t])
@@ -235,7 +235,7 @@ void main() {
             expect(match.honourPoints[t], decided || short ? 0 : due);
             expect(match.scores[t], byTricks[t] + match.honourPoints[t]);
           }
-          if (!decided && match.phase == WhistPhase.matchOver) wonByHonours++;
+          if (!decided && match.phase == MatchPhase.matchOver) wonByHonours++;
         }
         expect(match.scores.where((s) => s >= target), hasLength(1));
       }
@@ -266,7 +266,7 @@ void main() {
         final target = match.rules.target;
         final won = [0, 0];
         var dealer = match.dealer;
-        while (match.phase != WhistPhase.matchOver) {
+        while (match.phase != MatchPhase.matchOver) {
           expect(won, everyElement(lessThan(2)));
           final wasWon = match.scores.any((s) => s >= target);
           final before = wasWon ? [0, 0] : [...match.scores];
@@ -276,7 +276,7 @@ void main() {
           dealer = match.dealer;
           while (match.toMove != null) {
             final p = match.toMove!;
-            match.play(p, bot.chooseCard(WhistView.of(match, p)));
+            match.play(p, bot.chooseMove(WhistView.of(match, p)));
           }
           for (var t = 0; t < 2; t++) {
             if (match.scores[t] >= target) won[t]++;
@@ -337,7 +337,7 @@ void main() {
       while (match.toMove != null) {
         match.play(match.toMove!, match.legalCards().first);
       }
-      expect(match.phase, WhistPhase.matchOver);
+      expect(match.phase, MatchPhase.matchOver);
       expect(seen().games, [0, 2]);
       expect((seen().gameNumber, seen().isGameOver), (2, true));
     });

@@ -208,7 +208,8 @@ List<Card> contractHandAfter(List<Card> hand, ContractEvent event, int seat) {
 
 /// Eine KI für das Spiel mit Ansagen. Die Stufen unterscheiden sich darin,
 /// wie viele Kartenverteilungen sie durchspielen und wie genau sie ausspielen.
-class ContractBot {
+class ContractBot extends TableBot<ContractView, ContractMove>
+    with SearchingBot<ContractView, ContractMove> {
   ContractBot.easy({Random? random})
       : this._(random,
             bidDeals: 24,
@@ -261,14 +262,7 @@ class ContractBot {
   final double kontraFrom;
 
   /// Rechnet in Schritten, siehe [ContractSearch].
+  @override
   ContractSearch search(ContractView view, {Random? random}) =>
       ContractSearch(view, this, random ?? _random);
-
-  ContractMove chooseMove(ContractView view) {
-    final s = search(view);
-    while (!s.isDone) {
-      s.step();
-    }
-    return s.best;
-  }
 }

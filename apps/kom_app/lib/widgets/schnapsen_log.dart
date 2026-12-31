@@ -78,7 +78,7 @@ RoundLog _duelLog(core.SchnapsenSnapshot table, String Function(int) nameOf) {
     }
     board.apply(event);
   }
-  final over = table.phase != core.SchnapsenPhase.playing;
+  final over = table.phase != core.MatchPhase.playing;
   log
     ..isOver = over
     ..summary = [
@@ -124,7 +124,7 @@ RoundLog _contractLog(
 ) {
   final log = RoundLog(table.roundNumber, nameOf);
   final board = core.ContractBoard(table.format, caller: table.caller);
-  final over = table.phase != core.SchnapsenPhase.playing;
+  final over = table.phase != core.MatchPhase.playing;
   List<core.Card>? taken;
   LogLine? discarded;
   void bid(int player, String you, String other) =>

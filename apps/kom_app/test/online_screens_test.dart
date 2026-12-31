@@ -167,7 +167,7 @@ void main() {
       name: 'Johny',
       token: 'johny',
       server: _nowhere,
-      setup: TableSetup.whist(const WhistSetup()),
+      setup: TableSetup(const WhistSetup()),
       pace: () => 1,
       quickSelect: () => true,
     );

@@ -71,9 +71,7 @@ class SoloView {
 }
 
 /// Gemeinsame Schnittstelle aller KI-Stufen.
-abstract class SoloBot {
-  SoloMove chooseMove(SoloView view);
-}
+typedef SoloBot = TableBot<SoloView, SoloMove>;
 
 /// Stufe „Leicht“: verschätzt sich beim Ansagen, sticht, wenn es geht, und
 /// legt oft irgendetwas.
@@ -113,7 +111,7 @@ class SoloMediumBot extends SoloBot {
 
 /// Stufe „Schwer“: verteilt die unbekannten Karten immer wieder zufällig und
 /// spielt jede Ansage oder Karte mit Faustregeln zu Ende.
-class SoloHardBot extends SoloBot {
+class SoloHardBot extends SoloBot with SearchingBot<SoloView, SoloMove> {
   SoloHardBot({Random? random, this.deals = SoloSearch.defaultDeals})
       : _random = random ?? Random();
 
@@ -121,13 +119,8 @@ class SoloHardBot extends SoloBot {
   final int deals;
 
   @override
-  SoloMove chooseMove(SoloView view) {
-    final search = SoloSearch(view, random: _random, deals: deals);
-    while (!search.isDone) {
-      search.step();
-    }
-    return search.best;
-  }
+  SoloSearch search(SoloView view, {Random? random}) =>
+      SoloSearch(view, random: random ?? _random, deals: deals);
 }
 
 SoloMove _toMove(int code) => SoloPlayMove(whistDeckByCode[code]);
@@ -225,7 +218,7 @@ SoloCall _callByHand(SoloView view, double courage) {
 
 /// Die schrittweise Suche hinter [SoloHardBot]. Lässt sich zwischen den
 /// Schritten unterbrechen, damit die Oberfläche flüssig bleibt.
-class SoloSearch {
+class SoloSearch implements MoveSearch<SoloMove> {
   SoloSearch(this.view, {Random? random, this.deals = defaultDeals})
       : _random = random ?? Random(),
         _start = _State.fromView(view) {
@@ -302,12 +295,14 @@ class SoloSearch {
       List.generate(whistPlayers, (_) => List.filled(4, false));
   int _done = 0;
 
+  @override
   bool get isDone =>
       _done >= deals ||
       _totals.isEmpty ||
       (_totals.length == 1 && view.board.step != SoloStep.call);
 
   /// Der beste Zug nach allen bisherigen Schritten.
+  @override
   SoloMove get best {
     final step = view.board.step;
     var top = _solid;
@@ -331,6 +326,7 @@ class SoloSearch {
   }
 
   /// Spielt eine zufällige Verteilung mit jedem Zug durch.
+  @override
   void step() {
     if (isDone) return;
     final board = view.board;

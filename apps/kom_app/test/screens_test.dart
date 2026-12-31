@@ -40,7 +40,7 @@ void main() {
         tester,
       ) async {
         _setSize(tester, size);
-        final setup = GameSetup(
+        final setup = PraesidentSetup(
           players: players,
           settings: core.RuleSettings(
             packs: core.RuleSettings.suggestedPacks(players),
@@ -106,8 +106,8 @@ void main() {
   testWidgets('angefangene Partie lässt sich fortsetzen', (tester) async {
     _setSize(tester, const Size(390, 844));
     final settings = await testSettings();
-    settings.savedGame = const SavedGame(
-      setup: GameSetup(),
+    settings.savedGame = const SavedPraesident(
+      setup: PraesidentSetup(),
       completedRounds: 3,
       scores: [9, 6, 0, 3],
       lastFinishOrder: [0, 1, 3, 2],
@@ -132,8 +132,8 @@ void main() {
   });
 
   test('Einstellungen aus älteren Versionen bleiben lesbar', () {
-    final old = const GameSetup(players: 5).toJson()..remove('oneTurnPerTrick');
-    final setup = GameSetup.fromJson(old);
+    final old = const PraesidentSetup(players: 5).toJson()..remove('oneTurnPerTrick');
+    final setup = PraesidentSetup.fromJson(old);
     expect(setup.players, 5);
     expect(setup.settings.oneTurnPerTrick, isFalse);
   });

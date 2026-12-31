@@ -51,7 +51,7 @@ Future<GameController> _praesident(
   WidgetTester tester,
   AppSettings settings,
 ) async {
-  const setup = GameSetup();
+  const setup = PraesidentSetup();
   final game = GameController(
     setup,
     random: Random(3),

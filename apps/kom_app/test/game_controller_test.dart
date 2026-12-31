@@ -10,11 +10,11 @@ Future<BotMove> _thinkNow(Bot bot, PlayerView view) async =>
     bot.chooseMove(view);
 
 GameController _game({
-  GameSetup setup = const GameSetup(),
+  PraesidentSetup setup = const PraesidentSetup(),
   int seed = 5,
   bool quickSelect = true,
-  SavedGame? resumeFrom,
-  void Function(SavedGame?)? onRoundSaved,
+  SavedPraesident? resumeFrom,
+  void Function(SavedPraesident?)? onRoundSaved,
 }) => GameController(
   setup,
   random: Random(seed),
@@ -80,9 +80,9 @@ void main() {
   testWidgets('spielt eine Partie zu Ende und speichert nach jeder Runde', (
     tester,
   ) async {
-    final saves = <SavedGame?>[];
+    final saves = <SavedPraesident?>[];
     final game = _game(
-      setup: const GameSetup(settings: RuleSettings(rounds: 3)),
+      setup: const PraesidentSetup(settings: RuleSettings(rounds: 3)),
       quickSelect: false,
       onRoundSaved: saves.add,
     );
@@ -100,7 +100,7 @@ void main() {
     tester,
   ) async {
     final game = _game(
-      setup: const GameSetup(
+      setup: const PraesidentSetup(
         players: 3,
         level: BotLevel.hard,
         settings: RuleSettings(
@@ -119,12 +119,12 @@ void main() {
   testWidgets('gespeicherte Partie geht mit der nächsten Runde weiter', (
     tester,
   ) async {
-    SavedGame? saved;
+    SavedPraesident? saved;
     final first = _game(quickSelect: false, onRoundSaved: (s) => saved = s);
     await _playUntil(tester, first, () => saved != null);
     first.dispose();
 
-    final restored = SavedGame.fromJson(saved!.toJson());
+    final restored = SavedPraesident.fromJson(saved!.toJson());
     final second = _game(resumeFrom: restored);
     expect(second.match.roundNumber, 2);
     expect(second.match.scores, saved!.scores);

@@ -29,7 +29,7 @@ void main(List<String> args) {
         final p = match.toMove!;
         final phase = match.board.counts ? 1 : 0;
         final time = Stopwatch()..start();
-        final card = bots[(p + side) % 2].chooseCard(DuelView.of(match, p));
+        final card = bots[(p + side) % 2].chooseMove(DuelView.of(match, p));
         if (time.elapsed > slowest[phase]) slowest[phase] = time.elapsed;
         match.play(p, card);
       }

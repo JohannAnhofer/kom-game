@@ -43,34 +43,20 @@ class KroneMoveMessage extends MoveMessage {
   static const answerName = 'answer';
 }
 
-/// Berechnet den Zug eines Bots.
-typedef KroneThinking = Future<KroneMove> Function(
-  KroneBot bot,
-  KroneView view,
-);
-
 /// Kingsrush am gemeinsamen Tisch.
-class KroneGame extends TableGame {
+class KroneGame extends CardGame<KroneMatch, KroneBot, KroneView, KroneMove> {
   const KroneGame({
     required this.settings,
-    required this.createBot,
-    this.think = _thinkNow,
-    this.resume,
+    required super.createBot,
+    super.think,
+    super.resume,
   });
-
-  static Future<KroneMove> _thinkNow(KroneBot bot, KroneView view) async =>
-      bot.chooseMove(view);
 
   /// Die Zahl steigt, wenn sich die Nachrichten ändern: Ältere Apps erkennen
   /// das Spiel dann nicht, statt am Tisch zu scheitern.
   static const gameId = 'krone10';
 
   final KroneRules settings;
-  final KroneBot Function() createBot;
-  final KroneThinking think;
-
-  /// Setzt eine gespeicherte Partie fort, statt eine neue zu beginnen.
-  final KroneMatch Function(Random random)? resume;
 
   @override
   String get id => gameId;
@@ -85,66 +71,31 @@ class KroneGame extends TableGame {
   Map<String, Object?> get rules => settings.toJson();
 
   @override
-  TableMatch begin(int size, Random random) => _KroneTableMatch(
-        resume?.call(random) ??
-            KroneMatch(players: size, rules: settings, random: random),
-        [for (var i = 0; i < size; i++) createBot()],
-        think,
-      );
-}
-
-class _KroneTableMatch extends TableMatch {
-  _KroneTableMatch(this._match, this._bots, this._think);
-
-  final KroneMatch _match;
-  final List<KroneBot> _bots;
-  final KroneThinking _think;
+  KroneMatch newMatch(int size, Random random) =>
+      KroneMatch(players: size, rules: settings, random: random);
 
   @override
-  void nextRound() => _match.startNextRound();
+  KroneView viewFor(KroneMatch match, int seat, KroneBot bot) =>
+      KroneView.of(match, seat, sketched: bot.looksAhead);
 
   @override
-  bool get isRoundOver => _match.phase == KronePhase.roundOver;
+  void play(KroneMatch match, int seat, KroneMove move) =>
+      move.applyTo(match, seat);
 
   @override
-  bool get isOver => _match.phase == KronePhase.matchOver;
-
-  @override
-  MoveTime get time => (_match.roundNumber, _match.round.events.length);
-
-  @override
-  int? get toMove => _match.toMove;
-
-  @override
-  Iterable<int> get awaited => [if (_match.toMove case final p?) p];
-
-  @override
-  Duration hesitation(bool Function(int seat) isBot) {
-    final round = _match.round;
-    final jumps = [
-      for (var p = 0; p < _match.players; p++)
-        if (!isBot(p) &&
-            round.mayJumpIn(p) &&
-            round.outlook(p).canPlay(round.hand(p)))
-          p,
-    ];
-    return jumps.isEmpty ? Duration.zero : kroneJumpTime;
-  }
-
-  @override
-  void move(int seat, MoveMessage message) {
+  void receive(KroneMatch match, int seat, MoveMessage message) {
     switch (message.action) {
       case KroneMoveMessage.passName:
-        _match.pass(seat);
+        match.pass(seat);
       case KroneMoveMessage.answerName:
-        _match.answer(seat, message.cards);
+        match.answer(seat, message.cards);
       case KroneMoveMessage.almsName:
-        _match.giveAlms(seat, _rank(message.cards.singleOrNull ?? -1));
+        match.giveAlms(seat, _rank(message.cards.singleOrNull ?? -1));
       case KroneMoveMessage.playName:
         final [rank, size, copied, mimicked, ...ids] =
             _playNumbers(message.cards);
-        final hand = {for (final c in _match.round.hand(seat)) c.id: c};
-        _match.play(
+        final hand = {for (final c in match.round.hand(seat)) c.id: c};
+        match.play(
           seat,
           KronePlay(
             [
@@ -176,21 +127,24 @@ class _KroneTableMatch extends TableMatch {
       : throw IllegalMoveException('unbekannte Höhe: $index');
 
   @override
-  Duration displayTime(int from) => _match.round.events
-      .skip(from)
-      .fold(Duration.zero, (time, e) => time + kroneShowTime(e));
-
-  @override
-  Future<void Function()> think(int seat) async {
-    final bot = _bots[seat];
-    final view = KroneView.of(_match, seat, sketched: bot.looksAhead);
-    final move = await _think(bot, view);
-    return () => move.applyTo(_match, seat);
+  Duration hesitation(KroneMatch match, bool Function(int seat) isBot) {
+    final round = match.round;
+    final jumps = [
+      for (var p = 0; p < match.players; p++)
+        if (!isBot(p) &&
+            round.mayJumpIn(p) &&
+            round.outlook(p).canPlay(round.hand(p)))
+          p,
+    ];
+    return jumps.isEmpty ? Duration.zero : kroneJumpTime;
   }
 
   @override
-  Map<String, Object?> view(int seat, List<SeatInfo> seats) =>
-      KroneSnapshot.of(_match, seats, seat).toJson();
+  Duration showTime(KroneEvent event) => kroneShowTime(event);
+
+  @override
+  KroneSnapshot snapshot(KroneMatch match, List<SeatInfo> seats, int seat) =>
+      KroneSnapshot.of(match, seats, seat);
 }
 
 /// So viel länger wartet die KI, wenn ein Mensch die Jägerin außer der Reihe

@@ -28,7 +28,7 @@ Future<GameController> _open(
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
-  final setup = GameSetup(
+  final setup = PraesidentSetup(
     players: players,
     settings: core.RuleSettings(
       packs: core.RuleSettings.suggestedPacks(players),
@@ -112,7 +112,7 @@ class _Device {
 
 void main() {
   for (final (kind, tableGame) in [
-    ('Präsident', const GameSetup().tableGame),
+    ('Präsident', const PraesidentSetup().tableGame()),
     ('Whist', const WhistSetup().tableGame()),
   ]) {
     test('$kind: alle Geräte zeigen dieselben Sprüche der KI', () async {
@@ -177,7 +177,7 @@ void main() {
   testWidgets('wer lange überlegt, hört meistens etwas', (tester) async {
     var teased = 0;
     for (var seed = 0; seed < 8; seed++) {
-      final game = GameController(const GameSetup(), random: Random(seed));
+      final game = GameController(const PraesidentSetup(), random: Random(seed));
       for (var i = 0; game.stage != TableStage.yourTurn; i++) {
         if (i > 200) fail('Der Mensch kommt nicht dran');
         await tester.runAsync(

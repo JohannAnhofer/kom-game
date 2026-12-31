@@ -217,7 +217,7 @@ void main() {
       expect(
           () => m.claim(0, card('kX')), throwsA(isA<IllegalMoveException>()));
       m.claim(0, card('hD'));
-      expect(m.phase, SchnapsenPhase.roundOver);
+      expect(m.phase, MatchPhase.roundOver);
       expect(m.board.result!.ending, SchnapsenEnding.goal);
       expect(m.scores, [3, 0]); // Der Gegner hat keinen Stich.
     });
@@ -231,7 +231,7 @@ void main() {
       expect(() => m.claim(1), throwsA(isA<IllegalMoveException>()));
       play(m, 'pX kA cK hD'); // 20 + 15 + 40
       expect(m.board.eyes(0), 75);
-      expect(m.phase, SchnapsenPhase.playing);
+      expect(m.phase, MatchPhase.playing);
       play(m, 'pB');
       m.claim(0);
       expect(m.board.result!.ending, SchnapsenEnding.goal);
@@ -365,8 +365,8 @@ void main() {
     test('mit nur einer verdeckten Karte nicht mehr', () {
       final m = SchnapsenMatch(random: Random(5));
       do {
-        if (m.phase == SchnapsenPhase.matchOver) fail('nie so weit gekommen');
-        if (m.phase == SchnapsenPhase.roundOver) m.startNextRound();
+        if (m.phase == MatchPhase.matchOver) fail('nie so weit gekommen');
+        if (m.phase == MatchPhase.roundOver) m.startNextRound();
         m.play(m.toMove!, m.legalCards().first);
       } while (m.toMove == null || m.board.talon != 2);
       expect(m.board.canSwap, isTrue);
@@ -379,7 +379,7 @@ void main() {
     final endings = <SchnapsenEnding>{};
     for (var i = 0; i < 400; i++) {
       final m = SchnapsenMatch(random: random, firstDealer: i % 2);
-      while (m.phase != SchnapsenPhase.matchOver) {
+      while (m.phase != MatchPhase.matchOver) {
         final before = [...m.scores];
         final dealer = m.dealer;
         m.startNextRound();

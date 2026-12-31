@@ -63,9 +63,7 @@ class KnockoutView {
 }
 
 /// Gemeinsame Schnittstelle aller KI-Stufen.
-abstract class KnockoutBot {
-  KnockoutMove chooseMove(KnockoutView view);
-}
+typedef KnockoutBot = TableBot<KnockoutView, KnockoutMove>;
 
 /// Stufe „Leicht“: sticht, wenn es geht, und legt oft irgendetwas.
 class KnockoutEasyBot extends KnockoutBot {
@@ -106,7 +104,8 @@ class KnockoutMediumBot extends KnockoutBot {
 
 /// Stufe „Schwer“: verteilt die unbekannten Karten immer wieder zufällig und
 /// spielt jeden möglichen Zug mit Faustregeln zu Ende.
-class KnockoutHardBot extends KnockoutBot {
+class KnockoutHardBot extends KnockoutBot
+    with SearchingBot<KnockoutView, KnockoutMove> {
   KnockoutHardBot({Random? random, this.deals = KnockoutSearch.defaultDeals})
       : _random = random ?? Random();
 
@@ -114,13 +113,8 @@ class KnockoutHardBot extends KnockoutBot {
   final int deals;
 
   @override
-  KnockoutMove chooseMove(KnockoutView view) {
-    final search = KnockoutSearch(view, random: _random, deals: deals);
-    while (!search.isDone) {
-      search.step();
-    }
-    return search.best;
-  }
+  KnockoutSearch search(KnockoutView view, {Random? random}) =>
+      KnockoutSearch(view, random: random ?? _random, deals: deals);
 }
 
 // Züge als Zahl: Karten wie bei [whistCode], dahinter Aufheben und Trümpfe.
@@ -147,7 +141,7 @@ int _bestTrump(List<Card> hand) {
 
 /// Die schrittweise Suche hinter [KnockoutHardBot]. Lässt sich zwischen den
 /// Schritten unterbrechen, damit die Oberfläche flüssig bleibt.
-class KnockoutSearch {
+class KnockoutSearch implements MoveSearch<KnockoutMove> {
   KnockoutSearch(this.view, {Random? random, this.deals = defaultDeals})
       : _random = random ?? Random(),
         _start = _State.fromView(view) {
@@ -205,8 +199,10 @@ class KnockoutSearch {
       List.generate(view.start.players, (_) => List.filled(4, false));
   int _done = 0;
 
+  @override
   bool get isDone => _totals.length <= 1 || _done >= deals;
 
+  @override
   KnockoutMove get best {
     var top = _solid;
     for (final MapEntry(key: code, value: total) in _totals.entries) {
@@ -217,6 +213,7 @@ class KnockoutSearch {
   }
 
   /// Spielt eine zufällige Verteilung mit jedem Zug durch.
+  @override
   void step() {
     if (isDone) return;
     final dealt = _deal();

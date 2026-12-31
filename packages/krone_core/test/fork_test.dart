@@ -47,7 +47,7 @@ void main() {
               ? KroneMediumBot()
               : KroneEasyBot(random: Random(round.events.length)))
           .chooseMove(KroneView.ofRound(round, round.toMove!));
-      while (match.phase != KronePhase.matchOver) {
+      while (match.phase != MatchPhase.matchOver) {
         copies.clear();
         match.startNextRound();
         while (match.toMove != null) {

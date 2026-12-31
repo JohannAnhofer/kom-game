@@ -9,7 +9,7 @@ int _tricks(List<Card> deck, int side, WhistBot bot, WhistBot other) {
   while (match.toMove != null) {
     final p = match.toMove!;
     final card =
-        (p % 2 == side ? bot : other).chooseCard(WhistView.of(match, p));
+        (p % 2 == side ? bot : other).chooseMove(WhistView.of(match, p));
     expect(match.legalCards(), contains(card));
     match.play(p, card);
   }
@@ -64,7 +64,7 @@ void main() {
       WhistPlayed(2, c(Suit.hearts, Rank.six)),
       WhistPlayed(3, c(Suit.hearts, Rank.king)),
     ]);
-    expect(WhistMediumBot().chooseCard(opponentWins).suit, Suit.clubs);
-    expect(WhistMediumBot().chooseCard(partnerWins).suit, Suit.diamonds);
+    expect(WhistMediumBot().chooseMove(opponentWins).suit, Suit.clubs);
+    expect(WhistMediumBot().chooseMove(partnerWins).suit, Suit.diamonds);
   });
 }

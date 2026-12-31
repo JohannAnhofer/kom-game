@@ -1,17 +1,16 @@
 import 'package:card_core/card_core.dart';
 
-import 'match.dart' show WhistPhase;
 import 'rules.dart';
 import 'solo.dart';
 
 /// Alles, was ein Spieler von der laufenden Partie Solo-Whist sehen darf. Der
 /// Empfänger ist immer Platz 0. Fremde Karten sind nur bei der offenen Misère
 /// enthalten.
-class SoloSnapshot {
+class SoloSnapshot implements MatchSnapshot {
   SoloSnapshot({
     required this.seats,
     required this.rules,
-    required this.deals,
+    required this.roundNumber,
     required this.completedRounds,
     required this.phase,
     required this.scores,
@@ -34,7 +33,7 @@ class SoloSnapshot {
     return SoloSnapshot(
       seats: turnedList(seats),
       rules: match.rules,
-      deals: match.deals,
+      roundNumber: match.roundNumber,
       completedRounds: match.completedRounds,
       phase: match.phase,
       scores: turnedList(match.scores),
@@ -63,9 +62,9 @@ class SoloSnapshot {
               SeatInfo.fromJson((s as Map).cast()),
           ],
           rules: SoloRules.fromJson((json['rules']! as Map).cast()),
-          deals: json['round']! as int,
+          roundNumber: json['round']! as int,
           completedRounds: json['completed']! as int,
-          phase: WhistPhase.values.byName(json['phase']! as String),
+          phase: MatchPhase.values.byName(json['phase']! as String),
           scores: (json['scores']! as List).cast<int>().toList(),
           dealer: json['dealer']! as int,
           turnUp: whistDeck[json['turnUp']! as int],
@@ -91,13 +90,16 @@ class SoloSnapshot {
         ),
       );
 
+  @override
   final List<SeatInfo> seats;
   final SoloRules rules;
 
   /// Wie oft schon ausgeteilt wurde.
-  final int deals;
+  @override
+  final int roundNumber;
   final int completedRounds;
-  final WhistPhase phase;
+  @override
+  final MatchPhase phase;
   final List<int> scores;
   final int dealer;
   final Card turnUp;
@@ -107,13 +109,16 @@ class SoloSnapshot {
   final List<Card>? openHand;
 
   /// Alle Ereignisse der laufenden Runde von Anfang an.
+  @override
   final List<SoloEvent> events;
+  @override
   final int? toMove;
 
+  @override
   Map<String, Object?> toJson() => {
         'seats': [for (final s in seats) s.toJson()],
         'rules': rules.toJson(),
-        'round': deals,
+        'round': roundNumber,
         'completed': completedRounds,
         'phase': phase.name,
         'scores': scores,

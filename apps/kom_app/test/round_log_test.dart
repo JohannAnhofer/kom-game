@@ -531,7 +531,7 @@ void main() {
     tester,
   ) async {
     final game = GameController(
-      const GameSetup(),
+      const PraesidentSetup(),
       random: Random(5),
       pace: _noPace,
       think: (bot, view) async => bot.chooseMove(view),

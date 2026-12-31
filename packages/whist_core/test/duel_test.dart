@@ -21,7 +21,7 @@ void _playRound(
   while (match.toMove != null) {
     check?.call();
     final p = match.toMove!;
-    final card = bots[p].chooseCard(DuelView.of(match, p));
+    final card = bots[p].chooseMove(DuelView.of(match, p));
     expect(match.legalCards(), contains(card));
     match.play(p, card);
   }
@@ -107,7 +107,7 @@ void main() {
         for (final e in snapshot.events.whereType<DuelDrew>()) {
           // Bis zum Ende der Runde kennt nur, wer den Stich verloren hat, die
           // verdeckte Karte.
-          final playing = match.phase == WhistPhase.playing;
+          final playing = match.phase == MatchPhase.playing;
           expect(e.hidden == null, playing && e.player == 0);
         }
       }
@@ -118,7 +118,7 @@ void main() {
     final match = DuelMatch(random: Random(5));
     final bot = DuelMediumBot();
     var previous = 1;
-    while (match.phase != WhistPhase.matchOver) {
+    while (match.phase != MatchPhase.matchOver) {
       final before = match.scores[0] + match.scores[1];
       match.startNextRound();
       expect(match.dealer, 1 - previous);
@@ -184,7 +184,7 @@ void main() {
       while (match.board.tricks[0] + match.board.tricks[1] < 8 ||
           match.board.trick.isNotEmpty) {
         final p = match.toMove!;
-        match.play(p, medium.chooseCard(DuelView.of(match, p)));
+        match.play(p, medium.chooseMove(DuelView.of(match, p)));
       }
       final leader = match.toMove!;
       final before = match.board.tricks[leader];
@@ -207,7 +207,7 @@ void main() {
         );
     // Die offene Karte ist Trumpf, Herz nicht.
     final bot = DuelMediumBot();
-    expect(bot.chooseCard(view(c(Suit.clubs, Rank.ace))).rank, Rank.queen);
+    expect(bot.chooseMove(view(c(Suit.clubs, Rank.ace))).rank, Rank.queen);
     final later = DuelView(
       seat: 0,
       trumpCard: c(Suit.clubs, Rank.ace),
@@ -222,7 +222,7 @@ void main() {
         DuelPlayed(1, c(Suit.hearts, Rank.nine)),
       ],
     );
-    expect(bot.chooseCard(later).rank, Rank.three);
+    expect(bot.chooseMove(later).rank, Rank.three);
   });
 
   test('ein Gast spielt am Tisch gegen die KI und sieht nur, was er darf',
@@ -247,7 +247,7 @@ void main() {
       if (message is! SnapshotMessage) return;
       expect(message.game, DuelGame.gameId);
       final t = table = DuelSnapshot.fromJson(message.body);
-      if (t.phase == WhistPhase.roundOver) host.nextRound();
+      if (t.phase == MatchPhase.roundOver) host.nextRound();
       if (t.toMove != 0) return;
       final board = DuelBoard.after(t.trumpCard, t.events);
       final card = whistLegal(t.hand, board.trick.firstOrNull?.card.suit).first;
@@ -260,7 +260,7 @@ void main() {
     host.connect(hostEnd);
     playerEnd.send(const HelloMessage(name: 'Anna', token: 'a').toJson());
     final time = Stopwatch()..start();
-    while (table?.phase != WhistPhase.matchOver) {
+    while (table?.phase != MatchPhase.matchOver) {
       if (time.elapsed > const Duration(seconds: 20)) fail('Zeit abgelaufen');
       await Future<void>.delayed(const Duration(milliseconds: 1));
     }

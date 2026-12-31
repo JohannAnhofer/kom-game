@@ -32,7 +32,7 @@ void main(List<String> args) {
   for (var i = 0; i < matches; i++) {
     final seat = i % players;
     final match = KroneMatch(players: players, rules: rules, random: random);
-    while (match.phase != KronePhase.matchOver) {
+    while (match.phase != MatchPhase.matchOver) {
       match.startNextRound();
       while (match.toMove != null) {
         final p = match.toMove!;

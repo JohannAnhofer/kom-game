@@ -333,7 +333,7 @@ void main() {
     ];
     for (var i = 0; i < 3; i++) {
       final m = ContractMatch(_seats, random: random);
-      while (m.phase != SchnapsenPhase.matchOver) {
+      while (m.phase != MatchPhase.matchOver) {
         m.startNextRound();
         while (m.toMove != null) {
           final p = m.toMove!;

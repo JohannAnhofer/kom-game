@@ -1,7 +1,7 @@
 import 'package:kom_games/kom_games.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:schnapsen_core/schnapsen_core.dart'
-    show ContractSnapshot, SchnapsenPhase, SchnapsenSnapshot;
+    show ContractSnapshot, MatchPhase, SchnapsenSnapshot;
 
 import '../app_settings.dart';
 import '../contract_controller.dart';
@@ -60,11 +60,11 @@ class SchnapsenScreen extends StatelessWidget {
 
   void _save(
     AppSettings settings,
-    SchnapsenPhase phase,
+    MatchPhase phase,
     int round,
     int dealer,
     List<int> scores,
-  ) => settings.savedSchnapsen = phase == SchnapsenPhase.matchOver
+  ) => settings.savedSchnapsen = phase == MatchPhase.matchOver
       ? null
       : SavedSchnapsen(
           setup: setup,

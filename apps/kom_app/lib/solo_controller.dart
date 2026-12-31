@@ -29,7 +29,7 @@ class SoloController extends HostedTableController<SoloSnapshot> {
   /// Die wievielte zählende Runde gerade läuft oder eben vorbei ist.
   int get countedRound =>
       shown.completedRounds +
-      (shown.phase == WhistPhase.playing || board.isThrownIn ? 1 : 0);
+      (shown.phase == MatchPhase.playing || board.isThrownIn ? 1 : 0);
 
   @override
   List<Card> get hand => received.hand;
@@ -246,11 +246,11 @@ class SoloController extends HostedTableController<SoloSnapshot> {
 
   @override
   void settle(SoloSnapshot table) {
-    if (table.phase == WhistPhase.playing) {
+    if (table.phase == MatchPhase.playing) {
       awaitMove(table.toMove);
       if (table.events.isNotEmpty) message = null;
     } else {
-      endRound(matchOver: table.phase == WhistPhase.matchOver);
+      endRound(matchOver: table.phase == MatchPhase.matchOver);
     }
   }
 }

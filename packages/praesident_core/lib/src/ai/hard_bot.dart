@@ -13,7 +13,7 @@ import 'bot.dart';
 /// und wählt den Zug mit der besten durchschnittlichen Platzierung. Der Bot
 /// kennt dabei nur, was in [PlayerView] steht: seine Hand, die gelegten
 /// Karten und die Kartenzahl der Gegner.
-class HardBot extends Bot {
+class HardBot extends Bot with SearchingBot<PlayerView, BotMove> {
   HardBot({Random? random, this.deals = MonteCarloSearch.defaultDeals})
       : _random = random ?? Random();
 
@@ -26,13 +26,8 @@ class HardBot extends Bot {
   String get name => 'Schwer';
 
   @override
-  BotMove chooseMove(PlayerView view) {
-    final search = MonteCarloSearch(view, random: _random, deals: deals);
-    while (!search.isDone) {
-      search.step();
-    }
-    return search.best;
-  }
+  MonteCarloSearch search(PlayerView view, {Random? random}) =>
+      MonteCarloSearch(view, random: random ?? _random, deals: deals);
 
   @override
   List<Card> chooseReturnCards(List<Card> hand, int count) =>
@@ -44,7 +39,7 @@ class HardBot extends Bot {
 /// Jeder [step] spielt eine zufällige Kartenverteilung mit allen noch
 /// aussichtsreichen Zügen durch. So kann die Oberfläche zwischendurch
 /// zeichnen oder die Suche nach einer Zeitgrenze mit [best] beenden.
-class MonteCarloSearch {
+class MonteCarloSearch implements MoveSearch<BotMove> {
   MonteCarloSearch(this.view, {Random? random, this.deals = defaultDeals})
       : _random = random ?? Random() {
     _candidates = [
@@ -86,6 +81,7 @@ class MonteCarloSearch {
   final List<int> _unseen = [];
   int _dealsDone = 0;
 
+  @override
   bool get isDone => _candidates.length <= 1 || _dealsDone >= deals;
 
   /// Der bisher beste Zug.
@@ -93,6 +89,7 @@ class MonteCarloSearch {
   /// Weicht nur vom soliden Zug der Faustregeln ab, wenn die Simulation einen
   /// deutlichen Vorteil zeigt. Sonst jagen mehrere „Schwer“-Gegner an einem
   /// Tisch demselben kleinen Vorteil nach und schwächen sich gegenseitig.
+  @override
   BotMove get best {
     final top = _ranked().first;
     final gain = (top.total - _solid.total) / max(1, _dealsDone);
@@ -104,6 +101,7 @@ class MonteCarloSearch {
       [..._candidates]..sort((a, b) => b.total.compareTo(a.total));
 
   /// Spielt eine zufällige Kartenverteilung mit jedem Zug durch.
+  @override
   void step() {
     if (isDone) return;
     _unseen.shuffle(_random);

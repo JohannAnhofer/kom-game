@@ -3,12 +3,11 @@ import 'package:card_core/card_core.dart';
 import 'contract.dart';
 import 'contract_board.dart';
 import 'contract_match.dart';
-import 'match.dart' show SchnapsenPhase;
 import 'rules.dart';
 
 /// Alles, was ein Spieler von der laufenden Partie mit Ansagen sehen darf. Der
 /// Empfänger ist immer Platz 0.
-class ContractSnapshot {
+class ContractSnapshot implements MatchSnapshot {
   ContractSnapshot({
     required this.seats,
     required this.roundNumber,
@@ -76,7 +75,7 @@ class ContractSnapshot {
               SeatInfo.fromJson((s as Map).cast()),
           ],
           roundNumber: json['round']! as int,
-          phase: SchnapsenPhase.values.byName(json['phase']! as String),
+          phase: MatchPhase.values.byName(json['phase']! as String),
           scores: (json['scores']! as List).cast<int>().toList(),
           dealer: json['dealer']! as int,
           dealt: _cards(json['dealt'])!,
@@ -128,9 +127,12 @@ class ContractSnapshot {
         ),
       );
 
+  @override
   final List<SeatInfo> seats;
+  @override
   final int roundNumber;
-  final SchnapsenPhase phase;
+  @override
+  final MatchPhase phase;
   final List<int> scores;
   final int dealer;
 
@@ -138,6 +140,7 @@ class ContractSnapshot {
   final List<Card> dealt;
 
   /// Alle Ereignisse der laufenden Runde von Anfang an.
+  @override
   final List<ContractEvent> events;
 
   /// Was nach dem Austeilen im Talon lag; `null`, solange die Runde läuft.
@@ -145,6 +148,11 @@ class ContractSnapshot {
 
   late final ContractSeats format = ContractSeats.of(seats.length);
   int get caller => format.next(dealer);
+
+  @override
+  late final int? toMove = phase == MatchPhase.playing
+      ? ContractBoard.after(format, caller, events).toMove
+      : null;
 
   static List<Card>? _cards(Object? ids) => ids == null
       ? null
@@ -156,6 +164,7 @@ class ContractSnapshot {
   static List<int>? _ids(List<Card>? cards) =>
       cards == null ? null : [for (final c in cards) c.id];
 
+  @override
   Map<String, Object?> toJson() => {
         'seats': [for (final s in seats) s.toJson()],
         'round': roundNumber,

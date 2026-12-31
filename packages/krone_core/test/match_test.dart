@@ -66,7 +66,7 @@ void main() {
       );
       final bot = i.isEven ? KroneEasyBot(random: random) : KroneMediumBot();
       final match = KroneMatch(players: players, rules: rules, random: random);
-      while (match.phase != KronePhase.matchOver) {
+      while (match.phase != MatchPhase.matchOver) {
         final before = [...match.scores];
         final king = match.lastFinishOrder?.first;
         match.startNextRound();

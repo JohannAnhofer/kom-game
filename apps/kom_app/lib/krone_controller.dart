@@ -2095,8 +2095,8 @@ class KroneController extends HostedTableController<KroneSnapshot> {
 
   @override
   void settle(KroneSnapshot table) {
-    if (table.phase != KronePhase.playing) {
-      endRound(matchOver: table.phase == KronePhase.matchOver);
+    if (table.phase != MatchPhase.playing) {
+      endRound(matchOver: table.phase == MatchPhase.matchOver);
       return;
     }
     final player = table.toMove;

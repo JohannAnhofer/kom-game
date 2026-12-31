@@ -1,5 +1,5 @@
 import 'package:kom_games/kom_games.dart';
-import 'package:krone_core/krone_core.dart' show KronePhase, KroneSnapshot;
+import 'package:krone_core/krone_core.dart' show MatchPhase, KroneSnapshot;
 import 'package:material_ui/material_ui.dart';
 
 import '../app_settings.dart';
@@ -35,7 +35,7 @@ class KroneScreen extends StatelessWidget {
   }
 
   void _save(AppSettings settings, KroneSnapshot table) =>
-      settings.savedKrone = table.phase == KronePhase.matchOver
+      settings.savedKrone = table.phase == MatchPhase.matchOver
       ? null
       : SavedKrone(
           setup: setup,

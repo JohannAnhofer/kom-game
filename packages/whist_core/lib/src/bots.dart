@@ -35,9 +35,7 @@ class WhistView {
 }
 
 /// Gemeinsame Schnittstelle aller KI-Stufen.
-abstract class WhistBot {
-  Card chooseCard(WhistView view);
-}
+typedef WhistBot = TableBot<WhistView, Card>;
 
 /// Stufe „Leicht“: sticht, wenn es geht, achtet aber weder auf den Partner
 /// noch auf schon gespielte Karten und legt oft irgendetwas.
@@ -47,7 +45,7 @@ class WhistEasyBot extends WhistBot {
   final Random _random;
 
   @override
-  Card chooseCard(WhistView view) {
+  Card chooseMove(WhistView view) {
     final legal = view.legal;
     if (view.trick.isEmpty || _random.nextDouble() < 0.3) {
       return legal[_random.nextInt(legal.length)];
@@ -68,7 +66,7 @@ class WhistEasyBot extends WhistBot {
 /// Stich des Partners lässt er stehen.
 class WhistMediumBot extends WhistBot {
   @override
-  Card chooseCard(WhistView view) {
+  Card chooseMove(WhistView view) {
     final state = _State.fromView(view)..setHand(view.seat, view.hand);
     return whistDeckByCode[state.ruleOfThumb()];
   }
@@ -77,7 +75,7 @@ class WhistMediumBot extends WhistBot {
 /// Stufe „Schwer“: verteilt die unbekannten Karten immer wieder zufällig,
 /// passend zu allem bisher Gesehenen, und spielt jede mögliche Karte mit den
 /// Faustregeln von [WhistMediumBot] zu Ende.
-class WhistHardBot extends WhistBot {
+class WhistHardBot extends WhistBot with SearchingBot<WhistView, Card> {
   WhistHardBot({Random? random, this.deals = WhistSearch.defaultDeals})
       : _random = random ?? Random();
 
@@ -85,18 +83,13 @@ class WhistHardBot extends WhistBot {
   final int deals;
 
   @override
-  Card chooseCard(WhistView view) {
-    final search = WhistSearch(view, random: _random, deals: deals);
-    while (!search.isDone) {
-      search.step();
-    }
-    return search.best;
-  }
+  WhistSearch search(WhistView view, {Random? random}) =>
+      WhistSearch(view, random: random ?? _random, deals: deals);
 }
 
 /// Die schrittweise Suche hinter [WhistHardBot]. Lässt sich zwischen den
 /// Schritten unterbrechen, damit die Oberfläche flüssig bleibt.
-class WhistSearch {
+class WhistSearch implements MoveSearch<Card> {
   WhistSearch(this.view, {Random? random, this.deals = defaultDeals})
       : _random = random ?? Random(),
         _start = _State.fromView(view) {
@@ -156,8 +149,10 @@ class WhistSearch {
       List.generate(whistPlayers, (_) => List.filled(4, false));
   int _done = 0;
 
+  @override
   bool get isDone => _totals.length <= 1 || _done >= deals;
 
+  @override
   Card get best {
     var top = _solid;
     for (final MapEntry(key: code, value: total) in _totals.entries) {
@@ -168,6 +163,7 @@ class WhistSearch {
   }
 
   /// Spielt eine zufällige Kartenverteilung mit jeder Karte durch.
+  @override
   void step() {
     if (isDone) return;
     final dealt = _deal();

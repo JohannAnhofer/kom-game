@@ -34,7 +34,7 @@ int _wins(int matches, KnockoutBot bot, KnockoutBot other) {
   for (var i = 0; i < matches; i++) {
     final match =
         KnockoutMatch(players: 4, firstDealer: i ~/ 4 % 4, random: random);
-    while (match.phase != WhistPhase.matchOver) {
+    while (match.phase != MatchPhase.matchOver) {
       match.startNextRound();
       _playRound(match, (p) => p == i % 4 ? bot : other);
     }
@@ -82,7 +82,7 @@ void main() {
     for (var i = 0; i < 300; i++) {
       final players = 2 + i % 6;
       final match = KnockoutMatch(players: players, random: random);
-      while (match.phase != WhistPhase.matchOver) {
+      while (match.phase != MatchPhase.matchOver) {
         final before = [...match.standing];
         final graceUsed = match.graceUsed;
         match.startNextRound();
@@ -178,7 +178,7 @@ void main() {
     }
     expect(() => match.hold(2), illegal);
     match.play(2, match.hand(2).single);
-    expect(match.phase, isNot(WhistPhase.playing));
+    expect(match.phase, isNot(MatchPhase.playing));
   });
 
   test('wer mit der Gnadenkarte anspielen müsste, darf sie aufheben', () {
@@ -306,7 +306,7 @@ void main() {
         'hand', 'events', 'toMove',
       });
       final t = table = KnockoutSnapshot.fromJson(message.body);
-      if (t.phase == WhistPhase.roundOver) host.nextRound();
+      if (t.phase == MatchPhase.roundOver) host.nextRound();
       if (t.toMove != 0) return;
       final board = KnockoutBoard.after(t.start, t.events);
       expect(board.toMove, 0);
@@ -329,7 +329,7 @@ void main() {
     playerEnd.send(const HelloMessage(name: 'Anna', token: 'a').toJson());
     final time = Stopwatch()..start();
     for (var game = 0; game < 10; game++) {
-      while (table?.phase != WhistPhase.matchOver) {
+      while (table?.phase != MatchPhase.matchOver) {
         if (time.elapsed > const Duration(seconds: 20)) fail('Zeit abgelaufen');
         await Future<void>.delayed(const Duration(milliseconds: 1));
       }

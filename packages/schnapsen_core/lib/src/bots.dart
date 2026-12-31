@@ -87,9 +87,7 @@ class SchnapsenView {
 }
 
 /// Gemeinsame Schnittstelle aller KI-Stufen.
-abstract class SchnapsenBot {
-  SchnapsenMove chooseMove(SchnapsenView view);
-}
+typedef SchnapsenBot = TableBot<SchnapsenView, SchnapsenMove>;
 
 /// Stufe „Leicht“: sticht gern, zählt aber schlecht mit, vergisst oft das
 /// Tauschen und das Melden und dreht nie zu.
@@ -130,7 +128,8 @@ class SchnapsenMediumBot extends SchnapsenBot {
 
 /// Stufe „Schwer“: verteilt die unbekannten Karten immer wieder zufällig und
 /// spielt jeden möglichen Zug durch. Ist der Talon weg, rechnet er exakt.
-class SchnapsenHardBot extends SchnapsenBot {
+class SchnapsenHardBot extends SchnapsenBot
+    with SearchingBot<SchnapsenView, SchnapsenMove> {
   SchnapsenHardBot({
     Random? random,
     this.deals = SchnapsenSearch.defaultDeals,
@@ -140,11 +139,6 @@ class SchnapsenHardBot extends SchnapsenBot {
   final int deals;
 
   @override
-  SchnapsenMove chooseMove(SchnapsenView view) {
-    final search = SchnapsenSearch(view, random: _random, deals: deals);
-    while (!search.isDone) {
-      search.step();
-    }
-    return search.best;
-  }
+  SchnapsenSearch search(SchnapsenView view, {Random? random}) =>
+      SchnapsenSearch(view, random: random ?? _random, deals: deals);
 }

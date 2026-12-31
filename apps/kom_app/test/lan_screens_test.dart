@@ -32,7 +32,7 @@ Future<LanSession> _openTable(WidgetTester tester, {int players = 4}) async {
     name: 'Johny',
     token: 'gastgeber',
     size: players,
-    tableGame: const GameSetup().tableGame.resized(players),
+    tableGame: const PraesidentSetup().tableGame().resized(players),
     pace: () => 1,
     quickSelect: () => true,
   );

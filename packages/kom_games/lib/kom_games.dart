@@ -5,5 +5,10 @@
 library;
 
 export 'src/bot_thinking.dart';
+export 'src/game_kind.dart';
 export 'src/game_setup.dart';
+export 'src/krone_setup.dart';
+export 'src/praesident_setup.dart';
+export 'src/schnapsen_setup.dart';
 export 'src/table_setup.dart';
+export 'src/whist_setup.dart';

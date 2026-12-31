@@ -1,5 +1,7 @@
 import 'dart:math';
 
+import 'package:card_core/card_core.dart';
+
 import 'bits.dart';
 import 'board.dart';
 import 'bots.dart';
@@ -36,7 +38,7 @@ int _worth(int loserTricks, int loserEyes) => loserTricks == 0
 
 /// Die Suche hinter [SchnapsenHardBot]. Lässt sich zwischen den Schritten
 /// unterbrechen, damit die Oberfläche flüssig bleibt.
-class SchnapsenSearch {
+class SchnapsenSearch implements MoveSearch<SchnapsenMove> {
   SchnapsenSearch(this.view, {Random? random, this.deals = defaultDeals})
       : _random = random ?? Random(),
         _start = _State.fromView(view) {
@@ -86,8 +88,10 @@ class SchnapsenSearch {
   final List<(int, int)> _replies = [];
   int _done = 0;
 
+  @override
   bool get isDone => _totals.length <= 1 || _done >= deals;
 
+  @override
   SchnapsenMove get best {
     if (_done == 0) return _solid;
     final solid = _solid.card?.id ?? _close;
@@ -151,6 +155,7 @@ class SchnapsenSearch {
   }
 
   /// Spielt eine zufällige Kartenverteilung mit jedem Zug durch.
+  @override
   void step() {
     if (isDone) return;
     final missing = _opponentCards - countBits(_known);

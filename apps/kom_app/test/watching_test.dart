@@ -32,26 +32,26 @@ const _shots = String.fromEnvironment('KOM_SHOTS');
 const _tv = Size(1920, 1080);
 
 final _setups = <String, TableSetup>{
-  'praesident': TableSetup.praesident(
-    const GameSetup(players: 6, settings: core.RuleSettings(rounds: 2)),
+  'praesident': TableSetup(
+    const PraesidentSetup(players: 6, settings: core.RuleSettings(rounds: 2)),
   ),
-  'whist': TableSetup.whist(const WhistSetup(rules: WhistRules(target: 5))),
-  'duel': TableSetup.whist(
+  'whist': TableSetup(const WhistSetup(rules: WhistRules(target: 5))),
+  'duel': TableSetup(
     const WhistSetup(variant: WhistVariant.duel, rules: WhistRules(target: 5)),
   ),
-  'knockout': TableSetup.whist(
+  'knockout': TableSetup(
     const WhistSetup(variant: WhistVariant.knockout, knockoutPlayers: 7),
   ),
-  'solo': TableSetup.whist(
+  'solo': TableSetup(
     const WhistSetup(
       variant: WhistVariant.solo,
       soloRules: SoloRules(rounds: 4),
     ),
   ),
-  'schnapsen2': TableSetup.schnapsen(const SchnapsenSetup()),
-  'schnapsen3': TableSetup.schnapsen(const SchnapsenSetup(players: 3)),
-  'schnapsen4': TableSetup.schnapsen(const SchnapsenSetup(players: 4)),
-  'krone': TableSetup.krone(
+  'schnapsen2': TableSetup(const SchnapsenSetup()),
+  'schnapsen3': TableSetup(const SchnapsenSetup(players: 3)),
+  'schnapsen4': TableSetup(const SchnapsenSetup(players: 4)),
+  'krone': TableSetup(
     KroneSetup(
       players: 5,
       rules: KroneRules(rounds: KroneRules.lengths.first, packs: {1, 4, 7}),

@@ -83,7 +83,7 @@ Future<GameController> _open(WidgetTester tester, AppSettings settings) async {
   tester.view.physicalSize = const Size(390, 844);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
-  const setup = GameSetup();
+  const setup = PraesidentSetup();
   final game = GameController(setup, random: Random(3));
   await tester.pumpWidget(
     SettingsScope(

@@ -89,7 +89,7 @@ void main() {
     final server = await _serve();
     // Bis 10 Punkte dauert die Partie immer mindestens zwei Runden.
     const setup = WhistSetup(rules: WhistRules(target: 10));
-    final johny = _open(server.port, TableSetup.whist(setup));
+    final johny = _open(server.port, TableSetup(setup));
     await _until(() => johny.lobby != null, 'Tisch');
     expect(johny.leads, isTrue);
     expect(johny.code, hasLength(onlineCodeLength));
@@ -120,7 +120,7 @@ void main() {
 
   test('mitten in der Partie zurück auf den eigenen Platz', () async {
     final server = await _serve();
-    final johny = _open(server.port, TableSetup.whist(const WhistSetup()));
+    final johny = _open(server.port, TableSetup(const WhistSetup()));
     await _until(() => johny.lobby != null, 'Tisch');
     final code = johny.code!;
     final anna = _join(server.port, code, 'Anna');
@@ -148,7 +148,7 @@ void main() {
 
   test('nach einem Neustart des Servers ist der Tisch weg', () async {
     final server = await _serve();
-    final johny = _open(server.port, TableSetup.whist(const WhistSetup()));
+    final johny = _open(server.port, TableSetup(const WhistSetup()));
     await _until(() => johny.lobby != null, 'Tisch');
     await server.close();
     await _until(() => johny.problem != null, 'Hinweis');

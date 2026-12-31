@@ -48,7 +48,7 @@ class ExchangeView {
 /// Die Plätze sind so gedreht, dass der Empfänger immer Platz 0 ist. Fremde
 /// Karten sind nie enthalten. Jeder Stand ist vollständig, daher genügt nach
 /// einem Verbindungsabbruch der neueste.
-class TableSnapshot {
+class TableSnapshot implements MatchSnapshot {
   TableSnapshot({
     required this.seats,
     required this.rules,
@@ -156,9 +156,12 @@ class TableSnapshot {
     );
   }
 
+  @override
   final List<SeatInfo> seats;
   final RuleSettings rules;
+  @override
   final int roundNumber;
+  @override
   final MatchPhase phase;
   final List<int> scores;
   final List<int>? lastFinishOrder;
@@ -170,7 +173,9 @@ class TableSnapshot {
   final List<int> returning;
 
   /// Alle Ereignisse der laufenden Runde von Anfang an.
+  @override
   final List<RoundEvent> events;
+  @override
   final int? toMove;
 
   /// Die zu schlagende Kombination; `null`, wenn neu angespielt wird.
@@ -186,6 +191,7 @@ class TableSnapshot {
   List<Combination> get legalPlays =>
       toMove == 0 ? legalCombinations(hand, current, rules) : const [];
 
+  @override
   Map<String, Object?> toJson() {
     List<int> ids(Iterable<Card> cards) => [for (final c in cards) c.id];
     return {

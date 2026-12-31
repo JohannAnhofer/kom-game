@@ -136,8 +136,8 @@ LanSession _open(_Device device) {
     name: 'Johny',
     token: 'gastgeber',
     size: 4,
-    tableGame: const GameSetup(settings: core.RuleSettings(rounds: 1))
-        .tableGame,
+    tableGame: const PraesidentSetup(settings: core.RuleSettings(rounds: 1))
+        .tableGame(),
     pace: () => 0,
     quickSelect: () => false,
     hostPace: 0,
@@ -341,7 +341,7 @@ void main() {
         name: 'Johny',
         token: 'gastgeber',
         size: 4,
-        tableGame: const GameSetup().tableGame,
+        tableGame: const PraesidentSetup().tableGame(),
         pace: () => 0,
         quickSelect: () => false,
         bluetooth: johny.bluetooth,

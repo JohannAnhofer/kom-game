@@ -16,7 +16,7 @@ import 'rules.dart';
 /// Der Zug und was er sofort bewirkt laufen dabei nach den echten Regeln. Wie
 /// gut der Stand danach ist, schätzt [KroneNet]. Der Bot kennt nur, was in
 /// [KroneView] steht: Was er nicht gesehen hat, mischt [KroneView.sketch] neu.
-class KroneHardBot extends KroneBot {
+class KroneHardBot extends KroneBot with SearchingBot<KroneView, KroneMove> {
   KroneHardBot({Random? random, this.deals = KroneSearch.defaultDeals})
       : _random = random ?? Random();
 
@@ -29,13 +29,8 @@ class KroneHardBot extends KroneBot {
   bool get looksAhead => true;
 
   @override
-  KroneMove chooseMove(KroneView view) {
-    final search = KroneSearch(view, random: _random, deals: deals);
-    while (!search.isDone) {
-      search.step();
-    }
-    return search.best;
-  }
+  KroneSearch search(KroneView view, {Random? random}) =>
+      KroneSearch(view, random: random ?? _random, deals: deals);
 }
 
 /// Die schrittweise Suche hinter [KroneHardBot].
@@ -43,7 +38,7 @@ class KroneHardBot extends KroneBot {
 /// Jeder [step] probiert einen Zug an einer Verteilung aus. So kann die
 /// Oberfläche zwischendurch zeichnen oder die Suche nach einer Zeitgrenze mit
 /// [best] beenden.
-class KroneSearch {
+class KroneSearch implements MoveSearch<KroneMove> {
   /// Die [view] braucht einen [KroneView.sketch].
   KroneSearch(this.view, {Random? random, this.deals = defaultDeals})
       : _random = random ?? Random() {
@@ -89,9 +84,11 @@ class KroneSearch {
   /// So viele Verteilungen ließen sich nicht zu Ende spielen.
   int failed = 0;
 
+  @override
   bool get isDone => _candidates.length <= 1 || _dealsDone + failed >= deals;
 
   /// Der bisher beste Zug.
+  @override
   KroneMove get best {
     if (_dealsDone == 0) return _solid.move;
     final top = _ranked().first;
@@ -102,6 +99,7 @@ class KroneSearch {
   List<_Candidate> _ranked() =>
       [..._candidates]..sort((a, b) => b.total.compareTo(a.total));
 
+  @override
   void step() {
     if (isDone) return;
     try {

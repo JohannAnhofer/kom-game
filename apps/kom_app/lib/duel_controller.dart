@@ -178,11 +178,11 @@ class DuelController extends HostedTableController<DuelSnapshot> {
 
   @override
   void settle(DuelSnapshot table) {
-    if (table.phase == WhistPhase.playing) {
+    if (table.phase == MatchPhase.playing) {
       awaitMove(table.toMove);
       if (table.events.isNotEmpty) message = null;
     } else {
-      endRound(matchOver: table.phase == WhistPhase.matchOver);
+      endRound(matchOver: table.phase == MatchPhase.matchOver);
     }
   }
 }
