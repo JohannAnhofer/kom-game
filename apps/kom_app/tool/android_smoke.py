@@ -88,6 +88,8 @@ def check_alive():
     pid = adb('shell', 'pidof', APP, check=False).strip()
     if not pid:
         fail('Die App läuft nicht mehr')
+    if f'ANR in {APP}' in adb('logcat', '-d'):
+        fail('Die App hat nicht mehr reagiert')
     for line in adb('logcat', '-d', f'--pid={pid}').splitlines():
         if any(sign in line for sign in ('FATAL', 'Fatal signal', 'Unhandled Exception')):
             fail(f'Fehler im Protokoll: {line}')
@@ -96,6 +98,10 @@ def check_alive():
 apk, pictures = sys.argv[1], Path(sys.argv[2])
 pictures.mkdir(parents=True, exist_ok=True)
 
+# Kurz nach dem Start hängt auf langsamen Rechnern gern der Startbildschirm des
+# Emulators. Dessen Meldung läge sonst über der App; hängt die App selbst, steht
+# das im Protokoll (check_alive).
+adb('shell', 'settings', 'put', 'global', 'hide_error_dialogs', '1')
 adb('logcat', '-c', check=False)
 print(adb('install', apk))
 print(adb('shell', 'am', 'start', '-W', '-n', f'{APP}/.MainActivity'))

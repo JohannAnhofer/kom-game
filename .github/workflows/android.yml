@@ -109,6 +109,8 @@ jobs:
           arch: x86_64
           target: google_apis
           profile: pixel_6
+          cores: 4
+          ram-size: 4096M
           disable-animations: false
           script: python3 apps/kom_app/tool/android_smoke.py apk/Cards-of-Magic.apk bilder
       - uses: actions/upload-artifact@v4
