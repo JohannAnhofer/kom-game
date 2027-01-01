@@ -16,6 +16,7 @@ Konzept: siehe Projektdokument „Kartenspiel KoM – Erstes App-Konzept“.
 | `packages/whist_core` | Whist: das klassische Spiel zu viert (`Whist*`), das Spiel zu zweit mit Stapel (`Duel*`), Knock-out-Whist (`Knockout*`) und Solo-Whist (`Solo*`), je mit Wertung und KI. |
 | `packages/schnapsen_core` | Schnapsen: das Spiel zu zweit mit Talon und die Spiele zu dritt und zu viert mit Ansagen, je mit Wertung und KI. |
 | `packages/krone_core` | Kingsrush: Ablegen wie bei Präsident mit zehn verschiedenen Packs, Tribut, Almosen und Würfeln, mit Wertung und KI. Die Stufe „Schwer“ schätzt Spielstände mit einem kleinen neuronalen Netz (`tool/README.md`). Fähigkeiten haben Bube, Dame, König und Joker aus allen zehn Packs (`abilities.dart`). |
+| `packages/tarock_core` | Tarock: bisher nur das Blatt mit 54 Karten (`TarockCard`), das Spiel folgt. |
 | `packages/kom_games` | Alle Spiele mit dem, was man vor einer Partie wählt (Spiel, Regeln, Spielstärke). Damit legen App und Server dieselben Partien an. |
 | `apps/kom_server` | Online-Server in reinem Dart: viele Tische zugleich, Beitritt mit Tischcode. |
 | `apps/kom_app` | Flutter-App (Android, iOS, Web, Apple TV): Spielauswahl, Kartentisch mit Animationen, gegen die KI in den Stufen Leicht, Mittel und Schwer oder gemeinsam im WLAN oder online. Einstellungen und Spielstand (nach jeder Runde) bleiben auf dem Gerät. |
@@ -23,7 +24,7 @@ Konzept: siehe Projektdokument „Kartenspiel KoM – Erstes App-Konzept“.
 
 ### Ein weiteres Spiel einbauen
 
-1. Neues Paket neben `whist_core` mit Regeln, KI und Tests. Die Partie erfüllt `CardMatch`, die KI `TableBot`, und ein Nachkomme von `CardGame` verbindet beide mit der Tischleitung (alles aus `card_core`). Damit läuft das Spiel sofort allein und gemeinsam.
+1. Neues Paket neben `whist_core` mit Regeln, KI und Tests. Die Partie erfüllt `CardMatch`, die KI `TableBot`, und ein Nachkomme von `CardGame` verbindet beide mit der Tischleitung (alles aus `card_core`). Damit läuft das Spiel sofort allein und gemeinsam. Ein anderes Blatt als Rommé-Karten bekommt eine eigene Kartenklasse neben `Card` (beide sind `TableCard`) und sein Aussehen in `playing_card.dart`.
 2. In `packages/kom_games` ein `GameSetup` für die Auswahl vor der Partie, ein `SavedGame` für den Spielstand und ein Eintrag in `GameKind`. Der Compiler zeigt danach jede Stelle in der App, an der das neue Spiel noch fehlt.
 3. In der App ein Controller (`HostedTableController`, für Stichspiele `TrickTableController`) und ein Tisch (`GameTable` mit `TableScaffold` und `TableView`). Beide bekommen je eine Zeile in `game_tables.dart`. Bildschirm, Speichern und die gemeinsamen Tische gehen dann von selbst.
 

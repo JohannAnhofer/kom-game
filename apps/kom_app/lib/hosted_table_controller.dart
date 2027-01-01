@@ -8,8 +8,11 @@ import 'card_table_controller.dart';
 /// Ein Tisch, dessen Partie immer eine Tischleitung führt, auf diesem Gerät
 /// oder bei einem Gastgeber im WLAN. Hier werden ihre Stände [S] nacheinander
 /// abgespielt und die eigenen Züge verschickt.
-abstract class HostedTableController<S extends MatchSnapshot>
-    extends CardTableController {
+abstract class HostedTableController<
+  S extends MatchSnapshot,
+  C extends TableCard
+>
+    extends CardTableController<C> {
   HostedTableController({
     required S first,
     required this.send,

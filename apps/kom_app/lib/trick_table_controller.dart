@@ -9,7 +9,7 @@ import 'widgets/playing_card.dart' show suitName;
 
 /// Ein Tisch, an dem jeder reihum eine Karte in den Stich legt.
 abstract class TrickTableController<S extends MatchSnapshot>
-    extends HostedTableController<S> {
+    extends HostedTableController<S, Card> {
   TrickTableController({
     required super.first,
     required super.send,
@@ -27,7 +27,7 @@ abstract class TrickTableController<S extends MatchSnapshot>
   Card? get led => pile.firstOrNull?.cards.single;
 
   /// Die Karte, die den Stich gerade gewinnt.
-  TablePlay? get winning;
+  TablePlay<Card>? get winning;
 
   @override
   Object handGroup(Card card) => card.suit;
@@ -109,7 +109,7 @@ mixin WhistTricks<S extends MatchSnapshot> on TrickTableController<S> {
       canSelect ? whistLegal(hand, led?.suit).toSet() : const {};
 
   @override
-  TablePlay? get winning => pile.isEmpty
+  TablePlay<Card>? get winning => pile.isEmpty
       ? null
       : pile[whistWinner([for (final p in pile) p.cards.single], trump!)];
 

@@ -52,7 +52,7 @@ class TableView extends StatelessWidget {
 
   /// Karte, die vor dem Ausspielen offen vor einem Spieler liegt. Nur mit
   /// [apart].
-  final ({int player, core.Card card})? turnedUp;
+  final ({int player, core.TableCard card})? turnedUp;
 
   /// Anzeigen in den unteren Ecken des Tisches: links, dann rechts.
   final List<Widget> corners;
@@ -556,7 +556,7 @@ class _TurnedUp extends StatelessWidget {
     required this.cardWidth,
   });
 
-  final core.Card card;
+  final core.TableCard card;
   final Offset from;
   final Offset centre;
   final double cardWidth;
@@ -604,7 +604,7 @@ class _PlayOnTable extends StatelessWidget {
   });
 
   final TablePlay play;
-  final CardFigure? Function(core.Card) figureOf;
+  final CardFigure? Function(core.TableCard) figureOf;
 
   /// 0 = oberste Kombination.
   final int age;

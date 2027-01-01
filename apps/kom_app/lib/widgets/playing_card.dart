@@ -2,7 +2,7 @@ import 'dart:math';
 
 import 'package:card_core/card_core.dart' show tr;
 import 'package:material_ui/material_ui.dart';
-import 'package:praesident_core/praesident_core.dart' as core;
+import 'package:tarock_core/tarock_core.dart' as core;
 
 import '../theme.dart';
 import 'card_atlas.dart';
@@ -11,11 +11,35 @@ import 'card_symbols.dart';
 
 const cardAspect = 1.45;
 
-String cardName(core.Card card) {
-  if (card.isJoker) return 'Joker';
-  final (suit, rank) = (suitName(card.suit), rankName(card.rank));
-  return tr('$suit $rank', '$rank of $suit');
+String cardName(core.TableCard card) {
+  final (suit, rank) = switch (card) {
+    core.Card(isJoker: true) => (null, 'Joker'),
+    core.Card() => (card.suit, rankName(card.rank)),
+    core.TarockCard(isTarock: true) => (null, _tarockName(card)),
+    core.TarockCard() => (card.suit, _tarockRankName(card)),
+    _ => throw _unknownDeck(card),
+  };
+  if (suit == null) return rank;
+  return tr('${suitName(suit)} $rank', '$rank of ${suitName(suit)}');
 }
+
+Error _unknownDeck(core.TableCard card) =>
+    ArgumentError.value(card, 'card', 'unbekanntes Blatt');
+
+String _tarockName(core.TarockCard card) => switch (card.strength) {
+  1 => 'Pagat',
+  21 => 'Mond',
+  22 => 'Sküs',
+  _ => 'Tarock ${card.numeral}',
+};
+
+String _tarockRankName(core.TarockCard card) => switch (card.strength) {
+  8 => rankName(core.Rank.king),
+  7 => rankName(core.Rank.queen),
+  6 => tr('Kavall', 'Cavalier'),
+  5 => rankName(core.Rank.jack),
+  _ => card.label,
+};
 
 String suitName(core.Suit suit) => switch (suit) {
   core.Suit.clubs => tr('Kreuz', 'Clubs'),
@@ -35,6 +59,7 @@ String rankName(core.Rank rank) => switch (rank) {
 
 /// Zeichnet die Kartenbilder für den Browser vor (siehe [CardAtlas]).
 void prepareCards(double pixelRatio) => CardAtlas.prepare(
+  deck: core.buildPacks(1),
   pixelRatio: pixelRatio,
   aspect: cardAspect,
   draw: drawPlainCard,
@@ -87,7 +112,7 @@ class PlayingCard extends StatelessWidget {
     this.figure,
   });
 
-  final core.Card card;
+  final core.TableCard card;
   final double width;
   final bool selected;
 
@@ -117,14 +142,14 @@ class OverlappingCards extends StatelessWidget {
     this.figureOf,
   });
 
-  final List<core.Card> cards;
+  final List<core.TableCard> cards;
 
   /// Breite einer Karte.
   final double width;
 
   /// Viele Karten rücken enger zusammen, damit sie hier hineinpassen.
   final double maxWidth;
-  final CardFigure? Function(core.Card)? figureOf;
+  final CardFigure? Function(core.TableCard)? figureOf;
 
   @override
   Widget build(BuildContext context) {
@@ -204,7 +229,7 @@ RRect _shapeOf(Size size) => RRect.fromRectAndRadius(
 );
 
 /// Schatten, Papier und Kartenbild ohne Rand und Hervorhebung.
-void drawPlainCard(Canvas canvas, Size size, core.Card card) {
+void drawPlainCard(Canvas canvas, Size size, core.TableCard card) {
   final shape = _shapeOf(size);
   canvas.drawRRect(
     shape.shift(const Offset(-0.5, 1.5)),
@@ -221,7 +246,7 @@ void drawPlainCard(Canvas canvas, Size size, core.Card card) {
 void drawCardForPrint(
   Canvas canvas,
   Size size,
-  core.Card card,
+  core.TableCard card,
   CardFigure? figure,
 ) {
   canvas.clipRRect(_shapeOf(size));
@@ -240,7 +265,7 @@ class _CardPainter extends CustomPainter {
   _CardPainter(this.card, this.selected, this.dimmed, this.fresh, this.figure)
     : super(repaint: figure?.picture == null ? null : CardPictures.instance);
 
-  final core.Card card;
+  final core.TableCard card;
   final bool selected;
   final bool dimmed;
   final bool fresh;
@@ -251,7 +276,7 @@ class _CardPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    if (CardAtlas.current case final atlas?) {
+    if (CardAtlas.of(card) case final atlas?) {
       atlas.paint(canvas, size, card);
     } else {
       drawPlainCard(canvas, size, card);
@@ -329,14 +354,20 @@ const _panelWidth = 0.59;
 const _panelAspect = 0.65 * cardAspect / _panelWidth;
 
 /// Zeichnet [figure] über das Bild in der Kartenmitte.
-void _drawFigure(Canvas canvas, Size size, core.Card card, CardFigure figure) {
+void _drawFigure(
+  Canvas canvas,
+  Size size,
+  core.TableCard card,
+  CardFigure figure,
+) {
+  final isJoker = card is core.Card && card.isJoker;
   final w = size.width;
   final h = size.height;
   final panel = RRect.fromRectAndRadius(
     Rect.fromLTRB(w * 0.36, h * 0.3, w * 0.95, h * 0.95),
     Radius.circular(w * 0.07),
   );
-  if (card.isJoker) {
+  if (isJoker) {
     // Von der Narrenkappe bleibt sonst links ein Stück stehen.
     canvas.drawRect(
       Rect.fromLTRB(w * 0.06, h * 0.32, w * 0.4, h * 0.95),
@@ -348,9 +379,9 @@ void _drawFigure(Canvas canvas, Size size, core.Card card, CardFigure figure) {
   // Klein auch am linken Rand: Nur der ist in der gefächerten Hand zu sehen.
   _paintGlyph(
     canvas,
-    card.isJoker ? Offset(w * 0.2, w * 0.6) : Offset(w * 0.2, w * 0.78),
+    isJoker ? Offset(w * 0.2, w * 0.6) : Offset(w * 0.2, w * 0.78),
     figure.icon,
-    card.isJoker ? w * 0.32 : w * 0.22,
+    isJoker ? w * 0.32 : w * 0.22,
     color,
   );
 }
@@ -432,37 +463,162 @@ void _paintGlyph(
 /// Gesetzte Zeichen: Eine Hand zeigt immer wieder dieselben.
 final Map<(IconData, double, Color), TextPainter> _glyphs = {};
 
-Color _inkOf(core.Card card) => switch (card.suit) {
-  core.Suit.hearts || core.Suit.diamonds => KomColors.red,
-  core.Suit.none => KomColors.plum,
-  _ => KomColors.ink,
+Color _inkOf(core.TableCard card) => switch (card) {
+  core.Card() => _suitInk(card.suit) ?? KomColors.plum,
+  core.TarockCard() => _suitInk(card.suit) ?? KomColors.tarock,
+  _ => throw _unknownDeck(card),
 };
 
-void _drawFace(Canvas canvas, Size size, core.Card card) {
+Color? _suitInk(core.Suit suit) => switch (suit) {
+  core.Suit.hearts || core.Suit.diamonds => KomColors.red,
+  core.Suit.clubs || core.Suit.spades => KomColors.ink,
+  core.Suit.none => null,
+};
+
+void _drawFace(Canvas canvas, Size size, core.TableCard card) {
   final color = _inkOf(card);
+  switch (card) {
+    case core.Card(isJoker: true):
+      _drawJoker(canvas, size, color);
+    case core.Card(:final suit, :final rank):
+      _drawSuitCard(
+        canvas,
+        size,
+        suit,
+        rank.label,
+        color,
+        isCourt: !(rank < core.Rank.jack) && !(rank > core.Rank.king),
+        crowned: rank != core.Rank.jack,
+      );
+    case core.TarockCard(isTarock: true):
+      _drawTarock(canvas, size, card, color);
+    case core.TarockCard(:final suit, :final strength):
+      _drawSuitCard(
+        canvas,
+        size,
+        suit,
+        card.label,
+        color,
+        isCourt: card.isCourt,
+        crowned: strength > 6,
+      );
+    default:
+      throw _unknownDeck(card);
+  }
+}
+
+/// Zeichnet [label] in die linke obere Ecke.
+void _drawIndex(Canvas canvas, double w, String label, Color color) {
+  final index = _text(label, w * (label.length > 1 ? 0.36 : 0.42), color);
+  index.paint(canvas, Offset(w * 0.2 - index.width / 2, w * 0.02));
+}
+
+void _drawJoker(Canvas canvas, Size size, Color color) {
+  final w = size.width;
+  canvas.drawPath(
+    starPath(Offset(w * 0.2, w * 0.24), w * 0.15),
+    Paint()..color = color,
+  );
+  paintJesterCap(
+    canvas,
+    Rect.fromCenter(
+      center: Offset(w * 0.52, size.height * 0.6),
+      width: w * 0.78,
+      height: w * 0.72,
+    ),
+  );
+}
+
+/// Ein Tarock: seine Zahl in der Ecke und groß auf grünem Feld. Die Trull hat
+/// statt der Zahl im Feld ein eigenes Zeichen.
+void _drawTarock(Canvas canvas, Size size, core.TarockCard card, Color color) {
+  final w = size.width;
+  final h = size.height;
+  final star = Paint()..color = color;
+  if (card.isSkues) {
+    paintJesterCap(
+      canvas,
+      Rect.fromCenter(
+        center: Offset(w * 0.2, w * 0.23),
+        width: w * 0.32,
+        height: w * 0.3,
+      ),
+    );
+  } else {
+    _drawIndex(canvas, w, card.label, color);
+  }
+  canvas.drawPath(starPath(Offset(w * 0.2, w * 0.54), w * 0.12), star);
+  final panel = RRect.fromRectAndRadius(
+    Rect.fromLTRB(w * 0.37, h * 0.3, w * 0.94, h * 0.95),
+    Radius.circular(w * 0.05),
+  );
+  canvas
+    ..drawRRect(panel, star)
+    ..drawRRect(
+      panel.deflate(w * 0.03),
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = w * 0.018
+        ..color = KomColors.brass,
+    );
+  final centre = panel.center;
+  if (card.isSkues) {
+    paintJesterCap(
+      canvas,
+      Rect.fromCenter(center: centre, width: w * 0.44, height: w * 0.42),
+    );
+    return;
+  }
+  // Lange Zahlen werden so klein, dass sie ins Feld passen.
+  final full = _text(card.numeral, w * 0.4, KomColors.paper);
+  final numeral = full.width <= w * 0.41
+      ? full
+      : _text(card.numeral, w * 0.4 * w * 0.41 / full.width, KomColors.paper);
+  final drop = card.isTrull ? w * 0.2 : 0.0;
+  numeral.paint(
+    canvas,
+    centre + Offset(-numeral.width / 2, drop - numeral.height / 2),
+  );
+  if (card.isMond) {
+    final moon = centre - Offset(0, w * 0.12);
+    canvas.drawPath(
+      Path.combine(
+        PathOperation.difference,
+        Path()..addOval(Rect.fromCircle(center: moon, radius: w * 0.15)),
+        Path()..addOval(
+          Rect.fromCircle(
+            center: moon + Offset(w * 0.08, -w * 0.03),
+            radius: w * 0.13,
+          ),
+        ),
+      ),
+      Paint()..color = KomColors.brass,
+    );
+  } else if (card.isPagat) {
+    canvas.drawPath(
+      starPath(centre - Offset(0, w * 0.13), w * 0.16),
+      Paint()..color = KomColors.brass,
+    );
+  }
+}
+
+void _drawSuitCard(
+  Canvas canvas,
+  Size size,
+  core.Suit suit,
+  String label,
+  Color color, {
+  required bool isCourt,
+  required bool crowned,
+}) {
   final w = size.width;
   final h = size.height;
   final ink = Paint()..color = color;
 
-  if (card.isJoker) {
-    canvas.drawPath(starPath(Offset(w * 0.2, w * 0.24), w * 0.15), ink);
-    paintJesterCap(
-      canvas,
-      Rect.fromCenter(
-        center: Offset(w * 0.52, h * 0.6),
-        width: w * 0.78,
-        height: w * 0.72,
-      ),
-    );
-    return;
-  }
-
-  final label = card.rank.label;
-  final index = _text(label, w * (label.length > 1 ? 0.36 : 0.42), color);
-  index.paint(canvas, Offset(w * 0.2 - index.width / 2, w * 0.02));
+  _drawIndex(canvas, w, label, color);
   canvas.drawPath(
     suitPath(
-      card.suit,
+      suit,
       Rect.fromCenter(
         center: Offset(w * 0.2, w * 0.54),
         width: w * 0.24,
@@ -472,13 +628,10 @@ void _drawFace(Canvas canvas, Size size, core.Card card) {
     ink,
   );
 
-  final isCourt =
-      card.rank.index >= core.Rank.jack.index &&
-      card.rank.index <= core.Rank.king.index;
   if (!isCourt) {
     canvas.drawPath(
       suitPath(
-        card.suit,
+        suit,
         Rect.fromCenter(
           center: Offset(w * 0.62, h * 0.67),
           width: w * 0.56,
@@ -497,7 +650,6 @@ void _drawFace(Canvas canvas, Size size, core.Card card) {
   canvas.drawRRect(panel, ink);
   final letter = _text(label, w * 0.58, KomColors.paper);
   final centre = panel.center;
-  final crowned = card.rank != core.Rank.jack;
   letter.paint(
     canvas,
     centre -

@@ -19,7 +19,7 @@ const _text = TextStyle(fontSize: 16);
 /// ergeben.
 void showTableLog<S extends core.MatchSnapshot>(
   BuildContext context,
-  HostedTableController<S> game,
+  HostedTableController<S, core.TableCard> game,
   String name,
   RoundLog Function(S table, String Function(int) nameOf) logOf,
 ) => showRoundLogs(
@@ -442,12 +442,12 @@ class _Played extends StatelessWidget {
     required this.maxWidth,
   });
 
-  final List<core.Card> cards;
+  final List<core.TableCard> cards;
   final String name;
 
   /// Ob die Karten den Stich gewonnen haben.
   final bool wins;
-  final Map<core.Card, CardFigure> figures;
+  final Map<core.TableCard, CardFigure> figures;
   final double minWidth;
   final double maxWidth;
 

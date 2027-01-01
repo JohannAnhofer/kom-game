@@ -9,11 +9,11 @@ import 'taunt_board.dart';
 import 'widgets/playing_card.dart' show CardFigure;
 
 /// Karten, die ein Spieler zusammen auf den Tisch gelegt hat.
-class TablePlay {
+class TablePlay<C extends TableCard> {
   const TablePlay(this.id, this.player, this.cards, {this.meld});
   final int id;
   final int player;
-  final List<Card> cards;
+  final List<C> cards;
 
   /// Mit dieser Karte wurde ein Paar angesagt.
   final PairMeld? meld;
@@ -21,7 +21,7 @@ class TablePlay {
 
 /// Ein angesagtes Paar: die andere Karte, die nur hergezeigt wird und auf der
 /// Hand bleibt, und die Augen dafür.
-typedef PairMeld = ({Card mate, int eyes});
+typedef PairMeld = ({TableCard mate, int eyes});
 
 /// Was der Spieler gerade tun kann.
 enum TableStage {
@@ -46,8 +46,8 @@ enum TableStage {
 ///
 /// Züge stehen sofort fest. Damit man ihnen folgen kann, werden sie als
 /// Schritte nacheinander abgespielt; [pile] und [handSizes] zeigen immer den
-/// schon abgespielten Stand.
-abstract class CardTableController extends ChangeNotifier {
+/// schon abgespielten Stand. Gespielt wird mit Karten [C].
+abstract class CardTableController<C extends TableCard> extends ChangeNotifier {
   CardTableController({
     required this.pace,
     required this.quickSelect,
@@ -79,7 +79,7 @@ abstract class CardTableController extends ChangeNotifier {
       stage == TableStage.roundOver || stage == TableStage.matchOver;
 
   // Abgespielter Stand des Tisches.
-  final List<TablePlay> pile = [];
+  final List<TablePlay<C>> pile = [];
   List<int> handSizes = const [];
 
   /// Wer gerade am Zug ist (hervorgehoben), sonst `null`.
@@ -102,7 +102,7 @@ abstract class CardTableController extends ChangeNotifier {
   String? message;
 
   /// Karten, die neu auf die Hand gekommen sind.
-  Set<Card> freshCards = const {};
+  Set<C> freshCards = const {};
 
   /// Eigene Handkarten vor dem ersten Zug, bestimmt den Platz für die Hand.
   int dealtHandSize = 0;
@@ -111,7 +111,7 @@ abstract class CardTableController extends ChangeNotifier {
   int get handSpace => hand.length;
 
   /// Vom Menschen ausgewählte Karten.
-  final Set<Card> selected = {};
+  final Set<C> selected = {};
 
   /// Was die Spieler gerade sagen.
   final TauntBoard taunts = TauntBoard();
@@ -135,19 +135,19 @@ abstract class CardTableController extends ChangeNotifier {
 
   /// Die Spieler, wie sie im Uhrzeigersinn sitzen, der Mensch zuerst.
   List<int> get seating => [for (var p = 0; p < playerCount; p++) p];
-  List<Card> get hand;
+  List<C> get hand;
 
   /// Die Hand in der Reihenfolge, in der sie gezeigt wird.
-  List<Card> get sortedHand;
+  List<C> get sortedHand;
 
   /// Karten mit gleichem Schlüssel liegen auf der Hand beisammen.
-  Object handGroup(Card card);
+  Object handGroup(C card);
 
   /// Figur auf [card], wenn sie eine eigene Fähigkeit hat.
-  CardFigure? figureOf(Card card) => null;
+  CardFigure? figureOf(C card) => null;
 
   /// Handkarten, die gerade gelegt werden dürfen.
-  Set<Card> get playableCards;
+  Set<C> get playableCards;
 
   /// Ob ein Tipp auf die Hand gerade etwas bewirkt.
   bool get canSelect;
@@ -168,7 +168,7 @@ abstract class CardTableController extends ChangeNotifier {
   String? noteOf(int player) => null;
 
   /// Tipp auf eine Handkarte.
-  void toggle(Card card);
+  void toggle(C card);
 
   void nextRound();
 
@@ -187,7 +187,7 @@ abstract class CardTableController extends ChangeNotifier {
 
   /// Meldet der KI einen Zug mit [cards].
   @protected
-  void notePlay(List<Card> cards) =>
+  void notePlay(List<C> cards) =>
       _talk.played(cards.fold(0, (sum, c) => sum + c.id));
 
   /// Ein Anlass, zu dem die KI auf einem der Plätze [players] etwas sagen
@@ -280,7 +280,7 @@ abstract class CardTableController extends ChangeNotifier {
       _steps.add((Duration(milliseconds: ms), show));
 
   @protected
-  void addToPile(int player, List<Card> cards, {PairMeld? meld}) {
+  void addToPile(int player, List<C> cards, {PairMeld? meld}) {
     pile.add(TablePlay(_nextPlayId++, player, cards, meld: meld));
     handSizes[player] -= cards.length;
     makeSound(CardSound.play);

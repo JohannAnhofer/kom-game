@@ -23,15 +23,16 @@ import 'widgets/solo_table.dart';
 import 'widgets/whist_table.dart';
 
 /// So lassen sich alle Tische eröffnen.
-typedef _Opening<S extends MatchSnapshot> = HostedTableController<S> Function({
-  required S first,
-  required void Function(PlayerMessage) send,
-  void Function()? onNextRound,
-  void Function(MatchSnapshot table)? onRoundEnd,
-  double Function() pace,
-  bool Function() quickSelect,
-  bool watching,
-});
+typedef _Opening<S extends MatchSnapshot> =
+    HostedTableController<S, TableCard> Function({
+      required S first,
+      required void Function(PlayerMessage) send,
+      void Function()? onNextRound,
+      void Function(MatchSnapshot table)? onRoundEnd,
+      double Function() pace,
+      bool Function() quickSelect,
+      bool watching,
+    });
 
 /// Der Tisch für das Spiel mit der Kennung [id] und dem ersten Stand [body];
 /// `null`, wenn diese App das Spiel nicht kennt. Wirft [FormatException], wenn

@@ -99,11 +99,11 @@ const _faint = PdfColor.fromInt(0xFF6A6560);
 
 /// Kartenbilder, jedes nur einmal gezeichnet und eingebettet.
 class _CardImages {
-  final Map<(core.Card, CardFigure?), ImageProvider> _images = {};
+  final Map<(core.TableCard, CardFigure?), ImageProvider> _images = {};
 
   static const _size = ui.Size(140, 140 * cardAspect);
 
-  ImageProvider of(core.Card card, CardFigure? figure) =>
+  ImageProvider of(core.TableCard card, CardFigure? figure) =>
       _images[(card, figure)]!;
 
   Future<void> add(RoundLog log) async {
@@ -117,15 +117,15 @@ class _CardImages {
           for (final (_, cards) in trick.plays) {
             await _addAll(cards, log.figures);
           }
-        case (String(), final List<core.Card> cards):
+        case (String(), final List<core.TableCard> cards):
           await _addAll(cards, log.figures);
       }
     }
   }
 
   Future<void> _addAll(
-    List<core.Card> cards,
-    Map<core.Card, CardFigure> figures,
+    List<core.TableCard> cards,
+    Map<core.TableCard, CardFigure> figures,
   ) async {
     for (final card in cards) {
       final key = (card, figures[card]);
@@ -133,7 +133,10 @@ class _CardImages {
     }
   }
 
-  static Future<ImageProvider> _draw(core.Card card, CardFigure? figure) async {
+  static Future<ImageProvider> _draw(
+    core.TableCard card,
+    CardFigure? figure,
+  ) async {
     if (figure?.picture case final asset?
         when CardPictures.instance[asset] == null) {
       await CardPictures.instance.load(asset);
@@ -325,7 +328,10 @@ class _LogPages {
     ],
   );
 
-  Widget _cards(List<core.Card> cards, Map<core.Card, CardFigure> figures) {
+  Widget _cards(
+    List<core.TableCard> cards,
+    Map<core.TableCard, CardFigure> figures,
+  ) {
     const height = _cardWidth * cardAspect;
     // Auch viele gleiche Karten bleiben in der Zeile.
     final step = cards.length > 8 ? _cardWidth * 0.4 : _cardWidth * 0.56;

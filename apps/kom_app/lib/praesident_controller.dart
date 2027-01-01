@@ -6,7 +6,8 @@ import 'round_log.dart';
 
 /// Ein Tisch mit Präsident. Auch [passed] und [places] zeigen immer den schon
 /// abgespielten Stand.
-class PraesidentController extends HostedTableController<PraesidentSnapshot>
+class PraesidentController
+    extends HostedTableController<PraesidentSnapshot, Card>
     with KeepsRoundLogs {
   PraesidentController({
     required super.first,

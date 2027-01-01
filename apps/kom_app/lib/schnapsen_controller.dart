@@ -60,7 +60,7 @@ class SchnapsenController extends TrickTableController<SchnapsenSnapshot> {
   Suit get trump => board.trump;
 
   @override
-  TablePlay? get winning => switch (pile) {
+  TablePlay<Card>? get winning => switch (pile) {
     [final first, final second]
         when schnapsenBeats(
           second.cards.single,

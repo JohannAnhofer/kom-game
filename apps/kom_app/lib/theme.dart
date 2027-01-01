@@ -14,6 +14,7 @@ abstract final class KomColors {
   static const seat = Color(0xFFE9DDC8);
   static const ink = Color(0xFF1D2433);
   static const red = Color(0xFFC1272D);
+  static const tarock = Color(0xFF1B6B52);
   static const plum = Color(0xFF6B2C6F);
   static const blue = Color(0xFF24508F);
 }

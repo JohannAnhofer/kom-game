@@ -47,17 +47,31 @@ enum Suit {
   final String symbol;
 }
 
-/// Eine einzelne Karte. Durch [id] sind gleiche Karten aus verschiedenen
-/// Päckchen unterscheidbar.
-class Card implements Comparable<Card> {
-  const Card(this.id, this.rank, this.suit);
+/// Eine Karte aus irgendeinem Blatt. Damit kommt aus, was nur mit Karten
+/// umgeht, ohne ihre Werte zu kennen: Hand, Tisch und Protokoll.
+abstract class TableCard {
+  const TableCard(this.id);
 
-  /// Eindeutig innerhalb einer Partie.
+  /// Eindeutig innerhalb einer Partie. Nur diese Zahl geht übers Netz.
   final int id;
+
+  /// Nummer ihres Bilds im Blatt. Gleiche Karten aus verschiedenen Päckchen
+  /// haben dieselbe.
+  int get face;
+}
+
+/// Eine Karte aus dem Rommé-Blatt. Durch [id] sind gleiche Karten aus
+/// verschiedenen Päckchen unterscheidbar.
+class Card extends TableCard implements Comparable<Card> {
+  const Card(super.id, this.rank, this.suit);
+
   final Rank rank;
   final Suit suit;
 
   bool get isJoker => rank == Rank.joker;
+
+  @override
+  int get face => isJoker ? 0 : 1 + suit.index * 13 + rank.index;
 
   @override
   int compareTo(Card other) {
