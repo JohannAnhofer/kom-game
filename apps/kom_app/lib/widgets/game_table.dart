@@ -1,3 +1,4 @@
+import 'package:card_core/card_core.dart' as core show Card;
 import 'package:card_core/card_core.dart' show Suit, tr;
 import 'package:material_ui/material_ui.dart';
 
@@ -98,7 +99,7 @@ abstract class GameTable<G extends CardTableController>
     if (led == null) return tr('Du spielst an', 'You lead');
     final german = suitName(led);
     final english = german.toLowerCase();
-    if (game.hand.any((c) => c.suit == led)) {
+    if (game.hand.any((c) => c is core.Card && c.suit == led)) {
       return tr('Bediene $german', 'Follow suit: $english');
     }
     return hasTrumps

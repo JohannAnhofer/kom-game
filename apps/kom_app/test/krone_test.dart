@@ -2854,7 +2854,7 @@ void main() {
       await table.settle(tester);
       final given = [
         for (final (_, cards) in table.game.roundLogs.last.opening)
-          for (final card in cards)
+          for (final card in cards.cast<core.Card>())
             if (core.kroneAbilityOf(card) != null) card,
       ];
       expect(given, isNotEmpty);

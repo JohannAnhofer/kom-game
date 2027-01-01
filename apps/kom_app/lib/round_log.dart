@@ -5,11 +5,11 @@ import 'card_table_controller.dart';
 import 'widgets/playing_card.dart' show CardFigure;
 
 /// Eine Zeile Text, wenn nötig mit Karten.
-typedef LogLine = (String text, List<Card> cards);
+typedef LogLine = (String text, List<TableCard> cards);
 
 /// Ein Stich im Protokoll.
 class LogTrick {
-  final List<(int player, List<Card> cards)> plays = [];
+  final List<(int player, List<TableCard> cards)> plays = [];
 
   /// `null`, solange er nicht fertig ist.
   int? winner;
@@ -66,7 +66,7 @@ class RoundLog {
   final List<LogLine> closing = [];
 
   /// Figuren auf den Karten, so wie sie beim Legen aussahen.
-  final Map<Card, CardFigure> figures = {};
+  final Map<TableCard, CardFigure> figures = {};
 
   /// Solange die Runde läuft, liegt von den fertigen Stichen nur der letzte
   /// offen, wie am Tisch.
@@ -85,7 +85,7 @@ class RoundLog {
     return trick;
   }
 
-  void play(int player, List<Card> cards) =>
+  void play(int player, List<TableCard> cards) =>
       openTrick.plays.add((player, cards));
 
   void sitOut(int player, String reason) {
@@ -115,7 +115,7 @@ class RoundLog {
     final rows = <Object>[];
     var number = 0;
     var folded = 0;
-    void add(String text) => rows.add((text, const <Card>[]));
+    void add(String text) => rows.add((text, const <TableCard>[]));
     void unfold() {
       if (folded == 0) return;
       final from = number - folded + 1;
@@ -163,7 +163,7 @@ class RoundLog {
       course.whereType<LogTrick>().where((t) => t.winner != null).lastOrNull;
 
   /// Eine Zeile zwischen den Stichen.
-  void say(int player, String you, String other, [List<Card>? cards]) =>
+  void say(int player, String you, String other, [List<TableCard>? cards]) =>
       course.add((does(player, you, other), cards ?? const []));
 
   /// Eine Bemerkung zum laufenden Stich oder, wenn keiner läuft, dazwischen.
@@ -171,7 +171,7 @@ class RoundLog {
     if (_open case final trick?) {
       trick.remarks.add(text);
     } else {
-      course.add((text, const <Card>[]));
+      course.add((text, const <TableCard>[]));
     }
   }
 
@@ -213,7 +213,7 @@ class RoundLog {
 
 /// Schreibt beim Abspielen für jede Runde ein [RoundLog] mit. So verrät es
 /// nichts im Voraus.
-mixin KeepsRoundLogs on CardTableController {
+mixin KeepsRoundLogs<C extends TableCard> on CardTableController<C> {
   final Map<int, RoundLog> _logs = {};
 
   /// Überschrift über dem, was vor dem ersten Stich geschah.

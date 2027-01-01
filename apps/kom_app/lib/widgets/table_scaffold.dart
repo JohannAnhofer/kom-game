@@ -60,7 +60,7 @@ class TableScaffold extends StatelessWidget {
   final Widget? banner;
 
   /// Langer Druck auf eine Handkarte mit Figur.
-  final void Function(core.Card)? onInspect;
+  final void Function(core.TableCard)? onInspect;
 
   /// Öffnet das Protokoll der Runde; ohne gibt es unter dem Punktestand keine
   /// Taste dafür.

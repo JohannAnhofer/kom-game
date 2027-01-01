@@ -17,6 +17,7 @@ jobs:
           - packages/whist_core
           - packages/schnapsen_core
           - packages/krone_core
+          - packages/tarock_core
           - packages/kom_games
           - apps/kom_server
     defaults:

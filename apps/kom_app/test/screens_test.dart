@@ -72,7 +72,11 @@ void main() {
       for (var n = 1; n <= 39; n++) {
         final hand = core.sortedCards(deck.take(n));
         final height = layout.heightFor(n);
-        final positions = layout.positions(hand, height);
+        final positions = layout.positions(
+          hand,
+          height,
+          groupOf: (c) => (c as core.Card).rank,
+        );
         expect(positions, hasLength(n));
         for (final p in positions.values) {
           expect(p.dx, greaterThanOrEqualTo(-0.01));

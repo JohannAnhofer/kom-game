@@ -66,16 +66,18 @@ class KroneTable extends GameTable<KroneController> {
       ],
     ),
     prompt: _prompt,
-    onInspect: (card) => showKroneCard(
-      context,
-      card,
-      game.lookOf(card)!,
-      spent: game.isSpent(card),
-      idle: game.isIdle(card),
-      learned: game.situation.learned[card] ?? const [],
-    ),
+    onInspect: (card) => _inspect(context, card as core.Card),
     actions: _actions(context),
     onLog: () => _showLog(context),
+  );
+
+  void _inspect(BuildContext context, core.Card card) => showKroneCard(
+    context,
+    card,
+    game.lookOf(card)!,
+    spent: game.isSpent(card),
+    idle: game.isIdle(card),
+    learned: game.situation.learned[card] ?? const [],
   );
 
   void _showLog(BuildContext context) =>

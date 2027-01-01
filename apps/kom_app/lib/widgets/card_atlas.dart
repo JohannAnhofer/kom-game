@@ -3,9 +3,9 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
-import 'package:praesident_core/praesident_core.dart' as core;
+import 'package:card_core/card_core.dart' as core;
 
-/// Alle Kartenbilder, einmal gezeichnet und dann nur noch kopiert.
+/// Alle Kartenbilder eines Blatts, einmal gezeichnet und dann nur noch kopiert.
 ///
 /// Im Browser zeichnet Flutter bei jedem Animationsbild den ganzen Bildschirm
 /// neu, samt Schatten, Kurven und Schrift jeder Karte. Ältere Handys ruckeln
@@ -15,8 +15,14 @@ import 'package:praesident_core/praesident_core.dart' as core;
 class CardAtlas {
   CardAtlas._(this._image, this._cardWidth, this._language);
 
-  /// `null`, solange direkt gezeichnet wird.
-  static CardAtlas? current;
+  /// Die vorgezeichneten Blätter nach der Art ihrer Karten.
+  static final Map<Type, CardAtlas> _decks = {};
+
+  /// Das Blatt, zu dem [card] gehört; `null`, solange direkt gezeichnet wird.
+  static CardAtlas? of(core.TableCard card) => _decks[card.runtimeType];
+
+  /// Vergisst alle Blätter.
+  static void clear() => _decks.clear();
 
   /// Breite einer Karte beim Zeichnen; alle Maße im Bild beziehen sich darauf.
   static const _width = 88.0;
@@ -36,24 +42,22 @@ class CardAtlas {
   /// Auf den Karten stehen Buchstaben, auf Deutsch etwa B, D und K.
   final core.Language _language;
 
-  static int _index(core.Card card) =>
-      card.isJoker ? 0 : 1 + card.suit.index * 13 + card.rank.index;
-
-  /// Zeichnet im Browser alle Karten mit [draw] vor. Einmal beim Start
+  /// Zeichnet im Browser die Karten von [deck] mit [draw] vor. Einmal beim Start
   /// und nach jedem Wechsel der Sprache aufrufen, damit es beim Austeilen nicht
   /// stockt.
   static void prepare({
+    required List<core.TableCard> deck,
     required double pixelRatio,
     required double aspect,
-    required void Function(Canvas, Size, core.Card) draw,
+    required void Function(Canvas, Size, core.TableCard) draw,
     bool enabled = kIsWeb,
   }) {
-    if (!enabled || current?._language == core.language) return;
+    if (!enabled || of(deck.first)?._language == core.language) return;
     final pixelWidth = min(_width * pixelRatio, _maxPixelWidth);
     final scale = pixelWidth / _width;
     const cellWidth = _width + 2 * _margin;
     final cellHeight = _width * aspect + 2 * _margin;
-    final cards = {for (final c in core.buildPacks(1)) _index(c): c};
+    final cards = {for (final c in deck) c.face: c};
     final recorder = ui.PictureRecorder();
     final canvas = Canvas(recorder)..scale(scale);
     for (final MapEntry(key: i, value: card) in cards.entries) {
@@ -73,12 +77,16 @@ class CardAtlas {
       (rows * cellHeight * scale).ceil(),
     );
     picture.dispose();
-    current = CardAtlas._(image, pixelWidth, core.language);
+    _decks[deck.first.runtimeType] = CardAtlas._(
+      image,
+      pixelWidth,
+      core.language,
+    );
   }
 
   /// Kopiert [card] samt Schatten in die Fläche [size].
-  void paint(Canvas canvas, Size size, core.Card card) {
-    final i = _index(card);
+  void paint(Canvas canvas, Size size, core.TableCard card) {
+    final i = card.face;
     final scale = _cardWidth / _width;
     final aspect = size.height / size.width;
     final cell = Size(_width + 2 * _margin, _width * aspect + 2 * _margin);

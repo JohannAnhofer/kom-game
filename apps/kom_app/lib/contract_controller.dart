@@ -105,7 +105,7 @@ class ContractController extends TrickTableController<ContractSnapshot> {
   Card? get led => board.trick.firstOrNull?.card;
 
   @override
-  TablePlay? get winning {
+  TablePlay<Card>? get winning {
     if (board.laidDown != null) return null;
     final trick = pile.sublist(settled);
     if (trick.isEmpty) return null;

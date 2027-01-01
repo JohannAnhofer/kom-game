@@ -6,6 +6,7 @@ import 'package:kom_app/widgets/playing_card.dart';
 import 'package:kom_games/kom_games.dart';
 import 'package:krone_core/krone_core.dart' as core;
 import 'package:material_ui/material_ui.dart';
+import 'package:tarock_core/tarock_core.dart' show tarockCard;
 
 import 'helpers.dart';
 
@@ -93,17 +94,38 @@ void main() {
     await tester.pump(const Duration(seconds: 2));
   });
 
+  test('Tarockkarten haben in beiden Sprachen einen Namen', () {
+    String names() => [
+      for (final (suit, strength) in [
+        (core.Suit.none, 1),
+        (core.Suit.none, 14),
+        (core.Suit.none, 22),
+        (core.Suit.hearts, 6),
+        (core.Suit.diamonds, 4),
+      ])
+        cardName(tarockCard(suit, strength)),
+    ].join(', ');
+    expect(names(), 'Pagat, Tarock XIV, Sküs, Herz Kavall, Karo 1');
+    core.language = core.Language.english;
+    expect(
+      names(),
+      'Pagat, Tarock XIV, Sküs, Cavalier of Hearts, 1 of Diamonds',
+    );
+  });
+
   test('vorgezeichnete Karten bekommen die neuen Buchstaben', () {
-    addTearDown(() => CardAtlas.current = null);
+    addTearDown(() => CardAtlas.clear());
     final letters = <String>{};
     CardAtlas? prepare() {
+      final deck = core.buildPacks(1);
       CardAtlas.prepare(
+        deck: deck,
         pixelRatio: 1,
         aspect: cardAspect,
-        draw: (_, _, card) => letters.add(card.rank.label),
+        draw: (_, _, card) => letters.add((card as core.Card).rank.label),
         enabled: true,
       );
-      return CardAtlas.current;
+      return CardAtlas.of(deck.first);
     }
 
     final german = prepare();

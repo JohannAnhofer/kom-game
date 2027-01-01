@@ -308,7 +308,7 @@ void _expectFigures(WidgetTester tester) {
           matching: find.byType(PlayingCard),
         ),
       )
-      .where((c) => krone.kroneAbilityOf(c.card) != null);
+      .where((c) => krone.kroneAbilityOf(c.card as krone.Card) != null);
   expect(cards, isNotEmpty);
   for (final card in cards) {
     expect(card.figure?.picture, isNotNull, reason: '${card.card}');

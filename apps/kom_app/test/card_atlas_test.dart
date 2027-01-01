@@ -7,12 +7,15 @@ import 'package:kom_app/main.dart';
 import 'package:kom_app/widgets/card_atlas.dart';
 import 'package:kom_app/widgets/playing_card.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:praesident_core/praesident_core.dart' as core;
+import 'package:tarock_core/tarock_core.dart' as core;
 
 import 'helpers.dart';
 
 /// Alle verschiedenen Karten nebeneinander, als Pixel.
-Future<Uint8List> _pixels(WidgetTester tester) async {
+Future<Uint8List> _pixels(
+  WidgetTester tester,
+  List<core.TableCard> cards,
+) async {
   final key = UniqueKey();
   await tester.pumpWidget(
     Directionality(
@@ -28,7 +31,7 @@ Future<Uint8List> _pixels(WidgetTester tester) async {
               spacing: 8,
               runSpacing: 8,
               children: [
-                for (final c in core.buildPacks(1).take(53))
+                for (final c in cards)
                   PlayingCard(card: c, width: 58, dimmed: c.id.isEven),
               ],
             ),
@@ -47,33 +50,37 @@ Future<Uint8List> _pixels(WidgetTester tester) async {
 }
 
 void main() {
-  tearDown(() => CardAtlas.current = null);
+  tearDown(() => CardAtlas.clear());
 
-  testWidgets('vorgezeichnete Karten sehen aus wie direkt gezeichnete', (
-    tester,
-  ) async {
-    tester.view.physicalSize = const Size(800, 620);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.reset);
-    final direct = await _pixels(tester);
-    CardAtlas.prepare(
-      pixelRatio: 1,
-      aspect: cardAspect,
-      draw: drawPlainCard,
-      enabled: true,
-    );
-    expect(CardAtlas.current, isNotNull);
-    await tester.pumpWidget(const SizedBox());
-    final copied = await _pixels(tester);
-    expect(copied.length, direct.length);
-    var difference = 0;
-    for (var i = 0; i < direct.length; i++) {
-      difference += (direct[i] - copied[i]).abs();
-    }
-    // Verkleinern macht Kanten etwas weicher, eine falsche oder verschobene
-    // Karte läge weit darüber.
-    expect(difference / direct.length, lessThan(5));
-  });
+  for (final (name, deck) in [
+    ('Rommé', core.buildPacks(1).take(53).toList()),
+    ('Tarock', core.tarockDeck),
+  ]) {
+    testWidgets('$name: vorgezeichnet wie direkt gezeichnet', (tester) async {
+      tester.view.physicalSize = const Size(800, 620);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final direct = await _pixels(tester, deck);
+      CardAtlas.prepare(
+        deck: deck,
+        pixelRatio: 1,
+        aspect: cardAspect,
+        draw: drawPlainCard,
+        enabled: true,
+      );
+      expect(CardAtlas.of(deck.first), isNotNull);
+      await tester.pumpWidget(const SizedBox());
+      final copied = await _pixels(tester, deck);
+      expect(copied.length, direct.length);
+      var difference = 0;
+      for (var i = 0; i < direct.length; i++) {
+        difference += (direct[i] - copied[i]).abs();
+      }
+      // Verkleinern macht Kanten etwas weicher, eine falsche oder verschobene
+      // Karte läge weit darüber.
+      expect(difference / direct.length, lessThan(5));
+    });
+  }
 
   testWidgets('Karten werden schon beim Berühren gewählt', (tester) async {
     tester.view.physicalSize = const Size(390, 844);

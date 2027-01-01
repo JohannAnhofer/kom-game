@@ -24,7 +24,7 @@ class KroneReveal {
 }
 
 /// Ein Tisch mit Kingsrush.
-class KroneController extends HostedTableController<KroneSnapshot>
+class KroneController extends HostedTableController<KroneSnapshot, Card>
     with KeepsRoundLogs {
   KroneController({
     required super.first,

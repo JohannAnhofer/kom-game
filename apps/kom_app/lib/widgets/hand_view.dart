@@ -39,19 +39,17 @@ class HandLayout {
   double heightFor(int count) =>
       liftHeight + cardHeight + (rowsFor(count) - 1) * _rowStep;
 
-  static Object _byRank(core.Card c) => c.rank;
-
   /// Linke obere Ecke jeder Karte der sortierten [hand] in einer Fläche der
   /// Höhe [height]. Karten mit gleichem Schlüssel [groupOf] bleiben in einer
   /// Reihe. Die Zahl der Reihen richtet sich nach [size] Karten.
-  Map<core.Card, Offset> positions(
-    List<core.Card> hand,
+  Map<core.TableCard, Offset> positions(
+    List<core.TableCard> hand,
     double height, {
-    Object Function(core.Card) groupOf = _byRank,
+    required Object Function(core.TableCard) groupOf,
     int? size,
   }) {
     if (hand.isEmpty) return const {};
-    final groups = <List<core.Card>>[];
+    final groups = <List<core.TableCard>>[];
     for (final c in hand) {
       if (groups.isEmpty || groupOf(groups.last.first) != groupOf(c)) {
         groups.add([]);
@@ -59,7 +57,7 @@ class HandLayout {
       groups.last.add(c);
     }
     final rowCount = rowsFor(size ?? hand.length);
-    final rows = List.generate(rowCount, (_) => <List<core.Card>>[]);
+    final rows = List.generate(rowCount, (_) => <List<core.TableCard>>[]);
     var before = 0;
     for (final g in groups) {
       final middle = before + g.length / 2;
@@ -67,7 +65,7 @@ class HandLayout {
       rows[min(row, rowCount - 1)].add(g);
       before += g.length;
     }
-    final result = <core.Card, Offset>{};
+    final result = <core.TableCard, Offset>{};
     for (var r = 0; r < rowCount; r++) {
       final row = rows[r];
       final cards = row.fold(0, (sum, g) => sum + g.length);
@@ -104,10 +102,10 @@ class HandView extends StatefulWidget {
   final CardTableController game;
   final HandLayout layout;
   final double height;
-  final void Function(core.Card) onTap;
+  final void Function(core.TableCard) onTap;
 
   /// Langer Druck auf eine Karte mit Figur.
-  final void Function(core.Card)? onInspect;
+  final void Function(core.TableCard)? onInspect;
 
   @override
   State<HandView> createState() => _HandViewState();
@@ -117,7 +115,7 @@ class _HandViewState extends State<HandView> {
   CardTableController get game => widget.game;
   HandLayout get layout => widget.layout;
   double get height => widget.height;
-  void Function(core.Card) get onTap => widget.onTap;
+  void Function(core.TableCard) get onTap => widget.onTap;
 
   int? _round;
 
@@ -142,7 +140,7 @@ class _HandViewState extends State<HandView> {
     _round = game.roundNumber;
   }
 
-  VoidCallback? _inspect(core.Card card) => switch (widget.onInspect) {
+  VoidCallback? _inspect(core.TableCard card) => switch (widget.onInspect) {
     final inspect? when game.figureOf(card) != null => () => inspect(card),
     _ => null,
   };
