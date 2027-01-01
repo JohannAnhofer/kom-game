@@ -18,6 +18,10 @@ from pathlib import Path
 APP = 'at.anhofer.kom_app'
 PORT = 47155
 
+# Steht für das Eingabefeld, seine Beschriftung nennt Android je nach Version
+# an einer anderen Stelle.
+FIELD = '<Eingabefeld>'
+
 
 def adb(*args, check=True, binary=False):
     result = subprocess.run(['adb', *args], capture_output=True, timeout=180)
@@ -29,6 +33,10 @@ def adb(*args, check=True, binary=False):
 def picture(name):
     (pictures / f'{name}.png').write_bytes(
         adb('exec-out', 'screencap', '-p', binary=True))
+
+
+def describe():
+    return [label.replace('\n', ' / ') for label, _, _ in nodes()]
 
 
 def nodes():
@@ -43,6 +51,8 @@ def nodes():
     found = []
     for node in root.iter('node'):
         label = node.get('content-desc') or node.get('text') or ''
+        if node.get('class') == 'android.widget.EditText':
+            label = FIELD
         left, top, right, bottom = map(int, re.findall(r'-?\d+', node.get('bounds')))
         if label and right > left and bottom > top:
             found.append((label, (left + right) // 2, (top + bottom) // 2))
@@ -95,10 +105,16 @@ picture('1-start')
 check_alive()
 
 tap('Play together on Wi-Fi')
+# Ohne Namen kommt man nicht an den Tisch.
+tap(FIELD)
+adb('shell', 'input', 'text', 'Test')
+adb('shell', 'input', 'keyevent', 'KEYCODE_ENTER')
+time.sleep(2)
 picture('2-wlan')
 tap('Open table', scroll=True)
-time.sleep(4)
+find('Start game', scroll=True)
 picture('3-warteraum')
+print('Warteraum:', describe())
 check_alive()
 
 adb('forward', f'tcp:{PORT}', f'tcp:{PORT}')
@@ -116,4 +132,8 @@ tap('New game', tries=30, scroll=True)
 time.sleep(12)
 picture('4-partie')
 check_alive()
+table = describe()
+print('Partie:', table)
+if not table or 'New game' in table:
+    fail('Die Partie hat nicht begonnen')
 print('Partie gegen die KI läuft.')
