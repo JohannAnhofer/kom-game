@@ -4,6 +4,10 @@ plugins {
     id("dev.flutter.flutter-gradle-plugin")
 }
 
+// Der eigene Schlüssel liegt nie im Repository. Der Workflow „Android“ nennt ihn
+// über diese Variablen; ohne sie unterschreibt der Debug-Schlüssel des Rechners.
+val releaseKeystore: String? = System.getenv("KOM_KEYSTORE")?.takeIf { it.isNotEmpty() }
+
 android {
     namespace = "at.anhofer.kom_app"
     compileSdk = flutter.compileSdkVersion
@@ -15,7 +19,6 @@ android {
     }
 
     defaultConfig {
-        // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
         applicationId = "at.anhofer.kom_app"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
@@ -29,11 +32,22 @@ android {
         versionName = flutter.versionName
     }
 
+    signingConfigs {
+        if (releaseKeystore != null) {
+            create("release") {
+                storeFile = file(releaseKeystore)
+                storeType = "pkcs12"
+                storePassword = System.getenv("KOM_KEYSTORE_PASSWORD")
+                keyAlias = "kom"
+                // In einer PKCS12-Datei gilt für den Schlüssel dasselbe Passwort.
+                keyPassword = System.getenv("KOM_KEYSTORE_PASSWORD")
+            }
+        }
+    }
+
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.getByName(if (releaseKeystore != null) "release" else "debug")
         }
     }
 }

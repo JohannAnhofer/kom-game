@@ -80,6 +80,15 @@ Auf Tablets vergrößert `ScreenScale` die ganze App je nach Bildschirm, statt e
 
 Die Version steht in `pubspec.yaml` und für den Startbildschirm noch einmal in `lib/app_version.dart`. Ein Test prüft, dass beide gleich sind.
 
+## App für Android
+
+Die neueste APK: <https://github.com/JohannAnhofer/kom-game/releases/latest/download/Cards-of-Magic.apk> (ab Android 7)
+
+Der Workflow `Android` baut und unterschreibt sie, startet sie im Emulator (`tool/android_smoke.py`) und legt nach dem Merge ein Release an, sobald die Version in `pubspec.yaml` neu ist. Gleiche Version heißt: kein neues Release.
+
+- **Schlüssel:** Android nimmt ein Update nur an, wenn es denselben Schlüssel trägt wie die installierte App. Er liegt in den Secrets `ANDROID_KEYSTORE_BASE64` und `ANDROID_KEYSTORE_PASSWORD` und gesichert außerhalb des Repositorys, nie hier. `android/release-certificate.sha256` ist nur sein öffentlicher Fingerabdruck; der Workflow vergleicht ihn bei jedem Bau.
+- **Selbst gebaut:** `flutter build apk --release` unterschreibt mit dem Debug-Schlüssel des Rechners. So eine App lässt sich nicht über die heruntergeladene installieren.
+
 ## Gemeinsam im WLAN
 
 Ein Handy eröffnet den Tisch und leitet die Partie (`TableHost`), die anderen verbinden sich per WebSocket (Port 47155).
