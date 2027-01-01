@@ -40,12 +40,19 @@ class TarockEasyBot extends TarockBot {
 /// Faustregeln.
 class TarockMediumBot extends TarockBot {
   TarockMediumBot({Random? random}) : _random = random ?? Random();
+  static const _deals = 40;
   final Random _random;
+
+  @override
+  TarockSearch? search(TarockView view, {Random? random}) =>
+      view.board.step == TarockStep.play
+          ? null
+          : TarockSearch(view, random: random ?? _random, deals: _deals);
 
   @override
   TarockMove chooseMove(TarockView view) => view.board.step == TarockStep.play
       ? _ruleOfThumb(view)
-      : _search(view, _random, 40);
+      : _search(view, _random, _deals);
 }
 
 /// Stufe „Schwer“: spielt auch jede Karte mit vielen möglichen Verteilungen

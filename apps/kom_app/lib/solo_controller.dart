@@ -6,7 +6,7 @@ import 'widgets/playing_card.dart' show suitName;
 import 'widgets/solo_table.dart' show soloName;
 
 /// Ein Tisch mit Solo-Whist.
-class SoloController extends TrickTableController<SoloSnapshot>
+class SoloController extends TrickTableController<SoloSnapshot, Card>
     with WhistTricks {
   SoloController({
     required super.first,

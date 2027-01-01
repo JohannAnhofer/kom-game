@@ -7,7 +7,7 @@ import 'schnapsen_controller.dart' show pairMeld;
 import 'widgets/playing_card.dart' show suitName;
 
 /// Ein Tisch mit Schnapsen mit Ansagen, zu dritt oder zu viert.
-class ContractController extends TrickTableController<ContractSnapshot> {
+class ContractController extends TrickTableController<ContractSnapshot, Card> {
   ContractController({
     required super.first,
     required super.send,

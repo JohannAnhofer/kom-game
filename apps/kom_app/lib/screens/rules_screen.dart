@@ -6,12 +6,14 @@ import 'package:material_ui/material_ui.dart';
 import 'package:praesident_core/praesident_core.dart' as core;
 import 'package:schnapsen_core/schnapsen_core.dart'
     show Contract, ContractBidder, ContractSeats;
+import 'package:tarock_core/tarock_core.dart' show TarockBonus, TarockContract;
 import 'package:whist_core/whist_core.dart' show SoloCall;
 
 import '../app_settings.dart';
 import '../theme.dart';
 import '../widgets/contract_table.dart' show contractHint;
 import '../widgets/playing_card.dart' show cardName;
+import '../widgets/tarock_table.dart' show tarockHint;
 import '../widgets/solo_table.dart' show soloHint, soloName;
 
 /// Kurzfassung der Regeln von [game].
@@ -652,6 +654,160 @@ class RulesScreen extends StatelessWidget {
     ),
   ];
 
+  static List<(String, String)> get _tarock => [
+    (
+      tr('Ziel', 'Goal'),
+      tr(
+        'Gespielt wird Königrufen zu viert. In jeder Runde wird ausgemacht, '
+            'wer welches Spiel spielt. Wer am Ende die meisten Punkte hat, '
+            'gewinnt. Du stellst ein, ob die Partie 4, 8, 12 oder 16 Runden '
+            'dauert.',
+        'The game is Königrufen ("call the king") for four. In each round '
+            'the players bid for who plays which game. Whoever has the most '
+            'points in the end wins. You choose whether the game lasts 4, 8, '
+            '12 or 16 rounds.',
+      ),
+    ),
+    (
+      tr('Die Karten', 'The cards'),
+      tr(
+        'Das Blatt hat 54 Karten: 22 Tarock und je acht in den vier Farben. '
+            'Tarock sticht jede Farbe. Der niedrigste ist der Pagat (I), die '
+            'höchsten sind der Mond (XXI) und der Sküs. Diese drei heißen '
+            'Trull. In den Farben steht über dem Buben der Kavall, dann kommen '
+            'Dame und König. Darunter zählt in Pik und Kreuz die 10 am meisten '
+            'und die 7 am wenigsten, in Herz und Karo ist das Ass die höchste '
+            'und die 4 die niedrigste.',
+        'The deck has 54 cards: 22 tarocks and eight in each of the four '
+            'suits. Tarocks beat every suit. The lowest is the Pagat (I), the '
+            'highest are the Mond (XXI) and the Sküs. These three are called '
+            'the Trull. In the suits, the cavalier ranks above the jack, '
+            'followed by queen and king. Below them, in spades and clubs the '
+            '10 is the highest and the 7 the lowest; in hearts and diamonds '
+            'the ace is the highest and the 4 the lowest.',
+      ),
+    ),
+    (
+      tr('Kartenpunkte', 'Card points'),
+      tr(
+        'Trull und Könige zählen 5, Damen 4, Kavalle 3, Buben 2 und alle '
+            'anderen 1. Gezählt wird in Dreiergruppen: Von je drei Karten '
+            'werden zwei Punkte abgezogen. So kommen 70 Punkte zusammen. Zum '
+            'Gewinnen braucht der Spieler mehr als die Hälfte, also 35 und '
+            'zwei Drittel. Die App zählt für dich.',
+        'Trull cards and kings count 5, queens 4, cavaliers 3, jacks 2 and '
+            'all others 1. Cards are counted in threes: two points are taken '
+            'off for every three cards. That makes 70 points in total. To win, '
+            'the declarer needs more than half, which is 35 and two thirds. '
+            'The app does the counting for you.',
+      ),
+    ),
+    (
+      tr('Austeilen und Bieten', 'Dealing and bidding'),
+      tr(
+        'Jeder bekommt zwölf Karten, sechs bleiben verdeckt im Talon. Gespielt '
+            'wird gegen den Uhrzeigersinn. Rechts vom Geber sitzt die Vorhand. '
+            'Der Spieler nach ihr beginnt zu bieten. Jeder sagt ein höheres '
+            'Spiel an oder „Weiter“, und wer weiter gesagt hat, ist raus. Wer '
+            'näher an der Vorhand sitzt, braucht nur gleich viel zu bieten. '
+            'Passen alle anderen, sucht sich die Vorhand ein Spiel aus. Rufer, '
+            'Trischaken und Sechserdreier gibt es nur so.',
+        'Everyone gets twelve cards, and six stay face down in the talon. '
+            'Play goes anticlockwise. The player to the right of the dealer is '
+            'forehand. The player after forehand starts the bidding. Everyone '
+            'bids a higher game or passes, and whoever has passed is out of '
+            'the bidding. Whoever sits closer to forehand only needs to match '
+            'the bid. If all others pass, forehand picks a game. Rufer, '
+            'Trischaken and Sechserdreier can only be played this way.',
+      ),
+    ),
+    for (final contract in TarockContract.values)
+      (
+        '${contract.label}: '
+            '${contract.value == 1 ? tr('1 Punkt', '1 point') : tr('${contract.value} Punkte', '${contract.value} points')}',
+        tarockHint(contract),
+      ),
+    (
+      tr('Talon und Verlegen', 'Talon and discarding'),
+      tr(
+        'Beim Rufer und beim Dreier wird der Talon in zwei Hälften '
+            'aufgedeckt. Der Spieler nimmt eine davon und legt drei andere '
+            'Karten verdeckt ab, die für ihn zählen. Die andere Hälfte gehört '
+            'den Gegnern. Könige und Trull darf man nicht verlegen, andere '
+            'Tarock nur, wenn die Farbkarten nicht reichen, und dann offen. '
+            'Liegt beim Rufer der gerufene König im Talon, kann der Spieler '
+            'aufgeben und jedem einen Punkt zahlen oder allein weiterspielen.',
+        'In a Rufer and a Dreier the talon is turned up in two halves. The '
+            'declarer takes one of them and puts three other cards away face '
+            'down, which count for them. The other half belongs to the '
+            'opponents. Kings and Trull cards cannot be put away, other '
+            'tarocks only if there are not enough suit cards, and then face '
+            'up. If the called king turns up in the talon of a Rufer, the '
+            'declarer can give up and pay everyone one point, or go on '
+            'playing alone.',
+      ),
+    ),
+    (
+      tr('Ein Stich', 'A trick'),
+      tr(
+        'Die Vorhand spielt den ersten Stich an, danach immer, wer den letzten '
+            'gemacht hat. Die angespielte Farbe muss bedient werden. Wer sie '
+            'nicht hat, muss Tarock spielen, und erst wer auch keines hat, '
+            'legt eine beliebige Karte. Liegen Pagat, Mond und Sküs in einem '
+            'Stich, gewinnt der Pagat (Kaiserstich). Beim Trischaken muss man '
+            'außerdem stechen, wenn man kann, und der Pagat darf erst als '
+            'letztes Tarock fallen.',
+        'Forehand leads to the first trick, after that whoever won the last '
+            'one. You have to follow the suit led. Whoever has none of it must '
+            'play a tarock, and only whoever has none of those either may play '
+            "any card. If Pagat, Mond and Sküs meet in one trick, the Pagat "
+            "wins (the emperor's trick). In Trischaken you also have to beat "
+            'the trick if you can, and the Pagat may only be played as your '
+            'last tarock.',
+      ),
+    ),
+    (
+      tr('Prämien', 'Bonuses'),
+      tr(
+        'Trull und vier Könige (je ${TarockBonus.trull.value}) bekommt, wer '
+            'alle davon in seinen Stichen hat. König ultimo '
+            '(${TarockBonus.kingUltimo.value}): Der gerufene König fällt im '
+            'letzten Stich, und die eigene Seite macht ihn. Vögel: Der Pagat '
+            '(${TarockBonus.pagat.value}) macht den letzten Stich, der Uhu '
+            '(II, ${TarockBonus.uhu.value}) den vorletzten, der Kakadu '
+            '(III, ${TarockBonus.kakadu.value}) den drittletzten und der '
+            'Quapil (IIII, ${TarockBonus.quapil.value}) den viertletzten. Geht '
+            'es dort schief, bekommen die anderen die Punkte. Im Solorufer und '
+            'Solodreier zählen Prämien doppelt. Wer alle Stiche macht '
+            '(Valat), bekommt das Vierfache des Spiels dazu.',
+        'Trull and four kings (${TarockBonus.trull.value} each) go to '
+            'whoever has all of them in their tricks. King ultimo '
+            '(${TarockBonus.kingUltimo.value}): the called king falls in the '
+            'last trick and your own side wins it. Birds: the Pagat '
+            '(${TarockBonus.pagat.value}) wins the last trick, the Uhu '
+            '(II, ${TarockBonus.uhu.value}) the last but one, the Kakadu '
+            '(III, ${TarockBonus.kakadu.value}) the third from last and the '
+            'Quapil (IIII, ${TarockBonus.quapil.value}) the fourth from last. '
+            'If it goes wrong there, the others get the points. In a '
+            'Solorufer and Solodreier bonuses count double. Whoever takes all '
+            'tricks (Valat) gets four times the game on top.',
+      ),
+    ),
+    (
+      tr('Abrechnung', 'Scoring'),
+      tr(
+        'Zu zweit bekommt oder zahlt jeder Partner die Punkte einmal. Wer '
+            'allein spielt, bekommt sie von jedem der drei Gegner oder zahlt '
+            'sie jedem. Ansagen von Prämien, Kontra und weitere Spiele wie '
+            'Piccolo und Bettler kommen später dazu.',
+        'With a partner, each of the two gets or pays the points once. '
+            'Whoever plays alone gets them from each of the three opponents '
+            'or pays them to each. Announced bonuses, doubling and further '
+            'games such as Piccolo and Bettler will be added later.',
+      ),
+    ),
+  ];
+
   static List<(String, String)> get _schnapsen => [
     (
       tr('Zu zweit: Ziel', 'Two players: goal'),
@@ -1126,6 +1282,7 @@ class RulesScreen extends StatelessWidget {
         WhistVariant.solo => _whistSolo,
       },
       GameKind.schnapsen => _schnapsen,
+      GameKind.tarock => _tarock,
       GameKind.krone => _krone,
     };
     return Scaffold(

@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:kom_games/kom_games.dart';
 import 'package:krone_core/krone_core.dart';
 import 'package:praesident_core/praesident_core.dart';
+import 'package:tarock_core/tarock_core.dart';
 import 'package:test/test.dart';
 
 void main() {
@@ -18,6 +19,9 @@ void main() {
       for (final v in WhistVariant.values)
         TableSetup(WhistSetup(variant: v, knockoutPlayers: 6)),
       for (final n in [2, 3, 4]) TableSetup(SchnapsenSetup(players: n)),
+      TableSetup(
+        const TarockSetup(level: BotLevel.hard, rules: TarockRules(rounds: 12)),
+      ),
       TableSetup(
         KroneSetup(
           players: 7,
@@ -57,6 +61,28 @@ void main() {
       },
     ]) {
       expect(() => TableSetup.fromJson(json), throwsFormatException);
+    }
+  });
+
+  test('Spielstand von Tarock', () {
+    const saved = SavedTarock(
+      setup: TarockSetup(),
+      completedRounds: 2,
+      lastDealer: 3,
+      scores: [4, -6, 1, 1],
+    );
+    Map<String, Object?> json() =>
+        jsonDecode(jsonEncode(saved.toJson())) as Map<String, Object?>;
+    expect(SavedTarock.fromJson(json()).toJson(), saved.toJson());
+    for (final (key, value) in [
+      ('scores', [1, 2]),
+      ('completedRounds', 8),
+      ('lastDealer', 4),
+    ]) {
+      expect(
+        () => SavedTarock.fromJson(json()..[key] = value),
+        throwsArgumentError,
+      );
     }
   });
 

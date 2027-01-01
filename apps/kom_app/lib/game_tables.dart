@@ -2,6 +2,7 @@ import 'package:krone_core/krone_core.dart';
 import 'package:material_ui/material_ui.dart' show Widget;
 import 'package:praesident_core/praesident_core.dart';
 import 'package:schnapsen_core/schnapsen_core.dart';
+import 'package:tarock_core/tarock_core.dart';
 import 'package:whist_core/whist_core.dart';
 
 import 'contract_controller.dart';
@@ -12,6 +13,7 @@ import 'krone_controller.dart';
 import 'praesident_controller.dart';
 import 'schnapsen_controller.dart';
 import 'solo_controller.dart';
+import 'tarock_controller.dart';
 import 'whist_controller.dart';
 import 'widgets/contract_table.dart';
 import 'widgets/duel_table.dart';
@@ -20,6 +22,7 @@ import 'widgets/krone_table.dart';
 import 'widgets/praesident_table.dart';
 import 'widgets/schnapsen_table.dart';
 import 'widgets/solo_table.dart';
+import 'widgets/tarock_table.dart';
 import 'widgets/whist_table.dart';
 
 /// So lassen sich alle Tische eröffnen.
@@ -82,6 +85,7 @@ HostedTableController? openTable(
       ContractSnapshot.fromJson,
       ContractController.new,
     ),
+    TarockGame.gameId => open(TarockSnapshot.fromJson, TarockController.new),
     KroneGame.gameId => open(KroneSnapshot.fromJson, KroneController.new),
     _ => null,
   };
@@ -118,6 +122,7 @@ Widget showTable(
     SoloController() => draw(game, SoloTable.new),
     SchnapsenController() => draw(game, SchnapsenTable.new),
     ContractController() => draw(game, ContractTable.new),
+    TarockController() => draw(game, TarockTable.new),
     KroneController() => draw(game, KroneTable.new),
     _ => throw ArgumentError.value(game, 'game', 'unbekannter Tisch'),
   };

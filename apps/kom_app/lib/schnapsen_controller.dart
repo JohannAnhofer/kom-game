@@ -13,7 +13,8 @@ PairMeld? pairMeld(Card card, int eyes) => switch (schnapsenMate(card)) {
 };
 
 /// Ein Tisch mit Schnapsen zu zweit.
-class SchnapsenController extends TrickTableController<SchnapsenSnapshot> {
+class SchnapsenController
+    extends TrickTableController<SchnapsenSnapshot, Card> {
   SchnapsenController({
     required super.first,
     required super.send,

@@ -55,6 +55,9 @@ abstract class TableCard {
   /// Eindeutig innerhalb einer Partie. Nur diese Zahl geht übers Netz.
   final int id;
 
+  /// Ihre Farbe; [Suit.none], wenn sie zu keiner gehört.
+  Suit get suit;
+
   /// Nummer ihres Bilds im Blatt. Gleiche Karten aus verschiedenen Päckchen
   /// haben dieselbe.
   int get face;
@@ -66,6 +69,7 @@ class Card extends TableCard implements Comparable<Card> {
   const Card(super.id, this.rank, this.suit);
 
   final Rank rank;
+  @override
   final Suit suit;
 
   bool get isJoker => rank == Rank.joker;

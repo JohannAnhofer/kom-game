@@ -9,6 +9,7 @@ class TarockCard extends TableCard {
   const TarockCard._(super.id, this.suit, this.strength);
 
   /// [Suit.none] bei den Tarock.
+  @override
   final Suit suit;
 
   /// Höher schlägt niedriger, aber nur innerhalb einer Farbe oder der Tarock:

@@ -210,11 +210,15 @@ class TableView extends StatelessWidget {
   static const _seatEdge = 76.0;
 
   /// Tischseite von [player]: 0 unten, 1 links, 2 oben, 3 rechts.
-  int _side(int player) => switch (game.playerCount) {
-    2 => player * 2,
-    3 when player == 2 => 3,
-    _ => player,
+  int _side(int player) => switch ((game.playerCount, _seatOf(player))) {
+    (2, final seat) => seat * 2,
+    (3, 2) => 3,
+    (_, final seat) => seat,
   };
+
+  /// Der wievielte im Uhrzeigersinn [player] ist, siehe
+  /// [CardTableController.seating].
+  int _seatOf(int player) => game.seating.indexOf(player);
 
   /// Abstand der Karten oben und unten von der Mitte, wenn sie im Kreuz
   /// liegen; `null`, wenn der Tisch dafür zu niedrig ist.

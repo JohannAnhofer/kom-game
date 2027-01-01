@@ -5,7 +5,7 @@ import 'trick_table_controller.dart';
 import 'widgets/playing_card.dart' show suitName;
 
 /// Ein Tisch mit Knock-out-Whist.
-class KnockoutController extends TrickTableController<KnockoutSnapshot>
+class KnockoutController extends TrickTableController<KnockoutSnapshot, Card>
     with WhistTricks {
   KnockoutController({
     required super.first,
