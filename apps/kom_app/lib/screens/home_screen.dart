@@ -272,7 +272,7 @@ class SetupForm extends StatelessWidget {
               label: tr('Spiel', 'Game'),
               values: GameKind.values,
               text: (g) => g.label,
-              perRow: 2,
+              perRow: 3,
               selected: settings.game,
               onChanged: (g) => settings.game = g,
             ),
