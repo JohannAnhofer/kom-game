@@ -48,6 +48,8 @@ class TarockSnapshot implements MatchSnapshot {
             TarockGaveUp() => TarockGaveUp(turned(e.player)),
             TarockDiscarded() => TarockDiscarded(turned(e.player), e.cards),
             TarockPlayed() => TarockPlayed(turned(e.player), e.card),
+            TarockOpened() =>
+              TarockOpened(turned(e.player), turnedList(e.hands)),
             TarockTrickWon() => TarockTrickWon(turned(e.player)),
             TarockCounted() => TarockCounted(e.result.turned(turned)),
           },
@@ -88,6 +90,9 @@ class TarockSnapshot implements MatchSnapshot {
                   TarockDiscarded(p, _cards(cards)),
                 ['play', final int p, final int id] =>
                   TarockPlayed(p, tarockDeck[id]),
+                ['open', final int p, final List hands]
+                    when hands.length == tarockPlayers =>
+                  TarockOpened(p, [for (final h in hands) _cards(h as List)]),
                 ['trick', final int p] => TarockTrickWon(p),
                 ['count', final Map result] =>
                   TarockCounted(TarockResult.fromJson(result.cast())),
@@ -139,6 +144,11 @@ class TarockSnapshot implements MatchSnapshot {
             TarockGaveUp() => ['giveUp', e.player],
             TarockDiscarded() => ['discard', e.player, ids(e.cards)],
             TarockPlayed() => ['play', e.player, e.card.id],
+            TarockOpened() => [
+                'open',
+                e.player,
+                [for (final h in e.hands) ids(h)],
+              ],
             TarockTrickWon() => ['trick', e.player],
             TarockCounted() => ['count', e.result.toJson()],
           },

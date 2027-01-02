@@ -82,7 +82,7 @@ class TableView extends StatelessWidget {
             for (final p in game.seating) _side(p): places[p]!,
           }),
         };
-        final cardWidth =
+        var cardWidth =
             rows?.cardWidth ??
             [
               (size.shortestSide * 0.21).clamp(46.0, 110.0),
@@ -97,6 +97,13 @@ class TableView extends StatelessWidget {
               // Mehr Karten brauchen auch über- und nebeneinander mehr Platz.
               if (apart && game.playerCount > 4) size.height * 0.16 + 14,
             ].reduce(min);
+        if (rows == null &&
+            apart &&
+            game.playerCount == 4 &&
+            _crossHeight(inner, centre, cardWidth) == null) {
+          // Nebeneinander müssen alle vier zwischen die seitlichen Plätze.
+          cardWidth = min(cardWidth, (size.width - 2 * _seatEdge) / 4.3);
+        }
         // Bis zu drei ältere Kombinationen schauen oben heraus. Auf niedrigen
         // Tischen rücken sie zusammen, statt unter den oberen Platz zu geraten.
         final above =

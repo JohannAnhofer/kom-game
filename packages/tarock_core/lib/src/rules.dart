@@ -46,11 +46,40 @@ enum TarockContract {
   /// Allein mit dem ganzen Talon; verloren zählt es doppelt.
   sechserdreier('Sechserdreier', 4, exchange: tarockTalon, forehandOnly: true),
 
+  /// Allein genau einen Stich machen.
+  piccolo('Piccolo', 2, solo: true, negative: true, goal: 1),
+
+  /// Allein keinen Stich machen.
+  bettler('Bettler', 2, solo: true, negative: true, goal: 0),
+
   /// Ein Rufer ohne Talon.
   solorufer('Solorufer', 2, calls: true, solo: true),
 
   /// Allein mit einer Hälfte des Talons.
   dreier('Dreier', 4, exchange: tarockHalf),
+
+  /// Allein ohne Talon, und Tarock sticht die Farben nicht.
+  farbensolo('Farbensolo', 5, solo: true, suitsOnly: true),
+
+  /// Wie [piccolo], aber ab dem zweiten Stich liegen alle Hände offen.
+  piccoloOuvert(
+    'Piccolo ouvert',
+    6,
+    solo: true,
+    negative: true,
+    goal: 1,
+    open: true,
+  ),
+
+  /// Wie [bettler], aber ab dem zweiten Stich liegen alle Hände offen.
+  bettlerOuvert(
+    'Bettler ouvert',
+    7,
+    solo: true,
+    negative: true,
+    goal: 0,
+    open: true,
+  ),
 
   /// Allein ohne Talon.
   solodreier('Solodreier', 8, solo: true);
@@ -63,6 +92,9 @@ enum TarockContract {
     this.forehandOnly = false,
     this.solo = false,
     this.negative = false,
+    this.goal,
+    this.open = false,
+    this.suitsOnly = false,
   });
 
   /// Die Spiele heißen in allen Sprachen gleich.
@@ -85,6 +117,27 @@ enum TarockContract {
 
   /// Es gilt Stichzwang, und der Pagat bleibt bis zuletzt.
   final bool negative;
+
+  /// So viele Stiche muss der Spieler genau machen; `null`, wenn die
+  /// Kartenpunkte zählen.
+  final int? goal;
+
+  /// Ob alle ihre Karten auflegen, sobald die erste zum zweiten Stich liegt.
+  final bool open;
+
+  /// Tarock sticht die Farben nicht und darf erst angespielt werden, wenn man
+  /// sonst nichts mehr hat.
+  final bool suitsOnly;
+
+  /// Ob es einen Spieler gibt, gegen den die anderen spielen. Beim Trischaken
+  /// spielt jeder für sich.
+  bool get hasDeclarer => this != trischaken;
+
+  /// Wenn es um Stiche geht, spielt der Spieler aus, sonst die Vorhand.
+  bool get declarerLeads => goal != null;
+
+  /// Ob das Spiel mit [tricks] Stichen des Spielers schon verloren ist.
+  bool isLostWith(int tricks) => goal != null && tricks > goal!;
 
   /// Punkte je Gegner, wenn das Spiel verloren geht.
   int get lostValue => this == sechserdreier ? 2 * value : value;
@@ -130,30 +183,35 @@ int tarockThirds(Iterable<TarockCard> cards) =>
 int tarockPoints(int thirds) => (thirds + 1) ~/ 3;
 
 /// Ob [card] die bisher beste Karte [best] sticht.
-bool tarockBeats(TarockCard card, TarockCard best) =>
-    card.suit == best.suit ? card.strength > best.strength : card.isTarock;
+bool tarockBeats(TarockCard card, TarockCard best, {bool suitsOnly = false}) =>
+    card.suit == best.suit
+        ? card.strength > best.strength
+        : card.isTarock && !suitsOnly;
 
 /// Index der Karte, die den [trick] gerade gewinnt. Liegen Pagat, Mond und
-/// Sküs beisammen, sticht der Pagat (Kaiserstich).
-int tarockWinner(List<TarockCard> trick) {
-  if (trick.where((c) => c.isTrull).length == 3) {
+/// Sküs beisammen, sticht der Pagat (Kaiserstich). Mit [suitsOnly] sticht Tarock
+/// nur, wenn es angespielt ist.
+int tarockWinner(List<TarockCard> trick, {bool suitsOnly = false}) {
+  if (trick.where((c) => c.isTrull).length == 3 &&
+      (!suitsOnly || trick.first.isTarock)) {
     return trick.indexWhere((c) => c.isPagat);
   }
   var best = 0;
   for (var i = 1; i < trick.length; i++) {
-    if (tarockBeats(trick[i], trick[best])) best = i;
+    if (tarockBeats(trick[i], trick[best], suitsOnly: suitsOnly)) best = i;
   }
   return best;
 }
 
 /// Erlaubte Karten: Farbe bedienen, sonst Tarock, sonst beliebig. Bei einem
-/// [negative]n Spiel muss man außerdem stechen, wenn es geht, und den Pagat als
-/// letztes Tarock behalten.
+/// negativen Spiel muss man außerdem stechen, wenn es geht, und den Pagat als
+/// letztes Tarock behalten. Beim Farbensolo spielt man Tarock erst an, wenn
+/// keine Farbe mehr da ist.
 List<TarockCard> tarockLegal(
   List<TarockCard> hand,
-  List<TarockCard> trick, {
-  bool negative = false,
-}) {
+  List<TarockCard> trick,
+  TarockContract contract,
+) {
   var cards = hand;
   if (trick.isNotEmpty) {
     for (final suit in [trick.first.suit, Suit.none]) {
@@ -165,8 +223,13 @@ List<TarockCard> tarockLegal(
       cards = same;
       break;
     }
+  } else if (contract.suitsOnly && !hand.every((c) => c.isTarock)) {
+    return [
+      for (final c in hand)
+        if (!c.isTarock) c,
+    ];
   }
-  if (!negative) return List.of(cards);
+  if (!contract.negative) return List.of(cards);
   if (hand.where((c) => c.isTarock).length > 1) {
     cards = [
       for (final c in cards)

@@ -70,6 +70,8 @@ RoundLog _tarockLog(core.TarockSnapshot table, String Function(int) nameOf) {
                   tr('ist der Partner', 'is the partner'),
                 ),
         );
+      case core.TarockOpened():
+        log.remark(tr('Alle legen auf', 'All hands are laid open'));
       case core.TarockTrickWon():
         log.win(p);
       case core.TarockCounted(:final result):
@@ -89,13 +91,13 @@ RoundLog _tarockLog(core.TarockSnapshot table, String Function(int) nameOf) {
     ..summary = contract == null || board.step == core.TarockStep.bid
         ? ''
         : [
-            contract.negative
-                ? contract.label
-                : '${contract.label}: '
-                      '${[board.declarer!, ?board.partner].map(nameOf).join(tr(' und ', ' and '))}',
+            contract.hasDeclarer
+                ? '${contract.label}: '
+                      '${[board.declarer!, ?board.partner].map(nameOf).join(tr(' und ', ' and '))}'
+                : contract.label,
             if (board.calledKing case final king?)
               tr('Gerufen: ${cardName(king)}', 'Called: ${cardName(king)}'),
-            if (result != null && !contract.negative)
+            if (result != null && contract.hasDeclarer)
               result.won ? tr('Gewonnen', 'Won') : tr('Verloren', 'Lost'),
           ].join('. ');
 }

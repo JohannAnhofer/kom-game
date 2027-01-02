@@ -71,6 +71,7 @@ Duration tarockShowTime(TarockEvent event) => Duration(
         TarockGaveUp() => 1500,
         TarockDiscarded(:final cards) => cards.isEmpty ? 400 : 1800,
         TarockPlayed() => 520,
+        TarockOpened() => 1500,
         TarockTrickWon() => 1500,
         TarockCounted() => 0,
       },

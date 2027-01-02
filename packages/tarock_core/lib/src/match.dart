@@ -190,7 +190,7 @@ class TarockMatch implements CardMatch {
           ? tarockLegal(
               _hands[board.toMove!],
               [for (final p in board.trick) p.card],
-              negative: board.negative,
+              board.contract!,
             )
           : const [];
 
@@ -201,11 +201,19 @@ class TarockMatch implements CardMatch {
     }
     _hands[player].remove(card);
     _add(TarockPlayed(player, card));
+    if (board.contract!.open &&
+        board.tricks.length == 1 &&
+        board.trick.length == 1) {
+      _add(TarockOpened(
+        board.declarer!,
+        [for (final h in _hands) tarockSorted(h)],
+      ));
+    }
     if (board.toMove != null) return;
     _add(TarockTrickWon(board.winning!.player));
     if (board.step != TarockStep.done) return;
     _finish(
-      board.negative
+      !board.contract!.hasDeclarer
           ? countTrischaken(
               forehand: board.forehand,
               tricks: board.tricks,
