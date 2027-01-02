@@ -57,6 +57,14 @@ class TarockPlayed extends TarockEvent {
   final TarockCard card;
 }
 
+/// Alle legen ihre Karten auf, siehe [TarockContract.open].
+class TarockOpened extends TarockEvent {
+  const TarockOpened(super.player, this.hands);
+
+  /// Die Hände nach Plätzen.
+  final List<List<TarockCard>> hands;
+}
+
 class TarockTrickWon extends TarockEvent {
   const TarockTrickWon(super.player);
 }
@@ -125,6 +133,9 @@ class TarockBoard {
   /// Der laufende Stich.
   final List<TarockPlayed> trick = [];
 
+  /// Was jeder noch auf der Hand hat, sobald alle aufgelegt haben.
+  List<List<TarockCard>>? open;
+
   /// Wer den gerufenen König hatte, sobald er gefallen ist.
   int? partner;
 
@@ -134,8 +145,6 @@ class TarockBoard {
   TarockResult? result;
 
   TarockCard? get calledKing => called == null ? null : tarockCard(called!, 8);
-
-  bool get negative => contract?.negative ?? false;
 
   /// Ob der gerufene König im offenen Talon liegt.
   bool get kingInTalon => calledKing != null && talon.contains(calledKing);
@@ -152,7 +161,10 @@ class TarockBoard {
   /// Wer den Stich gerade gewinnt.
   TarockPlayed? get winning => trick.isEmpty
       ? null
-      : trick[tarockWinner([for (final p in trick) p.card])];
+      : trick[tarockWinner(
+          [for (final p in trick) p.card],
+          suitsOnly: contract!.suitsOnly,
+        )];
 
   /// Was der Spieler am Zug bieten darf; `null` heißt „Weiter“.
   List<TarockContract?> get options =>
@@ -208,18 +220,23 @@ class TarockBoard {
         _startPlay();
       case TarockPlayed(:final card):
         trick.add(event);
+        open?[p].remove(card);
         if (card == calledKing) {
           partnerKnown = true;
           if (p != declarer) partner = p;
         }
         toMove = trick.length < tarockPlayers ? (p + 1) % tarockPlayers : null;
+      case TarockOpened(:final hands):
+        open = [for (final h in hands) List.of(h)];
       case TarockTrickWon():
         tricks.add((
           cards: [for (final t in trick) (t.player, t.card)],
           winner: p,
         ));
         trick.clear();
-        toMove = tricks.length < tarockTricks ? p : null;
+        final over = tricks.length == tarockTricks ||
+            contract!.isLostWith(tricksOf(declarer!));
+        toMove = over ? null : p;
         if (toMove == null) step = TarockStep.done;
       case TarockCounted(result: final counted):
         result = counted;
@@ -271,6 +288,6 @@ class TarockBoard {
 
   void _startPlay() {
     step = TarockStep.play;
-    toMove = forehand;
+    toMove = contract!.declarerLeads ? declarer : forehand;
   }
 }

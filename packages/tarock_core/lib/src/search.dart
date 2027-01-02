@@ -8,6 +8,7 @@ import 'moves.dart';
 import 'result.dart';
 import 'rules.dart';
 import 'sim.dart';
+import 'solver.dart';
 import 'view.dart';
 
 /// Verteilt die unbekannten Karten immer wieder zufällig und spielt jede
@@ -29,16 +30,21 @@ class TarockSearch implements MoveSearch<TarockMove> {
   late final List<_Option> _options;
   late final List<double> _sums;
 
+  /// Liegt alles offen, wird jede Karte genau einmal nachgerechnet, in jedem
+  /// Schritt eine: Das dauert länger als eine Verteilung auszuspielen.
+  bool get _exact => view.board.open != null;
+
   @override
-  bool get isDone => _options.length < 2 || _done >= deals;
+  bool get isDone =>
+      _options.length < 2 || _done >= (_exact ? _options.length : deals);
 
   @override
   void step() {
-    _done++;
     final deal = _Deal(view, _random);
     for (final (i, option) in _options.indexed) {
-      _sums[i] += option.value(deal);
+      if (!_exact || i == _done) _sums[i] += option.value(deal);
     }
+    _done++;
   }
 
   @override
@@ -61,6 +67,15 @@ class _Option {
 /// Erst ab diesem erwarteten Gewinn bietet die KI, statt zu passen.
 const double _courage = 0.3;
 
+/// Spiele um Stiche gehen ganz oder gar nicht. Deshalb irrt sich die Schätzung
+/// bei ihnen öfter, und sie müssen um diesen Teil ihres Werts besser aussehen.
+const double _doubt = 0.6;
+
+/// Mit so vielen Karten rechnet die KI ein offenes Spiel höchstens nach, beim
+/// Bieten und beim Ausspielen.
+const int _bidBudget = 4000;
+const int _playBudget = 60000;
+
 List<_Option> _optionsOf(TarockView view) {
   final me = view.seat;
   final board = view.board;
@@ -74,7 +89,10 @@ List<_Option> _optionsOf(TarockView view) {
             TarockMove.bid(c),
             c == null
                 ? (_) => _courage
-                : (deal) => deal.playContract(c, me, hand),
+                : c.goal == null
+                    ? (deal) => deal.playContract(c, me, hand)
+                    : (deal) =>
+                        deal.playContract(c, me, hand) - c.value * _doubt,
           ),
       ];
     case TarockStep.callKing:
@@ -112,6 +130,16 @@ List<_Option> _optionsOf(TarockView view) {
       ];
     case TarockStep.play || TarockStep.done:
       final start = TarockSim.fromView(view);
+      if (board.open != null) {
+        final usual = start.choose();
+        return [
+          for (final c in view.legal)
+            _Option(
+              TarockMove.play(c),
+              (deal) => deal.playOpen(start, c) + (c.id == usual ? 0.01 : 0),
+            ),
+        ];
+      }
       return [
         for (final c in view.legal)
           _Option(TarockMove.play(c), (deal) => deal.playCard(start, c)),
@@ -213,6 +241,7 @@ class _Deal {
       for (final t in board.tricks)
         for (final (_, card) in t.cards) card,
       for (final t in board.trick) t.card,
+      for (final h in board.open ?? const <List<TarockCard>>[]) ...h,
     };
     final unknown = [
       for (final c in tarockDeck)
@@ -234,6 +263,14 @@ class _Deal {
         ? !laidAway || !c.isTarock && !c.isKing
         : sim == null || !sim.isVoid(place, c.id);
 
+    // Liegt alles offen, ist nur der Talon unbekannt.
+    if (board.open case final open?) {
+      hands = [
+        for (final (p, h) in open.indexed) p == view.seat ? [] : h,
+      ];
+      hidden = unknown;
+      return;
+    }
     for (var attempt = 0; attempt < 30; attempt++) {
       final left = [...room, away];
       hands = List.generate(tarockPlayers, (_) => []);
@@ -335,14 +372,40 @@ class _Deal {
     final sim = TarockSim(
       contract: contract,
       declarer: declarer,
-      toMove: view.board.forehand,
+      toMove: contract.declarerLeads ? declarer : view.board.forehand,
       called: king?.id ?? -1,
     );
     for (final c in hand) {
       if (!away.contains(c)) sim.give(declarer, c.id);
     }
     _giveOthers(sim);
+    if (contract.open) {
+      // Den ersten Stich spielen alle noch verdeckt.
+      while (sim.tricksDone == 0) {
+        sim.play(sim.choose());
+      }
+      if (TarockSolver(sim, budget: _bidBudget).solve() case final wins?) {
+        return _openValue(contract, declarer, wins);
+      }
+    }
     return _finish(sim, left, away);
+  }
+
+  /// Was ein offenes Spiel bringt, das der Spieler gewinnt oder verliert.
+  double _openValue(TarockContract contract, int declarer, bool wins) =>
+      (view.seat == declarer ? 3.0 : -1.0) *
+      (wins ? contract.value : -contract.lostValue);
+
+  /// Wie [playCard], wenn alle Karten offen liegen. Ohne sicheres Ergebnis
+  /// zählt halb, wie es nach Faustregeln ausgeht.
+  double playOpen(TarockSim start, TarockCard card) {
+    final sim = start.copy();
+    _giveOthers(sim);
+    sim.play(card.id);
+    return switch (TarockSolver(sim, budget: _playBudget).solve()) {
+      final wins? => _openValue(sim.contract, sim.declarer, wins),
+      null => _finish(sim, hidden, const []) / 2,
+    };
   }
 
   /// Spielt ab [start] weiter, nachdem der Spieler am Zug [card] gelegt hat.
@@ -381,10 +444,10 @@ class _Deal {
         if (p != sim.declarer && sim.holds(p, sim.called)) partner = p;
       }
     }
-    while (sim.tricksDone < tarockTricks) {
+    while (!sim.isOver) {
       sim.play(sim.choose());
     }
-    if (sim.contract.negative) {
+    if (!sim.contract.hasDeclarer) {
       final result = countTrischaken(
         forehand: sim.declarer,
         tricks: sim.tricks,
@@ -401,6 +464,7 @@ class _Deal {
       talon: talon,
       discards: discards,
     );
+    if (sim.contract.goal != null) return result.points[me].toDouble();
     // Ein klarer Sieg ist etwas besser als ein knapper, denn die anderen
     // spielen vielleicht geschickter.
     return result.points[me] +

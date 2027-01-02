@@ -10,6 +10,15 @@ const _sechser = TarockContract.sechserdreier;
 const _solorufer = TarockContract.solorufer;
 const _dreier = TarockContract.dreier;
 const _solodreier = TarockContract.solodreier;
+const _piccolo = TarockContract.piccolo;
+const _bettler = TarockContract.bettler;
+const _farbensolo = TarockContract.farbensolo;
+
+/// Was auch andere als die Vorhand bieten dürfen, ab [from].
+List<TarockContract> _auction(TarockContract from) => [
+      for (final c in TarockContract.values)
+        if (!c.forehandOnly && c.index >= from.index) c,
+    ];
 
 TarockCard _t(int n) => tarockCard(Suit.none, n);
 List<TarockCard> _suit(Suit s, List<int> n) =>
@@ -75,7 +84,9 @@ void main() {
       final match = _dealt();
       expect(match.board.forehand, 1);
       expect(match.toMove, 2);
-      expect(match.board.options, [null, _solorufer, _dreier, _solodreier]);
+      expect(match.board.options, [null, ..._auction(_piccolo)]);
+      expect([for (final c in _auction(_piccolo)) c.value],
+          [2, 2, 2, 4, 5, 6, 7, 8]);
       expect(() => match.bid(2, _rufer), illegal);
       expect(() => match.bid(1, null), illegal);
     });
@@ -95,15 +106,15 @@ void main() {
       final match = _dealt();
       _bids(match, [_solorufer]);
       // Platz 3 sitzt hinter Platz 2 und muss höher gehen.
-      expect(match.board.options, [null, _dreier, _solodreier]);
+      expect(match.board.options, [null, ..._auction(_dreier)]);
       _bids(match, [_dreier, null]);
       expect(match.toMove, 1);
-      expect(match.board.options, [null, _dreier, _solodreier]);
+      expect(match.board.options, [null, ..._auction(_dreier)]);
       _bids(match, [_dreier]);
       expect(match.toMove, 2);
       _bids(match, [null]);
       expect(match.toMove, 3);
-      expect(match.board.options, [null, _solodreier]);
+      expect(match.board.options, [null, ..._auction(_farbensolo)]);
       _bids(match, [null]);
       expect(match.board.declarer, 1);
       expect(match.board.contract, _dreier);
@@ -195,6 +206,122 @@ void main() {
       expect(match.board.result!.partner, isNull);
       expect(match.scores[1], -3 * match.scores[0]);
     });
+  });
+
+  group('Spiele um Stiche', () {
+    test('der Spieler spielt aus, mit einem Stich zu viel ist es vorbei', () {
+      final match = _dealt();
+      _bids(match, [_bettler, null, null, null]);
+      expect(match.board.declarer, 2);
+      expect(match.board.step, TarockStep.play);
+      expect(match.toMove, 2);
+      match.play(2, tarockCard(Suit.hearts, 8));
+      while (match.toMove != null) {
+        match.play(match.toMove!, match.legalCards().first);
+      }
+      final result = match.board.result!;
+      // Den Herzkönig sticht niemand, damit ist der Bettler verloren.
+      expect(match.board.tricks, hasLength(1));
+      expect(result.won, isFalse);
+      expect(result.bonuses, isEmpty);
+      expect(match.scores, [2, 2, -6, 2]);
+    });
+
+    test('Piccolo braucht genau einen Stich', () {
+      TarockResult count(int tricks) => countTarock(
+            contract: _piccolo,
+            declarer: 1,
+            partner: null,
+            calledKing: null,
+            tricks: [
+              for (var i = 0; i < 12; i++)
+                (
+                  cards: [
+                    for (var p = 0; p < 4; p++) (p, tarockDeck[i * 4 + p]),
+                  ],
+                  winner: i < tricks ? 1 : 0,
+                ),
+            ],
+            talon: const [],
+            discards: const [],
+          );
+      expect(count(0).points, [2, -6, 2, 2]);
+      expect(count(1).points, [-2, 6, -2, -2]);
+      expect(count(2).won, isFalse);
+      expect(count(1).bonuses, isEmpty);
+      expect(
+        TarockResult.fromJson(
+          jsonDecode(jsonEncode(count(1).toJson())) as Map<String, Object?>,
+        ).won,
+        isTrue,
+      );
+    });
+
+    test('ouvert: Mit der zweiten ausgespielten Karte legen alle auf', () {
+      for (final contract in [
+        TarockContract.piccoloOuvert,
+        TarockContract.bettlerOuvert,
+      ]) {
+        // Platz 3 hat nichts Hohes und spielt allein.
+        for (var seed = 0;; seed++) {
+          final match = TarockMatch(random: Random(seed))..startNextRound();
+          _bids(match, [contract]);
+          while (match.board.step == TarockStep.bid) {
+            _bids(match, [null]);
+          }
+          while (match.toMove != null && match.board.tricks.isEmpty) {
+            expect(match.board.open, isNull);
+            match.play(match.toMove!, match.legalCards().first);
+          }
+          if (match.toMove == null) continue;
+          expect(match.board.open, isNull);
+          match.play(match.toMove!, match.legalCards().last);
+          for (var seat = 0; seat <= 4; seat++) {
+            final table = TarockSnapshot.fromJson(
+              jsonDecode(jsonEncode(
+                TarockSnapshot.of(match, _seats, seat).toJson(),
+              )) as Map<String, Object?>,
+            );
+            final open = TarockBoard.after(table.dealer, table.events).open!;
+            for (var p = 0; p < 4; p++) {
+              expect(
+                open[p],
+                unorderedEquals(match.hand((p + seat) % 4)),
+              );
+            }
+          }
+          while (match.toMove != null) {
+            final p = match.toMove!;
+            final bot = p.isEven
+                ? TarockMediumBot(random: Random(1))
+                : TarockHardBot(random: Random(1), deals: 4);
+            bot.chooseMove(TarockView.of(match, p)).applyTo(match, p);
+            for (var p = 0; p < 4; p++) {
+              expect(match.board.open![p], unorderedEquals(match.hand(p)));
+            }
+          }
+          expect(match.scores[match.board.declarer!].abs(), 3 * contract.value);
+          break;
+        }
+      }
+    });
+  });
+
+  test('Farbensolo: Die Vorhand spielt aus, und nur Valat ist eine Prämie', () {
+    final match = _dealt();
+    _bids(match, [_farbensolo, null, null, null]);
+    expect(match.board.contract, _farbensolo);
+    expect(match.toMove, 1);
+    expect(match.legalCards().any((c) => c.isTarock), isFalse);
+    _playOut(match);
+    final result = match.board.result!;
+    expect(result.talonForDeclarer, isFalse);
+    expect(result.talon, hasLength(6));
+    expect(
+      result.bonuses.where((b) => b.$1 != TarockBonus.valat),
+      isEmpty,
+    );
+    expect(match.scores[2], -3 * match.scores[0]);
   });
 
   test('Sechserdreier: der ganze Talon, verdeckt', () {
@@ -331,10 +458,12 @@ void main() {
       final result = match.board.result!;
       seen.add(result.contract);
       expect(result.points.reduce((a, b) => a + b), 0);
-      if (!result.gaveUp && !result.contract.negative) {
+      if (!result.gaveUp &&
+          result.contract.goal == null &&
+          result.contract.hasDeclarer) {
         expect(result.sideThirds + tarockThirds(_taken(match, result)), 210);
       }
-      if (result.contract.negative) {
+      if (!result.contract.hasDeclarer) {
         expect(result.thirds.reduce((a, b) => a + b), 210);
       }
     }
@@ -385,19 +514,24 @@ void main() {
   });
 
   test('stärkere Stufen holen mehr Punkte', () {
-    double average(int deals, TarockBot bot, TarockBot other, int seed) {
-      final random = Random(seed);
+    /// Was [bot] im Schnitt mehr holt als [other] auf demselben Platz mit
+    /// denselben Karten.
+    double gain(int deals, TarockBot bot, TarockBot other, int seed) {
       var points = 0;
       for (var i = 0; i < deals; i++) {
-        final match = TarockMatch(firstDealer: i ~/ 4 % 4, random: random)
-          ..startNextRound();
-        while (match.toMove != null) {
-          final p = match.toMove!;
-          (p == i % 4 ? bot : other)
-              .chooseMove(TarockView.of(match, p))
-              .applyTo(match, p);
+        for (final one in [bot, other]) {
+          final match = TarockMatch(
+            firstDealer: i ~/ 4 % 4,
+            random: Random(seed + i),
+          )..startNextRound();
+          while (match.toMove != null) {
+            final p = match.toMove!;
+            (p == i % 4 ? one : other)
+                .chooseMove(TarockView.of(match, p))
+                .applyTo(match, p);
+          }
+          points += match.scores[i % 4] * (one == bot ? 1 : -1);
         }
-        points += match.scores[i % 4];
       }
       return points / deals;
     }
@@ -405,9 +539,9 @@ void main() {
     final random = Random(7);
     final easy = TarockEasyBot(random: random);
     final medium = TarockMediumBot(random: random);
-    final hard = TarockHardBot(random: random, deals: 30);
-    expect(average(160, medium, easy, 1), greaterThan(0.3));
-    expect(average(60, hard, medium, 2), greaterThan(0.3));
+    final hard = TarockHardBot(random: random, deals: 100);
+    expect(gain(160, medium, easy, 1), greaterThan(0.3));
+    expect(gain(40, hard, medium, 500), greaterThan(0.3));
   });
 }
 

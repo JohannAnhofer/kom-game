@@ -15,6 +15,7 @@ class TarockResult {
     this.bonuses = const [],
     this.talon = const [],
     this.discards = const [],
+    this.tricks = 0,
     this.gaveUp = false,
   });
 
@@ -41,6 +42,9 @@ class TarockResult {
   final List<TarockCard> talon;
   final List<TarockCard> discards;
 
+  /// Wie viele Stiche der Spieler allein gemacht hat.
+  final int tricks;
+
   /// Der Spieler hat nach dem Aufdecken des Talons aufgegeben.
   final bool gaveUp;
 
@@ -62,7 +66,12 @@ class TarockResult {
       contract == TarockContract.solorufer && talon.contains(calledKing);
 
   /// Ob der Spieler gewonnen hat. Beim Trischaken ohne Bedeutung.
-  bool get won => !gaveUp && sideThirds >= tarockNeeded;
+  bool get won =>
+      !gaveUp &&
+      switch (contract.goal) {
+        final goal? => tricks == goal,
+        null => sideThirds >= tarockNeeded,
+      };
 
   TarockResult turned(int Function(int) turn) {
     List<int> list(List<int> old) {
@@ -83,6 +92,7 @@ class TarockResult {
       bonuses: bonuses,
       talon: talon,
       discards: discards,
+      tricks: tricks,
       gaveUp: gaveUp,
     );
   }
@@ -108,6 +118,7 @@ class TarockResult {
         discards: [
           for (final id in json['discards']! as List) tarockDeck[id as int],
         ],
+        tricks: json['tricks']! as int,
         gaveUp: json['gaveUp']! as bool,
       );
 
@@ -123,6 +134,7 @@ class TarockResult {
         ],
         'talon': [for (final c in talon) c.id],
         'discards': [for (final c in discards) c.id],
+        'tricks': tricks,
         'gaveUp': gaveUp,
       };
 }
@@ -130,7 +142,8 @@ class TarockResult {
 /// Ein fertiger Stich: wer was gelegt hat und wem er gehört.
 typedef TarockTrick = ({List<(int, TarockCard)> cards, int winner});
 
-/// Zählt eine Runde mit Spieler und Gegnern.
+/// Zählt eine Runde mit Spieler und Gegnern. Geht es um die Zahl der Stiche,
+/// kann sie schon vor dem letzten vorbei sein.
 TarockResult countTarock({
   required TarockContract contract,
   required int declarer,
@@ -155,6 +168,7 @@ TarockResult countTarock({
         bonuses: bonuses,
         talon: talon,
         discards: discards,
+        tricks: tricks.where((t) => t.winner == declarer).length,
       );
 
   final thirds = List.filled(tarockPlayers, 0);
@@ -162,7 +176,9 @@ TarockResult countTarock({
     thirds[trick.winner] += tarockThirds(trick.cards.map((c) => c.$2));
   }
   final sum = result(thirds);
-  final bonuses = _bonuses(sum, tricks);
+  final bonuses = contract.goal == null
+      ? _bonuses(sum, tricks)
+      : const <(TarockBonus, bool)>[];
   var units = sum.won ? contract.value : -contract.lostValue;
   for (final (bonus, forDeclarer) in bonuses) {
     units += (forDeclarer ? 1 : -1) * tarockBonusValue(bonus, contract);
@@ -208,6 +224,13 @@ List<(TarockBonus, bool)> _bonuses(
   TarockResult sum,
   List<TarockTrick> tricks,
 ) {
+  final taken = tricks.where((t) => sum.attacks(t.winner)).length;
+  final valat = [
+    if (taken == tricks.length) (TarockBonus.valat, true),
+    if (taken == 0) (TarockBonus.valat, false),
+  ];
+  // Beim Farbensolo gibt es sonst keine Prämien.
+  if (sum.contract.suitsOnly) return valat;
   final own = <TarockCard>[
     ...sum.discards,
     if (sum.talonForDeclarer) ...sum.talon,
@@ -237,10 +260,7 @@ List<(TarockBonus, bool)> _bonuses(
       result.add((bonus, sum.attacks(player) == made));
     }
   }
-  final taken = tricks.where((t) => sum.attacks(t.winner)).length;
-  if (taken == tricks.length) result.add((TarockBonus.valat, true));
-  if (taken == 0) result.add((TarockBonus.valat, false));
-  return result;
+  return result..addAll(valat);
 }
 
 /// Zählt ein Trischaken. Wer die meisten Punkte hat, zahlt. Der Talon gehört zum

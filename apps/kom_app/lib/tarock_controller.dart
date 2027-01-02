@@ -53,7 +53,7 @@ class TarockController
   Set<TarockCard> get playableCards => switch (task) {
     TarockStep.play => tarockLegal(_hand, [
       for (final p in board.trick) p.card,
-    ], negative: board.negative).toSet(),
+    ], board.contract!).toSet(),
     TarockStep.discard => tarockDiscardable(_hand, _exchange).toSet(),
     // Beim Bieten soll man die Hand in Ruhe ansehen können.
     TarockStep.bid ||
@@ -64,19 +64,21 @@ class TarockController
 
   int get _exchange => board.contract!.exchange;
 
-  /// Tarock sticht jede Farbe.
+  /// Tarock sticht jede Farbe, außer beim Farbensolo.
   @override
-  Suit get trump => Suit.none;
+  Suit? get trump => board.contract?.suitsOnly ?? false ? null : Suit.none;
 
   @override
   TablePlay<TarockCard>? get winning => pile.isEmpty
       ? null
-      : pile[tarockWinner([for (final p in pile) p.cards.single])];
+      : pile[tarockWinner([
+          for (final p in pile) p.cards.single,
+        ], suitsOnly: board.contract!.suitsOnly)];
 
   /// Ob [player] zum Spieler gehört, so weit man es von diesem Platz aus wissen
   /// kann. `null` heißt: noch geheim, oder jeder spielt für sich.
   bool? attacks(int player) {
-    if (board.contract == null || board.negative) return null;
+    if (!(board.contract?.hasDeclarer ?? false)) return null;
     if (player == board.declarer) return true;
     if (board.partnerKnown) return player == board.partner;
     if (watching) return null;
@@ -353,6 +355,12 @@ class TarockController
                   '${nameOf(p)} and ${nameOf(board.declarer!)}: partners',
                 );
           remarkOnTrump(p, card, led: before);
+        });
+      case TarockOpened():
+        addStep(time, () {
+          board.apply(event);
+          makeSound(CardSound.play);
+          message = tr('Alle legen ihre Karten auf', 'All hands are laid open');
         });
       case TarockTrickWon():
         addStep(time - TrickTableController.trickSweepTime, () {

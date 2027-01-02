@@ -74,12 +74,13 @@ class TableCorner extends StatelessWidget {
 
 /// Das Zeichen einer Farbe.
 class SuitIcon extends StatelessWidget {
-  const SuitIcon(this.suit, {super.key});
+  const SuitIcon(this.suit, {super.key, this.size = 26});
   final core.Suit suit;
+  final double size;
 
   @override
   Widget build(BuildContext context) =>
-      CustomPaint(size: const Size.square(26), painter: _SuitPainter(suit));
+      CustomPaint(size: Size.square(size), painter: _SuitPainter(suit));
 }
 
 class _SuitPainter extends CustomPainter {

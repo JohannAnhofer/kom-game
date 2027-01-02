@@ -31,6 +31,6 @@ class TarockView {
   late final List<TarockCard> legal = tarockLegal(
     hand,
     [for (final p in board.trick) p.card],
-    negative: board.negative,
+    board.contract!,
   );
 }

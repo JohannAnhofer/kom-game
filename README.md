@@ -300,8 +300,8 @@ Auch als „German Whist“ bekannt.
 Werte nach den Regeln österreichischer Turniere. Was dort offen bleibt, ist unsere Wahl und mit „(Wahl)“ gekennzeichnet.
 
 - 4 Spieler, 54 Karten, je 12 auf der Hand und 6 im Talon. Gespielt wird gegen den Uhrzeigersinn: Der Nächste sitzt am Bildschirm rechts (`seating`).
-- Rechts vom Geber sitzt die Vorhand, der Spieler nach ihr beginnt zu bieten. Wer näher an der Vorhand sitzt, darf ein Gebot halten, die anderen müssen höher gehen. Passen alle, wählt die Vorhand aus allen sechs Spielen; Rufer, Trischaken und Sechserdreier gibt es nur so. Die Vorhand spielt immer aus (Wahl).
-- Spiele von niedrig nach hoch: Rufer 1, Trischaken 1, Sechserdreier 4 (verloren 8), Solorufer 2, Dreier 4, Solodreier 8.
+- Rechts vom Geber sitzt die Vorhand, der Spieler nach ihr beginnt zu bieten. Wer näher an der Vorhand sitzt, darf ein Gebot halten, die anderen müssen höher gehen. Passen alle, wählt die Vorhand aus allen Spielen; Rufer, Trischaken und Sechserdreier gibt es nur so. Die Vorhand spielt aus (Wahl), außer bei Piccolo und Bettler: Dort beginnt der Spieler.
+- Spiele von niedrig nach hoch: Rufer 1, Trischaken 1, Sechserdreier 4 (verloren 8), Piccolo 2, Bettler 2, Solorufer 2, Dreier 4, Farbensolo 5, Piccolo ouvert 6, Bettler ouvert 7, Solodreier 8.
 - Gezählt wird in Dritteln (`tarockThirds`): 210 im Blatt, der Spieler braucht 107, also 35⅔ Punkte (Wahl).
 - Gerufen werden darf auch der eigene König, dann spielt man allein (Wahl). Wer den gerufenen König hat, steht in keinem Spielstand, bis er fällt. Das gilt auch für Zuschauer und Protokoll.
 - Liegt der gerufene König im offenen Talon, darf der Spieler aufgeben und jedem 1 Punkt zahlen oder allein weiterspielen. Beim Solorufer bleibt der Talon verdeckt; liegt der König darin, ist der Spieler allein, und der Talon zählt für ihn (Wahl).
@@ -309,7 +309,11 @@ Werte nach den Regeln österreichischer Turniere. Was dort offen bleibt, ist uns
 - Farbe bedienen, sonst Tarock, sonst beliebig. Kaiserstich: Liegen Pagat, Mond und Sküs beisammen, sticht der Pagat.
 - Stille Prämien: Trull 1, vier Könige 1, König ultimo 1, Pagat 1, Uhu 2, Kakadu 3, Quapil 4, Valat viermal das Spiel zusätzlich. Ohne Talon (Solorufer, Solodreier) doppelt. Ein verlorener Vogel oder König ultimo zählt für die Gegner (Wahl).
 - Trischaken: Stichzwang, der Pagat bleibt das letzte Tarock, der Talon gehört zum letzten Stich. Wer die meisten Punkte hat, zahlt jedem 1, als Vorhand doppelt, mit mehr als der Hälfte noch einmal doppelt. Gibt es jemanden ohne Stich, bekommt nur der etwas, und zwar dreifach (Wahl).
-- Noch nicht dabei: Piccolo, Bettler, Farbensolo, angesagte Prämien, Besserrufer und Kontra.
+- Piccolo und Bettler: allein genau einen oder keinen Stich, mit Stichzwang, der Pagat bleibt das letzte Tarock. Der Talon bleibt liegen, Prämien gibt es keine. Nur einer spielt, Mitgehen gibt es nicht. Mit einem Stich zu viel ist die Runde sofort vorbei (Wahl).
+- Ouvert: Sobald die erste Karte zum zweiten Stich liegt, legen alle vier auf (`TarockOpened`). Die Hände stehen über dem Tisch.
+- Farbensolo: allein, der Talon gehört den Gegnern. Es gewinnt die höchste Karte der angespielten Farbe. Tarock spielt man erst an, wenn man sonst nichts hat, muss es aber zugeben, wenn die Farbe fehlt. Der Kaiserstich gilt nur bei angespieltem Tarock (Wahl). Als Prämie zählt nur der Valat.
+- KI: Liegen alle Hände offen, rechnen Mittel und Schwer Piccolo und Bettler genau aus (`TarockSolver`), sonst spielen sie mögliche Verteilungen nach Faustregeln durch.
+- Noch nicht dabei: angesagte Prämien, Besserrufer und Kontra.
 
 ## Regeln Kingsrush (Stand 28.12.2026)
 

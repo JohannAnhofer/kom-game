@@ -754,16 +754,20 @@ class RulesScreen extends StatelessWidget {
             'gemacht hat. Die angespielte Farbe muss bedient werden. Wer sie '
             'nicht hat, muss Tarock spielen, und erst wer auch keines hat, '
             'legt eine beliebige Karte. Liegen Pagat, Mond und Sküs in einem '
-            'Stich, gewinnt der Pagat (Kaiserstich). Beim Trischaken muss man '
-            'außerdem stechen, wenn man kann, und der Pagat darf erst als '
-            'letztes Tarock fallen.',
+            'Stich, gewinnt der Pagat (Kaiserstich). Beim Trischaken, Piccolo '
+            'und Bettler muss man außerdem stechen, wenn man kann, und der '
+            'Pagat darf erst als letztes Tarock fallen. Bei Piccolo und '
+            'Bettler spielt der Spieler den ersten Stich an, und die Runde ist '
+            'vorbei, sobald er einen Stich zu viel hat.',
         'Forehand leads to the first trick, after that whoever won the last '
             'one. You have to follow the suit led. Whoever has none of it must '
             'play a tarock, and only whoever has none of those either may play '
             "any card. If Pagat, Mond and Sküs meet in one trick, the Pagat "
-            "wins (the emperor's trick). In Trischaken you also have to beat "
-            'the trick if you can, and the Pagat may only be played as your '
-            'last tarock.',
+            "wins (the emperor's trick). In Trischaken, Piccolo and Bettler "
+            'you also have to beat the trick if you can, and the Pagat may '
+            'only be played as your last tarock. In Piccolo and Bettler the '
+            'declarer leads to the first trick, and the round is over as soon '
+            'as they have taken one trick too many.',
       ),
     ),
     (
@@ -779,7 +783,9 @@ class RulesScreen extends StatelessWidget {
             'Quapil (IIII, ${TarockBonus.quapil.value}) den viertletzten. Geht '
             'es dort schief, bekommen die anderen die Punkte. Im Solorufer und '
             'Solodreier zählen Prämien doppelt. Wer alle Stiche macht '
-            '(Valat), bekommt das Vierfache des Spiels dazu.',
+            '(Valat), bekommt das Vierfache des Spiels dazu. Im Farbensolo '
+            'gibt es nur den Valat, bei Trischaken, Piccolo und Bettler gar '
+            'keine Prämien.',
         'Trull and four kings (${TarockBonus.trull.value} each) go to '
             'whoever has all of them in their tricks. King ultimo '
             '(${TarockBonus.kingUltimo.value}): the called king falls in the '
@@ -790,7 +796,9 @@ class RulesScreen extends StatelessWidget {
             'Quapil (IIII, ${TarockBonus.quapil.value}) the fourth from last. '
             'If it goes wrong there, the others get the points. In a '
             'Solorufer and Solodreier bonuses count double. Whoever takes all '
-            'tricks (Valat) gets four times the game on top.',
+            'tricks (Valat) gets four times the game on top. In a Farbensolo '
+            'only the Valat counts, and in Trischaken, Piccolo and Bettler '
+            'there are no bonuses at all.',
       ),
     ),
     (
@@ -798,12 +806,12 @@ class RulesScreen extends StatelessWidget {
       tr(
         'Zu zweit bekommt oder zahlt jeder Partner die Punkte einmal. Wer '
             'allein spielt, bekommt sie von jedem der drei Gegner oder zahlt '
-            'sie jedem. Ansagen von Prämien, Kontra und weitere Spiele wie '
-            'Piccolo und Bettler kommen später dazu.',
+            'sie jedem. Ansagen von Prämien, Besserrufer und Kontra kommen '
+            'später dazu.',
         'With a partner, each of the two gets or pays the points once. '
             'Whoever plays alone gets them from each of the three opponents '
-            'or pays them to each. Announced bonuses, doubling and further '
-            'games such as Piccolo and Bettler will be added later.',
+            'or pays them to each. Announced bonuses, the Besserrufer and '
+            'doubling will be added later.',
       ),
     ),
   ];

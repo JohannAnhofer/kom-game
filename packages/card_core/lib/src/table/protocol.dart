@@ -5,7 +5,7 @@ import 'taunts.dart';
 
 /// Version der Nachrichten zwischen Tischleitung und Spielern. Bei jeder
 /// unverträglichen Änderung erhöhen.
-const int tableProtocolVersion = 9;
+const int tableProtocolVersion = 10;
 
 /// Längster Name, der am Tisch angezeigt wird.
 const int maxNameLength = 12;

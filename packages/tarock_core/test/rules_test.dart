@@ -27,28 +27,49 @@ void main() {
       expect(tarockWinner([_t(22), _t(1), _t(5), _t(21)]), 1);
       expect(tarockWinner([_t(22), _t(2), _t(5), _t(21)]), 0);
     });
+
+    test('beim Farbensolo sticht Tarock die Farben nicht', () {
+      int winner(List<TarockCard> trick) =>
+          tarockWinner(trick, suitsOnly: true);
+      expect(winner([_s(2), _t(22), _s(5), _h(8)]), 2);
+      expect(winner([_s(2), _t(22), _t(1), _t(21)]), 0);
+      expect(winner([_t(2), _t(7), _h(8), _t(5)]), 1);
+    });
   });
 
   group('Bedienen', () {
     final hand = [_s(1), _s(8), _h(2), _t(1), _t(4), _t(20)];
 
     test('Farbe, sonst Tarock, sonst beliebig', () {
-      expect(tarockLegal(hand, []), hand);
-      expect(tarockLegal(hand, [_s(5)]), [_s(1), _s(8)]);
-      expect(tarockLegal(hand, [_c(5)]), [_t(1), _t(4), _t(20)]);
-      expect(tarockLegal([_s(1), _h(1)], [_t(5)]), [_s(1), _h(1)]);
+      List<TarockCard> legal(List<TarockCard> trick) =>
+          tarockLegal(hand, trick, TarockContract.dreier);
+      expect(tarockLegal(hand, [], TarockContract.dreier), hand);
+      expect(legal([_s(5)]), [_s(1), _s(8)]);
+      expect(legal([_c(5)]), [_t(1), _t(4), _t(20)]);
+      expect(tarockLegal([_s(1), _h(1)], [_t(5)], TarockContract.dreier),
+          [_s(1), _h(1)]);
+    });
+
+    test('beim Farbensolo spielt man Tarock nur zur Not an', () {
+      const contract = TarockContract.farbensolo;
+      expect(tarockLegal(hand, [], contract), [_s(1), _s(8), _h(2)]);
+      expect(tarockLegal([_t(1), _t(4)], [], contract), [_t(1), _t(4)]);
+      // Wer die Farbe nicht hat, muss trotzdem Tarock zugeben.
+      expect(tarockLegal(hand, [_c(5)], contract), [_t(1), _t(4), _t(20)]);
     });
 
     test('beim Trischaken muss man stechen und behält den Pagat', () {
       List<TarockCard> legal(List<TarockCard> trick) =>
-          tarockLegal(hand, trick, negative: true);
+          tarockLegal(hand, trick, TarockContract.trischaken);
       expect(legal([]), isNot(contains(_t(1))));
       expect(legal([_s(5)]), [_s(8)]);
       // Ist schon gestochen, darf es auch die kleine sein.
       expect(legal([_s(5), _t(3)]), [_s(1), _s(8)]);
       expect(legal([_c(5), _t(10)]), [_t(20)]);
       expect(legal([_c(5), _t(21)]), [_t(4), _t(20)]);
-      expect(tarockLegal([_s(1), _t(1)], [_t(5)], negative: true), [_t(1)]);
+      expect(
+          tarockLegal([_s(1), _t(1)], [_t(5)], TarockContract.trischaken), //
+          [_t(1)]);
     });
   });
 

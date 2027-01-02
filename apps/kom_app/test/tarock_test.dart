@@ -358,6 +358,84 @@ void main() {
       await table.close(tester);
     });
 
+    testWidgets('$size: ouvert liegen alle Hände offen', (tester) async {
+      _setSize(tester, size);
+      // Einmal spielt der Mensch selbst, einmal der Platz nach ihm.
+      for (final (seat, contract, name) in [
+        (1, core.TarockContract.bettlerOuvert, 'o1-selbst'),
+        (0, core.TarockContract.piccoloOuvert, 'o2-gegen'),
+      ]) {
+        late _FixedTable table;
+        for (var seed = 1; ; seed++) {
+          table = _FixedTable(seat, seed: seed)..bid([..._pass, contract]);
+          table.playUntil(
+            () =>
+                table.match.board.tricks.length == 1 &&
+                table.match.board.trick.isEmpty,
+          );
+          if (table.match.board.step == core.TarockStep.play) break;
+          table.game.dispose();
+        }
+        await table.show(tester);
+        expect(find.textContaining('Ab dem zweiten Stich'), findsOneWidget);
+        final seats = [
+          for (final s in find.byType(SeatView).evaluate())
+            tester.getCenter(find.byWidget(s.widget)),
+        ];
+        table
+          ..playUntil(
+            () =>
+                table.match.board.open != null && table.match.toMove == seat ||
+                table.match.toMove == null,
+          )
+          ..update();
+        await table.settle(tester);
+        if (!table.game.isRoundOver) {
+          expect(find.textContaining('Ab dem zweiten Stich'), findsNothing);
+          expect(find.bySemanticsLabel(RegExp('^Hand von ')), findsNWidgets(3));
+          // Der Tisch springt beim Auflegen nicht.
+          expect([
+            for (final s in find.byType(SeatView).evaluate())
+              tester.getCenter(find.byWidget(s.widget)),
+          ], seats);
+        }
+        await _shot(tester, name);
+        table
+          ..playUntil(() => false)
+          ..update();
+        for (var i = 0; i < 4; i++) {
+          await table.settle(tester);
+        }
+        expect(find.textContaining(contract.label), findsWidgets);
+        expect(find.textContaining('Augen'), findsNothing);
+        await _shot(tester, '$name-ergebnis');
+        await table.close(tester);
+      }
+    });
+
+    testWidgets('$size: Farbensolo', (tester) async {
+      _setSize(tester, size);
+      final table = _FixedTable(1, seed: 11)
+        ..bid([..._pass, core.TarockContract.farbensolo]);
+      await table.show(tester);
+      expect(table.game.playableCards.any((c) => c.isTarock), isFalse);
+      table
+        ..playUntil(
+          () => table.match.toMove == 1 && table.match.board.trick.length == 3,
+        )
+        ..update();
+      await table.settle(tester);
+      await _shot(tester, 'f1-stich');
+      table
+        ..playUntil(() => false)
+        ..update();
+      await table.settle(tester);
+      await table.settle(tester);
+      expect(find.textContaining('das Farbensolo'), findsOneWidget);
+      await _shot(tester, 'f2-ergebnis');
+      await table.close(tester);
+    });
+
     testWidgets('$size: Sechserdreier, 18 Karten auf der Hand', (tester) async {
       _setSize(tester, size);
       final table = _FixedTable(1, seed: 5)
@@ -455,6 +533,30 @@ void main() {
     expect(find.byType(SeatView), findsNWidgets(4));
     expect(find.textContaining('den Rufer'), findsOneWidget);
     await table.close(tester);
+  });
+
+  testWidgets('beim Zuschauen liegen ouvert alle vier Hände offen', (
+    tester,
+  ) async {
+    for (final size in const [Size(1180, 820), Size(390, 844)]) {
+      _setSize(tester, size);
+      late _FixedTable table;
+      for (var seed = 1; ; seed++) {
+        table = _FixedTable(0, seed: seed, watching: true)
+          ..bid([..._pass, core.TarockContract.bettlerOuvert]);
+        final board = table.match.board;
+        table.playUntil(() => board.open != null && board.trick.length == 3);
+        if (board.trick.isNotEmpty) break;
+        table.game.dispose();
+      }
+      await table.show(tester);
+      for (var i = 0; i < 4; i++) {
+        await table.settle(tester);
+      }
+      await _shot(tester, 'z1-zuschauen');
+      expect(find.bySemanticsLabel(RegExp('^Hand von ')), findsNWidgets(4));
+      await table.close(tester);
+    }
   });
 
   testWidgets('Fortsetzen und eigene Regeln', (tester) async {

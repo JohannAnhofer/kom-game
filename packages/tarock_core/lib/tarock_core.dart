@@ -1,4 +1,4 @@
-/// Spielkern für Tarock. Bisher nur das Blatt mit 54 Karten.
+/// Spielkern für Tarock: das Blatt mit 54 Karten und Königrufen zu viert.
 library;
 
 export 'package:card_core/card_core.dart';

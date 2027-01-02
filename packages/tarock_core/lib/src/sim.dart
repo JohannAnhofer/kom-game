@@ -49,6 +49,9 @@ const double _keepPagat = 1.8;
 const double _danger = 1.5;
 const double _fear = 0.5;
 
+/// Wenn es um die Zahl der Stiche geht: was ein Stich des Spielers wert ist.
+const double _goal = 10;
+
 /// Kompakter Spielstand fürs Ausspielen mit Faustregeln: je Spieler und Gruppe
 /// eine Bitmaske. Die Regeln verwenden nur, was der Spieler am Zug wissen
 /// kann. Im Browser rechnen Bits nur bis 32, deshalb ist jede Gruppe eine
@@ -95,6 +98,14 @@ class TarockSim {
     return sim;
   }
 
+  static const groups = _groups;
+
+  /// Gruppe einer Karte: 0 sind die Tarock, danach kommen die vier Farben.
+  static int groupOf(int id) => _group[id];
+
+  /// Das Bit einer Karte in der Maske ihrer Gruppe.
+  static int bitOf(int id) => _bit[id];
+
   final TarockContract contract;
   final int declarer;
 
@@ -118,6 +129,13 @@ class TarockSim {
   final List<TarockTrick> tricks = [];
   int get tricksDone => tricks.length;
 
+  /// Stiche des Spielers.
+  int declarerTricks = 0;
+
+  /// Ob alles gespielt oder das Spiel schon verloren ist.
+  bool get isOver =>
+      tricks.length == tarockTricks || contract.isLostWith(declarerTricks);
+
   final List<int> trick = [];
   int _led = -1;
   int _best = -1;
@@ -136,6 +154,7 @@ class TarockSim {
     )
       ..shownPartner = shownPartner
       ..aloneKnown = aloneKnown
+      ..declarerTricks = declarerTricks
       .._led = _led
       .._best = _best
       .._winner = _winner
@@ -185,7 +204,7 @@ class TarockSim {
     }
     if (id == _pagat || id == _mond || id == _skues) {
       _trull++;
-      if (_trull == 3) {
+      if (_trull == 3 && (!contract.suitsOnly || _led == 0)) {
         final i = trick.indexOf(_pagat);
         _best = _pagat;
         _winner = i < 0 ? player : (player - trick.length + i) % tarockPlayers;
@@ -205,13 +224,15 @@ class TarockSim {
       ],
       winner: _winner,
     ));
+    if (_winner == declarer) declarerTricks++;
     trick.clear();
     _led = _best = _winner = -1;
     _trickPoints = _trull = 0;
   }
 
-  static bool _beats(int id, int best) =>
-      _group[id] == _group[best] ? _bit[id] > _bit[best] : _group[id] == 0;
+  bool _beats(int id, int best) => _group[id] == _group[best]
+      ? _bit[id] > _bit[best]
+      : _group[id] == 0 && !contract.suitsOnly;
 
   /// Der Spieler am Zug legt die Karte [id].
   void play(int id) {
@@ -242,10 +263,11 @@ class TarockSim {
     // Der Pagat bleibt bei einem negativen Spiel das letzte Tarock.
     if (negative && tarocks & (tarocks - 1) != 0) tarocks &= ~1;
     if (trick.isEmpty) {
-      add(0, tarocks);
       for (var g = 1; g < _groups; g++) {
         add(g, hands[own + g]);
       }
+      // Beim Farbensolo spielt man Tarock nur an, wenn sonst nichts da ist.
+      if (!contract.suitsOnly || result.isEmpty) add(0, tarocks);
       return result;
     }
     final same = _led == 0 ? tarocks : hands[own + _led];
@@ -274,7 +296,7 @@ class TarockSim {
 
   /// 1 für Mitspieler, −1 für Gegner, 0, wenn [me] es noch nicht wissen kann.
   int relation(int me, int other) {
-    if (contract.negative) return -1;
+    if (!contract.hasDeclarer) return -1;
     if (called < 0 || aloneKnown) {
       return me == declarer || other == declarer ? -1 : 1;
     }
@@ -359,6 +381,22 @@ class TarockSim {
     final group = _group[id];
     final points = _points[id];
     final height = _heightOf(id, out);
+    if (contract.goal case final goal?) {
+      // Wie wahrscheinlich der Stich dem Spieler gehört.
+      final his = me == declarer
+          ? (takes ? stays : 0.0)
+          : after > 0 && !trickHas(declarer)
+              ? _chanceToBeat(declarer, best, led, out, unknown, cardsEach)
+              : !takes && _winner == declarer
+                  ? stays
+                  : 0.0;
+      if (me != declarer) {
+        // Kleine Karten braucht man noch, um den Spieler stechen zu lassen.
+        return _goal * his + _danger * height;
+      }
+      return _danger * height +
+          (declarerTricks < goal ? _goal * his : -_goal * his);
+    }
     if (contract.negative) {
       final risk = takes ? stays : 0.0;
       return -risk * (_trickPoints + points + _fear) +
@@ -367,6 +405,11 @@ class TarockSim {
     }
     mine += stays * (takes ? 1 : relations[_winner]);
     var value = mine * (_trickPoints + points - 1);
+    if (contract.suitsOnly && group == 0) {
+      // Sticht nicht, zählt aber: Pagat, Mond und Sküs gehen an die eigene
+      // Seite.
+      return value;
+    }
     if (group == 0) {
       value -= _tarockBase + _tarockCost * height;
       if (id == _pagat) value -= _keepPagat;
@@ -376,6 +419,12 @@ class TarockSim {
     }
     return value;
   }
+
+  /// Ob [player] im laufenden Stich schon gelegt hat.
+  bool trickHas(int player) =>
+      trick.isNotEmpty && (player - _leader) % tarockPlayers < trick.length;
+
+  int get _leader => (toMove - trick.length) % tarockPlayers;
 
   /// Anteil der fremden Karten dieser Gruppe, die [id] schlägt.
   double _heightOf(int id, List<int> out) {
@@ -413,6 +462,10 @@ class TarockSim {
             ? countBits(out[0] & ~((1 << _bit[best] + 1) - 1))
             : countBits(out[0]);
     if (led == 0) return 1 - none(tarocksAbove);
+    if (contract.suitsOnly) {
+      if (isVoid || bestGroup != led) return 0;
+      return 1 - none(countBits(out[led] & ~((1 << _bit[best] + 1) - 1)));
+    }
     final noneLed = isVoid ? 1.0 : none(countBits(out[led]));
     final ruffs = noneLed * (1 - none(tarocksAbove));
     if (bestGroup != led || isVoid) return ruffs;

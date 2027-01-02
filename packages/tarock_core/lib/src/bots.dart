@@ -44,15 +44,17 @@ class TarockMediumBot extends TarockBot {
   final Random _random;
 
   @override
-  TarockSearch? search(TarockView view, {Random? random}) =>
-      view.board.step == TarockStep.play
-          ? null
-          : TarockSearch(view, random: random ?? _random, deals: _deals);
+  TarockSearch? search(TarockView view, {Random? random}) => _byRule(view)
+      ? null
+      : TarockSearch(view, random: random ?? _random, deals: _deals);
 
   @override
-  TarockMove chooseMove(TarockView view) => view.board.step == TarockStep.play
-      ? _ruleOfThumb(view)
-      : _search(view, _random, _deals);
+  TarockMove chooseMove(TarockView view) =>
+      _byRule(view) ? _ruleOfThumb(view) : _search(view, _random, _deals);
+
+  /// Liegen alle Karten offen, rechnet auch diese Stufe nach.
+  static bool _byRule(TarockView view) =>
+      view.board.step == TarockStep.play && view.board.open == null;
 }
 
 /// Stufe „Schwer“: spielt auch jede Karte mit vielen möglichen Verteilungen

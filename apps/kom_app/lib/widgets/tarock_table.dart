@@ -39,6 +39,40 @@ String tarockHint(core.TarockContract contract) => switch (contract) {
     'You play alone, take the whole talon and put six cards away. If you '
         'lose, you pay double.',
   ),
+  core.TarockContract.piccolo => tr(
+    'Du spielst allein, spielst selbst aus und machst genau einen Stich. Alle '
+        'müssen stechen, wenn sie können. Der Talon bleibt liegen.',
+    'You play alone, lead to the first trick yourself and take exactly one '
+        'trick. Everyone has to beat the trick if they can. The talon is not '
+        'used.',
+  ),
+  core.TarockContract.bettler => tr(
+    'Du spielst allein, spielst selbst aus und machst keinen einzigen Stich. '
+        'Alle müssen stechen, wenn sie können. Der Talon bleibt liegen.',
+    'You play alone, lead to the first trick yourself and take not a single '
+        'trick. Everyone has to beat the trick if they can. The talon is not '
+        'used.',
+  ),
+  core.TarockContract.farbensolo => tr(
+    'Du spielst allein und ohne Talon. Tarock sticht die Farben nicht, und '
+        'man spielt es erst an, wenn man nichts anderes mehr hat. Wer die '
+        'Farbe nicht hat, muss trotzdem Tarock zugeben.',
+    'You play alone and without the talon. Tarocks do not beat the suits, and '
+        'you may only lead them when you have nothing else. Whoever is out of '
+        'the suit still has to play a tarock.',
+  ),
+  core.TarockContract.piccoloOuvert => tr(
+    'Ein Piccolo, bei dem alle ihre Karten auflegen, sobald die erste Karte '
+        'zum zweiten Stich liegt.',
+    'A Piccolo in which everyone lays their cards open as soon as the first '
+        'card of the second trick is played.',
+  ),
+  core.TarockContract.bettlerOuvert => tr(
+    'Ein Bettler, bei dem alle ihre Karten auflegen, sobald die erste Karte '
+        'zum zweiten Stich liegt.',
+    'A Bettler in which everyone lays their cards open as soon as the first '
+        'card of the second trick is played.',
+  ),
   core.TarockContract.solorufer => tr(
     'Ein Rufer ohne Talon. Er gehört den Gegnern, außer der gerufene König '
         'liegt darin.',
@@ -70,12 +104,15 @@ class TarockTable extends GameTable<TarockController> {
   /// Das Spiel steht fest.
   bool get _decided => _board.step != core.TarockStep.bid;
 
+  /// Einer spielt allein oder mit Partner gegen die anderen.
+  bool get _hasDeclarer => _board.contract?.hasDeclarer ?? false;
+
   /// „Rufer: Resi und Poldi“.
   String get _running {
     final declarer = _board.declarer!;
-    final who = _board.negative
-        ? ''
-        : ': ${namesOf(game, [declarer, ?_board.partner])}';
+    final who = _hasDeclarer
+        ? ': ${namesOf(game, [declarer, ?_board.partner])}'
+        : '';
     return '${_board.contract!.label}$who';
   }
 
@@ -90,7 +127,7 @@ class TarockTable extends GameTable<TarockController> {
               'Runde ${game.roundNumber} von ${game.rules.rounds}',
               'Round ${game.roundNumber} of ${game.rules.rounds}',
             ),
-      banner: banner,
+      banner: _banner,
       table: TableView(
         // Neue Partie, neuer Tisch.
         key: ObjectKey(game),
@@ -103,7 +140,13 @@ class TarockTable extends GameTable<TarockController> {
             _KingCorner(suit)
           else
             const SizedBox.shrink(),
-          if (_decided && !game.watching)
+          if (_decided && _board.contract!.goal != null)
+            _TricksCorner(
+              _board.tricksOf(_board.declarer!),
+              goal: _board.contract!.goal,
+              own: _board.declarer == game.human && !game.watching,
+            )
+          else if (_decided && !game.watching)
             _TricksCorner(_board.tricksOf(game.human)),
         ],
       ),
@@ -113,6 +156,14 @@ class TarockTable extends GameTable<TarockController> {
       actions: _actions(context),
       onLog: () => showTarockLog(context, game),
     );
+  }
+
+  Widget? get _banner {
+    final open = _decided && _board.contract!.open && !game.isRoundOver
+        ? _OpenHands(game: game)
+        : null;
+    if (open == null || banner == null) return open ?? banner;
+    return Column(mainAxisSize: MainAxisSize.min, children: [banner!, open]);
   }
 
   Widget? get _panel {
@@ -236,9 +287,12 @@ class TarockTable extends GameTable<TarockController> {
     final playable = game.playableCards;
     final suit = playable.first.suit;
     bool same(core.TarockCard c) => c.suit == suit;
-    // Beim Trischaken fehlt in der Auswahl, was nicht sticht.
+    // In den negativen Spielen fehlt in der Auswahl, was nicht sticht.
+    final best = game.winning!.cards.single;
     final mustBeat =
-        _board.negative && playable.length < game.hand.where(same).length;
+        _board.contract!.negative &&
+        playable.length < game.hand.where(same).length &&
+        playable.every((c) => core.tarockBeats(c, best));
     final beat = mustBeat ? tr(' und stich', ' and beat it') : '';
     if (suit == led) {
       return led == core.Suit.none
@@ -264,7 +318,7 @@ class TarockTable extends GameTable<TarockController> {
     final name = game.nameOf(player);
     final note = game.noteOf(player);
     final active = game.active == player;
-    final declares = _decided && !_board.negative && player == _board.declarer;
+    final declares = _decided && _hasDeclarer && player == _board.declarer;
     final friend = game.isFriend(player) ?? false;
     final tricks = _board.tricksOf(player);
     final String line;
@@ -278,7 +332,8 @@ class TarockTable extends GameTable<TarockController> {
               null => '',
             };
     } else if (declares) {
-      line = _board.contract!.label;
+      // „Piccolo ouvert“ wäre hier zu breit, es steht schon im Titel.
+      line = _board.contract!.label.split(' ').first;
     } else {
       line = switch (game.isFriend(player)) {
         true => tr('Partner', 'partner'),
@@ -331,22 +386,157 @@ class _KingCorner extends StatelessWidget {
 }
 
 class _TricksCorner extends StatelessWidget {
-  const _TricksCorner(this.tricks);
+  const _TricksCorner(this.tricks, {this.goal, this.own = true});
   final int tricks;
 
+  /// So viele braucht der Spieler genau, wenn es um die Stiche geht.
+  final int? goal;
+
+  /// Ob es die eigenen Stiche sind, sonst sind es die des Spielers.
+  final bool own;
+
   @override
-  Widget build(BuildContext context) => Semantics(
-    label: tr('Deine Stiche: $tricks', 'Your tricks: $tricks'),
-    excludeSemantics: true,
-    child: TableCorner(
-      label: tr('Stiche', 'Tricks'),
-      child: Text(
-        '$tricks',
-        textScaler: TextScaler.noScaling,
-        style: TableCorner.numbers,
+  Widget build(BuildContext context) {
+    final text = (goal ?? 0) == 0 ? '$tricks' : '$tricks / $goal';
+    return Semantics(
+      label: [
+        own
+            ? tr('Deine Stiche: $tricks', 'Your tricks: $tricks')
+            : tr("Stiche des Spielers: $tricks", "Declarer's tricks: $tricks"),
+        if (goal case final goal?)
+          goal == 0
+              ? tr('erlaubt ist keiner', 'none allowed')
+              : tr('genau $goal', 'exactly $goal'),
+      ].join(', '),
+      excludeSemantics: true,
+      child: TableCorner(
+        label: own ? tr('Stiche', 'Tricks') : tr('Spieler', 'Declarer'),
+        child: Text(
+          text,
+          textScaler: TextScaler.noScaling,
+          style: TableCorner.numbers,
+        ),
       ),
-    ),
-  );
+    );
+  }
+}
+
+/// Die offenen Hände der anderen bei einem Spiel ouvert. Der Platz ist von
+/// Anfang an da, damit der Tisch beim Auflegen nicht springt.
+class _OpenHands extends StatelessWidget {
+  const _OpenHands({required this.game});
+  final TarockController game;
+
+  @override
+  Widget build(BuildContext context) {
+    final screen = MediaQuery.sizeOf(context);
+    // In der Reihenfolge, in der gespielt wird.
+    final players = [
+      for (var p = game.watching ? 0 : 1; p < core.tarockPlayers; p++) p,
+    ];
+    final flat = screen.height < 500;
+    final line = screen.shortestSide < 600 ? 25.0 : 34.0;
+    final open = game.board.open;
+    final rows = [
+      if (open != null)
+        for (final p in players)
+          SizedBox(height: line, child: _hand(p, open[p], line * 0.72)),
+    ];
+    return Container(
+      height: (flat ? 1 : players.length) * line + 8,
+      margin: const EdgeInsets.symmetric(horizontal: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      decoration: BoxDecoration(
+        color: KomColors.paper.withValues(alpha: 0.94),
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: open == null
+          ? Center(
+              child: Text(
+                tr(
+                  'Ab dem zweiten Stich liegen hier alle Karten offen',
+                  'From the second trick on, all cards lie open here',
+                ),
+                textAlign: TextAlign.center,
+                maxLines: flat ? 1 : 2,
+                style: const TextStyle(fontSize: 16, color: KomColors.ink),
+              ),
+            )
+          : flat
+          ? Row(
+              spacing: 14,
+              children: [for (final row in rows) Expanded(child: row)],
+            )
+          : Column(children: rows),
+    );
+  }
+
+  /// Wie in der Ecke der Karte; dort hat der Sküs nur ein Zeichen.
+  static String _short(core.TarockCard card) =>
+      card.isSkues ? 'Sküs' : card.label;
+
+  Widget _hand(int player, List<core.TarockCard> cards, double size) {
+    final name = game.nameOf(player);
+    final style = TextStyle(
+      fontSize: size,
+      height: 1.1,
+      fontWeight: FontWeight.w700,
+      color: KomColors.ink,
+    );
+    return Semantics(
+      label: tr(
+        'Hand von $name: ${cards.map(cardName).join(', ')}',
+        "$name's hand: ${cards.map(cardName).join(', ')}",
+      ),
+      excludeSemantics: true,
+      child: Row(
+        children: [
+          SizedBox(
+            width: size * 3.1,
+            child: Text(
+              name,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: style.copyWith(
+                fontSize: size * 0.8,
+                fontWeight: player == game.board.declarer
+                    ? FontWeight.w800
+                    : FontWeight.w400,
+              ),
+            ),
+          ),
+          Expanded(
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  for (final suit in {for (final c in cards) c.suit}) ...[
+                    if (suit != core.Suit.none) ...[
+                      SuitIcon(suit, size: size),
+                      SizedBox(width: size * 0.18),
+                    ],
+                    Text(
+                      [
+                        for (final c in cards)
+                          if (c.suit == suit) _short(c),
+                      ].join(' '),
+                      textScaler: TextScaler.noScaling,
+                      style: suit == core.Suit.none
+                          ? style.copyWith(color: KomColors.tarock)
+                          : style,
+                    ),
+                    SizedBox(width: size * 0.6),
+                  ],
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 /// Auswahl der möglichen Spiele.
@@ -560,7 +750,6 @@ class _ResultPanel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final over = game.stage == TableStage.matchOver;
-    final negative = _result.contract.negative;
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -583,7 +772,7 @@ class _ResultPanel extends StatelessWidget {
           game: game,
           scores: game.scores,
           points: _result.points,
-          detail: negative ? _cardPoints : null,
+          detail: _result.contract.hasDeclarer ? null : _cardPoints,
         ),
       ],
     );
@@ -606,15 +795,19 @@ class _ResultPanel extends StatelessWidget {
   /// „Ihr gewinnt den Rufer“.
   String get _outcome {
     final what = _result.contract.label;
-    final negative = _result.contract.negative;
-    final players = negative
-        ? [
+    final sides = _result.contract.hasDeclarer;
+    final players = sides
+        ? _side(true)
+        : [
             for (final (p, n) in _result.points.indexed)
               if (n < 0) p,
-          ]
-        : _side(true);
-    final won = !negative && _result.won;
-    final german = negative ? 'das $what' : 'den $what';
+          ];
+    final won = sides && _result.won;
+    final german = switch (_result.contract) {
+      core.TarockContract.trischaken ||
+      core.TarockContract.farbensolo => 'das $what',
+      _ => 'den $what',
+    };
     final own = players.contains(game.human);
     if (players.length == 1) {
       return game.does(
@@ -627,9 +820,7 @@ class _ResultPanel extends StatelessWidget {
             : tr('verliert $german', 'loses the $what'),
       );
     }
-    final who = own && !negative
-        ? tr('Ihr', 'You both')
-        : namesOf(game, players);
+    final who = own && sides ? tr('Ihr', 'You both') : namesOf(game, players);
     final verb = own
         ? (won ? 'gewinnt' : 'verliert')
         : (won ? 'gewinnen' : 'verlieren');
@@ -637,7 +828,22 @@ class _ResultPanel extends StatelessWidget {
   }
 
   List<String> get _details {
-    if (_result.contract.negative) return const [];
+    if (!_result.contract.hasDeclarer) return const [];
+    if (_result.contract.goal case final goal?) {
+      final tricks = _result.tricks;
+      final made = switch (tricks) {
+        0 => tr('Kein Stich', 'No trick'),
+        1 => tr('Ein Stich', 'One trick'),
+        _ => tr('$tricks Stiche', '$tricks tricks'),
+      };
+      return [
+        _result.won
+            ? made
+            : goal == 0
+            ? tr('$made, erlaubt war keiner', '$made, none was allowed')
+            : tr('$made statt genau einem', '$made instead of exactly one'),
+      ];
+    }
     if (_result.gaveUp) {
       return [
         tr(

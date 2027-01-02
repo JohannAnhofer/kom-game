@@ -43,7 +43,7 @@ void main(List<String> args) {
     final count = counts.putIfAbsent(result.contract, () => [0, 0, 0, 0]);
     final at = result.declarer == seat ? 0 : 2;
     count[at]++;
-    final good = result.contract.negative
+    final good = !result.contract.hasDeclarer
         ? result.points[result.declarer] >= 0
         : result.won;
     if (good) count[at + 1]++;
