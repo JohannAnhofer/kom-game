@@ -47,6 +47,7 @@ class TarockSnapshot implements MatchSnapshot {
             TarockTaken() => TarockTaken(turned(e.player), e.half),
             TarockGaveUp() => TarockGaveUp(turned(e.player)),
             TarockDiscarded() => TarockDiscarded(turned(e.player), e.cards),
+            TarockAnnounced() => TarockAnnounced(turned(e.player), e.says),
             TarockPlayed() => TarockPlayed(turned(e.player), e.card),
             TarockOpened() =>
               TarockOpened(turned(e.player), turnedList(e.hands)),
@@ -88,6 +89,10 @@ class TarockSnapshot implements MatchSnapshot {
                 ['giveUp', final int p] => TarockGaveUp(p),
                 ['discard', final int p, final List cards] =>
                   TarockDiscarded(p, _cards(cards)),
+                ['say', final int p, final List says] => TarockAnnounced(
+                    p,
+                    [for (final code in says) TarockSay.fromCode(code as int)],
+                  ),
                 ['play', final int p, final int id] =>
                   TarockPlayed(p, tarockDeck[id]),
                 ['open', final int p, final List hands]
@@ -143,6 +148,11 @@ class TarockSnapshot implements MatchSnapshot {
             TarockTaken() => ['take', e.player, e.half],
             TarockGaveUp() => ['giveUp', e.player],
             TarockDiscarded() => ['discard', e.player, ids(e.cards)],
+            TarockAnnounced() => [
+                'say',
+                e.player,
+                [for (final s in e.says) s.code],
+              ],
             TarockPlayed() => ['play', e.player, e.card.id],
             TarockOpened() => [
                 'open',

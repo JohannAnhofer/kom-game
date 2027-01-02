@@ -22,7 +22,10 @@ void main(List<String> args) {
   var points = 0;
   // Vorne die Spiele der ersten Stufe, hinten die der anderen.
   final counts = <TarockContract, List<int>>{};
-  final bonuses = <TarockBonus, int>{};
+  // Je Prämie: still, angesagt und gemacht, angesagt und verloren.
+  final bonuses = <TarockBonus, List<int>>{};
+  // Je Verdopplung: wie oft und wie oft der Spieler trotzdem gewonnen hat.
+  final levels = <int, List<int>>{};
   var slowest = Duration.zero;
   for (var i = 0; i < deals; i++) {
     final seat = i % tarockPlayers;
@@ -47,9 +50,18 @@ void main(List<String> args) {
         ? result.points[result.declarer] >= 0
         : result.won;
     if (good) count[at + 1]++;
-    for (final (bonus, _) in result.bonuses) {
-      bonuses[bonus] = (bonuses[bonus] ?? 0) + 1;
+    for (final b in result.bonuses) {
+      final claim = match.board.claimOf(b.bonus);
+      final lost = claim != null && claim.attacks != b.forDeclarer;
+      bonuses.putIfAbsent(b.bonus, () => [0, 0, 0])[claim == null
+          ? 0
+          : lost
+              ? 2
+              : 1]++;
     }
+    final level = levels.putIfAbsent(result.level, () => [0, 0]);
+    level[0]++;
+    if (result.won) level[1]++;
   }
   print('${names[0]}: ${(points / deals).toStringAsFixed(3)} Punkte je Runde '
       'gegen dreimal ${names[1]}');
@@ -58,8 +70,11 @@ void main(List<String> args) {
       print('${contract.label}: gelingt $b von $a, bei den anderen $d von $c');
     }
   }
-  print('Prämien: ${[
-    for (final MapEntry(:key, :value) in bonuses.entries) '${key.name} $value',
-  ].join(', ')}');
+  for (final MapEntry(:key, value: [silent, made, lost]) in bonuses.entries) {
+    print('${key.name}: still $silent, angesagt $made, verloren $lost');
+  }
+  for (final MapEntry(:key, value: [all, won]) in levels.entries) {
+    if (key > 0) print('${1 << key}-fach: $all, der Spieler gewinnt $won');
+  }
   print('längste Bedenkzeit: ${slowest.inMilliseconds} ms');
 }

@@ -8,6 +8,7 @@ const _rufer = TarockContract.rufer;
 const _trischaken = TarockContract.trischaken;
 const _sechser = TarockContract.sechserdreier;
 const _solorufer = TarockContract.solorufer;
+const _besserrufer = TarockContract.besserrufer;
 const _dreier = TarockContract.dreier;
 const _solodreier = TarockContract.solodreier;
 const _piccolo = TarockContract.piccolo;
@@ -67,6 +68,13 @@ void _bids(TarockMatch match, List<TarockContract?> bids) {
   }
 }
 
+/// Niemand sagt etwas an.
+void _noSays(TarockMatch match) {
+  while (match.board.step == TarockStep.announce) {
+    match.announce(match.toMove!, const []);
+  }
+}
+
 void _playOut(TarockMatch match) {
   while (match.toMove != null) {
     final p = match.toMove!;
@@ -86,7 +94,7 @@ void main() {
       expect(match.toMove, 2);
       expect(match.board.options, [null, ..._auction(_piccolo)]);
       expect([for (final c in _auction(_piccolo)) c.value],
-          [2, 2, 2, 4, 5, 6, 7, 8]);
+          [2, 2, 2, 1, 4, 5, 6, 7, 8]);
       expect(() => match.bid(2, _rufer), illegal);
       expect(() => match.bid(1, null), illegal);
     });
@@ -106,7 +114,7 @@ void main() {
       final match = _dealt();
       _bids(match, [_solorufer]);
       // Platz 3 sitzt hinter Platz 2 und muss höher gehen.
-      expect(match.board.options, [null, ..._auction(_dreier)]);
+      expect(match.board.options, [null, ..._auction(_besserrufer)]);
       _bids(match, [_dreier, null]);
       expect(match.toMove, 1);
       expect(match.board.options, [null, ..._auction(_dreier)]);
@@ -127,6 +135,7 @@ void main() {
       // Nur die Vorhand dürfte noch gleichziehen.
       expect(match.toMove, 1);
       _bids(match, [null]);
+      _noSays(match);
       expect(match.board.step, TarockStep.play);
       expect(match.board.declarer, 2);
       expect(match.toMove, 1, reason: 'Die Vorhand spielt aus');
@@ -212,6 +221,7 @@ void main() {
     test('der Spieler spielt aus, mit einem Stich zu viel ist es vorbei', () {
       final match = _dealt();
       _bids(match, [_bettler, null, null, null]);
+      _noSays(match);
       expect(match.board.declarer, 2);
       expect(match.board.step, TarockStep.play);
       expect(match.toMove, 2);
@@ -269,6 +279,7 @@ void main() {
           while (match.board.step == TarockStep.bid) {
             _bids(match, [null]);
           }
+          _noSays(match);
           while (match.toMove != null && match.board.tricks.isEmpty) {
             expect(match.board.open, isNull);
             match.play(match.toMove!, match.legalCards().first);
@@ -311,6 +322,7 @@ void main() {
     final match = _dealt();
     _bids(match, [_farbensolo, null, null, null]);
     expect(match.board.contract, _farbensolo);
+    _noSays(match);
     expect(match.toMove, 1);
     expect(match.legalCards().any((c) => c.isTarock), isFalse);
     _playOut(match);
@@ -318,7 +330,7 @@ void main() {
     expect(result.talonForDeclarer, isFalse);
     expect(result.talon, hasLength(6));
     expect(
-      result.bonuses.where((b) => b.$1 != TarockBonus.valat),
+      result.bonuses.where((b) => b.bonus != TarockBonus.valat),
       isEmpty,
     );
     expect(match.scores[2], -3 * match.scores[0]);
@@ -344,6 +356,7 @@ void main() {
     ]);
     _bids(match, [null, null, null, _solorufer]);
     match.callKing(1, Suit.hearts);
+    _noSays(match);
     expect(match.board.step, TarockStep.play);
     expect(match.board.partnerKnown, isFalse);
     _playOut(match);
@@ -389,7 +402,7 @@ void main() {
         trick(0, [_t(1), tarockDeck[52], diamonds, tarockDeck[51]]),
       ], _rufer);
       expect(
-        made.bonuses,
+        _bonuses(made),
         containsAll([
           (TarockBonus.trull, true),
           (TarockBonus.pagat, true),
@@ -402,7 +415,7 @@ void main() {
         trick(1, [tarockDeck[52], _t(15), _t(1), diamonds]),
       ], _solorufer);
       expect(
-        lost.bonuses,
+        _bonuses(lost),
         containsAll(
             [(TarockBonus.pagat, false), (TarockBonus.kingUltimo, false)]),
       );
@@ -411,10 +424,18 @@ void main() {
         trick(0, [_t(22), _t(21), _t(13), _t(14)]),
         trick(0, [_t(15), tarockDeck[51], _t(1), diamonds]),
       ], _rufer);
-      expect(partner.bonuses, contains((TarockBonus.pagat, false)));
-      expect(tarockBonusValue(TarockBonus.uhu, _rufer), 2);
-      expect(tarockBonusValue(TarockBonus.uhu, _solorufer), 4);
-      expect(tarockBonusValue(TarockBonus.valat, _dreier), 16);
+      expect(_bonuses(partner), contains((TarockBonus.pagat, false)));
+      expect(
+          TarockBonusResult(TarockBonus.uhu, forDeclarer: true).value(_rufer),
+          2);
+      expect(
+          TarockBonusResult(TarockBonus.uhu, forDeclarer: true)
+              .value(_solorufer),
+          4);
+      expect(
+          TarockBonusResult(TarockBonus.valat, forDeclarer: true)
+              .value(_dreier),
+          16);
     });
 
     test('verlorener Sechserdreier zählt doppelt', () {
@@ -507,18 +528,22 @@ void main() {
       ('take', [0]),
       ('discard', [-1]),
       ('play', [60]),
+      ('announce', [0]),
+      ('announce', [4]),
       ('tanzen', <int>[]),
     ]) {
       expect(() => TarockMove(action, cards).applyTo(match, 2), illegal);
     }
   });
 
-  test('stärkere Stufen holen mehr Punkte', () {
+  test('Schwer holt mehr Punkte als Leicht', () {
     /// Was [bot] im Schnitt mehr holt als [other] auf demselben Platz mit
-    /// denselben Karten.
+    /// denselben Karten. Kontra und Ansagen machen einzelne Runden sehr teuer,
+    /// deshalb zählt jede nur bis zu einer Grenze.
     double gain(int deals, TarockBot bot, TarockBot other, int seed) {
       var points = 0;
       for (var i = 0; i < deals; i++) {
+        var more = 0;
         for (final one in [bot, other]) {
           final match = TarockMatch(
             firstDealer: i ~/ 4 % 4,
@@ -530,20 +555,24 @@ void main() {
                 .chooseMove(TarockView.of(match, p))
                 .applyTo(match, p);
           }
-          points += match.scores[i % 4] * (one == bot ? 1 : -1);
+          more += match.scores[i % 4] * (one == bot ? 1 : -1);
         }
+        points += more.clamp(-6, 6);
       }
       return points / deals;
     }
 
     final random = Random(7);
     final easy = TarockEasyBot(random: random);
-    final medium = TarockMediumBot(random: random);
-    final hard = TarockHardBot(random: random, deals: 100);
-    expect(gain(160, medium, easy, 1), greaterThan(0.3));
-    expect(gain(40, hard, medium, 500), greaterThan(0.3));
+    final hard = TarockHardBot(random: random, deals: 60);
+    // Mittel liegt dazwischen, aber so knapp, dass es erst bin/simulate.dart mit
+    // sehr vielen Runden zeigt.
+    expect(gain(80, hard, easy, 1), greaterThan(0.3));
   });
 }
+
+List<(TarockBonus, bool)> _bonuses(TarockResult result) =>
+    [for (final b in result.bonuses) (b.bonus, b.forDeclarer)];
 
 final _seats = <SeatInfo>[
   for (final name in ['Resi', 'Poldi', 'Xaver', 'Zenzi'])

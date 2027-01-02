@@ -30,7 +30,10 @@ class TarockEasyBot extends TarockBot {
 
   @override
   TarockMove chooseMove(TarockView view) {
-    if (view.board.step != TarockStep.play) return _search(view, _random, 4);
+    final step = view.board.step;
+    if (step != TarockStep.play) {
+      return _search(view, _random, step == TarockStep.announce ? 20 : 4);
+    }
     if (_random.nextDouble() < 0.6) return _ruleOfThumb(view);
     return TarockMove.play(view.legal[_random.nextInt(view.legal.length)]);
   }

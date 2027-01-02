@@ -3,6 +3,34 @@ import 'dart:math';
 import 'cards.dart';
 import 'rules.dart';
 
+/// Eine gemachte oder verpatzte Prämie.
+class TarockBonusResult {
+  const TarockBonusResult(
+    this.bonus, {
+    required this.forDeclarer,
+    this.announced = false,
+    this.level = 0,
+  });
+
+  final TarockBonus bonus;
+
+  /// Welcher Seite sie gutgeschrieben wird: `true` ist der Spieler mit seinem
+  /// Partner.
+  final bool forDeclarer;
+  final bool announced;
+
+  /// Siehe [TarockClaim.level].
+  final int level;
+
+  /// Was sie jedem auf der anderen Seite kostet.
+  int value(TarockContract contract) =>
+      (bonus == TarockBonus.valat
+              ? 4 * contract.value
+              : bonus.value * (contract.solo ? 2 : 1)) *
+          (announced ? 2 : 1) <<
+      level;
+}
+
 /// Wie eine Runde ausgegangen ist. Deckt auf, was bis dahin verborgen war.
 class TarockResult {
   const TarockResult({
@@ -16,6 +44,7 @@ class TarockResult {
     this.talon = const [],
     this.discards = const [],
     this.tricks = 0,
+    this.level = 0,
     this.gaveUp = false,
   });
 
@@ -34,9 +63,7 @@ class TarockResult {
   /// Was jeder in dieser Runde bekommt. Zusammen immer null.
   final List<int> points;
 
-  /// Gemachte und verpatzte Prämien, mit der Seite, der sie gutgeschrieben
-  /// werden: `true` ist der Spieler mit seinem Partner.
-  final List<(TarockBonus, bool forDeclarer)> bonuses;
+  final List<TarockBonusResult> bonuses;
 
   /// Was vom Talon übrig blieb.
   final List<TarockCard> talon;
@@ -44,6 +71,9 @@ class TarockResult {
 
   /// Wie viele Stiche der Spieler allein gemacht hat.
   final int tricks;
+
+  /// Wie oft das Spiel verdoppelt wurde, siehe [TarockClaim.level].
+  final int level;
 
   /// Der Spieler hat nach dem Aufdecken des Talons aufgegeben.
   final bool gaveUp;
@@ -93,6 +123,7 @@ class TarockResult {
       talon: talon,
       discards: discards,
       tricks: tricks,
+      level: level,
       gaveUp: gaveUp,
     );
   }
@@ -109,9 +140,11 @@ class TarockResult {
         points: (json['points']! as List).cast<int>().toList(),
         bonuses: [
           for (final b in json['bonuses']! as List)
-            (
+            TarockBonusResult(
               TarockBonus.values.byName((b as List)[0] as String),
-              b[1] as bool,
+              forDeclarer: b[1] as bool,
+              announced: b[2] as bool,
+              level: b[3] as int,
             ),
         ],
         talon: [for (final id in json['talon']! as List) tarockDeck[id as int]],
@@ -119,6 +152,7 @@ class TarockResult {
           for (final id in json['discards']! as List) tarockDeck[id as int],
         ],
         tricks: json['tricks']! as int,
+        level: json['level']! as int,
         gaveUp: json['gaveUp']! as bool,
       );
 
@@ -130,11 +164,13 @@ class TarockResult {
         'thirds': thirds,
         'points': points,
         'bonuses': [
-          for (final (bonus, side) in bonuses) [bonus.name, side],
+          for (final b in bonuses)
+            [b.bonus.name, b.forDeclarer, b.announced, b.level],
         ],
         'talon': [for (final c in talon) c.id],
         'discards': [for (final c in discards) c.id],
         'tricks': tricks,
+        'level': level,
         'gaveUp': gaveUp,
       };
 }
@@ -143,7 +179,8 @@ class TarockResult {
 typedef TarockTrick = ({List<(int, TarockCard)> cards, int winner});
 
 /// Zählt eine Runde mit Spieler und Gegnern. Geht es um die Zahl der Stiche,
-/// kann sie schon vor dem letzten vorbei sein.
+/// kann sie schon vor dem letzten vorbei sein. In [claims] steht, was angesagt
+/// und kontriert wurde.
 TarockResult countTarock({
   required TarockContract contract,
   required int declarer,
@@ -152,11 +189,13 @@ TarockResult countTarock({
   required List<TarockTrick> tricks,
   required List<TarockCard> talon,
   required List<TarockCard> discards,
+  List<TarockClaim> claims = const [],
 }) {
+  final level = claims.where((c) => c.bonus == null).firstOrNull?.level ?? 0;
   TarockResult result(
     List<int> thirds, {
     List<int> points = const [],
-    List<(TarockBonus, bool)> bonuses = const [],
+    List<TarockBonusResult> bonuses = const [],
   }) =>
       TarockResult(
         contract: contract,
@@ -169,6 +208,7 @@ TarockResult countTarock({
         talon: talon,
         discards: discards,
         tricks: tricks.where((t) => t.winner == declarer).length,
+        level: level,
       );
 
   final thirds = List.filled(tarockPlayers, 0);
@@ -177,11 +217,11 @@ TarockResult countTarock({
   }
   final sum = result(thirds);
   final bonuses = contract.goal == null
-      ? _bonuses(sum, tricks)
-      : const <(TarockBonus, bool)>[];
-  var units = sum.won ? contract.value : -contract.lostValue;
-  for (final (bonus, forDeclarer) in bonuses) {
-    units += (forDeclarer ? 1 : -1) * tarockBonusValue(bonus, contract);
+      ? _withClaims(_bonuses(sum, tricks), claims)
+      : const <TarockBonusResult>[];
+  var units = (sum.won ? contract.value : -contract.lostValue) * (1 << level);
+  for (final b in bonuses) {
+    units += (b.forDeclarer ? 1 : -1) * b.value(contract);
   }
   return result(
     thirds,
@@ -190,11 +230,31 @@ TarockResult countTarock({
   );
 }
 
-/// Was eine stille Prämie jedem Gegner kostet.
-int tarockBonusValue(TarockBonus bonus, TarockContract contract) =>
-    bonus == TarockBonus.valat
-        ? 4 * contract.value
-        : bonus.value * (contract.solo ? 2 : 1);
+/// Eine angesagte Prämie ist verloren, wenn sie nicht gelingt. Die anderen
+/// zählen still.
+List<TarockBonusResult> _withClaims(
+  List<(TarockBonus, bool)> silent,
+  List<TarockClaim> claims,
+) {
+  final announced = {
+    for (final c in claims)
+      if (c.bonus case final bonus?) bonus: c,
+  };
+  return [
+    for (final MapEntry(key: bonus, value: claim) in announced.entries)
+      TarockBonusResult(
+        bonus,
+        forDeclarer: silent.contains((bonus, claim.attacks))
+            ? claim.attacks
+            : !claim.attacks,
+        announced: true,
+        level: claim.level,
+      ),
+    for (final (bonus, forDeclarer) in silent)
+      if (!announced.containsKey(bonus))
+        TarockBonusResult(bonus, forDeclarer: forDeclarer),
+  ];
+}
 
 /// Der Spieler gibt auf und zahlt jedem den Wert des Spiels.
 TarockResult giveUpTarock(
@@ -207,7 +267,7 @@ TarockResult giveUpTarock(
       declarer: declarer,
       partner: null,
       thirds: List.filled(tarockPlayers, 0),
-      points: _shares(-contract.lostValue, declarer, null),
+      points: _shares(-contract.giveUpValue, declarer, null),
       talon: talon,
       gaveUp: true,
     );

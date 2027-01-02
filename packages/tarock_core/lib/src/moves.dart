@@ -5,7 +5,7 @@ import 'match.dart';
 import 'rules.dart';
 
 /// Ein Zug mit seinen Zahlen, so wie er auch übers Netz geht: die Nummer des
-/// Spiels, der Farbe oder der Hälfte oder die Ids der Karten.
+/// Spiels, der Farbe oder der Hälfte, die Ansagen oder die Ids der Karten.
 class TarockMove {
   const TarockMove(this.action, this.cards);
 
@@ -17,6 +17,8 @@ class TarockMove {
   const TarockMove.giveUp() : this(_giveUp, const []);
   TarockMove.discard(Iterable<TarockCard> cards)
       : this(_discard, [for (final c in cards) c.id]);
+  TarockMove.announce(Iterable<TarockSay> says)
+      : this(_announce, [for (final s in says) s.code]);
   TarockMove.play(TarockCard card) : this(_play, [card.id]);
 
   static const _bid = 'bid';
@@ -24,6 +26,7 @@ class TarockMove {
   static const _take = 'take';
   static const _giveUp = 'giveUp';
   static const _discard = 'discard';
+  static const _announce = 'announce';
   static const _play = 'play';
 
   final String action;
@@ -53,6 +56,8 @@ class TarockMove {
           throw IllegalMoveException('Unbekannte Karten: $cards');
         }
         match.discard(seat, [for (final id in cards) tarockDeck[id]]);
+      case _announce:
+        match.announce(seat, [for (final c in cards) TarockSay.fromCode(c)]);
       case _play:
         match.play(seat, one(tarockDeck));
       default:

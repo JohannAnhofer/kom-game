@@ -55,6 +55,9 @@ enum TarockContract {
   /// Ein Rufer ohne Talon.
   solorufer('Solorufer', 2, calls: true, solo: true),
 
+  /// Ein Rufer, bei dem der Spieler mindestens einen Vogel ansagen muss.
+  besserrufer('Besserrufer', 1, calls: true, exchange: tarockHalf),
+
   /// Allein mit einer Hälfte des Talons.
   dreier('Dreier', 4, exchange: tarockHalf),
 
@@ -141,9 +144,23 @@ enum TarockContract {
 
   /// Punkte je Gegner, wenn das Spiel verloren geht.
   int get lostValue => this == sechserdreier ? 2 * value : value;
+
+  /// Punkte je Gegner, wenn der Spieler aufgibt. Beim Besserrufer zählt ein
+  /// angesagter Pagat mit.
+  int get giveUpValue =>
+      this == besserrufer ? value + 2 * TarockBonus.pagat.value : lostValue;
+
+  /// Was man ansagen kann.
+  List<TarockBonus> get bonuses => [
+        if (goal == null && hasDeclarer)
+          for (final b in TarockBonus.values)
+            if (b == TarockBonus.valat ||
+                !suitsOnly && (calls || b != TarockBonus.kingUltimo))
+              b,
+      ];
 }
 
-/// Prämien, die man auch ohne Ansage bekommt.
+/// Prämien. Man bekommt sie auch ohne Ansage, angesagt zählen sie doppelt.
 enum TarockBonus {
   trull(1),
   kings(1),
@@ -173,6 +190,76 @@ enum TarockBonus {
   /// Die vier Vögel. Der Pagat muss den letzten Stich machen, der Uhu (II) den
   /// vorletzten und so weiter.
   static const birds = [pagat, uhu, kakadu, quapil];
+
+  bool get isBird => birds.contains(this);
+
+  /// Die Karte eines Vogels.
+  TarockCard get card => tarockCard(Suit.none, birds.indexOf(this) + 1);
+
+  /// Der wievielte Stich einem Vogel gehört, gezählt ab null.
+  int get trick => tarockTricks - 1 - birds.indexOf(this);
+}
+
+/// Was man in der Ansagerunde sagen kann: eine Prämie ansagen ([level] 0) oder
+/// Kontra, Rekontra und Subkontra auf eine Prämie oder auf das Spiel, wenn
+/// [bonus] `null` ist.
+class TarockSay {
+  const TarockSay(this.bonus, this.level);
+
+  /// Aus der Zahl, mit der ein Zug übers Netz geht.
+  factory TarockSay.fromCode(int code) {
+    final item = code ~/ (maxLevel + 1);
+    final say = TarockSay(
+      item == 0 ? null : TarockBonus.values.elementAtOrNull(item - 1),
+      code % (maxLevel + 1),
+    );
+    if (say.code != code || code <= 0) {
+      throw IllegalMoveException('Unbekannte Ansage: $code');
+    }
+    return say;
+  }
+
+  static const maxLevel = 3;
+
+  final TarockBonus? bonus;
+  final int level;
+
+  int get code =>
+      (bonus == null ? 0 : bonus!.index + 1) * (maxLevel + 1) + level;
+
+  @override
+  bool operator ==(Object other) => other is TarockSay && other.code == code;
+
+  @override
+  int get hashCode => code;
+
+  @override
+  String toString() => '${bonus?.name ?? 'Spiel'} $level';
+}
+
+/// Eine angesagte Prämie oder das kontrierte Spiel.
+class TarockClaim {
+  const TarockClaim(
+    this.bonus,
+    this.player, {
+    required this.attacks,
+    this.level = 0,
+  });
+
+  /// `null` steht für das Spiel selbst.
+  final TarockBonus? bonus;
+
+  /// Wer die Prämie angesagt hat, beim Spiel der Spieler.
+  final int player;
+
+  /// Ob es dem Spieler mit seinem Partner gehört.
+  final bool attacks;
+
+  /// Wie oft verdoppelt wurde: 1 Kontra, 2 Rekontra, 3 Subkontra.
+  final int level;
+
+  TarockClaim raised() =>
+      TarockClaim(bonus, player, attacks: attacks, level: level + 1);
 }
 
 /// Drittelpunkte von [cards], siehe [tarockNeeded].
@@ -245,9 +332,39 @@ List<TarockCard> tarockLegal(
   return beating.isEmpty ? List.of(cards) : beating;
 }
 
+/// Hält [cards] an, was angesagt ist: Eine Karte aus [reserved] gehört in den
+/// Stich mit der Nummer, die dort steht. Bis dahin bleibt sie auf der Hand, wenn
+/// es geht, und dann muss sie fallen. Muss vorher eine weg, ist es die höchste.
+List<TarockCard> tarockKeepReserved(
+  List<TarockCard> cards,
+  Map<TarockCard, int> reserved,
+  int trick,
+) {
+  if (reserved.isEmpty) return cards;
+  final now = cards.where((c) => reserved[c] == trick).firstOrNull;
+  if (now != null) return [now];
+  bool waits(TarockCard c) => (reserved[c] ?? -1) > trick;
+  final free = [
+    for (final c in cards)
+      if (!waits(c)) c,
+  ];
+  if (free.isNotEmpty || cards.isEmpty) return free;
+  return [cards.reduce((a, b) => b.strength > a.strength ? b : a)];
+}
+
+/// Für einen Besserrufer braucht man schon vor dem Talon einen Vogel.
+bool tarockCanBid(TarockContract? contract, List<TarockCard> hand) =>
+    contract != TarockContract.besserrufer || hand.any((c) => c.isBird);
+
 /// Was von [hand] verlegt werden darf, wenn [count] Karten wegmüssen: keine
-/// Könige und keine Trull, andere Tarock nur, wenn die Farben nicht reichen.
-List<TarockCard> tarockDiscardable(List<TarockCard> hand, int count) {
+/// Könige und keine Trull, andere Tarock nur, wenn die Farben nicht reichen. Mit
+/// [keepBird] muss ein Vogel bleiben.
+List<TarockCard> tarockDiscardable(
+  List<TarockCard> hand,
+  int count, {
+  bool keepBird = false,
+}) {
+  final onlyBird = keepBird ? hand.where((c) => c.isBird).singleOrNull : null;
   final plain = [
     for (final c in hand)
       if (!c.isTarock && !c.isKing) c,
@@ -255,7 +372,7 @@ List<TarockCard> tarockDiscardable(List<TarockCard> hand, int count) {
   if (plain.length >= count) return plain;
   return [
     for (final c in hand)
-      if (c.isTarock && !c.isTrull) c,
+      if (c.isTarock && !c.isTrull && c != onlyBird) c,
     ...plain,
   ];
 }
@@ -264,12 +381,13 @@ List<TarockCard> tarockDiscardable(List<TarockCard> hand, int count) {
 String? tarockDiscardError(
   List<TarockCard> hand,
   List<TarockCard> cards,
-  int count,
-) {
+  int count, {
+  bool keepBird = false,
+}) {
   if (cards.toSet().length != count || cards.length != count) {
     return 'Genau $count Karten verlegen';
   }
-  final allowed = tarockDiscardable(hand, count);
+  final allowed = tarockDiscardable(hand, count, keepBird: keepBird);
   if (!cards.every(allowed.contains)) {
     return 'Könige und Trull darf man nicht verlegen, Tarock nur zur Not';
   }
@@ -277,6 +395,9 @@ String? tarockDiscardError(
   final plain = allowed.where((c) => !c.isTarock).length;
   if (tarocks > 0 && count - tarocks < plain) {
     return 'Zuerst alle Farbkarten verlegen';
+  }
+  if (keepBird && !hand.any((c) => c.isBird && !cards.contains(c))) {
+    return 'Ein Vogel muss bleiben';
   }
   return null;
 }
