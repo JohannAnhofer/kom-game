@@ -319,6 +319,7 @@ Werte nach den Regeln österreichischer Turniere. Was dort offen bleibt, ist uns
 - Ouvert: Sobald die erste Karte zum zweiten Stich liegt, legen alle vier auf (`TarockOpened`). Die Hände stehen über dem Tisch.
 - Farbensolo: allein, der Talon gehört den Gegnern. Es gewinnt die höchste Karte der angespielten Farbe. Tarock spielt man erst an, wenn man sonst nichts hat, muss es aber zugeben, wenn die Farbe fehlt. Der Kaiserstich gilt nur bei angespieltem Tarock (Wahl). Als Prämie zählt nur der Valat.
 - KI: Liegen alle Hände offen, rechnen Mittel und Schwer Piccolo und Bettler genau aus (`TarockSolver`), sonst spielen sie mögliche Verteilungen nach Faustregeln durch.
+- KI „Schwer“ (seit 0.42.0): Jede Karte wird in 150 möglichen Verteilungen (`TarockDealer`) durchgespielt, nach eigenen Faustregeln (`TarockHabits.sharp`), und die letzten drei bis vier Stiche werden genau ausgerechnet, mit allen Prämien und Ansagen (`TarockEndgame`). Gegen das frühere „Schwer“ holt es mit denselben Karten rund zwei Kartenpunkte und einen halben Grundwert mehr je Runde. Mehr Verteilungen bringen messbar nichts. „Mittel“ und „Leicht“ spielen nach `TarockHabits.usual` wie bisher.
 
 ## Regeln Kingsrush (Stand 28.12.2026)
 
