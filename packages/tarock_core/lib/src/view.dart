@@ -28,9 +28,14 @@ class TarockView {
   List<TarockCard> get discards =>
       events.whereType<TarockDiscarded>().firstOrNull?.cards ?? const [];
 
-  late final List<TarockCard> legal = tarockLegal(
-    hand,
-    [for (final p in board.trick) p.card],
-    board.contract!,
-  );
+  /// Was man bieten darf; `null` heißt „Weiter“.
+  late final List<TarockContract?> bids = [
+    for (final c in board.options)
+      if (tarockCanBid(c, hand)) c,
+  ];
+
+  /// Was man ansagen kann.
+  late final List<TarockSay> says = board.saysOf(seat, hand);
+
+  late final List<TarockCard> legal = board.legalFor(hand);
 }

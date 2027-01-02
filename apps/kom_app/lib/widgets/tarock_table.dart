@@ -80,6 +80,14 @@ String tarockHint(core.TarockContract contract) => switch (contract) {
     'A Rufer without the talon. It belongs to the opponents unless the '
         'called king is in it.',
   ),
+  core.TarockContract.besserrufer => tr(
+    'Ein Rufer, bei dem du vor dem ersten Stich mindestens einen Vogel '
+        'ansagst. Der zählt dann doppelt. Dafür brauchst du einen auf der '
+        'Hand: Pagat, Uhu, Kakadu oder Quapil (I bis IIII).',
+    'A Rufer in which you announce at least one bird before the first trick. '
+        'It then counts double. You need one in your hand for that: Pagat, '
+        'Uhu, Kakadu or Quapil (I to IIII).',
+  ),
   core.TarockContract.dreier => tr(
     'Du spielst allein und nimmst eine Hälfte des Talons.',
     'You play alone and take one half of the talon.',
@@ -89,6 +97,12 @@ String tarockHint(core.TarockContract contract) => switch (contract) {
     'You play alone and without the talon. It belongs to the opponents.',
   ),
 };
+
+/// Was [contract] wert ist, kurz.
+String tarockWorth(core.TarockContract contract) =>
+    contract == core.TarockContract.besserrufer
+    ? tr('${contract.value} + Vogel', '${contract.value} + bird')
+    : '${contract.value}';
 
 /// Die Spielfläche einer Partie Königrufen.
 class TarockTable extends GameTable<TarockController> {
@@ -161,11 +175,15 @@ class TarockTable extends GameTable<TarockController> {
   }
 
   Widget? get _banner {
-    final open = _decided && _board.contract!.open && !game.isRoundOver
-        ? _OpenHands(game: game)
-        : null;
-    if (open == null || banner == null) return open ?? banner;
-    return Column(mainAxisSize: MainAxisSize.min, children: [banner!, open]);
+    final running = _decided && !game.isRoundOver;
+    final parts = [
+      ?banner,
+      if (running && _board.claims.isNotEmpty) _ClaimsLine(game: game),
+      if (running && _board.contract!.open) _OpenHands(game: game),
+    ];
+    return parts.length < 2
+        ? parts.firstOrNull
+        : Column(mainAxisSize: MainAxisSize.min, children: parts);
   }
 
   Widget? get _panel {
@@ -187,6 +205,10 @@ class TarockTable extends GameTable<TarockController> {
       core.TarockStep.takeTalon || core.TarockStep.discard
           when _board.talon.isNotEmpty =>
         TablePanel(child: _TalonPanel(game: game)),
+      core.TarockStep.announce when game.task != null => TablePanel(
+        maxWidth: wide,
+        child: _SayPanel(game: game),
+      ),
       _ => null,
     };
   }
@@ -229,6 +251,15 @@ class TarockTable extends GameTable<TarockController> {
       core.TarockStep.discard => [
         button(tr('Verlegen', 'Discard'), game.canDiscard, game.discard),
       ],
+      core.TarockStep.announce => [
+        button(
+          game.chosenSays.isEmpty && !_board.needsBird
+              ? tr('Weiter', 'Pass')
+              : tr('Ansagen', 'Announce'),
+          game.canAnnounce,
+          game.announce,
+        ),
+      ],
       _ => [
         if (_board.step == core.TarockStep.play && !game.watching)
           playButton(context, game.selected.isEmpty ? null : game.playSelected),
@@ -260,6 +291,15 @@ class TarockTable extends GameTable<TarockController> {
         1 => tr('Verlege noch eine Karte', 'Discard one more card'),
         final n => tr('Verlege noch $n Karten', 'Discard $n more cards'),
       },
+      core.TarockStep.announce =>
+        game.chosenSays.isNotEmpty
+            ? game.chosenSays.map(tarockSayName).join(', ')
+            : _board.needsBird
+            ? tr('Sag einen Vogel an', 'Announce a bird')
+            : tr(
+                'Willst du etwas ansagen?',
+                'Do you want to announce anything?',
+              ),
       core.TarockStep.play => _playPrompt,
       _ => waitingPrompt,
     };
@@ -267,6 +307,9 @@ class TarockTable extends GameTable<TarockController> {
 
   String get _bidPrompt {
     if (game.chosenContract case final chosen?) {
+      if (chosen == core.TarockContract.besserrufer) {
+        return '${chosen.label}: ${tarockWorth(chosen)}';
+      }
       return chosen.value == 1
           ? tr('${chosen.label} für 1 Punkt', '${chosen.label} for 1 point')
           : tr(
@@ -284,6 +327,14 @@ class TarockTable extends GameTable<TarockController> {
 
   String get _playPrompt {
     if (game.selected.isNotEmpty) return tapAgainPrompt;
+    final due = game.playableCards.singleOrNull;
+    if (_board.reserved[due] == _board.tricks.length) {
+      final name = cardName(due!);
+      return tr(
+        'Angesagt: $name gehört in diesen Stich',
+        'Announced: $name belongs in this trick',
+      );
+    }
     final led = game.led?.suit;
     if (led == null) return tr('Du spielst an', 'You lead');
     final playable = game.playableCards;
@@ -333,6 +384,14 @@ class TarockTable extends GameTable<TarockController> {
               null when player == game.dealer => tr('gibt', 'dealer'),
               null => '',
             };
+    } else if (_board.step == core.TarockStep.announce &&
+        _board.said[player] != null) {
+      final says = _board.said[player]!;
+      line = switch (says.length) {
+        0 => tr('weiter', 'pass'),
+        1 => tarockSayName(says.single),
+        final n => tr('$n Ansagen', '$n announced'),
+      };
     } else if (declares) {
       // „Piccolo ouvert“ wäre hier zu breit, es steht schon im Titel.
       line = _board.contract!.label.split(' ').first;
@@ -557,7 +616,7 @@ class _BidPanel extends StatelessWidget {
         children: [
           for (final contract in game.biddable)
             ChoiceChip(
-              label: Text('${contract.label} ${contract.value}'),
+              label: Text('${contract.label} ${tarockWorth(contract)}'),
               selected: game.chosenContract == contract,
               showCheckmark: false,
               onSelected: (_) {
@@ -582,6 +641,129 @@ class _BidPanel extends StatelessWidget {
       ),
     ],
   );
+}
+
+/// Was angesagt und kontriert ist, in einer Zeile über dem Tisch.
+class _ClaimsLine extends StatelessWidget {
+  const _ClaimsLine({required this.game});
+  final TarockController game;
+
+  @override
+  Widget build(BuildContext context) {
+    final claims = game.board.claims;
+    final text = [
+      for (final c in claims)
+        [
+          c.bonus?.label ?? tr('Spiel', 'Game'),
+          if (c.level > 0) '×${1 << c.level}',
+          if (c.bonus != null) '(${game.nameOf(c.player)})',
+        ].join(' '),
+    ].join(' · ');
+    final large = MediaQuery.sizeOf(context).shortestSide >= 600;
+    return Container(
+      width: double.infinity,
+      margin: const EdgeInsets.symmetric(horizontal: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+      decoration: BoxDecoration(
+        color: KomColors.paper.withValues(alpha: 0.94),
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Text(
+        tr('Angesagt: $text', 'Announced: $text'),
+        textAlign: TextAlign.center,
+        maxLines: 3,
+        overflow: TextOverflow.ellipsis,
+        style: TextStyle(
+          fontSize: large ? 19 : 15,
+          height: 1.2,
+          fontWeight: FontWeight.w700,
+          color: KomColors.ink,
+        ),
+      ),
+    );
+  }
+}
+
+/// Auswahl der Ansagen vor dem ersten Stich.
+class _SayPanel extends StatelessWidget {
+  const _SayPanel({required this.game});
+  final TarockController game;
+
+  @override
+  Widget build(BuildContext context) {
+    final contract = game.board.contract!;
+    final says = game.sayable;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Wrap(
+          alignment: WrapAlignment.center,
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            for (final say in says)
+              ChoiceChip(
+                label: Text('${tarockSayName(say)} ${_worth(say, contract)}'),
+                selected: game.chosenSays.contains(say),
+                showCheckmark: false,
+                onSelected: (_) {
+                  tickHaptic(context);
+                  game.toggleSay(say);
+                },
+              ),
+          ],
+        ),
+        const SizedBox(height: 10),
+        Text(
+          _hint(says),
+          textAlign: TextAlign.center,
+          style: const TextStyle(fontSize: 16),
+        ),
+      ],
+    );
+  }
+
+  /// Bei einer Prämie ihr Wert, beim Spiel das Vielfache.
+  static String _worth(
+    core.TarockSay say,
+    core.TarockContract contract,
+  ) => switch (say.bonus) {
+    null => '×${1 << say.level}',
+    final bonus =>
+      '${core.TarockBonusResult(bonus, forDeclarer: true, announced: true, level: say.level).value(contract)}',
+  };
+
+  String _hint(List<core.TarockSay> says) {
+    if (game.board.needsBird) {
+      return tr(
+        'Beim Besserrufer sagst du mindestens einen Vogel an.',
+        'In a Besserrufer you announce at least one bird.',
+      );
+    }
+    if (game.board.contract!.bonuses.isEmpty) {
+      return tr('Kontra verdoppelt das Spiel.', 'A Kontra doubles the game.');
+    }
+    if (!says.any((s) => s.level == 0) &&
+        game.board.attacks(game.human) == null) {
+      return tr(
+        'Kontra verdoppelt. Damit wissen alle, dass du ein Gegner bist, und du '
+            'kannst dazu auch Prämien ansagen.',
+        'A Kontra doubles. It shows everyone that you are an opponent, and you '
+            'can then announce bonuses as well.',
+      );
+    }
+    return tr(
+          'Angesagte Prämien zählen doppelt, aber für die anderen, wenn sie '
+              'nicht gelingen.',
+          'Announced bonuses count double, but for the others if they fail.',
+        ) +
+        (game.board.attacks(game.human) == null
+            ? tr(
+                ' Mit einer Ansage wissen alle, zu wem du gehörst.',
+                ' Announcing shows everyone which side you are on.',
+              )
+            : '');
+  }
 }
 
 /// Die vier Könige zum Rufen.
@@ -844,6 +1026,7 @@ class _ResultPanel extends StatelessWidget {
             : goal == 0
             ? tr('$made, erlaubt war keiner', '$made, none was allowed')
             : tr('$made statt genau einem', '$made instead of exactly one'),
+        ?_raised,
       ];
     }
     if (_result.gaveUp) {
@@ -857,17 +1040,26 @@ class _ResultPanel extends StatelessWidget {
     final side = core.tarockPoints(_result.sideThirds);
     return [
       tr('$side zu ${70 - side} Punkte', '$side to ${70 - side} points'),
+      ?_raised,
       for (final declarer in const [true, false])
         if (_bonuses(declarer) case final text when text.isNotEmpty)
           '${_for(declarer)}: $text',
     ];
   }
 
+  /// „Kontra: Spiel ×2“.
+  String? get _raised {
+    final level = _result.level;
+    if (level == 0) return null;
+    return '${tarockRaises[level - 1]}: ${tr('Spiel', 'Game')} ×${1 << level}';
+  }
+
+  /// Angesagtes trägt ein Rufzeichen: „Pagat! +2“.
   String _bonuses(bool declarer) => [
-    for (final (bonus, side) in _result.bonuses)
-      if (side == declarer)
-        '${bonus.label} +'
-            '${core.tarockBonusValue(bonus, _result.contract)}',
+    for (final b in _result.bonuses)
+      if (b.forDeclarer == declarer)
+        '${b.bonus.label}${b.announced ? '!' : ''} '
+            '+${b.value(_result.contract)}',
   ].join(', ');
 
   /// Für wen die Prämien einer Seite sind.

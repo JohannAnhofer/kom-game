@@ -36,11 +36,14 @@ class TarockSearch implements MoveSearch<TarockMove> {
 
   @override
   bool get isDone =>
-      _options.length < 2 || _done >= (_exact ? _options.length : deals);
+      _options.length < (_announces ? 1 : 2) ||
+      _done >= (_exact ? _options.length : deals);
+
+  bool get _announces => view.board.step == TarockStep.announce;
 
   @override
   void step() {
-    final deal = _Deal(view, _random);
+    final deal = _Deal.likely(view, _random);
     for (final (i, option) in _options.indexed) {
       if (!_exact || i == _done) _sums[i] += option.value(deal);
     }
@@ -49,11 +52,47 @@ class TarockSearch implements MoveSearch<TarockMove> {
 
   @override
   TarockMove get best {
+    if (_announces) return TarockMove.announce(_worthSaying());
     var best = 0;
     for (var i = 1; i < _options.length; i++) {
       if (_sums[i] > _sums[best]) best = i;
     }
     return _options[best].move;
+  }
+
+  /// Alles, was sich für sich allein lohnt, und beim Besserrufer auf jeden Fall
+  /// ein Vogel.
+  List<TarockSay> _worthSaying() {
+    final board = view.board;
+    final contract = board.contract!;
+    double stake(TarockSay say) {
+      final value = switch (say.bonus) {
+        null => contract.lostValue,
+        final bonus =>
+          TarockBonusResult(bonus, forDeclarer: true).value(contract),
+      };
+      // Ein Kontra verdoppelt nur, was schon auf dem Spiel steht.
+      final more = say.level == 0 ? value : value << (say.level - 1);
+      return _sayCourage[say.level] *
+          more *
+          (view.seat == board.declarer && !contract.calls ? 3 : 1);
+    }
+
+    final gains = {
+      for (final (i, say) in view.says.indexed)
+        say: _sums[i] / deals - stake(say),
+    };
+    final result = [
+      for (final MapEntry(key: say, value: gain) in gains.entries)
+        if (gain > 0) say,
+    ];
+    if (view.board.needsBird && !result.any((s) => s.bonus!.isBird)) {
+      result.add([
+        for (final say in gains.keys)
+          if (say.bonus?.isBird ?? false) say,
+      ].reduce((a, b) => gains[b]! > gains[a]! ? b : a));
+    }
+    return result;
   }
 }
 
@@ -66,6 +105,17 @@ class _Option {
 
 /// Erst ab diesem erwarteten Gewinn bietet die KI, statt zu passen.
 const double _courage = 0.3;
+
+/// Um diesen Teil dessen, was auf dem Spiel steht, muss eine angesagte Prämie,
+/// ein Kontra, ein Rekontra oder ein Subkontra im Schnitt mehr bringen, als wenn
+/// man nichts sagt. Ein Subkontra verlangt viel, denn wer Rekontra gesagt hat,
+/// hat fast immer recht.
+const List<double> _sayCourage = [0.7, 0.8, 0.5, 0.9];
+
+/// So viele Verteilungen stehen in der Ansagerunde und beim Ausspielen zur Wahl,
+/// für jedes Mal, das jemand Stärke gezeigt hat.
+const int _sayCandidates = 12;
+const int _playCandidates = 4;
 
 /// Spiele um Stiche gehen ganz oder gar nicht. Deshalb irrt sich die Schätzung
 /// bei ihnen öfter, und sie müssen um diesen Teil ihres Werts besser aussehen.
@@ -84,7 +134,7 @@ List<_Option> _optionsOf(TarockView view) {
   switch (board.step) {
     case TarockStep.bid:
       return [
-        for (final c in board.options)
+        for (final c in view.bids)
           _Option(
             TarockMove.bid(c),
             c == null
@@ -115,7 +165,7 @@ List<_Option> _optionsOf(TarockView view) {
         if (board.kingInTalon)
           _Option(
             const TarockMove.giveUp(),
-            (_) => -3.0 * contract!.lostValue,
+            (_) => -3.0 * contract!.giveUpValue,
           ),
       ];
     case TarockStep.discard:
@@ -127,6 +177,11 @@ List<_Option> _optionsOf(TarockView view) {
             (deal) => deal.playHand(contract, me, board.calledKing, hand, away,
                 left: board.leftTalon),
           ),
+      ];
+    case TarockStep.announce:
+      return [
+        for (final say in view.says)
+          _Option(TarockMove.announce([say]), (deal) => deal.gain(say)),
       ];
     case TarockStep.play || TarockStep.done:
       final start = TarockSim.fromView(view);
@@ -230,13 +285,23 @@ List<List<TarockCard>> _layAways(
 
 /// Eine mögliche Verteilung der Karten, die [view] nicht sieht.
 class _Deal {
-  _Deal(this.view, Random random) {
+  _Deal(this.view, Random random)
+      : _sim = view.board.step == TarockStep.play
+            ? TarockSim.fromView(view)
+            : null {
     final board = view.board;
-    final playing = board.step == TarockStep.play;
-    final sim = playing ? TarockSim.fromView(view) : null;
+    final playing = board.step.index >= TarockStep.announce.index;
+    // Was der Spieler aus dem offenen Talon genommen hat, hat er noch, oder er
+    // hat es verdeckt verlegt.
+    final taken = {
+      if (board.half case final half?
+          when board.talon.isNotEmpty && view.seat != board.declarer)
+        ...board.halfOf(half),
+    };
     final known = {
       ...view.hand,
-      ...board.talon,
+      for (final c in board.talon)
+        if (!taken.contains(c)) c,
       ...view.discards,
       for (final t in board.tricks)
         for (final (_, card) in t.cards) card,
@@ -257,11 +322,24 @@ class _Deal {
     ];
     // Der Rest liegt verdeckt: der Talon oder was der Spieler verlegt hat.
     final away = unknown.length - room.fold<int>(0, (a, b) => a + b);
+    // Wer einen Vogel angesagt hat, hat ihn auch. Beim gerufenen König weiß man
+    // es, oder (−1) man weiß nur, wer ihn nicht hat.
+    final holders = {
+      if (board.calledKing case final king?) king: board.partner ?? -1,
+      for (final c in board.claims)
+        if (c.bonus case final bonus? when bonus.isBird) bonus.card: c.player,
+    };
     // Verdeckt verlegt werden nur kleine Farbkarten.
     final laidAway = playing && board.contract!.exchange > 0;
     bool fits(TarockCard c, int place) => place == tarockPlayers
         ? !laidAway || !c.isTarock && !c.isKing
-        : sim == null || !sim.isVoid(place, c.id);
+        : _canHold(place, c) &&
+            (!taken.contains(c) || place == board.declarer) &&
+            switch (holders[c]) {
+              null => true,
+              final p when p < 0 => board.attacks(place) != false,
+              final p => p == place,
+            };
 
     // Liegt alles offen, ist nur der Talon unbekannt.
     if (board.open case final open?) {
@@ -319,7 +397,110 @@ class _Deal {
     }
   }
 
+  /// Von mehreren Verteilungen die, die am besten zu dem passt, was gesagt
+  /// wurde: Wer spielt oder Kontra gibt, hat meistens gute Karten.
+  factory _Deal.likely(TarockView view, Random random) {
+    final board = view.board;
+    final shown = List.filled(tarockPlayers, 0);
+    final declarer = board.declarer;
+    if (declarer != null &&
+        board.contract!.hasDeclarer &&
+        board.step.index >= TarockStep.announce.index) {
+      // Aus 18 Karten zwölf zu behalten ist noch einmal mehr.
+      shown[declarer] = board.contract!.exchange == tarockTalon ? 2 : 1;
+    }
+    for (final e in view.events) {
+      if (e is TarockAnnounced && e.says.any((s) => s.level > 0)) {
+        shown[e.player]++;
+      }
+    }
+    shown[view.seat] = 0;
+    var best = _Deal(view, random);
+    if (board.open != null || shown.every((n) => n == 0)) {
+      return best.._layAway();
+    }
+    final suitsOnly = board.contract!.suitsOnly;
+    final sign = board.contract!.goal == null ? 1 : -1;
+    double fit(_Deal deal) {
+      var sum = 0.0;
+      for (final (p, n) in shown.indexed) {
+        if (n == 0) continue;
+        final strength = deal.hands[p].fold(
+            0.0,
+            (sum, c) =>
+                sum +
+                (suitsOnly
+                    ? (c.isTarock ? 0 : 1 + c.strength / 4)
+                    : c.isTarock
+                        ? 1 + c.strength / 11
+                        : c.isKing
+                            ? 1.5
+                            : 0));
+        sum += n * (p == declarer ? sign : 1) * strength;
+      }
+      return sum;
+    }
+
+    var bestFit = fit(best);
+    final tries =
+        (board.step == TarockStep.announce ? _sayCandidates : _playCandidates) *
+            shown.reduce((a, b) => a + b);
+    for (var i = 1; i < tries; i++) {
+      final deal = _Deal(view, random);
+      final value = fit(deal);
+      if (value > bestFit) {
+        bestFit = value;
+        best = deal;
+      }
+    }
+    return best.._layAway();
+  }
+
+  /// Der Spieler verlegt nicht irgendetwas, sondern was ihm am meisten bringt.
+  void _layAway() {
+    final board = view.board;
+    final declarer = board.declarer;
+    if (board.step.index < TarockStep.announce.index ||
+        board.open != null ||
+        board.contract!.exchange == 0 ||
+        view.seat == declarer ||
+        hidden.isEmpty) {
+      return;
+    }
+    final hand = hands[declarer!];
+    // Was er nicht mehr haben kann, liegt sicher dort.
+    final sure = [
+      for (final c in hidden)
+        if (!_canHold(declarer, c)) c,
+    ];
+    final free = [
+      ...hand,
+      for (final c in hidden)
+        if (!sure.contains(c)) c,
+    ];
+    final count = hidden.length - sure.length;
+    final away = count <= tarockHalf
+        ? tarockLayAway(free, count, board.called)
+        : ([
+            for (final c in free)
+              if (!c.isTarock && !c.isKing) c,
+          ]..sort((a, b) => b.points - a.points))
+            .take(count)
+            .toList();
+    hidden = [...sure, ...away];
+    hands[declarer] = [
+      for (final c in free)
+        if (!away.contains(c)) c,
+    ];
+  }
+
+  bool _canHold(int player, TarockCard card) =>
+      _sim == null || !_sim.isVoid(player, card.id);
+
   final TarockView view;
+
+  /// Wer welche Farbe nicht mehr hat, steht erst beim Ausspielen fest.
+  final TarockSim? _sim;
 
   /// Die Karten der anderen; die eigene Hand ist leer.
   late List<List<TarockCard>> hands;
@@ -369,11 +550,20 @@ class _Deal {
     List<TarockCard> away, {
     List<TarockCard> left = const [],
   }) {
+    final claims = [
+      if (contract == TarockContract.besserrufer)
+        for (final b in TarockBonus.birds)
+          if (hand.contains(b.card) && !away.contains(b.card))
+            TarockClaim(b, declarer, attacks: true),
+    ].take(1).toList();
     final sim = TarockSim(
       contract: contract,
       declarer: declarer,
       toMove: contract.declarerLeads ? declarer : view.board.forehand,
       called: king?.id ?? -1,
+      reserved: {
+        for (final c in claims) c.bonus!.card.id: c.bonus!.trick,
+      },
     );
     for (final c in hand) {
       if (!away.contains(c)) sim.give(declarer, c.id);
@@ -388,7 +578,7 @@ class _Deal {
         return _openValue(contract, declarer, wins);
       }
     }
-    return _finish(sim, left, away);
+    return _finish(sim, left, away, claims);
   }
 
   /// Was ein offenes Spiel bringt, das der Spieler gewinnt oder verliert.
@@ -404,7 +594,7 @@ class _Deal {
     sim.play(card.id);
     return switch (TarockSolver(sim, budget: _playBudget).solve()) {
       final wins? => _openValue(sim.contract, sim.declarer, wins),
-      null => _finish(sim, hidden, const []) / 2,
+      null => _finish(sim, hidden, const [], const []) / 2,
     };
   }
 
@@ -419,6 +609,58 @@ class _Deal {
       sim,
       laidAway ? board.leftTalon : hidden,
       laidAway ? [...view.discards, ...hidden] : const [],
+      board.claims,
+    );
+  }
+
+  late final double _quietValue = _playWith(const []);
+
+  /// Was es bringt, [say] anzusagen.
+  double gain(TarockSay say) => _playWith([say]) - _quietValue;
+
+  /// Spielt von Anfang an, nachdem man selbst noch [says] gesagt hat.
+  double _playWith(List<TarockSay> says) {
+    final me = view.seat;
+    final board = TarockBoard.after(view.dealer, [
+      ...view.events,
+      TarockAnnounced(me, says),
+    ]);
+    final contract = board.contract!;
+    // Verlegt hat der Spieler nur, wenn es einen Talon zum Nehmen gab.
+    final laidAway = contract.exchange > 0;
+    final sim = TarockSim(
+      contract: contract,
+      declarer: board.declarer!,
+      toMove: contract.declarerLeads ? board.declarer! : board.forehand,
+      called: board.calledKing?.id ?? -1,
+      reserved: TarockSim.reservedIds(board.reserved),
+    )
+      ..shownPartner = board.partner ?? -1
+      ..aloneKnown = board.kingInTalon;
+    for (final p in board.defenders) {
+      sim.defenders |= 1 << p;
+    }
+    for (final c in view.hand) {
+      sim.give(me, c.id);
+    }
+    _giveOthers(sim);
+    for (final c in [...board.leftTalon, ...view.discards]) {
+      sim.remove(c.id);
+    }
+    if (contract.open) {
+      while (sim.tricksDone == 0) {
+        sim.play(sim.choose());
+      }
+      if (TarockSolver(sim, budget: _bidBudget).solve() case final wins?) {
+        final level = board.claimOf(null)?.level ?? 0;
+        return _openValue(contract, board.declarer!, wins) * (1 << level);
+      }
+    }
+    return _finish(
+      sim,
+      laidAway ? board.leftTalon : hidden,
+      laidAway ? [...view.discards, ...hidden] : const [],
+      board.claims,
     );
   }
 
@@ -434,6 +676,7 @@ class _Deal {
     TarockSim sim,
     List<TarockCard> talon,
     List<TarockCard> discards,
+    List<TarockClaim> claims,
   ) {
     final me = view.seat;
     int? partner;
@@ -463,6 +706,7 @@ class _Deal {
       tricks: sim.tricks,
       talon: talon,
       discards: discards,
+      claims: claims,
     );
     if (sim.contract.goal != null) return result.points[me].toDouble();
     // Ein klarer Sieg ist etwas besser als ein knapper, denn die anderen

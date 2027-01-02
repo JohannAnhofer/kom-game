@@ -13,7 +13,7 @@ import '../app_settings.dart';
 import '../theme.dart';
 import '../widgets/contract_table.dart' show contractHint;
 import '../widgets/playing_card.dart' show cardName;
-import '../widgets/tarock_table.dart' show tarockHint;
+import '../widgets/tarock_table.dart' show tarockHint, tarockWorth;
 import '../widgets/solo_table.dart' show soloHint, soloName;
 
 /// Kurzfassung der Regeln von [game].
@@ -724,27 +724,65 @@ class RulesScreen extends StatelessWidget {
     for (final contract in TarockContract.values)
       (
         '${contract.label}: '
-            '${contract.value == 1 ? tr('1 Punkt', '1 point') : tr('${contract.value} Punkte', '${contract.value} points')}',
+            '${contract == TarockContract.besserrufer
+                ? tarockWorth(contract)
+                : contract.value == 1
+                ? tr('1 Punkt', '1 point')
+                : tr('${contract.value} Punkte', '${contract.value} points')}',
         tarockHint(contract),
       ),
     (
       tr('Talon und Verlegen', 'Talon and discarding'),
       tr(
-        'Beim Rufer und beim Dreier wird der Talon in zwei Hälften '
+        'Bei Rufer, Besserrufer und Dreier wird der Talon in zwei Hälften '
             'aufgedeckt. Der Spieler nimmt eine davon und legt drei andere '
             'Karten verdeckt ab, die für ihn zählen. Die andere Hälfte gehört '
             'den Gegnern. Könige und Trull darf man nicht verlegen, andere '
             'Tarock nur, wenn die Farbkarten nicht reichen, und dann offen. '
             'Liegt beim Rufer der gerufene König im Talon, kann der Spieler '
-            'aufgeben und jedem einen Punkt zahlen oder allein weiterspielen.',
-        'In a Rufer and a Dreier the talon is turned up in two halves. The '
+            'aufgeben und jedem einen Punkt zahlen, beim Besserrufer drei, '
+            'oder allein weiterspielen.',
+        'In a Rufer, Besserrufer and Dreier the talon is turned up in two halves. The '
             'declarer takes one of them and puts three other cards away face '
             'down, which count for them. The other half belongs to the '
             'opponents. Kings and Trull cards cannot be put away, other '
             'tarocks only if there are not enough suit cards, and then face '
             'up. If the called king turns up in the talon of a Rufer, the '
-            'declarer can give up and pay everyone one point, or go on '
-            'playing alone.',
+            'declarer can give up and pay everyone one point, three in a '
+            'Besserrufer, or go on playing alone.',
+      ),
+    ),
+    (
+      tr('Ansagen und Kontra', 'Announcements and Kontra'),
+      tr(
+        'Vor dem ersten Stich darf jeder der Reihe nach etwas ansagen, der '
+            'Spieler beginnt. Sagen alle anderen nach der letzten Ansage '
+            '„Weiter“, geht es los. Eine angesagte Prämie zählt doppelt, '
+            'gelingt sie aber nicht, bekommen die anderen die Punkte. Ein '
+            'angesagter Vogel bleibt auf der Hand, bis sein Stich kommt, und '
+            'muss dann fallen, wenn es geht. Ansagen kann man ihn nur, wenn '
+            'man ihn hat. Die Gegner können zum Spiel oder zu einer Ansage '
+            'Kontra sagen (doppelt), die andere Seite darauf Rekontra '
+            '(vierfach) und die Gegner noch einmal Subkontra (achtfach). Das '
+            'gilt immer für die ganze Seite. Mit einer Ansage zeigt man, zu '
+            'wem man gehört. Ein Gegner darf deshalb Prämien erst ansagen, '
+            'wenn ihn alle kennen, zum Beispiel weil er Kontra gesagt hat. '
+            'Beim Trischaken gibt es keine Ansagen, bei Piccolo und Bettler '
+            'nur Kontra.',
+        'Before the first trick everyone may announce something in turn, '
+            'starting with the declarer. Once all others have passed after '
+            'the last announcement, play begins. An announced bonus counts '
+            'double, but if it fails, the others get the points. An announced '
+            'bird stays in your hand until its trick comes and must then be '
+            'played if possible. You can only announce a bird you hold. The '
+            'opponents can say Kontra to the game or to an announcement '
+            '(double), the other side can answer with Rekontra (four times), '
+            'and the opponents once more with Subkontra (eight times). This '
+            'always goes for the whole side. An announcement shows which side '
+            'you are on. An opponent may therefore only announce bonuses once '
+            'everyone knows them, for example because they said Kontra. In a '
+            'Trischaken there are no announcements, in Piccolo and Bettler '
+            'only Kontra.',
       ),
     ),
     (
@@ -785,7 +823,7 @@ class RulesScreen extends StatelessWidget {
             'Solodreier zählen Prämien doppelt. Wer alle Stiche macht '
             '(Valat), bekommt das Vierfache des Spiels dazu. Im Farbensolo '
             'gibt es nur den Valat, bei Trischaken, Piccolo und Bettler gar '
-            'keine Prämien.',
+            'keine Prämien. Man bekommt sie auch, ohne sie anzusagen.',
         'Trull and four kings (${TarockBonus.trull.value} each) go to '
             'whoever has all of them in their tricks. King ultimo '
             '(${TarockBonus.kingUltimo.value}): the called king falls in the '
@@ -798,7 +836,8 @@ class RulesScreen extends StatelessWidget {
             'Solorufer and Solodreier bonuses count double. Whoever takes all '
             'tricks (Valat) gets four times the game on top. In a Farbensolo '
             'only the Valat counts, and in Trischaken, Piccolo and Bettler '
-            'there are no bonuses at all.',
+            'there are no bonuses at all. You get them without announcing '
+            'them, too.',
       ),
     ),
     (
@@ -806,12 +845,12 @@ class RulesScreen extends StatelessWidget {
       tr(
         'Zu zweit bekommt oder zahlt jeder Partner die Punkte einmal. Wer '
             'allein spielt, bekommt sie von jedem der drei Gegner oder zahlt '
-            'sie jedem. Ansagen von Prämien, Besserrufer und Kontra kommen '
-            'später dazu.',
+            'sie jedem. Zuerst zählt das Spiel, mit Kontra mehrfach, dann '
+            'kommen die Prämien dazu oder werden abgezogen.',
         'With a partner, each of the two gets or pays the points once. '
             'Whoever plays alone gets them from each of the three opponents '
-            'or pays them to each. Announced bonuses, the Besserrufer and '
-            'doubling will be added later.',
+            'or pays them to each. The game counts first, multiplied by any '
+            'Kontra, then the bonuses are added or taken off.',
       ),
     ),
   ];

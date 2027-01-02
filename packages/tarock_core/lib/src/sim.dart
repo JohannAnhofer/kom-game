@@ -62,6 +62,7 @@ class TarockSim {
     required this.declarer,
     required this.toMove,
     required this.called,
+    this.reserved = const {},
   });
 
   /// Der Stand aus Sicht eines Spielers. Fremde Hände fehlen; das genügt für
@@ -73,6 +74,7 @@ class TarockSim {
       declarer: board.declarer!,
       toMove: board.toMove!,
       called: board.calledKing?.id ?? -1,
+      reserved: reservedIds(board.reserved),
     );
     for (final c in view.hand) {
       sim.give(view.seat, c.id);
@@ -82,6 +84,11 @@ class TarockSim {
       sim.remove(c.id);
     }
     if (board.kingInTalon) sim.aloneKnown = true;
+    // Wer etwas angesagt hat, hat damit seine Seite gezeigt.
+    sim.shownPartner = board.partner ?? -1;
+    for (final p in board.defenders) {
+      sim.defenders |= 1 << p;
+    }
     for (final trick in board.tricks) {
       for (final (player, card) in trick.cards) {
         sim
@@ -100,6 +107,11 @@ class TarockSim {
 
   static const groups = _groups;
 
+  static Map<int, int> reservedIds(Map<TarockCard, int> reserved) => {
+        for (final MapEntry(key: card, value: trick) in reserved.entries)
+          card.id: trick,
+      };
+
   /// Gruppe einer Karte: 0 sind die Tarock, danach kommen die vier Farben.
   static int groupOf(int id) => _group[id];
 
@@ -111,6 +123,9 @@ class TarockSim {
 
   /// Id des gerufenen Königs, sonst −1.
   final int called;
+
+  /// Angesagte Karten und die Stiche, für die sie bestimmt sind.
+  final Map<int, int> reserved;
   int toMove;
 
   final List<int> hands = List.filled(tarockPlayers * _groups, 0);
@@ -121,8 +136,11 @@ class TarockSim {
   /// Gruppen, in denen ein Spieler sicher nichts mehr hat, als Bitmaske.
   final List<int> voids = List.filled(tarockPlayers, 0);
 
-  /// Wer den gerufenen König hatte, sobald er gefallen ist.
+  /// Wer den gerufenen König hat oder hatte, sobald es alle wissen.
   int shownPartner = -1;
+
+  /// Wer sich durch eine Ansage als Gegner gezeigt hat, als Bitmaske.
+  int defenders = 0;
   bool aloneKnown = false;
 
   /// Alle fertigen Stiche.
@@ -151,8 +169,10 @@ class TarockSim {
       declarer: declarer,
       toMove: toMove,
       called: called,
+      reserved: reserved,
     )
       ..shownPartner = shownPartner
+      ..defenders = defenders
       ..aloneKnown = aloneKnown
       ..declarerTricks = declarerTricks
       .._led = _led
@@ -250,6 +270,20 @@ class TarockSim {
 
   /// Die erlaubten Karten des Spielers am Zug.
   List<int> legal() {
+    final cards = _byRules();
+    if (reserved.isEmpty || cards.length == 1) return cards;
+    final free = <int>[];
+    for (final id in cards) {
+      final trick = reserved[id];
+      if (trick == tricksDone) return [id];
+      if (trick == null || trick < tricksDone) free.add(id);
+    }
+    if (free.isNotEmpty) return free;
+    return [cards.reduce((a, b) => _bit[b] > _bit[a] ? b : a)];
+  }
+
+  /// Was erlaubt wäre, wenn nichts angesagt ist.
+  List<int> _byRules() {
     final own = toMove * _groups;
     final result = <int>[];
     void add(int group, int mask) {
@@ -305,14 +339,19 @@ class TarockSim {
     }
     if (holds(me, called)) return me != declarer && other == declarer ? 1 : -1;
     if (me != declarer && other == declarer) return -1;
+    if (defenders >> other & 1 == 1) return me == declarer ? -1 : 1;
     // Wer die Farbe nicht mehr hat, hat auch den König nicht.
     final suit = 1 << _group[called];
     if (voids[other] & suit != 0) return me == declarer ? -1 : 1;
     final suspects = [
       for (var p = 0; p < tarockPlayers; p++)
-        if (p != me && p != declarer && voids[p] & suit == 0) p,
+        if (p != me &&
+            p != declarer &&
+            voids[p] & suit == 0 &&
+            defenders >> p & 1 == 0)
+          p,
     ];
-    if (suspects.length == 1 && contract == TarockContract.rufer) {
+    if (suspects.length == 1 && contract.exchange > 0) {
       return me == declarer ? 1 : -1;
     }
     return 0;

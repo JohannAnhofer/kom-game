@@ -79,7 +79,7 @@ Future<void> _playRound(WidgetTester tester) async {
         // Reihum jedes Spiel einmal versuchen.
         final options = game.biddable;
         final contract = options[game.roundNumber % options.length];
-        final chip = find.text('${contract.label} ${contract.value}');
+        final chip = find.text('${contract.label} ${tarockWorth(contract)}');
         await tester.ensureVisible(chip);
         await tester.pump();
         await tester.tap(chip);
@@ -101,6 +101,25 @@ Future<void> _playRound(WidgetTester tester) async {
         }
         await tester.pump();
         await tester.tap(find.text('Verlegen'));
+      case core.TarockStep.announce:
+        // Jede zweite Runde alles ansagen, was geht.
+        if (game.roundNumber.isEven || game.board.needsBird) {
+          for (final say in game.sayable) {
+            final chip = find.textContaining(
+              RegExp('^${RegExp.escape(tarockSayName(say))} [×0-9]'),
+            );
+            await tester.ensureVisible(chip);
+            await tester.pump();
+            await tester.tap(chip);
+            await tester.pump();
+          }
+        }
+        await tester.tap(
+          find.widgetWithText(
+            FilledButton,
+            game.chosenSays.isEmpty ? 'Weiter' : 'Ansagen',
+          ),
+        );
       case core.TarockStep.play:
         game.toggle(game.playableCards.last);
         await tester.pump();
@@ -149,6 +168,13 @@ class _FixedTable {
   );
 
   void update() => game.receive(_snapshot.toJson());
+
+  /// Niemand sagt etwas an.
+  void noSays() {
+    while (match.board.step == core.TarockStep.announce) {
+      match.announce(match.toMove!, const []);
+    }
+  }
 
   void bid(List<core.TarockContract?> bids) {
     for (final bid in bids) {
@@ -254,7 +280,7 @@ void main() {
         isNull,
       );
       for (final contract in core.TarockContract.values.reversed) {
-        final chip = find.text('${contract.label} ${contract.value}');
+        final chip = find.text('${contract.label} ${tarockWorth(contract)}');
         await tester.ensureVisible(chip);
         await tester.pump();
         await tester.tap(chip);
@@ -301,6 +327,14 @@ void main() {
       await tester.tap(find.text('Verlegen'));
       await table.settle(tester);
       expect(game.hand, hasLength(12));
+      expect(find.text('Willst du etwas ansagen?'), findsOneWidget);
+      await _shot(tester, '4b-ansagen');
+      await tester.tap(find.widgetWithText(FilledButton, 'Weiter'));
+      for (final p in [2, 3, 0]) {
+        table.match.announce(p, const []);
+      }
+      table.update();
+      await table.settle(tester);
       expect(find.text('Du spielst an'), findsOneWidget);
       // Wer den König hat, steht noch nirgends.
       for (final word in ['Partner', 'Gegner']) {
@@ -388,7 +422,9 @@ void main() {
       ]) {
         late _FixedTable table;
         for (var seed = 1; ; seed++) {
-          table = _FixedTable(seat, seed: seed)..bid([..._pass, contract]);
+          table = _FixedTable(seat, seed: seed)
+            ..bid([..._pass, contract])
+            ..noSays();
           table.playUntil(
             () =>
                 table.match.board.tricks.length == 1 &&
@@ -434,10 +470,131 @@ void main() {
       }
     });
 
+    testWidgets('$size: Besserrufer, Ansagen und Kontra', (tester) async {
+      _setSize(tester, size);
+      // Eine Verteilung, bei der der Mensch den Pagat hat und der Herzkönig
+      // bei Platz 2 ist.
+      late _FixedTable table;
+      for (var seed = 1; ; seed++) {
+        table = _FixedTable(1, seed: seed)..bid(_pass);
+        final hand = table.match.hand(1);
+        final tarocks = hand.where((c) => c.isTarock).length;
+        if (hand.contains(core.tarockCard(core.Suit.none, 1)) &&
+            tarocks > 6 &&
+            table.match
+                .hand(2)
+                .contains(core.tarockCard(core.Suit.hearts, 8))) {
+          break;
+        }
+        table.game.dispose();
+      }
+      table.bid([core.TarockContract.besserrufer]);
+      table.match
+        ..callKing(1, core.Suit.hearts)
+        ..takeHalf(1, 0);
+      table.match.discard(
+        1,
+        core.tarockDiscardable(table.match.hand(1), 3).take(3).toList(),
+      );
+      await table.show(tester);
+      final game = table.game;
+      FilledButton button() => tester.widget<FilledButton>(
+        find.widgetWithText(FilledButton, 'Ansagen'),
+      );
+      expect(find.text('Sag einen Vogel an'), findsOneWidget);
+      expect(button().onPressed, isNull);
+      expect(find.textContaining('Kontra'), findsNothing);
+      await tester.tap(find.text('Trull 2'));
+      await tester.pump();
+      expect(button().onPressed, isNull);
+      await tester.tap(find.text('Pagat ultimo 2'));
+      await tester.pump();
+      expect(button().onPressed, isNotNull);
+      await _shot(tester, 'b1-ansagen');
+      await tester.tap(find.widgetWithText(FilledButton, 'Ansagen'));
+      table.match
+        ..announce(2, [const core.TarockSay(core.TarockBonus.kingUltimo, 0)])
+        ..announce(3, [
+          const core.TarockSay(null, 1),
+          const core.TarockSay(core.TarockBonus.pagat, 1),
+        ])
+        ..announce(0, const []);
+      table.update();
+      await table.settle(tester);
+      expect(
+        find.textContaining('Angesagt: Spiel ×2 · Trull (Du)'),
+        findsOneWidget,
+      );
+      expect(game.isFriend(1), isTrue);
+      await tester.tap(find.text('Rekontra Pagat ultimo 8'));
+      await tester.pump();
+      await _shot(tester, 'b2-rekontra');
+      await tester.tap(find.widgetWithText(FilledButton, 'Ansagen'));
+      for (final p in [2, 3, 0]) {
+        table.match.announce(p, const []);
+      }
+      table.update();
+      await table.settle(tester);
+      expect(find.textContaining('Pagat ultimo ×4 (Du)'), findsOneWidget);
+      // Der Pagat bleibt bis zum letzten Stich auf der Hand.
+      expect(
+        game.playableCards,
+        isNot(contains(core.tarockCard(core.Suit.none, 1))),
+      );
+      table
+        ..playUntil(
+          () => table.match.toMove == 1 && table.match.board.trick.length == 3,
+        )
+        ..update();
+      await table.settle(tester);
+      await _shot(tester, 'b3-stich');
+      table
+        ..playUntil(() => false)
+        ..update();
+      await table.settle(tester);
+      await table.settle(tester);
+      expect(find.textContaining('den Besserrufer'), findsOneWidget);
+      expect(find.text('Kontra: Spiel ×2'), findsOneWidget);
+      expect(find.textContaining('Pagat ultimo! +8'), findsOneWidget);
+      await _shot(tester, 'b4-ergebnis');
+      await tester.tap(find.text('Protokoll'));
+      await table.settle(tester);
+      expect(find.text('Du: Trull, Pagat ultimo'), findsOneWidget);
+      await _shot(tester, 'b5-protokoll');
+      await table.close(tester);
+    });
+
+    testWidgets('$size: ein Gegner gibt Kontra und sagt dann an', (
+      tester,
+    ) async {
+      _setSize(tester, size);
+      final table = _FixedTable(0, seed: 11)
+        ..bid([..._pass, core.TarockContract.solorufer]);
+      final king = table.match.hand(2).firstWhere((c) => c.isKing);
+      table.match.callKing(1, king.suit);
+      for (final p in [1, 2, 3]) {
+        table.match.announce(p, const []);
+      }
+      await table.show(tester);
+      expect(find.text('Kontra ×2'), findsOneWidget);
+      expect(find.textContaining('Trull'), findsNothing);
+      await tester.tap(find.text('Kontra ×2'));
+      await tester.pump();
+      await tester.tap(find.text('Trull 4'));
+      await tester.pump();
+      await _shot(tester, 'b6-kontra');
+      // Ohne das Kontra geht auch die Prämie nicht mehr.
+      await tester.tap(find.text('Kontra ×2'));
+      await tester.pump();
+      expect(table.game.chosenSays, isEmpty);
+      await table.close(tester);
+    });
+
     testWidgets('$size: Farbensolo', (tester) async {
       _setSize(tester, size);
       final table = _FixedTable(1, seed: 11)
-        ..bid([..._pass, core.TarockContract.farbensolo]);
+        ..bid([..._pass, core.TarockContract.farbensolo])
+        ..noSays();
       await table.show(tester);
       expect(table.game.playableCards.any((c) => c.isTarock), isFalse);
       table
@@ -526,7 +683,8 @@ void main() {
         ..bid([..._pass, core.TarockContract.rufer]);
       final king = table.match.hand(2).firstWhere((c) => c.isKing);
       table.match.callKing(1, king.suit);
-      table.playUntil(() => table.match.board.step == core.TarockStep.play);
+      table.playUntil(() => table.match.board.step == core.TarockStep.announce);
+      table.noSays();
       await table.show(tester);
       // Der Spieler sitzt vom Menschen aus auf diesem Platz.
       final declarer = (1 - seat) % 4;
@@ -564,7 +722,8 @@ void main() {
       late _FixedTable table;
       for (var seed = 1; ; seed++) {
         table = _FixedTable(0, seed: seed, watching: true)
-          ..bid([..._pass, core.TarockContract.bettlerOuvert]);
+          ..bid([..._pass, core.TarockContract.bettlerOuvert])
+          ..noSays();
         final board = table.match.board;
         table.playUntil(() => board.open != null && board.trick.length == 3);
         if (board.trick.isNotEmpty) break;

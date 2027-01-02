@@ -37,6 +37,9 @@ class TarockCard extends TableCard {
           ? strength - 3
           : 1;
 
+  /// Pagat, Uhu, Kakadu oder Quapil.
+  bool get isBird => isTarock && strength <= 4;
+
   /// Die römische Zahl eines Tarock; der Sküs hat keine.
   String get numeral => isSkues ? '' : _roman(strength);
 

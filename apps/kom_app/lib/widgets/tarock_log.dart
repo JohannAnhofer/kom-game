@@ -54,6 +54,12 @@ RoundLog _tarockLog(core.TarockSnapshot table, String Function(int) nameOf) {
                   : ''),
           cards,
         ));
+      case core.TarockAnnounced(:final says):
+        if (says.isEmpty) continue;
+        log.opening.add((
+          '${nameOf(p)}: ${says.map(tarockSayName).join(', ')}',
+          const [],
+        ));
       case core.TarockPlayed(:final card):
         log.play(p, [card]);
         if (card != board.calledKing) continue;

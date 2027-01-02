@@ -132,6 +132,9 @@ class TarockMatch implements CardMatch {
     if (!board.options.contains(contract)) {
       throw IllegalMoveException('Dieses Gebot geht gerade nicht');
     }
+    if (!tarockCanBid(contract, _hands[player])) {
+      throw IllegalMoveException('Für den Besserrufer braucht man einen Vogel');
+    }
     _add(TarockBid(player, contract));
     if (board.step == TarockStep.takeTalon) _openTalon();
   }
@@ -178,20 +181,35 @@ class TarockMatch implements CardMatch {
   void discard(int player, List<TarockCard> cards) {
     _check(player, TarockStep.discard);
     final hand = _hands[player];
-    final error = tarockDiscardError(hand, cards, board.contract!.exchange);
+    final contract = board.contract!;
+    final error = tarockDiscardError(hand, cards, contract.exchange,
+        keepBird: contract == TarockContract.besserrufer);
     if (error != null) throw IllegalMoveException(error);
     cards.forEach(hand.remove);
     _discards = tarockSorted(cards);
     _add(TarockDiscarded(player, _discards));
   }
 
+  /// Sagt [says] an oder passt ohne.
+  void announce(int player, List<TarockSay> says) {
+    _check(player, TarockStep.announce);
+    // Ein Kontra kommt zuerst: Danach wissen alle, wer der Gegner ist.
+    final sorted = says.toSet().toList()
+      ..sort(
+          (a, b) => a.level != b.level ? b.level - a.level : a.code - b.code);
+    final allowed = board.saysOf(player, _hands[player], says: sorted);
+    if (!sorted.every(allowed.contains)) {
+      throw IllegalMoveException('Das kann man jetzt nicht ansagen');
+    }
+    if (board.needsBird && !sorted.any((s) => s.bonus?.isBird ?? false)) {
+      throw IllegalMoveException('Beim Besserrufer gehört ein Vogel dazu');
+    }
+    _add(TarockAnnounced(player, sorted));
+  }
+
   List<TarockCard> legalCards() =>
       phase == MatchPhase.playing && board.step == TarockStep.play
-          ? tarockLegal(
-              _hands[board.toMove!],
-              [for (final p in board.trick) p.card],
-              board.contract!,
-            )
+          ? board.legalFor(_hands[board.toMove!])
           : const [];
 
   void play(int player, TarockCard card) {
@@ -227,6 +245,7 @@ class TarockMatch implements CardMatch {
               tricks: board.tricks,
               talon: _talon,
               discards: _discards,
+              claims: board.claims,
             ),
     );
   }

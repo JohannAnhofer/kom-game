@@ -302,19 +302,23 @@ Werte nach den Regeln österreichischer Turniere. Was dort offen bleibt, ist uns
 
 - 4 Spieler, 54 Karten, je 12 auf der Hand und 6 im Talon. Gespielt wird gegen den Uhrzeigersinn: Der Nächste sitzt am Bildschirm rechts (`seating`).
 - Rechts vom Geber sitzt die Vorhand, der Spieler nach ihr beginnt zu bieten. Wer näher an der Vorhand sitzt, darf ein Gebot halten, die anderen müssen höher gehen. Passen alle, wählt die Vorhand aus allen Spielen; Rufer, Trischaken und Sechserdreier gibt es nur so. Die Vorhand spielt aus (Wahl), außer bei Piccolo und Bettler: Dort beginnt der Spieler.
-- Spiele von niedrig nach hoch: Rufer 1, Trischaken 1, Sechserdreier 4 (verloren 8), Piccolo 2, Bettler 2, Solorufer 2, Dreier 4, Farbensolo 5, Piccolo ouvert 6, Bettler ouvert 7, Solodreier 8.
+- Spiele von niedrig nach hoch: Rufer 1, Trischaken 1, Sechserdreier 4 (verloren 8), Piccolo 2, Bettler 2, Solorufer 2, Besserrufer 1 und ein Vogel, Dreier 4, Farbensolo 5, Piccolo ouvert 6, Bettler ouvert 7, Solodreier 8.
 - Gezählt wird in Dritteln (`tarockThirds`): 210 im Blatt, der Spieler braucht 107, also 35⅔ Punkte (Wahl).
 - Gerufen werden darf auch der eigene König, dann spielt man allein (Wahl). Wer den gerufenen König hat, steht in keinem Spielstand, bis er fällt. Das gilt auch für Zuschauer und Protokoll.
 - Liegt der gerufene König im offenen Talon, darf der Spieler aufgeben und jedem 1 Punkt zahlen oder allein weiterspielen. Beim Solorufer bleibt der Talon verdeckt; liegt der König darin, ist der Spieler allein, und der Talon zählt für ihn (Wahl).
 - Verlegen: keine Könige, keine Trull, andere Tarock nur, wenn die Farbkarten nicht reichen, und dann offen.
 - Farbe bedienen, sonst Tarock, sonst beliebig. Kaiserstich: Liegen Pagat, Mond und Sküs beisammen, sticht der Pagat.
 - Stille Prämien: Trull 1, vier Könige 1, König ultimo 1, Pagat 1, Uhu 2, Kakadu 3, Quapil 4, Valat viermal das Spiel zusätzlich. Ohne Talon (Solorufer, Solodreier) doppelt. Ein verlorener Vogel oder König ultimo zählt für die Gegner (Wahl).
+- Ansagerunde vor dem ersten Stich (`TarockStep.announce`), der Spieler beginnt, drei „Weiter“ hintereinander beenden sie. Wer nichts mehr sagen könnte, wird übergangen, außer es würde etwas verraten. Angesagte Prämien zählen doppelt, auch der Valat (achtmal das Spiel), und gehören den anderen, wenn sie nicht gelingen. Jede Prämie sagt nur eine Seite an, die andere kann Kontra geben (Wahl).
+- Wer etwas ansagt, zeigt seine Seite. Ein Gegner des Rufers darf Prämien deshalb erst ansagen, wenn ihn alle kennen, auch gleich zusammen mit einem Kontra. König ultimo sagt nur die Seite des Spielers an (Wahl).
+- Vögel sagt nur an, wer sie selbst hat (Wahl). Angesagte Vögel und der angesagte König bleiben bis zu ihrem Stich auf der Hand und müssen dort fallen, wenn es erlaubt ist. Muss vorher einer weg, ist es der höchste (`tarockKeepReserved`).
+- Kontra 2-fach, Rekontra 4-fach, Subkontra 8-fach, auf das Spiel und auf jede angesagte Prämie einzeln. Es gilt für die ganze Seite, auch bei Piccolo und Bettler (Wahl). Beim Trischaken gibt es keines.
+- Besserrufer: ein Rufer mit Talon, den alle bieten dürfen. Der Spieler braucht schon beim Bieten einen Vogel auf der Hand und muss mindestens einen ansagen; einer bleibt deshalb beim Verlegen (Wahl). Aufgeben kostet 3, so viel wie ein angesagter Pagat.
 - Trischaken: Stichzwang, der Pagat bleibt das letzte Tarock, der Talon gehört zum letzten Stich. Wer die meisten Punkte hat, zahlt jedem 1, als Vorhand doppelt, mit mehr als der Hälfte noch einmal doppelt. Gibt es jemanden ohne Stich, bekommt nur der etwas, und zwar dreifach (Wahl).
 - Piccolo und Bettler: allein genau einen oder keinen Stich, mit Stichzwang, der Pagat bleibt das letzte Tarock. Der Talon bleibt liegen, Prämien gibt es keine. Nur einer spielt, Mitgehen gibt es nicht. Mit einem Stich zu viel ist die Runde sofort vorbei (Wahl).
 - Ouvert: Sobald die erste Karte zum zweiten Stich liegt, legen alle vier auf (`TarockOpened`). Die Hände stehen über dem Tisch.
 - Farbensolo: allein, der Talon gehört den Gegnern. Es gewinnt die höchste Karte der angespielten Farbe. Tarock spielt man erst an, wenn man sonst nichts hat, muss es aber zugeben, wenn die Farbe fehlt. Der Kaiserstich gilt nur bei angespieltem Tarock (Wahl). Als Prämie zählt nur der Valat.
 - KI: Liegen alle Hände offen, rechnen Mittel und Schwer Piccolo und Bettler genau aus (`TarockSolver`), sonst spielen sie mögliche Verteilungen nach Faustregeln durch.
-- Noch nicht dabei: angesagte Prämien, Besserrufer und Kontra.
 
 ## Regeln Kingsrush (Stand 28.12.2026)
 
