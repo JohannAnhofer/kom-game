@@ -1,4 +1,5 @@
 import 'dart:math';
+import 'dart:ui' as ui;
 
 import 'package:card_core/card_core.dart' show tr;
 import 'package:material_ui/material_ui.dart';
@@ -61,10 +62,30 @@ String rankName(core.Rank rank) => switch (rank) {
 void prepareCards(double pixelRatio) =>
     _prepare(core.buildPacks(1), pixelRatio);
 
-/// Dasselbe für das Tarockblatt. Erst am Tarocktisch, sonst bräuchte jeder den
-/// Speicher dafür.
-void prepareTarockCards(double pixelRatio) =>
-    _prepare(core.tarockDeck, pixelRatio);
+/// Lädt die Bilder des Tarockblatts und zeichnet es vor. Erst am Tarocktisch,
+/// sonst bräuchte jeder den Speicher dafür.
+///
+/// Bei jedem Aufbau des Tischs aufrufen: Vorgezeichnet wird erst, wenn alle
+/// Bilder da sind, sonst fehlten sie im gemeinsamen Bild für immer.
+void prepareTarockCards(double pixelRatio) {
+  var ready = true;
+  for (final card in core.tarockDeck) {
+    if (tarockPicture(card) case final asset?) {
+      if (CardPictures.instance[asset] == null) ready = false;
+    }
+  }
+  if (ready) _prepare(core.tarockDeck, pixelRatio);
+}
+
+/// Das Bild auf [card], gezeichnet in `art/tarock`: Tarock und Figuren haben
+/// eines, die übrigen Farbkarten und andere Blätter nicht.
+String? tarockPicture(core.TableCard card) => switch (card) {
+  core.TarockCard(isTarock: true, :final strength) =>
+    'assets/tarock/t$strength.webp',
+  core.TarockCard(isCourt: true, :final suit, :final strength) =>
+    'assets/tarock/${suit.name}$strength.webp',
+  _ => null,
+};
 
 void _prepare(List<core.TableCard> deck, double pixelRatio) =>
     CardAtlas.prepare(
@@ -272,7 +293,11 @@ void drawCardForPrint(
 
 class _CardPainter extends CustomPainter {
   _CardPainter(this.card, this.selected, this.dimmed, this.fresh, this.figure)
-    : super(repaint: figure?.picture == null ? null : CardPictures.instance);
+    : super(
+        repaint: figure?.picture == null && tarockPicture(card) == null
+            ? null
+            : CardPictures.instance,
+      );
 
   final core.TableCard card;
   final bool selected;
@@ -372,10 +397,7 @@ void _drawFigure(
   final isJoker = card is core.Card && card.isJoker;
   final w = size.width;
   final h = size.height;
-  final panel = RRect.fromRectAndRadius(
-    Rect.fromLTRB(w * 0.36, h * 0.3, w * 0.95, h * 0.95),
-    Radius.circular(w * 0.07),
-  );
+  final panel = _panelOf(size);
   if (isJoker) {
     // Von der Narrenkappe bleibt sonst links ein Stück stehen.
     canvas.drawRect(
@@ -413,25 +435,9 @@ void _drawPanel(
   if (picture == null) {
     canvas.drawRRect(field, Paint()..color = color);
   } else {
-    // Die Bilder haben schon die Form des Felds, samt runden Ecken.
-    canvas.drawImageRect(
-      picture,
-      Offset.zero & Size(picture.width.toDouble(), picture.height.toDouble()),
-      field.outerRect,
-      Paint()
-        ..filterQuality = FilterQuality.medium
-        ..colorFilter = figure.spent ? _faded : null,
-    );
+    _drawPicture(canvas, picture, field, figure.spent ? _faded : null);
   }
-  if (!figure.spent) {
-    canvas.drawRRect(
-      panel.deflate(w * 0.045),
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = w * 0.02
-        ..color = KomColors.brass,
-    );
-  }
+  if (!figure.spent) _drawFrame(canvas, panel, w);
   if (picture == null) {
     _paintGlyph(
       canvas,
@@ -441,6 +447,52 @@ void _drawPanel(
       figure.spent ? const Color(0xFFD8D3CB) : KomColors.paper,
     );
   }
+}
+
+/// Die Bilder haben schon die Form von [field], samt runden Ecken.
+void _drawPicture(
+  Canvas canvas,
+  ui.Image picture,
+  RRect field, [
+  ColorFilter? filter,
+]) => canvas.drawImageRect(
+  picture,
+  Offset.zero & Size(picture.width.toDouble(), picture.height.toDouble()),
+  field.outerRect,
+  Paint()
+    ..filterQuality = FilterQuality.medium
+    ..colorFilter = filter,
+);
+
+void _drawFrame(Canvas canvas, RRect panel, double w) => canvas.drawRRect(
+  panel.deflate(w * 0.045),
+  Paint()
+    ..style = PaintingStyle.stroke
+    ..strokeWidth = w * 0.02
+    ..color = KomColors.brass,
+);
+
+/// Feld für ein Bild auf einer Karte dieser [size].
+RRect _panelOf(Size size) => RRect.fromRectAndRadius(
+  Rect.fromLTRB(
+    size.width * 0.36,
+    size.height * 0.3,
+    size.width * 0.95,
+    size.height * 0.95,
+  ),
+  Radius.circular(size.width * 0.07),
+);
+
+/// Zeichnet das Bild von [card] ins Feld; `false`, solange es noch lädt oder
+/// die Karte keines hat.
+bool _drawTarockPicture(Canvas canvas, Size size, core.TarockCard card) {
+  final asset = tarockPicture(card);
+  final picture = asset == null ? null : CardPictures.instance[asset];
+  if (picture == null) return false;
+  final panel = _panelOf(size);
+  _drawPicture(canvas, picture, panel.deflate(size.width * 0.02));
+  _drawFrame(canvas, panel, size.width);
+  return true;
 }
 
 void _paintGlyph(
@@ -510,6 +562,7 @@ void _drawFace(Canvas canvas, Size size, core.TableCard card) {
         color,
         isCourt: card.isCourt,
         crowned: strength > 6,
+        drawPicture: () => _drawTarockPicture(canvas, size, card),
       );
     default:
       throw _unknownDeck(card);
@@ -538,8 +591,8 @@ void _drawJoker(Canvas canvas, Size size, Color color) {
   );
 }
 
-/// Ein Tarock: seine Zahl in der Ecke und groß auf grünem Feld. Die Trull hat
-/// statt der Zahl im Feld ein eigenes Zeichen.
+/// Ein Tarock: seine Zahl in der Ecke und sein Bild. Solange das noch lädt,
+/// steht die Zahl groß auf grünem Feld, bei der Trull ein eigenes Zeichen.
 void _drawTarock(Canvas canvas, Size size, core.TarockCard card, Color color) {
   final w = size.width;
   final h = size.height;
@@ -557,6 +610,7 @@ void _drawTarock(Canvas canvas, Size size, core.TarockCard card, Color color) {
     _drawIndex(canvas, w, card.label, color);
   }
   canvas.drawPath(starPath(Offset(w * 0.2, w * 0.54), w * 0.12), star);
+  if (_drawTarockPicture(canvas, size, card)) return;
   final panel = RRect.fromRectAndRadius(
     Rect.fromLTRB(w * 0.37, h * 0.3, w * 0.94, h * 0.95),
     Radius.circular(w * 0.05),
@@ -619,6 +673,7 @@ void _drawSuitCard(
   Color color, {
   required bool isCourt,
   required bool crowned,
+  bool Function()? drawPicture,
 }) {
   final w = size.width;
   final h = size.height;
@@ -651,6 +706,7 @@ void _drawSuitCard(
     );
     return;
   }
+  if (drawPicture?.call() ?? false) return;
   // Bildkarten: großer Buchstabe auf farbigem Feld, Krone für Dame/König.
   final panel = RRect.fromRectAndRadius(
     Rect.fromLTRB(w * 0.39, h * 0.32, w * 0.92, h * 0.94),

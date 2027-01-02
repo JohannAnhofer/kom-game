@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:kom_app/app_settings.dart';
 import 'package:kom_app/main.dart';
 import 'package:kom_app/widgets/card_atlas.dart';
+import 'package:kom_app/widgets/card_pictures.dart';
 import 'package:kom_app/widgets/playing_card.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tarock_core/tarock_core.dart' as core;
@@ -60,6 +61,12 @@ void main() {
       tester.view.physicalSize = const Size(800, 620);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
+      // Sonst kämen die Bilder erst zwischen den beiden Aufnahmen dazu.
+      await tester.runAsync(
+        () => CardPictures.instance.prepare([
+          for (final c in deck) ?tarockPicture(c),
+        ]),
+      );
       final direct = await _pixels(tester, deck);
       CardAtlas.prepare(
         deck: deck,

@@ -13,6 +13,7 @@ import 'package:kom_app/main.dart';
 import 'package:kom_app/screens/lan_table_screen.dart';
 import 'package:kom_app/tarock_controller.dart';
 import 'package:kom_app/theme.dart';
+import 'package:kom_app/widgets/card_pictures.dart';
 import 'package:kom_app/widgets/playing_card.dart';
 import 'package:kom_app/widgets/seat_view.dart';
 import 'package:kom_app/widgets/tarock_table.dart';
@@ -34,6 +35,12 @@ void _setSize(WidgetTester tester, Size size) {
 
 Future<void> _shot(WidgetTester tester, String name) async {
   if (_shots.isEmpty) return;
+  await tester.runAsync(
+    () => CardPictures.instance.prepare([
+      for (final c in core.tarockDeck) ?tarockPicture(c),
+    ]),
+  );
+  await tester.pump();
   final size = tester.view.physicalSize / tester.view.devicePixelRatio;
   final layer = tester.binding.renderViews.first.debugLayer! as OffsetLayer;
   await tester.runAsync(() async {
@@ -306,6 +313,20 @@ void main() {
         ..update();
       await table.settle(tester);
       await _shot(tester, '5-stich');
+      // Lange drücken zeigt die Karte groß.
+      final shown = game.hand.firstWhere((c) => tarockPicture(c) != null);
+      await tester.longPressAt(
+        tester.getTopLeft(_card(shown).last) + const Offset(6, 12),
+      );
+      await tester.pumpAndSettle();
+      final large = find.byWidgetPredicate(
+        (w) => w is PlayingCard && w.card == shown && w.width == 260,
+      );
+      expect(large, findsOneWidget);
+      expect(find.text(cardName(shown)), findsOneWidget);
+      await _shot(tester, '5b-gross');
+      Navigator.of(tester.element(large)).pop();
+      await tester.pumpAndSettle();
       table
         ..playUntil(
           () => table.match.board.partnerKnown && table.match.toMove == 1,
