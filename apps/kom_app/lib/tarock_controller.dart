@@ -5,6 +5,15 @@ import 'card_table_controller.dart';
 import 'trick_table_controller.dart';
 import 'widgets/playing_card.dart' show cardName;
 
+/// „Pagat“, „Kontra“ oder „Kontra Pagat“.
+String tarockSayName(TarockSay say) => [
+  if (say.level > 0) tarockRaises[say.level - 1],
+  ?say.bonus?.label,
+].join(' ');
+
+/// So heißen die Verdopplungen, auch auf Englisch.
+const tarockRaises = ['Kontra', 'Rekontra', 'Subkontra'];
+
 /// Ein Tisch mit Königrufen.
 class TarockController
     extends TrickTableController<TarockSnapshot, TarockCard> {
@@ -28,6 +37,7 @@ class TarockController
   TarockContract? chosenContract;
   Suit? chosenKing;
   int? chosenHalf;
+  final Set<TarockSay> chosenSays = {};
 
   TarockRules get rules => received.rules;
   List<int> get scores => shown.scores;
@@ -51,18 +61,22 @@ class TarockController
 
   @override
   Set<TarockCard> get playableCards => switch (task) {
-    TarockStep.play => tarockLegal(_hand, [
-      for (final p in board.trick) p.card,
-    ], board.contract!).toSet(),
-    TarockStep.discard => tarockDiscardable(_hand, _exchange).toSet(),
+    TarockStep.play => board.legalFor(_hand).toSet(),
+    TarockStep.discard => tarockDiscardable(
+      _hand,
+      _exchange,
+      keepBird: _keepBird,
+    ).toSet(),
     // Beim Bieten soll man die Hand in Ruhe ansehen können.
     TarockStep.bid ||
     TarockStep.callKing ||
-    TarockStep.takeTalon => _hand.toSet(),
+    TarockStep.takeTalon ||
+    TarockStep.announce => _hand.toSet(),
     TarockStep.done || null => const {},
   };
 
   int get _exchange => board.contract!.exchange;
+  bool get _keepBird => board.contract == TarockContract.besserrufer;
 
   /// Tarock sticht jede Farbe, außer beim Farbensolo.
   @override
@@ -80,7 +94,7 @@ class TarockController
   bool? attacks(int player) {
     if (!(board.contract?.hasDeclarer ?? false)) return null;
     if (player == board.declarer) return true;
-    if (board.partnerKnown) return player == board.partner;
+    if (board.attacks(player) case final known?) return known;
     if (watching) return null;
     // Wer den gerufenen König selbst hat, kennt alle Seiten.
     final king = board.calledKing;
@@ -98,8 +112,12 @@ class TarockController
   // --- Eigene Züge ---------------------------------------------------------
 
   /// Was der Mensch ansagen darf.
-  List<TarockContract> get biddable =>
-      task == TarockStep.bid ? [for (final c in board.options) ?c] : const [];
+  List<TarockContract> get biddable => task == TarockStep.bid
+      ? [
+          for (final c in board.options)
+            if (c != null && tarockCanBid(c, _hand)) c,
+        ]
+      : const [];
 
   /// Ob er auch „Weiter“ sagen darf. Als Vorhand muss er am Ende etwas spielen.
   bool get canPass => task == TarockStep.bid && board.options.contains(null);
@@ -143,13 +161,41 @@ class TarockController
     if (canGiveUp) _submit(const TarockMove.giveUp());
   }
 
+  /// Was der Mensch ansagen kann. Ein Gegner, den noch niemand kennt, sieht
+  /// Prämien erst, wenn er ein Kontra gewählt hat.
+  List<TarockSay> get sayable => task == TarockStep.announce
+      ? board.saysOf(human, _hand, says: chosenSays)
+      : const [];
+
+  void toggleSay(TarockSay say) {
+    if (!sayable.contains(say)) return;
+    if (!chosenSays.remove(say)) chosenSays.add(say);
+    chosenSays.retainAll(sayable);
+    notifyListeners();
+  }
+
+  bool get canAnnounce =>
+      task == TarockStep.announce &&
+      (!board.needsBird || chosenSays.any((s) => s.bonus?.isBird ?? false));
+
+  /// Sagt das Gewählte an, ohne Wahl „Weiter“.
+  void announce() {
+    if (canAnnounce) _submit(TarockMove.announce(chosenSays.toList()));
+  }
+
   /// Wie viele Karten noch zum Verlegen fehlen.
   int get discardsLeft =>
       task == TarockStep.discard ? _exchange - selected.length : 0;
 
   bool get canDiscard =>
       task == TarockStep.discard &&
-      tarockDiscardError(_hand, selected.toList(), _exchange) == null;
+      tarockDiscardError(
+            _hand,
+            selected.toList(),
+            _exchange,
+            keepBird: _keepBird,
+          ) ==
+          null;
 
   void discard() {
     if (canDiscard) _submit(TarockMove.discard(selected.toList()));
@@ -182,6 +228,7 @@ class TarockController
     chosenContract = null;
     chosenKing = null;
     chosenHalf = null;
+    chosenSays.clear();
   }
 
   // --- Was die Tischleitung schickt ----------------------------------------
@@ -333,6 +380,15 @@ class TarockController
                   tr('verlegst offen: $open', 'discard face up: $open'),
                   tr('verlegt offen: $open', 'discards face up: $open'),
                 );
+        });
+      case TarockAnnounced(:final says):
+        addStep(time, () {
+          board.apply(event);
+          active = p;
+          final what = says.isEmpty
+              ? tr('weiter', 'pass')
+              : says.map(tarockSayName).join(', ');
+          message = '${nameOf(p)}: $what';
         });
       case TarockPlayed(:final card):
         addStep(time, () {
