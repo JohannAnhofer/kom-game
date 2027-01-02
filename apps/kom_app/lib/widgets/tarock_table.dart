@@ -12,6 +12,7 @@ import 'seat_view.dart';
 import 'table_corner.dart';
 import 'table_scaffold.dart';
 import 'table_view.dart';
+import 'tarock_card_sheet.dart';
 import 'tarock_log.dart';
 
 /// Was für [contract] zu tun ist.
@@ -111,6 +112,7 @@ class TarockTable extends GameTable<TarockController> {
       scores: PlayerScores(game: game, scores: game.scores),
       prompt: _prompt,
       actions: _actions(context),
+      onInspect: (card) => showTarockCard(context, card as core.TarockCard),
       onLog: () => showTarockLog(context, game),
     );
   }

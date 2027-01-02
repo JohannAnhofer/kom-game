@@ -141,7 +141,9 @@ class _HandViewState extends State<HandView> {
   }
 
   VoidCallback? _inspect(core.TableCard card) => switch (widget.onInspect) {
-    final inspect? when game.figureOf(card) != null => () => inspect(card),
+    final inspect?
+        when game.figureOf(card) != null || tarockPicture(card) != null =>
+      () => inspect(card),
     _ => null,
   };
 

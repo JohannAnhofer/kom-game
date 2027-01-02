@@ -21,6 +21,7 @@ Konzept: siehe Projektdokument „Kartenspiel KoM – Erstes App-Konzept“.
 | `apps/kom_server` | Online-Server in reinem Dart: viele Tische zugleich, Beitritt mit Tischcode. |
 | `apps/kom_app` | Flutter-App (Android, iOS, Web, Apple TV): Spielauswahl, Kartentisch mit Animationen, gegen die KI in den Stufen Leicht, Mittel und Schwer oder gemeinsam im WLAN oder online. Einstellungen und Spielstand (nach jeder Runde) bleiben auf dem Gerät. |
 | `art/kronenkampf` | Bilder und Zeichen der Figuren von Kingsrush, gezeichnet in Python, samt Skript, das sie in die App schreibt. |
+| `art/tarock` | Bilder des Tarockblatts: die 22 Tarock und die 16 Figuren, ebenso gezeichnet. |
 
 ### Ein weiteres Spiel einbauen
 
