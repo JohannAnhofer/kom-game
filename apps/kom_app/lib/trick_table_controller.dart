@@ -8,8 +8,11 @@ import 'hosted_table_controller.dart';
 import 'widgets/playing_card.dart' show suitName;
 
 /// Ein Tisch, an dem jeder reihum eine Karte in den Stich legt.
-abstract class TrickTableController<S extends MatchSnapshot>
-    extends HostedTableController<S, Card> {
+abstract class TrickTableController<
+  S extends MatchSnapshot,
+  C extends TableCard
+>
+    extends HostedTableController<S, C> {
   TrickTableController({
     required super.first,
     required super.send,
@@ -24,17 +27,17 @@ abstract class TrickTableController<S extends MatchSnapshot>
   Suit? get trump;
 
   /// Die angespielte Karte; `null` beim Anspielen.
-  Card? get led => pile.firstOrNull?.cards.single;
+  C? get led => pile.firstOrNull?.cards.single;
 
   /// Die Karte, die den Stich gerade gewinnt.
-  TablePlay<Card>? get winning;
+  TablePlay<C>? get winning;
 
   @override
-  Object handGroup(Card card) => card.suit;
+  Object handGroup(C card) => card.suit;
 
   /// Der erste Tipp wählt eine Karte, der zweite legt sie.
   @override
-  void toggle(Card card) {
+  void toggle(C card) {
     if (!playableCards.contains(card)) return;
     if (selected.contains(card)) {
       playSelected();
@@ -55,7 +58,7 @@ abstract class TrickTableController<S extends MatchSnapshot>
 
   /// Schickt die gewählte Karte ab.
   @protected
-  void submitCard(Card card);
+  void submitCard(C card);
 
   /// Wem der Stich gehört. Mit [shared] ist es der des Partners.
   @protected
@@ -86,7 +89,7 @@ abstract class TrickTableController<S extends MatchSnapshot>
 
   /// [player] hat gerade [card] auf [led] gelegt.
   @protected
-  void remarkOnTrump(int player, Card card, {required Card? led}) {
+  void remarkOnTrump(int player, C card, {required C? led}) {
     if (led != null &&
         led.suit != trump &&
         card.suit == trump &&
@@ -97,7 +100,7 @@ abstract class TrickTableController<S extends MatchSnapshot>
 }
 
 /// Die Stiche aller Whist-Spielarten.
-mixin WhistTricks<S extends MatchSnapshot> on TrickTableController<S> {
+mixin WhistTricks<S extends MatchSnapshot> on TrickTableController<S, Card> {
   @override
   List<Card> get sortedHand => whistSorted(hand);
 

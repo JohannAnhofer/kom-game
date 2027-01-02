@@ -1,12 +1,14 @@
 import 'package:krone_core/krone_core.dart';
 import 'package:praesident_core/praesident_core.dart';
 import 'package:schnapsen_core/schnapsen_core.dart';
+import 'package:tarock_core/tarock_core.dart';
 import 'package:whist_core/whist_core.dart';
 
 import 'game_setup.dart';
 import 'krone_setup.dart';
 import 'praesident_setup.dart';
 import 'schnapsen_setup.dart';
+import 'tarock_setup.dart';
 import 'whist_setup.dart';
 
 /// Die Spiele der App. Ein neues Spiel bekommt hier einen Eintrag.
@@ -36,6 +38,13 @@ enum GameKind {
     ids: {SchnapsenGame.gameId, ContractGame.threeId, ContractGame.fourId},
     readSetup: SchnapsenSetup.fromJson,
     readSaved: SavedSchnapsen.fromJson,
+  ),
+  tarock(
+    'Tarock',
+    'Tarock',
+    ids: {TarockGame.gameId},
+    readSetup: TarockSetup.fromJson,
+    readSaved: SavedTarock.fromJson,
   ),
   krone(
     'Kingsrush',
@@ -73,6 +82,7 @@ enum GameKind {
     praesident => const PraesidentSetup(),
     whist => const WhistSetup(),
     schnapsen => const SchnapsenSetup(),
+    tarock => const TarockSetup(),
     krone => KroneSetup(),
   };
 }

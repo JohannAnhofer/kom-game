@@ -183,6 +183,7 @@ class AppSettings extends ChangeNotifier {
     GameKind.praesident => ('setup', 'savedGame'),
     GameKind.whist => ('whistSetup', 'savedWhist'),
     GameKind.schnapsen => ('schnapsenSetup', 'savedSchnapsen'),
+    GameKind.tarock => ('tarockSetup', 'savedTarock'),
     GameKind.krone => ('kroneSetup', 'savedKrone'),
   };
 
@@ -213,6 +214,7 @@ class AppSettings extends ChangeNotifier {
   WhistSetup get whistSetup => setupOf(GameKind.whist) as WhistSetup;
   SchnapsenSetup get schnapsenSetup =>
       setupOf(GameKind.schnapsen) as SchnapsenSetup;
+  TarockSetup get tarockSetup => setupOf(GameKind.tarock) as TarockSetup;
   KroneSetup get kroneSetup => setupOf(GameKind.krone) as KroneSetup;
 
   /// So setzt sich der Mensch vor diesem Gerät an einen gemeinsamen Tisch.

@@ -4,7 +4,7 @@ import 'card_sounds.dart' show CardSound;
 import 'trick_table_controller.dart';
 
 /// Ein Tisch mit Whist zu zweit.
-class DuelController extends TrickTableController<DuelSnapshot>
+class DuelController extends TrickTableController<DuelSnapshot, Card>
     with WhistTricks {
   DuelController({
     required super.first,

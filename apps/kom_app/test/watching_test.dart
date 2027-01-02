@@ -247,9 +247,9 @@ void main() {
       await press(LogicalKeyboardKey.arrowUp);
     }
     await press(LogicalKeyboardKey.arrowDown);
-    expect(_chosen(), 'Schnapsen');
+    expect(_chosen(), 'Tarock');
     await press(LogicalKeyboardKey.enter);
-    expect(_chosen(), 'Schnapsen');
+    expect(_chosen(), 'Tarock');
     expect(find.text('Variante'), findsNothing);
     await _shot(tester, 'tv-start-gewaehlt');
     await press(LogicalKeyboardKey.arrowUp);

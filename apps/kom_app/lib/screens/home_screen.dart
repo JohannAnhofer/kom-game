@@ -4,6 +4,7 @@ import 'package:krone_core/krone_core.dart'
     show KroneRules, kroneMaxPlayers, kroneMinPlayers, kronePackCount;
 import 'package:material_ui/material_ui.dart';
 import 'package:praesident_core/praesident_core.dart' as core;
+import 'package:tarock_core/tarock_core.dart' show TarockRules;
 import 'package:whist_core/whist_core.dart'
     show SoloRules, WhistRules, knockoutMaxPlayers, knockoutMinPlayers;
 
@@ -271,7 +272,7 @@ class SetupForm extends StatelessWidget {
               label: tr('Spiel', 'Game'),
               values: GameKind.values,
               text: (g) => g.label,
-              perRow: 2,
+              perRow: 3,
               selected: settings.game,
               onChanged: (g) => settings.game = g,
             ),
@@ -282,6 +283,7 @@ class SetupForm extends StatelessWidget {
               ),
               GameKind.whist => _WhistForm(settings: settings),
               GameKind.schnapsen => _SchnapsenForm(settings: settings),
+              GameKind.tarock => _TarockForm(settings: settings),
               GameKind.krone => _KroneForm(settings: settings),
             },
           ],
@@ -403,6 +405,36 @@ class _SchnapsenForm extends StatelessWidget {
           text: (l) => l.label,
           selected: setup.level,
           onChanged: (l) => settings.keepSetup(setup.copyWith(level: l)),
+        ),
+        const SizedBox(height: 8),
+      ],
+    );
+  }
+}
+
+class _TarockForm extends StatelessWidget {
+  const _TarockForm({required this.settings});
+  final AppSettings settings;
+
+  @override
+  Widget build(BuildContext context) {
+    final setup = settings.tarockSetup;
+    return Column(
+      children: [
+        ChoiceRow<BotLevel>(
+          label: tr('Spielstärke', 'Difficulty'),
+          values: BotLevel.values,
+          text: (l) => l.label,
+          selected: setup.level,
+          onChanged: (l) => settings.keepSetup(setup.copyWith(level: l)),
+        ),
+        ChoiceRow<int>(
+          label: tr('Runden', 'Rounds'),
+          values: TarockRules.lengths,
+          text: (n) => '$n',
+          selected: setup.rules.rounds,
+          onChanged: (n) =>
+              settings.keepSetup(setup.copyWith(rules: TarockRules(rounds: n))),
         ),
         const SizedBox(height: 8),
       ],

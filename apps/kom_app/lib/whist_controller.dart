@@ -3,7 +3,7 @@ import 'package:whist_core/whist_core.dart';
 import 'trick_table_controller.dart';
 
 /// Ein Tisch mit Whist.
-class WhistController extends TrickTableController<WhistSnapshot>
+class WhistController extends TrickTableController<WhistSnapshot, Card>
     with WhistTricks {
   WhistController({
     required super.first,

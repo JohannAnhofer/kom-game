@@ -58,12 +58,21 @@ String rankName(core.Rank rank) => switch (rank) {
 };
 
 /// Zeichnet die Kartenbilder für den Browser vor (siehe [CardAtlas]).
-void prepareCards(double pixelRatio) => CardAtlas.prepare(
-  deck: core.buildPacks(1),
-  pixelRatio: pixelRatio,
-  aspect: cardAspect,
-  draw: drawPlainCard,
-);
+void prepareCards(double pixelRatio) =>
+    _prepare(core.buildPacks(1), pixelRatio);
+
+/// Dasselbe für das Tarockblatt. Erst am Tarocktisch, sonst bräuchte jeder den
+/// Speicher dafür.
+void prepareTarockCards(double pixelRatio) =>
+    _prepare(core.tarockDeck, pixelRatio);
+
+void _prepare(List<core.TableCard> deck, double pixelRatio) =>
+    CardAtlas.prepare(
+      deck: deck,
+      pixelRatio: pixelRatio,
+      aspect: cardAspect,
+      draw: drawPlainCard,
+    );
 
 /// Figur auf einer Karte mit eigener Fähigkeit. Sie steht dort, wo sonst der
 /// große Buchstabe ist.

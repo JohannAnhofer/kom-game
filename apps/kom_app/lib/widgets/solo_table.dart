@@ -1,12 +1,11 @@
 import 'package:card_core/card_core.dart' show tr;
-import 'package:kom_games/kom_games.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:whist_core/whist_core.dart' as core;
 
 import '../card_table_controller.dart';
 import '../solo_controller.dart';
 import '../theme.dart';
-import 'player_picture.dart';
+import 'player_scores.dart';
 import 'game_table.dart';
 import 'playing_card.dart';
 import 'seat_view.dart';
@@ -139,7 +138,7 @@ class SoloTable extends GameTable<SoloController> {
       ),
       _ => null,
     },
-    scores: _Scores(game: game, withRound: false),
+    scores: PlayerScores(game: game, scores: game.scores),
     prompt: _prompt,
     actions: _actions(context),
     onLog: () => _showLog(context),
@@ -467,7 +466,7 @@ class _ResultPanel extends StatelessWidget {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        PanelHeading(over ? _winners : _outcome),
+        PanelHeading(over ? winnersOf(game, game.scores) : _outcome),
         const SizedBox(height: 6),
         Text(
           over ? _outcome : _details,
@@ -484,7 +483,11 @@ class _ResultPanel extends StatelessWidget {
           ),
           const SizedBox(height: 14),
         ],
-        _Scores(game: game, withRound: !game.board.isThrownIn),
+        PlayerScores(
+          game: game,
+          scores: game.scores,
+          points: game.board.isThrownIn ? null : game.board.points,
+        ),
       ],
     );
   }
@@ -555,88 +558,5 @@ class _ResultPanel extends StatelessWidget {
             'Der ${board.tricksDone}. Stich war einer zu viel',
             'Trick ${board.tricksDone} was one too many',
           );
-  }
-
-  String get _winners {
-    final most = game.scores.reduce((a, b) => a > b ? a : b);
-    final winners = [
-      for (final (p, score) in game.scores.indexed)
-        if (score == most) p,
-    ];
-    if (winners.length == 1) {
-      return winners.single == _human
-          ? tr('Du gewinnst die Partie', 'You win the game')
-          : tr(
-              '${game.nameOf(winners.single)} gewinnt die Partie',
-              '${game.nameOf(winners.single)} wins the game',
-            );
-    }
-    final names = [for (final p in winners) game.nameOf(p)];
-    final last = names.removeLast();
-    final verb = winners.contains(_human)
-        ? tr('gewinnt', 'win')
-        : tr('gewinnen', 'win');
-    return tr(
-      '${names.join(', ')} und $last $verb die Partie',
-      '${names.join(', ')} and $last $verb the game',
-    );
-  }
-}
-
-/// Alle Spieler mit ihren Punkten.
-class _Scores extends StatelessWidget {
-  const _Scores({required this.game, required this.withRound});
-
-  final SoloController game;
-
-  /// Auch zeigen, was die Runde gebracht hat.
-  final bool withRound;
-
-  @override
-  Widget build(BuildContext context) {
-    final points = game.board.points;
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        for (final (p, score) in game.scores.indexed)
-          ScoreRow(
-            game: game,
-            players: [p],
-            padding: 4,
-            children: [
-              Expanded(
-                child: Text(
-                  game.nameOf(p),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ),
-              if (withRound)
-                Text(
-                  signed(points[p]),
-                  style: TextStyle(
-                    fontSize: 16,
-                    color: points[p] > 0 ? KomColors.brass : null,
-                  ),
-                ),
-              SizedBox(
-                width: 72,
-                child: Text(
-                  tr(
-                    '${score < 0 ? '−${-score}' : score} Pkt.',
-                    '${score < 0 ? '−${-score}' : score} pts',
-                  ),
-                  textAlign: TextAlign.right,
-                  style: const TextStyle(fontSize: 16),
-                ),
-              ),
-            ],
-          ),
-      ],
-    );
   }
 }

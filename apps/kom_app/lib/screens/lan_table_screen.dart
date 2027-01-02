@@ -6,6 +6,7 @@ import 'package:krone_core/krone_core.dart' show KroneRules;
 import 'package:material_ui/material_ui.dart';
 import 'package:praesident_core/praesident_core.dart' as core;
 import 'package:wakelock_plus/wakelock_plus.dart';
+import 'package:tarock_core/tarock_core.dart' show TarockRules;
 import 'package:whist_core/whist_core.dart'
     show DuelGame, KnockoutGame, SoloGame, SoloRules, WhistRules;
 
@@ -641,6 +642,12 @@ String _describe(core.LobbyView lobby) {
           'Bauernschnapsen up to 24 points. ${_pair(lobby)}',
         ),
       };
+    case GameKind.tarock:
+      final rounds = TarockRules.fromJson(lobby.rules).rounds;
+      return tr(
+        'Tarock: Königrufen, $rounds Runden',
+        'Tarock: Königrufen, $rounds rounds',
+      );
     case GameKind.krone:
       final rules = KroneRules.fromJson(lobby.rules);
       return tr(

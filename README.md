@@ -1,6 +1,6 @@
 # Cards of Magic
 
-Kartenspiele für Android und iOS: Präsident mit Rommé-Karten (je Päckchen 52 Karten + 3 Joker), Whist zu viert, zu zweit, als Knock-out-Whist und als Solo-Whist, Schnapsen zu zweit, zu dritt und zu viert und Kingsrush mit bis zu zehn Packs und Würfeln.
+Kartenspiele für Android und iOS: Präsident mit Rommé-Karten (je Päckchen 52 Karten + 3 Joker), Whist zu viert, zu zweit, als Knock-out-Whist und als Solo-Whist, Schnapsen zu zweit, zu dritt und zu viert, Tarock (Königrufen zu viert) und Kingsrush mit bis zu zehn Packs und Würfeln.
 Gespielt wird gegen KI-Gegner, lokal am Tisch (WLAN, zwischen iPhones und iPads auch Bluetooth) oder online.
 
 Repository, Pakete und Bundle-ID tragen weiter das frühere Kürzel `kom`. Den Namen der App legt `appName` in `apps/kom_app/lib/app_version.dart` fest; ein Test nennt jede weitere Stelle, an der er stehen muss.
@@ -16,7 +16,7 @@ Konzept: siehe Projektdokument „Kartenspiel KoM – Erstes App-Konzept“.
 | `packages/whist_core` | Whist: das klassische Spiel zu viert (`Whist*`), das Spiel zu zweit mit Stapel (`Duel*`), Knock-out-Whist (`Knockout*`) und Solo-Whist (`Solo*`), je mit Wertung und KI. |
 | `packages/schnapsen_core` | Schnapsen: das Spiel zu zweit mit Talon und die Spiele zu dritt und zu viert mit Ansagen, je mit Wertung und KI. |
 | `packages/krone_core` | Kingsrush: Ablegen wie bei Präsident mit zehn verschiedenen Packs, Tribut, Almosen und Würfeln, mit Wertung und KI. Die Stufe „Schwer“ schätzt Spielstände mit einem kleinen neuronalen Netz (`tool/README.md`). Fähigkeiten haben Bube, Dame, König und Joker aus allen zehn Packs (`abilities.dart`). |
-| `packages/tarock_core` | Tarock: bisher nur das Blatt mit 54 Karten (`TarockCard`), das Spiel folgt. |
+| `packages/tarock_core` | Tarock: das Blatt mit 54 Karten (`TarockCard`) und Königrufen zu viert mit Lizitation, Talon, Wertung und KI. |
 | `packages/kom_games` | Alle Spiele mit dem, was man vor einer Partie wählt (Spiel, Regeln, Spielstärke). Damit legen App und Server dieselben Partien an. |
 | `apps/kom_server` | Online-Server in reinem Dart: viele Tische zugleich, Beitritt mit Tischcode. |
 | `apps/kom_app` | Flutter-App (Android, iOS, Web, Apple TV): Spielauswahl, Kartentisch mit Animationen, gegen die KI in den Stufen Leicht, Mittel und Schwer oder gemeinsam im WLAN oder online. Einstellungen und Spielstand (nach jeder Runde) bleiben auf dem Gerät. |
@@ -35,7 +35,7 @@ Die App spricht Deutsch und Englisch. Ohne eigene Wahl gilt die Sprache des Ger�
 - Jeder sichtbare Text steht als `tr('Deutsch', 'English')` dort im Code, wo er gebraucht wird (`packages/card_core/lib/src/language.dart`). Das Ergebnis nicht in `static final` oder auf oberster Ebene aufheben, sonst bleibt es nach dem Umschalten stehen.
 - Eine weitere Sprache kommt in `Language` dazu und bekommt in `tr` einen eigenen Parameter. Der Compiler zeigt danach jede Stelle, an der sie noch fehlt. Außerdem: `InfoPlist.strings` unter `ios` und `tvos` und der Ladetext in `web/index.html`.
 - Am gemeinsamen Tisch hat jedes Gerät seine eigene Sprache. Über das Netz gehen deshalb nur Kennungen, nie fertige Texte.
-- Beim Schnapsen behalten die Ansagen (Bettler, Gang, Bauernschnapser …) auch auf Englisch ihren Namen. Die Aufnahmen der Sprüche gibt es nur auf Deutsch.
+- Beim Schnapsen und beim Tarock behalten die Spiele (Bettler, Gang, Rufer, Trischaken …) auch auf Englisch ihren Namen. Die Aufnahmen der Sprüche gibt es nur auf Deutsch.
 
 ## Spielkern testen
 
@@ -58,6 +58,10 @@ dart run bin/simulate_solo.dart 400 1 schwer mittel   # Runden, Seed, Stufen
 cd ../schnapsen_core
 dart test
 dart run bin/simulate.dart 100 1 schwer mittel   # ebenso
+
+cd ../tarock_core
+dart test
+dart run bin/simulate.dart 400 1 mittel leicht   # Runden, Seed, Stufen
 
 cd ../krone_core
 dart test
@@ -290,6 +294,22 @@ Auch als „German Whist“ bekannt.
 - „Aufgelegt“ wie zu dritt. Der Partner hilft dabei, so gut er kann.
 - Die Punkte bekommt das Paar. Partie bis 24 Punkte, Bummerl wie zu zweit.
 - Nicht enthalten: Mitziehen mit einer gleichwertigen Ansage.
+
+## Regeln Tarock: Königrufen (Stand 02.01.2027)
+
+Werte nach den Regeln österreichischer Turniere. Was dort offen bleibt, ist unsere Wahl und mit „(Wahl)“ gekennzeichnet.
+
+- 4 Spieler, 54 Karten, je 12 auf der Hand und 6 im Talon. Gespielt wird gegen den Uhrzeigersinn: Der Nächste sitzt am Bildschirm rechts (`seating`).
+- Rechts vom Geber sitzt die Vorhand, der Spieler nach ihr beginnt zu bieten. Wer näher an der Vorhand sitzt, darf ein Gebot halten, die anderen müssen höher gehen. Passen alle, wählt die Vorhand aus allen sechs Spielen; Rufer, Trischaken und Sechserdreier gibt es nur so. Die Vorhand spielt immer aus (Wahl).
+- Spiele von niedrig nach hoch: Rufer 1, Trischaken 1, Sechserdreier 4 (verloren 8), Solorufer 2, Dreier 4, Solodreier 8.
+- Gezählt wird in Dritteln (`tarockThirds`): 210 im Blatt, der Spieler braucht 107, also 35⅔ Punkte (Wahl).
+- Gerufen werden darf auch der eigene König, dann spielt man allein (Wahl). Wer den gerufenen König hat, steht in keinem Spielstand, bis er fällt. Das gilt auch für Zuschauer und Protokoll.
+- Liegt der gerufene König im offenen Talon, darf der Spieler aufgeben und jedem 1 Punkt zahlen oder allein weiterspielen. Beim Solorufer bleibt der Talon verdeckt; liegt der König darin, ist der Spieler allein, und der Talon zählt für ihn (Wahl).
+- Verlegen: keine Könige, keine Trull, andere Tarock nur, wenn die Farbkarten nicht reichen, und dann offen.
+- Farbe bedienen, sonst Tarock, sonst beliebig. Kaiserstich: Liegen Pagat, Mond und Sküs beisammen, sticht der Pagat.
+- Stille Prämien: Trull 1, vier Könige 1, König ultimo 1, Pagat 1, Uhu 2, Kakadu 3, Quapil 4, Valat viermal das Spiel zusätzlich. Ohne Talon (Solorufer, Solodreier) doppelt. Ein verlorener Vogel oder König ultimo zählt für die Gegner (Wahl).
+- Trischaken: Stichzwang, der Pagat bleibt das letzte Tarock, der Talon gehört zum letzten Stich. Wer die meisten Punkte hat, zahlt jedem 1, als Vorhand doppelt, mit mehr als der Hälfte noch einmal doppelt. Gibt es jemanden ohne Stich, bekommt nur der etwas, und zwar dreifach (Wahl).
+- Noch nicht dabei: Piccolo, Bettler, Farbensolo, angesagte Prämien, Besserrufer und Kontra.
 
 ## Regeln Kingsrush (Stand 28.12.2026)
 
