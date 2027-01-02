@@ -16,6 +16,7 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 
 APP = 'at.anhofer.kom_app'
+NAME = 'Cards of Magic'
 PORT = 47155
 
 # Steht für das Eingabefeld, seine Beschriftung nennt Android je nach Version
@@ -65,6 +66,25 @@ def fail(reason):
     sys.exit(reason)
 
 
+def close_foreign_dialog(seen):
+    """Schließt die Meldung, dass eine andere App als unsere nicht reagiert.
+
+    Hing der Startbildschirm schon, bevor hide_error_dialogs gesetzt war, steht
+    sie trotzdem da. Hängt unsere App, bleibt die Meldung stehen und find()
+    schlägt fehl.
+    """
+    hangs = [text for text, _, _ in seen if text.endswith("isn't responding")]
+    if not hangs or hangs[0].startswith(NAME):
+        return False
+    for text, x, y in seen:
+        if text == 'Close app':
+            print('Meldung geschlossen:', hangs[0])
+            adb('shell', 'input', 'tap', str(x), str(y))
+            time.sleep(2)
+            return True
+    return False
+
+
 def find(label, tries=15, scroll=False):
     seen = []
     for attempt in range(tries):
@@ -72,6 +92,8 @@ def find(label, tries=15, scroll=False):
         for text, x, y in seen:
             if text.split('\n')[0] == label:
                 return x, y
+        if close_foreign_dialog(seen):
+            continue
         if scroll and attempt % 3 == 2:
             adb('shell', 'input', 'swipe', '500', '1400', '500', '700', '400')
         time.sleep(2)
@@ -127,7 +149,7 @@ adb('forward', f'tcp:{PORT}', f'tcp:{PORT}')
 page = urllib.request.urlopen(f'http://127.0.0.1:{PORT}/', timeout=30).read()
 if page[:2] == b'\x1f\x8b':
     page = gzip.decompress(page)
-if b'Cards of Magic' not in page:
+if NAME.encode() not in page:
     fail('Die Seite für Mitspieler ohne App fehlt')
 print('Tisch im WLAN eröffnet, die Seite für Mitspieler kommt an.')
 
