@@ -9,6 +9,7 @@ import 'package:kom_app/widgets/krone_figures.dart';
 import 'package:kom_app/widgets/playing_card.dart';
 import 'package:krone_core/krone_core.dart' as core;
 import 'package:material_ui/material_ui.dart';
+import 'package:tarock_core/tarock_core.dart' show tarockDeck;
 
 void main() {
   final pictures = [for (final a in core.KroneAbility.values) kronePicture(a)];
@@ -23,6 +24,16 @@ void main() {
     );
   });
 
+  final tarock = [for (final c in tarockDeck) ?tarockPicture(c)];
+
+  test('Tarock und Figuren haben je ein Bild, und keines ist übrig', () {
+    expect(tarock, hasLength(38));
+    expect({
+      for (final f in Directory('assets/tarock').listSync())
+        'assets/tarock/${f.uri.pathSegments.last}',
+    }, tarock.toSet());
+  });
+
   test('jede Figur hat ihr eigenes Zeichen', () {
     final signs = {
       for (final a in core.KroneAbility.values) kroneIcon(a).codePoint,
@@ -32,7 +43,7 @@ void main() {
 
   testWidgets('jedes Bild lädt und hat die Form des Felds', (tester) async {
     await tester.runAsync(() async {
-      for (final picture in pictures) {
+      for (final picture in [...pictures, ...tarock]) {
         await CardPictures.instance.load(picture);
         final image = CardPictures.instance[picture];
         expect(image, isNotNull, reason: picture);

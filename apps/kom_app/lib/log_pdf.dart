@@ -11,7 +11,7 @@ import 'round_log.dart';
 import 'theme.dart';
 import 'widgets/card_pictures.dart';
 import 'widgets/playing_card.dart'
-    show CardFigure, cardAspect, drawCardForPrint;
+    show CardFigure, cardAspect, drawCardForPrint, tarockPicture;
 
 /// Das Protokoll von [rounds] als PDF zum Verschicken und Drucken. Es enthält
 /// genau das, was auch auf dem Bildschirm zu sehen ist.
@@ -137,9 +137,10 @@ class _CardImages {
     core.TableCard card,
     CardFigure? figure,
   ) async {
-    if (figure?.picture case final asset?
-        when CardPictures.instance[asset] == null) {
-      await CardPictures.instance.load(asset);
+    for (final asset in [?figure?.picture, ?tarockPicture(card)]) {
+      if (CardPictures.instance[asset] == null) {
+        await CardPictures.instance.load(asset);
+      }
     }
     final recorder = ui.PictureRecorder();
     drawCardForPrint(ui.Canvas(recorder), _size, card, figure);
