@@ -61,7 +61,7 @@ class TarockMediumBot extends TarockBot {
 }
 
 /// Stufe „Schwer“: spielt auch jede Karte mit vielen möglichen Verteilungen
-/// durch.
+/// durch, nach besseren Faustregeln, und rechnet die letzten Stiche genau aus.
 class TarockHardBot extends TarockBot
     with SearchingBot<TarockView, TarockMove> {
   TarockHardBot({Random? random, this.deals = defaultDeals})
@@ -72,6 +72,10 @@ class TarockHardBot extends TarockBot
   final int deals;
 
   @override
-  TarockSearch search(TarockView view, {Random? random}) =>
-      TarockSearch(view, random: random ?? _random, deals: deals);
+  TarockSearch search(TarockView view, {Random? random}) => TarockSearch(
+        view,
+        random: random ?? _random,
+        deals: deals,
+        sharp: true,
+      );
 }

@@ -4,6 +4,8 @@ import 'package:card_core/card_core.dart';
 
 import 'board.dart';
 import 'cards.dart';
+import 'dealer.dart';
+import 'endgame.dart';
 import 'moves.dart';
 import 'result.dart';
 import 'rules.dart';
@@ -13,18 +15,29 @@ import 'view.dart';
 
 /// Verteilt die unbekannten Karten immer wieder zufällig und spielt jede
 /// Möglichkeit mit Faustregeln zu Ende.
+///
+/// Mit [sharp] nimmt er dafür die besseren Faustregeln und rechnet die letzten
+/// Stiche genau aus.
 class TarockSearch implements MoveSearch<TarockMove> {
-  TarockSearch(this.view, {required Random random, required this.deals})
-      : _random = random {
-    _options = _optionsOf(view);
+  TarockSearch(
+    this.view, {
+    required Random random,
+    required this.deals,
+    this.sharp = false,
+  }) : _dealer = TarockDealer(view, random,
+            candidates: view.board.step == TarockStep.announce
+                ? _sayCandidates
+                : _playCandidates) {
+    _options = _optionsOf(view, sharp);
     _sums = List.filled(_options.length, 0);
   }
 
   final TarockView view;
-  final Random _random;
+  final TarockDealer _dealer;
 
   /// So oft werden die Karten verteilt.
   final int deals;
+  final bool sharp;
   int _done = 0;
 
   late final List<_Option> _options;
@@ -43,7 +56,7 @@ class TarockSearch implements MoveSearch<TarockMove> {
 
   @override
   void step() {
-    final deal = _Deal.likely(view, _random);
+    final deal = _Deal(view, _dealer.next(), sharp);
     for (final (i, option) in _options.indexed) {
       if (!_exact || i == _done) _sums[i] += option.value(deal);
     }
@@ -121,12 +134,26 @@ const int _playCandidates = 4;
 /// bei ihnen öfter, und sie müssen um diesen Teil ihres Werts besser aussehen.
 const double _doubt = 0.6;
 
+/// So viele Stiche vor dem Ende rechnet „Schwer“ genau. Ist es beim Nachdenken
+/// noch nicht so weit, einen Stich später, denn das dauert viel kürzer.
+const int _lastTricks = 4;
+const int _lastBudget = 2000;
+
+/// Wie viel „Schwer“ auf die Faustregeln gibt, wenn zwei Karten beim
+/// Durchspielen fast gleich gut sind: So viel zählt ein Kartenpunkt, und mehr
+/// als so viele Kartenpunkte zählen nicht.
+const double _trust = 0.1;
+const double _trustRange = 15;
+
 /// Mit so vielen Karten rechnet die KI ein offenes Spiel höchstens nach, beim
 /// Bieten und beim Ausspielen.
 const int _bidBudget = 4000;
 const int _playBudget = 60000;
 
-List<_Option> _optionsOf(TarockView view) {
+TarockHabits _habits(bool sharp) =>
+    sharp ? TarockHabits.sharp : TarockHabits.usual;
+
+List<_Option> _optionsOf(TarockView view, bool sharp) {
   final me = view.seat;
   final board = view.board;
   final hand = view.hand;
@@ -184,7 +211,7 @@ List<_Option> _optionsOf(TarockView view) {
           _Option(TarockMove.announce([say]), (deal) => deal.gain(say)),
       ];
     case TarockStep.play || TarockStep.done:
-      final start = TarockSim.fromView(view);
+      final start = TarockSim.fromView(view, habits: _habits(sharp));
       if (board.open != null) {
         final usual = start.choose();
         return [
@@ -195,9 +222,16 @@ List<_Option> _optionsOf(TarockView view) {
             ),
         ];
       }
+      final legal = view.legal;
+      final rated = start.rate([for (final c in legal) c.id]);
+      final top = rated.reduce(max);
+      final trust = sharp && !contract!.negative ? _trust : 0.0;
       return [
-        for (final c in view.legal)
-          _Option(TarockMove.play(c), (deal) => deal.playCard(start, c)),
+        for (final (i, c) in legal.indexed)
+          _Option(TarockMove.play(c), (deal) {
+            final bonus = trust * max(-_trustRange, rated[i] - top);
+            return deal.playCard(start, c) + bonus;
+          }),
       ];
   }
 }
@@ -285,228 +319,19 @@ List<List<TarockCard>> _layAways(
 
 /// Eine mögliche Verteilung der Karten, die [view] nicht sieht.
 class _Deal {
-  _Deal(this.view, Random random)
-      : _sim = view.board.step == TarockStep.play
-            ? TarockSim.fromView(view)
-            : null {
-    final board = view.board;
-    final playing = board.step.index >= TarockStep.announce.index;
-    // Was der Spieler aus dem offenen Talon genommen hat, hat er noch, oder er
-    // hat es verdeckt verlegt.
-    final taken = {
-      if (board.half case final half?
-          when board.talon.isNotEmpty && view.seat != board.declarer)
-        ...board.halfOf(half),
-    };
-    final known = {
-      ...view.hand,
-      for (final c in board.talon)
-        if (!taken.contains(c)) c,
-      ...view.discards,
-      for (final t in board.tricks)
-        for (final (_, card) in t.cards) card,
-      for (final t in board.trick) t.card,
-      for (final h in board.open ?? const <List<TarockCard>>[]) ...h,
-    };
-    final unknown = [
-      for (final c in tarockDeck)
-        if (!known.contains(c)) c,
-    ];
-    final room = [
-      for (var p = 0; p < tarockPlayers; p++)
-        p == view.seat
-            ? 0
-            : tarockTricks -
-                board.tricks.length -
-                (board.trick.any((t) => t.player == p) ? 1 : 0),
-    ];
-    // Der Rest liegt verdeckt: der Talon oder was der Spieler verlegt hat.
-    final away = unknown.length - room.fold<int>(0, (a, b) => a + b);
-    // Wer einen Vogel angesagt hat, hat ihn auch. Beim gerufenen König weiß man
-    // es, oder (−1) man weiß nur, wer ihn nicht hat.
-    final holders = {
-      if (board.calledKing case final king?) king: board.partner ?? -1,
-      for (final c in board.claims)
-        if (c.bonus case final bonus? when bonus.isBird) bonus.card: c.player,
-    };
-    // Verdeckt verlegt werden nur kleine Farbkarten.
-    final laidAway = playing && board.contract!.exchange > 0;
-    bool fits(TarockCard c, int place) => place == tarockPlayers
-        ? !laidAway || !c.isTarock && !c.isKing
-        : _canHold(place, c) &&
-            (!taken.contains(c) || place == board.declarer) &&
-            switch (holders[c]) {
-              null => true,
-              final p when p < 0 => board.attacks(place) != false,
-              final p => p == place,
-            };
-
-    // Liegt alles offen, ist nur der Talon unbekannt.
-    if (board.open case final open?) {
-      hands = [
-        for (final (p, h) in open.indexed) p == view.seat ? [] : h,
-      ];
-      hidden = unknown;
-      return;
-    }
-    for (var attempt = 0; attempt < 30; attempt++) {
-      final left = [...room, away];
-      hands = List.generate(tarockPlayers, (_) => []);
-      hidden = [];
-      unknown.shuffle(random);
-      // Zuerst Karten, für die es wenige Plätze gibt.
-      final order = [
-        for (final c in unknown)
-          (
-            [
-              for (var i = 0; i < left.length; i++)
-                if (left[i] > 0 && fits(c, i)) i,
-            ],
-            c,
-          ),
-      ]..sort((a, b) => a.$1.length - b.$1.length);
-      var complete = true;
-      for (final (places, card) in order) {
-        var total = 0;
-        for (final i in places) {
-          total += left[i];
-        }
-        if (total == 0) {
-          complete = false;
-          break;
-        }
-        var pick = random.nextInt(total);
-        for (final i in places) {
-          pick -= left[i];
-          if (pick >= 0) continue;
-          left[i]--;
-          (i == tarockPlayers ? hidden : hands[i]).add(card);
-          break;
-        }
-      }
-      if (complete) return;
-    }
-    // Passt es nie, gelten die Farben als unbekannt.
-    final left = [...room, away];
-    hands = List.generate(tarockPlayers, (_) => []);
-    hidden = [];
-    for (final card in unknown) {
-      final i = left.indexWhere((n) => n > 0);
-      left[i]--;
-      (i == tarockPlayers ? hidden : hands[i]).add(card);
-    }
-  }
-
-  /// Von mehreren Verteilungen die, die am besten zu dem passt, was gesagt
-  /// wurde: Wer spielt oder Kontra gibt, hat meistens gute Karten.
-  factory _Deal.likely(TarockView view, Random random) {
-    final board = view.board;
-    final shown = List.filled(tarockPlayers, 0);
-    final declarer = board.declarer;
-    if (declarer != null &&
-        board.contract!.hasDeclarer &&
-        board.step.index >= TarockStep.announce.index) {
-      // Aus 18 Karten zwölf zu behalten ist noch einmal mehr.
-      shown[declarer] = board.contract!.exchange == tarockTalon ? 2 : 1;
-    }
-    for (final e in view.events) {
-      if (e is TarockAnnounced && e.says.any((s) => s.level > 0)) {
-        shown[e.player]++;
-      }
-    }
-    shown[view.seat] = 0;
-    var best = _Deal(view, random);
-    if (board.open != null || shown.every((n) => n == 0)) {
-      return best.._layAway();
-    }
-    final suitsOnly = board.contract!.suitsOnly;
-    final sign = board.contract!.goal == null ? 1 : -1;
-    double fit(_Deal deal) {
-      var sum = 0.0;
-      for (final (p, n) in shown.indexed) {
-        if (n == 0) continue;
-        final strength = deal.hands[p].fold(
-            0.0,
-            (sum, c) =>
-                sum +
-                (suitsOnly
-                    ? (c.isTarock ? 0 : 1 + c.strength / 4)
-                    : c.isTarock
-                        ? 1 + c.strength / 11
-                        : c.isKing
-                            ? 1.5
-                            : 0));
-        sum += n * (p == declarer ? sign : 1) * strength;
-      }
-      return sum;
-    }
-
-    var bestFit = fit(best);
-    final tries =
-        (board.step == TarockStep.announce ? _sayCandidates : _playCandidates) *
-            shown.reduce((a, b) => a + b);
-    for (var i = 1; i < tries; i++) {
-      final deal = _Deal(view, random);
-      final value = fit(deal);
-      if (value > bestFit) {
-        bestFit = value;
-        best = deal;
-      }
-    }
-    return best.._layAway();
-  }
-
-  /// Der Spieler verlegt nicht irgendetwas, sondern was ihm am meisten bringt.
-  void _layAway() {
-    final board = view.board;
-    final declarer = board.declarer;
-    if (board.step.index < TarockStep.announce.index ||
-        board.open != null ||
-        board.contract!.exchange == 0 ||
-        view.seat == declarer ||
-        hidden.isEmpty) {
-      return;
-    }
-    final hand = hands[declarer!];
-    // Was er nicht mehr haben kann, liegt sicher dort.
-    final sure = [
-      for (final c in hidden)
-        if (!_canHold(declarer, c)) c,
-    ];
-    final free = [
-      ...hand,
-      for (final c in hidden)
-        if (!sure.contains(c)) c,
-    ];
-    final count = hidden.length - sure.length;
-    final away = count <= tarockHalf
-        ? tarockLayAway(free, count, board.called)
-        : ([
-            for (final c in free)
-              if (!c.isTarock && !c.isKing) c,
-          ]..sort((a, b) => b.points - a.points))
-            .take(count)
-            .toList();
-    hidden = [...sure, ...away];
-    hands[declarer] = [
-      for (final c in free)
-        if (!away.contains(c)) c,
-    ];
-  }
-
-  bool _canHold(int player, TarockCard card) =>
-      _sim == null || !_sim.isVoid(player, card.id);
+  _Deal(this.view, TarockGuess guess, this.sharp)
+      : hands = guess.hands,
+        hidden = guess.hidden;
 
   final TarockView view;
 
-  /// Wer welche Farbe nicht mehr hat, steht erst beim Ausspielen fest.
-  final TarockSim? _sim;
+  final bool sharp;
 
   /// Die Karten der anderen; die eigene Hand ist leer.
-  late List<List<TarockCard>> hands;
+  final List<List<TarockCard>> hands;
 
   /// Talon oder verdeckt verlegte Karten.
-  late List<TarockCard> hidden;
+  final List<TarockCard> hidden;
 
   /// Spielt [contract] von [declarer] mit der [hand] vor dem Talon.
   double playContract(
@@ -564,6 +389,7 @@ class _Deal {
       reserved: {
         for (final c in claims) c.bonus!.card.id: c.bonus!.trick,
       },
+      habits: _habits(sharp),
     );
     for (final c in hand) {
       if (!away.contains(c)) sim.give(declarer, c.id);
@@ -634,6 +460,7 @@ class _Deal {
       toMove: contract.declarerLeads ? board.declarer! : board.forehand,
       called: board.calledKing?.id ?? -1,
       reserved: TarockSim.reservedIds(board.reserved),
+      habits: _habits(sharp),
     )
       ..shownPartner = board.partner ?? -1
       ..aloneKnown = board.kingInTalon;
@@ -687,7 +514,32 @@ class _Deal {
         if (p != sim.declarer && sim.holds(p, sim.called)) partner = p;
       }
     }
+    // Die letzten Stiche rechnet „Schwer“ genau aus, statt sie nach Faustregeln
+    // zu spielen.
+    var exact = !sharp || !sim.contract.hasDeclarer || sim.contract.goal != null
+        ? 0
+        : tarockTricks - view.board.tricks.length <= _lastTricks
+            ? _lastTricks
+            : _lastTricks - 1;
     while (!sim.isOver) {
+      if (tarockTricks - sim.tricksDone <= exact) {
+        final units = TarockEndgame(
+          sim,
+          partner: partner,
+          talon: talon,
+          discards: discards,
+          claims: claims,
+        ).solve(budget: _lastBudget);
+        if (units != null) {
+          return me == sim.declarer
+              ? (partner == null ? 3 * units : units)
+              : me == partner
+                  ? units
+                  : -units;
+        }
+        // Dauert zu lange: erst beim nächsten Stich wieder.
+        exact = tarockTricks - sim.tricksDone - 1;
+      }
       sim.play(sim.choose());
     }
     if (!sim.contract.hasDeclarer) {

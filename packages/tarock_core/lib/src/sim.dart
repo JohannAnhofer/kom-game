@@ -1,3 +1,6 @@
+import 'dart:math';
+import 'dart:typed_data';
+
 import 'package:card_core/card_core.dart';
 
 import 'cards.dart';
@@ -33,16 +36,73 @@ final int _skues = tarockCard(Suit.none, 22).id;
 // selbst: Gegenüber geschätzten Werten bringen sie der Seite, die mit ihnen
 // spielt, knapp drei Punkte je Runde.
 
-/// Wie ungern ein hohes und überhaupt irgendein Tarock hergegeben wird.
-const double _tarockCost = 2.9;
-const double _tarockBase = 2.9;
+/// Wie ein Spieler nach Faustregeln spielt, in Kartenpunkten.
+class TarockHabits {
+  const TarockHabits({
+    required this.partner,
+    required this.unsure,
+    required this.tarock,
+    required this.highTarock,
+    this.highSuit = 0,
+    this.pagat = 0,
+    this.draw = 0,
+    this.drawMany = 0,
+    this.trick = 0,
+    this.trull = 0,
+    this.bird = 0,
+    this.ruffs = 0,
+  });
 
-/// Dasselbe für hohe Farbkarten.
-const double _suitCost = 0.6;
+  /// So spielen „Leicht“ und „Mittel“.
+  static const usual = TarockHabits(
+    partner: 0.25,
+    unsure: 0.7,
+    tarock: 2.9,
+    highTarock: 2.9,
+    highSuit: 0.6,
+    pagat: 1.8,
+    draw: 0.5,
+  );
 
-/// Wie gern der Spieler und sein Partner Tarock anspielen.
-const double _draw = 0.5;
-const double _keepPagat = 1.8;
+  /// So spielt „Schwer“ im Kopf weiter. Die Werte sind in vielen tausend
+  /// Runden gefunden, in denen [usual] mit denselben Karten dagegenhielt.
+  static const sharp = TarockHabits(
+    partner: 0,
+    unsure: 0.5,
+    tarock: 8,
+    highTarock: 11.5,
+    drawMany: 1.7,
+    trick: 0.5,
+    trull: 2.7,
+    bird: 13,
+    ruffs: 4,
+  );
+
+  /// Wie oft einen ein Mitspieler übersticht, der es könnte, und einer, von dem
+  /// man die Seite nicht kennt.
+  final double partner, unsure;
+
+  /// Wie ungern überhaupt irgendein und wie ungern ein hohes Tarock hergegeben
+  /// wird, und dasselbe für hohe Farbkarten.
+  final double tarock, highTarock, highSuit;
+
+  /// Wie ungern der Pagat hergegeben wird.
+  final double pagat;
+
+  /// Wie gern der Spieler und sein Partner Tarock anspielen, und wie viel mehr
+  /// für jedes Tarock, das sie mehr haben als die anderen.
+  final double draw, drawMany;
+
+  /// Was ein Stich mehr zählt als seine Karten, und was Pagat, Mond und Sküs
+  /// darin weniger zählen als ihre fünf Punkte.
+  final double trick, trull;
+
+  /// Wie ungern man einen Vogel in dem Stich legt, in dem er zählen würde.
+  final double bird;
+
+  /// Wie gern man anspielt, was ein Gegner stechen muss.
+  final double ruffs;
+}
 
 /// Beim Trischaken: wie gern man hohe Karten loswird und wie sehr man einen
 /// Stich überhaupt scheut.
@@ -51,6 +111,35 @@ const double _fear = 0.5;
 
 /// Wenn es um die Zahl der Stiche geht: was ein Stich des Spielers wert ist.
 const double _goal = 10;
+
+/// Zählt die Bits einer Gruppe, schneller als für beliebig große Zahlen.
+int _count(int mask) {
+  var n = mask - (mask >> 1 & 0x55555555);
+  n = (n & 0x33333333) + (n >> 2 & 0x33333333);
+  n = n + (n >> 4) & 0x0f0f0f0f;
+  n += n >> 8;
+  return n + (n >> 16) & 0x1f;
+}
+
+/// Wie wahrscheinlich unter so vielen Karten eines Spielers keine von so vielen
+/// gesuchten ist, nach der Zahl der unbekannten, der gesuchten und der Karten
+/// des Spielers.
+final Float64List _none = () {
+  final size = tarockDeck.length + 1;
+  final table = Float64List(size * (tarockCount + 1) * (tarockTricks + 1));
+  var i = 0;
+  for (var unknown = 0; unknown < size; unknown++) {
+    for (var count = 0; count <= tarockCount; count++) {
+      final share = unknown == 0 ? 0.0 : max(0.0, 1 - count / unknown);
+      var p = 1.0;
+      for (var cards = 0; cards <= tarockTricks; cards++) {
+        table[i++] = p;
+        p *= share;
+      }
+    }
+  }
+  return table;
+}();
 
 /// Kompakter Spielstand fürs Ausspielen mit Faustregeln: je Spieler und Gruppe
 /// eine Bitmaske. Die Regeln verwenden nur, was der Spieler am Zug wissen
@@ -63,11 +152,15 @@ class TarockSim {
     required this.toMove,
     required this.called,
     this.reserved = const {},
+    this.habits = TarockHabits.usual,
   });
 
   /// Der Stand aus Sicht eines Spielers. Fremde Hände fehlen; das genügt für
   /// [choose].
-  factory TarockSim.fromView(TarockView view) {
+  factory TarockSim.fromView(
+    TarockView view, {
+    TarockHabits habits = TarockHabits.usual,
+  }) {
     final board = view.board;
     final sim = TarockSim(
       contract: board.contract!,
@@ -75,6 +168,7 @@ class TarockSim {
       toMove: board.toMove!,
       called: board.calledKing?.id ?? -1,
       reserved: reservedIds(board.reserved),
+      habits: habits,
     );
     for (final c in view.hand) {
       sim.give(view.seat, c.id);
@@ -126,6 +220,7 @@ class TarockSim {
 
   /// Angesagte Karten und die Stiche, für die sie bestimmt sind.
   final Map<int, int> reserved;
+  final TarockHabits habits;
   int toMove;
 
   final List<int> hands = List.filled(tarockPlayers * _groups, 0);
@@ -170,6 +265,7 @@ class TarockSim {
       toMove: toMove,
       called: called,
       reserved: reserved,
+      habits: habits,
     )
       ..shownPartner = shownPartner
       ..defenders = defenders
@@ -363,29 +459,45 @@ class TarockSim {
   int choose() {
     final cards = legal();
     if (cards.length == 1) return cards.single;
-    final me = toMove;
-    final relations = [
-      for (var p = 0; p < tarockPlayers; p++) p == me ? 1 : relation(me, p),
-    ];
-    // Unbekannte Karten, wie dieser Spieler sie sieht.
-    final out = List.filled(_groups, 0);
-    var unknown = 0;
-    for (var g = 0; g < _groups; g++) {
-      out[g] = (g == 0 ? _allTarocks : _fullSuit) &
-          ~gone[g] &
-          ~hands[me * _groups + g];
-      unknown += countBits(out[g]);
-    }
+    _look();
     var best = cards.first;
     var bestValue = double.negativeInfinity;
     for (final id in cards) {
-      final value = _valueOf(id, me, relations, out, unknown);
+      final value = _valueOf(id, toMove, _relations, _out, _unknown);
       if (value > bestValue) {
         bestValue = value;
         best = id;
       }
     }
     return best;
+  }
+
+  /// Was die Faustregeln von den Karten [ids] halten.
+  List<double> rate(List<int> ids) {
+    _look();
+    return [
+      for (final id in ids) _valueOf(id, toMove, _relations, _out, _unknown),
+    ];
+  }
+
+  // Was der Spieler am Zug von den anderen weiß.
+  final List<int> _relations = List.filled(tarockPlayers, 0);
+  final List<int> _out = List.filled(_groups, 0);
+  int _unknown = 0;
+
+  void _look() {
+    final me = toMove;
+    for (var p = 0; p < tarockPlayers; p++) {
+      _relations[p] = p == me ? 1 : relation(me, p);
+    }
+    // Unbekannte Karten, wie dieser Spieler sie sieht.
+    _unknown = 0;
+    for (var g = 0; g < _groups; g++) {
+      _out[g] = (g == 0 ? _allTarocks : _fullSuit) &
+          ~gone[g] &
+          ~hands[me * _groups + g];
+      _unknown += _count(_out[g]);
+    }
   }
 
   double _valueOf(
@@ -410,8 +522,8 @@ class TarockSim {
       final q = (me + i) % tarockPlayers;
       final beaten = _chanceToBeat(q, best, led, out, unknown, cardsEach) *
           switch (relations[q] * (takes ? 1 : relations[_winner])) {
-            1 => 0.25,
-            0 => 0.7,
+            1 => habits.partner,
+            0 => habits.unsure,
             _ => 1.0,
           };
       mine += stays * beaten * (contract.negative ? 0 : relations[q]);
@@ -443,21 +555,50 @@ class TarockSim {
           (1 - risk) * points * 0.5;
     }
     mine += stays * (takes ? 1 : relations[_winner]);
-    var value = mine * (_trickPoints + points - 1);
+    var value = mine * (_trickPoints + points - 1 + _extraStake(id));
     if (contract.suitsOnly && group == 0) {
       // Sticht nicht, zählt aber: Pagat, Mond und Sküs gehen an die eigene
       // Seite.
       return value;
     }
     if (group == 0) {
-      value -= _tarockBase + _tarockCost * height;
-      if (id == _pagat) value -= _keepPagat;
-      if (leads && (me == declarer || holds(me, called))) value += _draw;
+      value -= habits.tarock + habits.highTarock * height;
+      if (id == _pagat) value -= habits.pagat;
+      // Ein Vogel in seinem Stich: Den legt man nur, wenn man muss.
+      final left = tarockTricks - 1 - tricksDone;
+      if (left < TarockBonus.birds.length && _bit[id] == left) {
+        value -= habits.bird;
+      }
+      if (leads && (me == declarer || holds(me, called))) {
+        value += habits.draw +
+            habits.drawMany *
+                (_count(hands[me * _groups]) - _count(out[0]) / 3);
+      }
     } else {
-      value -= _suitCost * height;
+      value -= habits.highSuit * height;
+      if (leads && habits.ruffs != 0) {
+        for (var q = 0; q < tarockPlayers; q++) {
+          // Wer die Farbe nicht mehr hat, muss stechen.
+          if (q != me && voids[q] >> group & 1 == 1 && voids[q] & 1 == 0) {
+            value -= relations[q] * habits.ruffs;
+          }
+        }
+      }
     }
     return value;
   }
+
+  /// Um wie viel mehr oder weniger als seine Punkte der Stich zählt, wenn auch
+  /// [id] dabei liegt.
+  double _extraStake(int id) {
+    var trull = _isTrull(id) ? 1 : 0;
+    for (final c in trick) {
+      if (_isTrull(c)) trull++;
+    }
+    return habits.trick - habits.trull * trull;
+  }
+
+  static bool _isTrull(int id) => id == _pagat || id == _mond || id == _skues;
 
   /// Ob [player] im laufenden Stich schon gelegt hat.
   bool trickHas(int player) =>
@@ -469,7 +610,7 @@ class TarockSim {
   double _heightOf(int id, List<int> out) {
     final others = out[_group[id]];
     if (others == 0) return 1;
-    return countBits(others & ((1 << _bit[id]) - 1)) / countBits(others);
+    return _count(others & ((1 << _bit[id]) - 1)) / _count(others);
   }
 
   double _chanceToBeat(
@@ -480,16 +621,9 @@ class TarockSim {
     int unknown,
     int cards,
   ) {
-    double none(int count) {
-      // Keine von [count] Karten unter den [cards] Karten von q.
-      if (count == 0) return 1;
-      final share = 1 - count / unknown;
-      var p = 1.0;
-      for (var i = 0; i < cards; i++) {
-        p *= share;
-      }
-      return p;
-    }
+    // Keine von [count] Karten unter den [cards] Karten von q.
+    double none(int count) => _none[
+        (unknown * (tarockCount + 1) + count) * (tarockTricks + 1) + cards];
 
     if (unknown == 0) return 0;
     final isVoid = voids[q] >> led & 1 == 1;
@@ -498,17 +632,17 @@ class TarockSim {
     final tarocksAbove = noTarock
         ? 0
         : bestGroup == 0
-            ? countBits(out[0] & ~((1 << _bit[best] + 1) - 1))
-            : countBits(out[0]);
+            ? _count(out[0] & ~((1 << _bit[best] + 1) - 1))
+            : _count(out[0]);
     if (led == 0) return 1 - none(tarocksAbove);
     if (contract.suitsOnly) {
       if (isVoid || bestGroup != led) return 0;
-      return 1 - none(countBits(out[led] & ~((1 << _bit[best] + 1) - 1)));
+      return 1 - none(_count(out[led] & ~((1 << _bit[best] + 1) - 1)));
     }
-    final noneLed = isVoid ? 1.0 : none(countBits(out[led]));
+    final noneLed = isVoid ? 1.0 : none(_count(out[led]));
     final ruffs = noneLed * (1 - none(tarocksAbove));
     if (bestGroup != led || isVoid) return ruffs;
-    final above = countBits(out[led] & ~((1 << _bit[best] + 1) - 1));
+    final above = _count(out[led] & ~((1 << _bit[best] + 1) - 1));
     return ruffs + (1 - none(above));
   }
 }
